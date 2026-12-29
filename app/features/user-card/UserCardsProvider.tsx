@@ -13,7 +13,7 @@ import { useUser } from "~/features/auth/core/user";
 import { logger } from "~/utils/logger";
 import { userCards } from "./api/user-card-queries";
 import { MAX_USER_CARDS_PER_CALL } from "./user-card-constants";
-import type { UserCardData } from "./user-card-types";
+import type { FriendCodesByUserId, UserCardData } from "./user-card-types";
 
 const MAX_CARDS = 1000;
 const FRESH_MS = 5 * 60 * 1000;
@@ -33,10 +33,6 @@ interface UserCardsStore {
 	/** See `useUserCardFriendCodes`. */
 	setFriendCodes: (friendCodes: FriendCodesByUserId) => void;
 }
-
-export type FriendCodesByUserId = Partial<
-	Record<number, { friendCode?: string | null }>
->;
 
 const UserCardsStoreContext = createContext<UserCardsStore>({
 	card: () => undefined,
@@ -147,7 +143,7 @@ export function UserCardsProvider(props: { children: JSX.Element }) {
 	const store: UserCardsStore = {
 		card: (userId) => {
 			const card = state.cards[userId];
-			const friendCode = friendCodes()[userId]?.friendCode;
+			const friendCode = friendCodes()[userId];
 
 			return card && friendCode ? { ...card, friendCode } : card;
 		},

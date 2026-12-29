@@ -143,21 +143,21 @@ describe("useUserCardFriendCodes", () => {
 			setOpenPage(page);
 			flush();
 		};
-		expect(shownFriendCodes()).toEqual([null, null]);
+		expect(shownFriendCodes()).toEqual([undefined, undefined]);
 
 		open("1111-1111-1111");
-		expect(shownFriendCodes()).toEqual(["1111-1111-1111", null]);
+		expect(shownFriendCodes()).toEqual(["1111-1111-1111", undefined]);
 
 		open("2222-2222-2222");
-		expect(shownFriendCodes()).toEqual(["2222-2222-2222", null]);
+		expect(shownFriendCodes()).toEqual(["2222-2222-2222", undefined]);
 
 		open(null);
-		expect(shownFriendCodes()).toEqual([null, null]);
+		expect(shownFriendCodes()).toEqual([undefined, undefined]);
 	});
 });
 
 function PageOfUser1(props: { friendCode: string }) {
-	useUserCardFriendCodes(() => ({ 1: { friendCode: props.friendCode } }));
+	useUserCardFriendCodes(() => ({ 1: props.friendCode }));
 	return null;
 }
 
@@ -214,7 +214,6 @@ function cardOf(userId: number): UserCardData {
 		shortBio: null,
 		isPlaceholder: false,
 		customTheme: null,
-		friendCode: null,
 		freeAgentPostId: null,
 		stream: null,
 		privateNote: null,

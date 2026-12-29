@@ -19,7 +19,6 @@ const SHOWN_CARD: UserCardData = {
 	shortBio: null,
 	isPlaceholder: false,
 	customTheme: null,
-	friendCode: null,
 	freeAgentPostId: null,
 	stream: null,
 	privateNote: null,
@@ -130,7 +129,7 @@ describe("UserCard", () => {
 		await userEvent.keyboard("{Escape}");
 
 		await expect.poll(() => screen.getByRole("dialog").elements()).toEqual([]);
-		expect(server.userCardCalls).toEqual([]);
+		expect(server.userCardCalls).toEqual([[SHOWN_CARD.id]]);
 	});
 
 	test("a card loaded on its press is loaded again when opened after a while", async () => {
@@ -138,9 +137,7 @@ describe("UserCard", () => {
 		const screen = await render(
 			() => (
 				<UserCardsProvider>
-					<UserCard userId={SHOWN_CARD.id} loadOnOpen>
-						Shown user
-					</UserCard>
+					<UserCard userId={SHOWN_CARD.id}>Shown user</UserCard>
 				</UserCardsProvider>
 			),
 			{ user: VIEWER as unknown as LoggedInUser },
@@ -202,7 +199,14 @@ function passMinutes(minutes: number) {
 }
 
 function renderCard() {
-	return render(() => <UserCard data={SHOWN_CARD}>Shown user</UserCard>, {
-		user: VIEWER as unknown as LoggedInUser,
-	});
+	server.cards = { [SHOWN_CARD.id]: SHOWN_CARD };
+
+	return render(
+		() => (
+			<UserCardsProvider>
+				<UserCard userId={SHOWN_CARD.id}>Shown user</UserCard>
+			</UserCardsProvider>
+		),
+		{ user: VIEWER as unknown as LoggedInUser },
+	);
 }

@@ -39,16 +39,6 @@ describe("team queries", () => {
 		).rejects.toMatchObject({ status: 404 });
 	});
 
-	test("teamLayout has its members' user cards", async () => {
-		const data = await readQuery(() => queries.teamLayout(customUrl));
-
-		expect(
-			Object.keys(data.userCards)
-				.map(Number)
-				.sort((a, b) => a - b),
-		).toEqual([ownerId(), memberId()].sort((a, b) => a - b));
-	});
-
 	test("teamEditForm sends one who can't edit the team to its page", async () => {
 		await expect(
 			readQuery(() => queries.teamEditForm(customUrl), { user: memberId() }),

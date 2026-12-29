@@ -26,10 +26,9 @@ import {
 import { useTournament } from "~/features/tournament/tournament-context";
 import {
 	UserCard,
-	UserCardsContext,
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
-import { privateNoteSentimentScore } from "~/features/user-card/user-card-utils";
+import { useUserCards } from "~/features/user-card/user-card-hooks";
 import { SendouForm } from "~/form/SendouForm";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
@@ -74,15 +73,22 @@ export default function TournamentLFGPage(
 	useLiveQueries([queries.tournamentLfg.key]);
 	// queue-shape changes (a group joining/leaving, a merge, a note edit, a sub post)
 	useEventsTopic(() => tournamentLFGChannel(tournament().ctx.id));
+	useUserCards(() => shownUserIds(data()));
 
 	return (
 		<LfgPageContext value={{ data, mutations: pageMutations }}>
-			<UserCardsContext value={() => data().userCards}>
-				<Show when={data().mode === "subs"} fallback={<GroupsView />}>
-					<SubsView />
-				</Show>
-			</UserCardsContext>
+			<Show when={data().mode === "subs"} fallback={<GroupsView />}>
+				<SubsView />
+			</Show>
 		</LfgPageContext>
+	);
+}
+
+function shownUserIds(data: TournamentLfgData) {
+	if (data.mode === "subs") return data.subs.map((sub) => sub.userId);
+
+	return [data.ownGroup, data.ownTeam, ...data.groups].flatMap((group) =>
+		(group?.members ?? []).map((member) => member.id),
 	);
 }
 
@@ -117,13 +123,9 @@ function GroupsView() {
 	const compatibleGroups = createMemo(() => {
 		const availableSlots = tournament().maxMembersPerTeam - ownMemberCount();
 
-		return data()
-			.groups.filter((group) => group.members.length <= availableSlots)
-			.toSorted(
-				(a, b) =>
-					privateNoteSentimentScore(b.members, data().userCards) -
-					privateNoteSentimentScore(a.members, data().userCards),
-			);
+		return data().groups.filter(
+			(group) => group.members.length <= availableSlots,
+		);
 	});
 	const sortIndexes = createMemo(
 		() => new Map(compatibleGroups().map((group, index) => [group.id, index])),

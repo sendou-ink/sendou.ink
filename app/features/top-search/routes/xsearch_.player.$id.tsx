@@ -10,6 +10,7 @@ import {
 	topSearchPage,
 	topSearchPlayerPage,
 } from "~/features/top-search/top-search-urls";
+import { useRefreshOwnUserCard } from "~/features/user-card/user-card-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -50,6 +51,7 @@ export default function XSearchPlayerPage(
 	const { t } = useTranslation(["common"]);
 	const player = createMemo(() => queries.topSearchPlayer(props.params.id));
 	const unlinkPlayer = useMutation(mutations.unlinkPlayer);
+	const refreshOwnCard = useRefreshOwnUserCard();
 	const user = useUser();
 
 	useMetaTags(() => {
@@ -103,7 +105,9 @@ export default function XSearchPlayerPage(
 			<PlayerPlacementsTable placements={player().placements} />
 			{isLinkedToCurrentUser() ? (
 				<UnlinkFormWithButton
-					onUnlink={() => void unlinkPlayer(placementUser().playerId)}
+					onUnlink={() =>
+						void unlinkPlayer(placementUser().playerId).then(refreshOwnCard)
+					}
 				/>
 			) : null}
 		</Main>

@@ -7,7 +7,6 @@ import * as ScheduleViews from "~/features/availability/core/ScheduleViews.serve
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
-import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { databaseTimestampNow } from "~/utils/dates";
 import { notFound } from "~/utils/http-errors.server";
@@ -47,28 +46,11 @@ export const scrimPosts = query(async (associationId: number | null) => {
 		user?.id,
 	);
 
-	const cardUserIds = R.unique(
-		[
-			...dividedPosts.neutral,
-			...dividedPosts.owned,
-			...dividedPosts.booked,
-		].flatMap((post) => [
-			...post.users.map((postUser) => postUser.id),
-			...post.requests.flatMap((postRequest) =>
-				postRequest.users.map((requestUser) => requestUser.id),
-			),
-		]),
-	);
-
 	const teams = user
 		? await TeamRepository.findAllByMemberUserId(user.id, { withMembers: true })
 		: [];
 
 	return {
-		// cached: every viewer refetches on each change to the posts
-		...(await UserCardRepository.findAllByUserIdsCached({
-			userIds: cardUserIds,
-		})),
 		posts: dividedPosts,
 		teams,
 		availability: await rosterAvailability({

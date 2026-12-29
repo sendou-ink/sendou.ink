@@ -1,13 +1,12 @@
 import { type Accessor, createEffect, createMemo } from "solid-js";
-import {
-	type FriendCodesByUserId,
-	useUserCardsStore,
-} from "./UserCardsProvider";
+import { useUser } from "~/features/auth/core/user";
+import { useUserCardsStore } from "./UserCardsProvider";
+import type { FriendCodesByUserId } from "./user-card-types";
 
 /**
  * Asks the tab's `UserCardsProvider` for the cards of `userIds` once the page is on screen (and when the ids change),
  * instead of them coming with the page's data. A card loaded before shows at once, the others arrive with one call:
- * until then avatars show without a private note's sentiment and a card trigger as plain content, never holding the page.
+ * until then avatars show without a private note's sentiment, and a pressed card opens once it is there.
  */
 export function useUserCards(userIds: Accessor<number[]>) {
 	const store = useUserCardsStore();
@@ -35,4 +34,15 @@ export function useUserCardFriendCodes(
 
 		return () => store.setFriendCodes({});
 	});
+}
+
+/** Shows a change the viewer made to what their card shows (e.g. their profile or theme) on it at once. */
+export function useRefreshOwnUserCard() {
+	const user = useUser();
+	const store = useUserCardsStore();
+
+	return () => {
+		const viewer = user();
+		if (viewer) store.refresh(viewer.id);
+	};
 }

@@ -17,9 +17,7 @@ import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { useGlobalStatus } from "~/features/global-status/GlobalStatusProvider";
 import { useMarkSqLikesSeen } from "~/features/global-status/global-status-likes-seen";
-import { UserCardsContext } from "~/features/user-card/components/UserCard";
-import type { UserCardsById } from "~/features/user-card/user-card-types";
-import { privateNoteSentimentScore } from "~/features/user-card/user-card-utils";
+import { useUserCards } from "~/features/user-card/user-card-hooks";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useMetaTags } from "~/hooks/useMetaTags";
@@ -111,6 +109,11 @@ export default function QLookingPage() {
 		() => Boolean(data().ownGroup),
 	);
 	useLiveQueries([queries.sqLookingGroups.key, queries.sqLookingChatRooms.key]);
+	useUserCards(() =>
+		[data().ownGroup, ...data().groups].flatMap((group) =>
+			(group?.members ?? []).map((member) => member.id),
+		),
+	);
 
 	const wasTryingToJoinAnotherTeam = () => joining();
 
@@ -130,20 +133,18 @@ export default function QLookingPage() {
 	};
 
 	return (
-		<UserCardsContext value={() => data().userCards}>
-			<Main class="stack md">
-				<InfoText data={data()} />
-				{wasTryingToJoinAnotherTeam() ? (
-					<div class="text-warning text-center">
-						{t("q:looking.joiningGroupError")}
-					</div>
-				) : null}
-				{showGoToSettingPrompt() ? (
-					<Alert variation="INFO">{t("q:looking.goToSettingsPrompt")}</Alert>
-				) : null}
-				<Groups data={data()} />
-			</Main>
-		</UserCardsContext>
+		<Main class="stack md">
+			<InfoText data={data()} />
+			{wasTryingToJoinAnotherTeam() ? (
+				<div class="text-warning text-center">
+					{t("q:looking.joiningGroupError")}
+				</div>
+			) : null}
+			{showGoToSettingPrompt() ? (
+				<Alert variation="INFO">{t("q:looking.goToSettingsPrompt")}</Alert>
+			) : null}
+			<Groups data={data()} />
+		</Main>
 	);
 }
 
@@ -267,10 +268,7 @@ function Groups(props: { data: LookingData }) {
 	);
 
 	const groups = createMemo(() =>
-		sortGroups(props.data.groups, {
-			userCards: props.data.userCards,
-			suggestedGroupIds: suggestedGroupIds(),
-		}),
+		sortGroups(props.data.groups, suggestedGroupIds()),
 	);
 	const sortIndexes = createMemo(
 		() => new Map(groups().map((group, index) => [group.id, index])),
@@ -431,23 +429,13 @@ function OwnGroupContent(props: { data: LookingData }) {
 }
 
 /**
- * Floats teammate-suggested groups to the top, then positive private note groups up and negative
- * ones down, keeping the server's order within each bucket and full (censored) groups last. Note
- * sentiment comes from the already-loaded `userCards`.
+ * Floats teammate-suggested groups to the top and leaves full (censored) groups last, keeping the
+ * server's order (by the viewer's private notes) within each bucket.
  */
-function sortGroups<T extends { id: number; members?: { id: number }[] }>(
+function sortGroups<T extends { id: number; members?: unknown[] }>(
 	groups: T[],
-	{
-		userCards,
-		suggestedGroupIds,
-	}: {
-		userCards: UserCardsById;
-		suggestedGroupIds: Set<number>;
-	},
+	suggestedGroupIds: Set<number>,
 ): T[] {
-	const sentimentScore = (group: T) =>
-		group.members ? privateNoteSentimentScore(group.members, userCards) : 0;
-
 	return groups.toSorted((a, b) => {
 		const aIsSuggested = suggestedGroupIds.has(a.id);
 		const bIsSuggested = suggestedGroupIds.has(b.id);
@@ -455,9 +443,8 @@ function sortGroups<T extends { id: number; members?: { id: number }[] }>(
 
 		const aIsFull = !a.members;
 		const bIsFull = !b.members;
-		if (aIsFull !== bIsFull) return aIsFull ? 1 : -1;
 
-		return sentimentScore(b) - sentimentScore(a);
+		return Number(aIsFull) - Number(bIsFull);
 	});
 }
 

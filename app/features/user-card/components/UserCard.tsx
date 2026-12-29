@@ -4,7 +4,6 @@ import * as R from "remeda";
 import {
 	type Accessor,
 	children,
-	createContext,
 	createEffect,
 	createSignal,
 	For,
@@ -14,7 +13,6 @@ import {
 	onSettled,
 	Show,
 	Switch,
-	useContext,
 } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
@@ -69,7 +67,6 @@ import type {
 	UserCardData,
 	UserCardFriendship,
 	UserCardStat,
-	UserCardsById,
 } from "../user-card-types";
 import styles from "./UserCard.module.css";
 
@@ -92,44 +89,26 @@ const STAT_ORDER: Record<UserCardStat["type"], number> = {
 };
 
 /**
- * The cards of a page (a query spreads
- * `UserCardRepository.findAllByUserIds` into its value): `UserCard`s below look theirs up here first.
- */
-export const UserCardsContext = createContext<
-	Accessor<UserCardsById | undefined>
->(() => undefined);
-
-/**
- * Popover trigger showing the user's card. Data is resolved by `userId` from the closest `UserCardsContext` or the
- * tab's `UserCardsProvider`, or passed as `data`; without data `children` render plain, unless `loadOnOpen` loads it into the `UserCardsProvider` on the first press.
+ * Popover trigger showing the user's card from the tab's `UserCardsProvider`. The page asks for the cards it shows with
+ * `useUserCards`; one it didn't ask for (a long list, whose cards mostly stay closed) is loaded on the first press.
  * Friendship data is lazy-loaded on first open by a logged-in viewer.
  */
 export function UserCard(props: {
-	userId?: number;
-	// XXX: once every page has moved to lazy cards, take them only from the `UserCardsProvider`: drop `data`, and
-	// the `UserCardsContext` lookup of `useUserCardData` (friend codes come in with `useUserCardFriendCodes`)
-	data?: UserCardData;
+	userId: number;
 	/** Fetch and show the mutual friends row. Off by default. */
 	withMutualFriends?: boolean;
-	/** Load the card on the first press when nothing provides it: for long lists, whose cards mostly stay closed, and data from API routes (the chat). */
-	loadOnOpen?: boolean;
 	/** Class of the trigger button. */
 	class?: string;
 	children: JSX.Element;
 }) {
 	const content = children(() => props.children);
-	const lookedUpData = useUserCardData(() => props.userId);
-	const data = () => props.data ?? lookedUpData();
-	const cardUserId = () =>
-		data()?.id ?? (props.loadOnOpen ? props.userId : undefined);
 
 	// keyed so friendship state doesn't carry over to another user e.g. when navigating between user pages
 	return (
-		<Show when={cardUserId()} keyed fallback={content()}>
+		<Show when={props.userId} keyed>
 			{(userId) => (
 				<LazyUserCardPopover
 					userId={userId}
-					data={data()}
 					withMutualFriends={props.withMutualFriends ?? false}
 					class={props.class}
 				>
@@ -143,8 +122,6 @@ export function UserCard(props: {
 // pages can render hundreds of closed cards, so the popover machinery mounts on the first press
 function LazyUserCardPopover(props: {
 	userId: number;
-	/** Without it the card is fetched on the first press. */
-	data: UserCardData | undefined;
 	withMutualFriends: boolean;
 	class: string | undefined;
 	children: JSX.Element;
@@ -154,7 +131,7 @@ function LazyUserCardPopover(props: {
 	const [isOpen, setIsOpen] = createSignal(false);
 	const friendship = useFriendship();
 	const cards = useUserCardsStore();
-	const data = () => props.data ?? cards.card(props.userId);
+	const data = () => cards.card(props.userId);
 
 	const activate = () => {
 		const wasActivated = isActivated();
@@ -168,9 +145,6 @@ function LazyUserCardPopover(props: {
 
 		void friendship.load(props.userId, props.withMutualFriends);
 	};
-
-	// a card of the tab's store is not refreshed by the queries' revalidation
-	const refreshStoredCard = () => cards.refresh(props.userId);
 
 	return (
 		<Show
@@ -204,7 +178,6 @@ function LazyUserCardPopover(props: {
 							{props.children}
 						</CardTrigger>
 					}
-					onNoteChange={refreshStoredCard}
 				/>
 			)}
 		</Show>
@@ -246,7 +219,7 @@ function CardTrigger(props: {
 /**
  * The user's card opened from code and placed at the element `triggerRef` returns, for a press that
  * isn't the card's own trigger (a menu item). Mount it on the first open and keep it mounted: the
- * card (unless something provides it) and the friendship are fetched on mount, and the dialogs
+ * card (unless the tab has it) and the friendship are fetched on mount, and the dialogs
  * opened from the card outlive it closing.
  */
 export function AnchoredUserCard(props: {
@@ -267,9 +240,6 @@ export function AnchoredUserCard(props: {
 		}
 	});
 
-	// a card of the tab's store is not refreshed by the queries' revalidation
-	const refreshStoredCard = () => cards.refresh(props.userId);
-
 	return (
 		<Show when={data()}>
 			{(cardData) => (
@@ -281,7 +251,6 @@ export function AnchoredUserCard(props: {
 					isOpen={props.isOpen}
 					onOpenChange={props.onOpenChange}
 					triggerRef={props.triggerRef}
-					onNoteChange={refreshStoredCard}
 				/>
 			)}
 		</Show>
@@ -300,19 +269,20 @@ function UserCardPopover(props: {
 	trigger?: JSX.Element;
 	/** Returns the element the card is placed at when opened from elsewhere, instead of `trigger`. */
 	triggerRef?: () => HTMLElement | null | undefined;
-	onNoteChange: () => void;
 }) {
 	const { t } = useTranslation(["common", "q"]);
 	const cards = useUserCardsStore();
 
-	// a card from the tab's store is fetched again when opened once it is no longer fresh
+	// fetched again when opened once it is no longer fresh
 	createEffect(
-		() =>
-			props.isOpen && cards.card(props.data.id) ? props.data.id : undefined,
-		(storedUserId) => {
-			if (storedUserId !== undefined) cards.request([storedUserId]);
+		() => (props.isOpen ? props.data.id : undefined),
+		(openedUserId) => {
+			if (openedUserId !== undefined) cards.request([openedUserId]);
 		},
 	);
+
+	// the tab's cards are not refreshed by the queries' revalidation
+	const refreshCard = () => cards.refresh(props.data.id);
 
 	// on narrow viewports the card is placed vertically so it can shift to stay on-screen
 	const layoutSize = useLayoutSize();
@@ -386,7 +356,7 @@ function UserCardPopover(props: {
 						username={props.data.username}
 						note={props.data.privateNote}
 						onClose={() => setIsNoteDialogOpen(false)}
-						onSaved={props.onNoteChange}
+						onSaved={refreshCard}
 					/>
 				</Loading>
 			) : null}
@@ -404,7 +374,7 @@ function UserCardPopover(props: {
 				onOpenChange={setIsDeleteConfirmOpen}
 				onConfirm={async () => {
 					await deleteNote(props.data.id);
-					props.onNoteChange();
+					refreshCard();
 				}}
 				dialogHeading={t("q:privateNote.delete.header", {
 					name: props.data.username,
@@ -415,21 +385,15 @@ function UserCardPopover(props: {
 	);
 }
 
-/**
- * `UserCardData` from the closest `UserCardsContext` or else the tab's `UserCardsProvider`, `undefined` when neither
- * has it.
- */
+/** The user's card from the tab's `UserCardsProvider`, `undefined` until it is loaded. */
 export function useUserCardData(
 	userId: Accessor<number | undefined>,
 ): Accessor<UserCardData | undefined> {
-	const contextCards = useContext(UserCardsContext);
-	const storedCards = useUserCardsStore();
+	const cards = useUserCardsStore();
 
 	return () => {
 		const id = userId();
-		if (typeof id !== "number") return undefined;
-
-		return contextCards()?.[id] ?? storedCards.card(id);
+		return typeof id === "number" ? cards.card(id) : undefined;
 	};
 }
 

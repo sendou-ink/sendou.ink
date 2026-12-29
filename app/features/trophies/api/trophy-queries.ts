@@ -8,7 +8,6 @@ import {
 } from "~/features/auth/core/user.server";
 import * as XRankPlacementRepository from "~/features/top-search/XRankPlacementRepository.server";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
-import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import { hasPermission } from "~/modules/permissions/utils";
 import {
 	forbidden,
@@ -116,13 +115,7 @@ export const trophyWins = query(
 			schema: trophyOfUserSchema,
 		});
 
-		const wins = await TrophyRepository.findWinsByOwner({ trophyId, userId });
-
-		const { userCards } = await UserCardRepository.findAllByUserIds({
-			userIds: R.unique(wins.flatMap((win) => win.members.map((m) => m.id))),
-		});
-
-		return { wins, userCards };
+		return TrophyRepository.findWinsByOwner({ trophyId, userId });
 	},
 	"trophyWins",
 );

@@ -55,7 +55,10 @@ export default function SendouQMatchPage(props: RouteProps<"/q/match/:id">) {
 	]);
 	useUserCards(() => matchMembers(data.match).map((member) => member.id));
 	useUserCardFriendCodes(() =>
-		R.indexBy(matchMembers(data.match), (member) => member.id),
+		R.mapToObj(matchMembers(data.match), (member) => [
+			member.id,
+			member.friendCode,
+		]),
 	);
 
 	useMetaTags(() => ({

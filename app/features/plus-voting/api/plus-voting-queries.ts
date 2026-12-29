@@ -2,8 +2,6 @@ import { query } from "@solidjs/router";
 import { formatDistance } from "date-fns";
 import * as R from "remeda";
 import { getUser } from "~/features/auth/core/user.server";
-import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
-import type { UserCardsById } from "~/features/user-card/user-card-types";
 import { isSupporter } from "~/modules/permissions/utils";
 import { invariant } from "~/utils/invariant";
 import type { UserWithPlusTier } from "~/utils/kysely.server";
@@ -35,7 +33,6 @@ export type PlusVotingData =
 	| {
 			type: "voting";
 			usersForVoting: PlusVotingRepository.UsersForVoting;
-			userCards: UserCardsById;
 			votingEnds: {
 				timestamp: number;
 				relativeTime: string;
@@ -97,17 +94,9 @@ export const plusVotingStatus = query(async (): Promise<PlusVotingData> => {
 		};
 	}
 
-	const cardUserIds = R.unique(
-		usersForVoting.flatMap(({ user: votedUser, suggestion }) => [
-			votedUser.id,
-			...(suggestion?.entries ?? []).map((entry) => entry.author.id),
-		]),
-	);
-
 	return {
 		type: "voting",
 		usersForVoting,
-		...(await UserCardRepository.findAllByUserIds({ userIds: cardUserIds })),
 		votingEnds: {
 			timestamp: nextVotingRange.endDate.getTime(),
 			relativeTime: formatDistance(nextVotingRange.endDate, now, {

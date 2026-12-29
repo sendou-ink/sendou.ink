@@ -63,7 +63,7 @@ const WEEK_SECONDS = 7 * 24 * 60 * 60;
 /**
  * The set of the `/to/:id/matches/:mid` page as the viewer sees it: its map list (rolling the next map first when a
  * custom pick/ban flow is at a roll), results, pick/bans, league schedule, station, ETA and stream station, the two
- * teams' rosters and the user cards of its players (friend codes for whom may see them). Viewing it resolves the
+ * teams' rosters and the friend codes of its players for who may see them. Viewing it resolves the
  * viewer's station and league scheduling notifications of the set. Its reported weapons are
  * {@link tournamentMatchReportedWeapons}, its chat rooms {@link tournamentMatchChatRooms} and the samples of its
  * scoreboards {@link tournamentScannedTimelines}.
@@ -217,15 +217,14 @@ export const tournamentMatchDetails = query(
 			!LeagueScheduling.blocksPlay(schedule.phase);
 
 		return {
-			...(await UserCardRepository.findAllByUserIdsCached({
-				userIds: match.players.map((p) => p.id),
-				include: {
-					friendCode:
-						isParticipant ||
-						isSiteStaff ||
-						canSeeTournamentFriendCodes({ ctx: tournament.ctx, user }),
-				},
-			})),
+			friendCodes:
+				isParticipant ||
+				isSiteStaff ||
+				canSeeTournamentFriendCodes({ ctx: tournament.ctx, user })
+					? await UserCardRepository.findFriendCodesByUserIds(
+							match.players.map((player) => player.id),
+						)
+					: {},
 			match: {
 				...match,
 				status,

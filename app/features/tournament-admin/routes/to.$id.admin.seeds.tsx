@@ -753,7 +753,7 @@ function RowContents(props: {
 								<div
 									class={[styles.playerBadge, { [styles.playerNew]: isNew() }]}
 								>
-									<UserCard userId={member().userId} loadOnOpen>
+									<UserCard userId={member().userId}>
 										<span class="truncate">{member().username}</span>
 									</UserCard>
 									{isNew() ? (

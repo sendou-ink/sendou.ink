@@ -3,6 +3,7 @@ import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, Show } from "solid-js";
 import { FriendCodePopover } from "~/components/FriendCodePopover";
 import { AvatarAccessoryCard } from "~/features/avatar-accessory/components/AvatarAccessoryCard";
+import { useRefreshOwnUserCard } from "~/features/user-card/user-card-hooks";
 import { existingImage } from "~/form/image-field";
 import { SendouForm } from "~/form/SendouForm";
 import { useCountryOptions } from "~/hooks/useCountryOptions";
@@ -23,6 +24,7 @@ export const route = defineFileRoute("/u/:identifier/edit", {
 
 export default function UserEditPage(props: RouteProps<"/u/:identifier/edit">) {
 	const { t } = useTranslation(["common", "user"]);
+	const refreshOwnCard = useRefreshOwnUserCard();
 	const layoutData = useUserPageLayoutData();
 	const data = createMemo(() =>
 		queries.userProfileForm(props.params.identifier),
@@ -68,6 +70,7 @@ export default function UserEditPage(props: RouteProps<"/u/:identifier/edit">) {
 					schema={userEditProfileBaseSchema}
 					defaultValues={defaultValues()}
 					mutation={mutations.editProfile}
+					onSuccess={refreshOwnCard}
 					submitButtonText={t("common:actions.save")}
 				>
 					{({ FormField }) => (

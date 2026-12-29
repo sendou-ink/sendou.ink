@@ -40,9 +40,9 @@ export default function TournamentTeamsPage(
 	});
 
 	useUserCardFriendCodes(() =>
-		R.indexBy(
+		R.mapToObj(
 			data().teams.flatMap((team) => team.members),
-			(member) => member.userId,
+			(member) => [member.userId, member.friendCode],
 		),
 	);
 

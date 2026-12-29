@@ -4,14 +4,17 @@ import * as LFGPostFactory from "~/db/seed/factories/LFGPostFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type { Tables } from "~/db/tables";
+import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	assertResponseErrored,
 	callMutation,
 	callMutationAnswer,
+	withNoUser,
 	withUserId,
 } from "~/utils/Test";
 import * as LFGRepository from "../LFGRepository.server";
+import { LFG } from "../lfg-constants";
 import * as mutations from "./lfg-mutations";
 
 const users = UserFactory.pool();
@@ -257,5 +260,57 @@ describe("deletePost and bumpPost", () => {
 
 		expect((answer as Response).status).toBe(403);
 		expect(await ownPosts()).toEqual([before]);
+	});
+});
+
+describe("free agent mark on the author's user card", () => {
+	const cardFreeAgentPostId = async () => {
+		const { userCards } = await withNoUser(() =>
+			UserCardRepository.findAllByUserIdsCached({ userIds: [authorId()] }),
+		);
+
+		return userCards[authorId()]?.freeAgentPostId;
+	};
+
+	beforeEach(async () => {
+		UserCardRepository.clearUserCardCache();
+		await users.create(1);
+	});
+
+	test("shows right away after posting", async () => {
+		const before = await cardFreeAgentPostId();
+
+		await submitPost({});
+
+		expect(before).toBeNull();
+		expect(await cardFreeAgentPostId()).toEqual(expect.any(Number));
+	});
+
+	test("is gone right away after deleting the post", async () => {
+		const { id: postId } = await LFGPostFactory.create({
+			type: "PLAYER_FOR_TEAM",
+			authorId: authorId(),
+		});
+		const before = await cardFreeAgentPostId();
+
+		await callMutation(() => mutations.deletePost(postId), {
+			user: authorId(),
+		});
+
+		expect(before).toBe(postId);
+		expect(await cardFreeAgentPostId()).toBeNull();
+	});
+
+	test("is back right away after bumping an expired post", async () => {
+		const { id: postId } = await LFGPostFactory.create(
+			{ type: "PLAYER_FOR_TEAM", authorId: authorId() },
+			{ updatedAt: subDays(new Date(), LFG.POST_FRESHNESS_DAYS + 1) },
+		);
+		const before = await cardFreeAgentPostId();
+
+		await callMutation(() => mutations.bumpPost(postId), { user: authorId() });
+
+		expect(before).toBeNull();
+		expect(await cardFreeAgentPostId()).toBe(postId);
 	});
 });

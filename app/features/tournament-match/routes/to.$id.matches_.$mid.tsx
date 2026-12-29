@@ -7,8 +7,10 @@ import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { tournamentStationsChannel } from "~/features/tournament-stations/tournament-stations-utils";
-import { UserCardsContext } from "~/features/user-card/components/UserCard";
-import { useUserCardFriendCodes } from "~/features/user-card/user-card-hooks";
+import {
+	useUserCardFriendCodes,
+	useUserCards,
+} from "~/features/user-card/user-card-hooks";
 import * as queries from "../api/tournament-match-queries";
 import { TournamentMatchBanner } from "../components/TournamentMatchBanner";
 import { TournamentMatchHeader } from "../components/TournamentMatchHeader";
@@ -44,7 +46,8 @@ export default function TournamentMatchPage(
 		reportedWeapons: reportedWeapons(),
 	}));
 
-	useUserCardFriendCodes(() => data().userCards);
+	useUserCards(() => data().match.players.map((player) => player.id));
+	useUserCardFriendCodes(() => data().friendCodes);
 
 	// the chat rooms too: the set's opens once both of its teams are known
 	useLiveQueries([
@@ -66,16 +69,14 @@ export default function TournamentMatchPage(
 	);
 
 	return (
-		<UserCardsContext value={() => data().userCards}>
-			<MatchPageProvider data={data()}>
-				<MatchPage class={containerClassName("normal")}>
-					<TournamentMatchHeader data={data()} />
-					<Show when={data().match.id} keyed>
-						{(_matchId) => <TournamentMatchBanner data={data()} />}
-					</Show>
-					<TournamentMatchTabs data={data()} />
-				</MatchPage>
-			</MatchPageProvider>
-		</UserCardsContext>
+		<MatchPageProvider data={data()}>
+			<MatchPage class={containerClassName("normal")}>
+				<TournamentMatchHeader data={data()} />
+				<Show when={data().match.id} keyed>
+					{(_matchId) => <TournamentMatchBanner data={data()} />}
+				</Show>
+				<TournamentMatchTabs data={data()} />
+			</MatchPage>
+		</MatchPageProvider>
 	);
 }

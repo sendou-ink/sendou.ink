@@ -1,7 +1,6 @@
 import { query } from "@solidjs/router";
 import * as v from "valibot";
 import { requireUser } from "~/features/auth/core/user.server";
-import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
 import { hasPermission } from "~/modules/permissions/utils";
 import { redirect } from "~/utils/http";
@@ -19,7 +18,7 @@ export type TeamData = Awaited<ReturnType<typeof teamLayout>>;
 
 export type TeamResultsData = Awaited<ReturnType<typeof teamResults>>;
 
-/** The team of `/t/:customUrl` with its members' user cards and its podium placements, shared by its pages. */
+/** The team of `/t/:customUrl` with its podium placements, shared by its pages. */
 export const teamLayout = query(async (customUrl: string) => {
 	"use server";
 
@@ -28,9 +27,6 @@ export const teamLayout = query(async (customUrl: string) => {
 	const results = await TeamRepository.findResultPlacementsById(team.id);
 
 	return {
-		...(await UserCardRepository.findAllByUserIds({
-			userIds: team.members.map((member) => member.id),
-		})),
 		team,
 		customTheme: canAddCustomizedColors(team) ? team.customTheme : null,
 		results: resultsMapped(results),

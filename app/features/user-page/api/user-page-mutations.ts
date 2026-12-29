@@ -7,6 +7,7 @@ import * as adminQueries from "~/features/admin/api/admin-queries";
 import * as ModActionLogRepository from "~/features/admin/ModActionLogRepository.server";
 import * as rootQueries from "~/features/layout/api/root-queries";
 import { clearTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
+import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import type { StoredWidget } from "~/features/user-page/core/widgets/types";
 import type { ImageFieldValue } from "~/form/image-field";
 import {
@@ -88,6 +89,8 @@ export const editProfile = defineFormMutation(
 		for (const tournamentId of editedUser.inGameNameUpdatedTournamentIds) {
 			clearTournamentDataCache(tournamentId);
 		}
+
+		UserCardRepository.clearCachedUserCard(user.id);
 
 		return redirect(userPage(editedUser), {
 			revalidate: [

@@ -2,6 +2,7 @@ import { createSignal, For, onFlush, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { Download } from "~/components/icons/lucide";
+import { useRefreshOwnUserCard } from "~/features/user-card/user-card-hooks";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { AVATAR_ACCESSORY_DOWNLOAD_URL, avatarUrl } from "~/utils/urls";
@@ -29,6 +30,8 @@ export function AvatarAccessoryCard(props: AvatarAccessoryCardProps) {
 		createSignal<AvatarAccessory.AvatarAccessoryId | null>(null);
 	const wear = useMutation(mutations.wearAvatarAccessory);
 	const takeOff = useMutation(mutations.takeOffAvatarAccessory);
+
+	const refreshOwnCard = useRefreshOwnUserCard();
 
 	const isSubmitting = () => wear.pending() || takeOff.pending();
 
@@ -97,7 +100,7 @@ export function AvatarAccessoryCard(props: AvatarAccessoryCardProps) {
 											size="miniscule"
 											variant="outlined"
 											isPending={isSubmitting()}
-											onClick={() => void takeOff()}
+											onClick={() => void takeOff().then(refreshOwnCard)}
 										>
 											{t("user:avatarAccessory.takeOff")}
 										</SendouButton>
@@ -130,7 +133,9 @@ export function AvatarAccessoryCard(props: AvatarAccessoryCardProps) {
 								: AvatarAccessory.defaultPlacement(accessory())
 						}
 						onSave={(placement) => {
-							void wear({ accessory: accessory(), placement });
+							void wear({ accessory: accessory(), placement }).then(
+								refreshOwnCard,
+							);
 							// closes now, not once the mutation has landed
 							onFlush(() => setEditing(null));
 						}}

@@ -23,7 +23,7 @@ import { associationsPage } from "~/features/associations/associations-urls";
 import { useUser } from "~/features/auth/core/user";
 import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
-import { UserCardsContext } from "~/features/user-card/components/UserCard";
+import { useUserCards } from "~/features/user-card/user-card-hooks";
 import { DualSelectFormField } from "~/form/fields/DualSelectFormField";
 import { TimeRangeFormField } from "~/form/fields/TimeRangeFormField";
 import { useUserIntlPreference } from "~/hooks/intl/useUserIntlPreference";
@@ -92,6 +92,15 @@ export default function ScrimsPage() {
 	const filters = createMemo(() => queries.scrimFilters(filtersParams()));
 	useEventsTopic(() => SCRIMS_CHANNEL);
 	useLiveQueries([queries.scrimPosts.key]);
+	useUserCards(() =>
+		Object.values(posts().posts)
+			.flat()
+			.flatMap((post) => [
+				...post.users,
+				...post.requests.flatMap((request) => request.users),
+			])
+			.map((postUser) => postUser.id),
+	);
 	const [autoScrollToPostId] = useSearchParam(
 		scrimsSearchParams,
 		"pendingRequestPostId",
@@ -120,34 +129,32 @@ export default function ScrimsPage() {
 			}
 		>
 			<ScrimPostsContext value={posts}>
-				<UserCardsContext value={() => posts().userCards}>
-					<Main class="stack lg">
-						<div class="stack horizontal sm items-center flex-wrap">
-							{user() ? (
-								<LinkButton
-									size="small"
-									to={associationsPage()}
-									variant="outlined"
-								>
-									{t("scrims:associations.title")}
-								</LinkButton>
-							) : null}
-							<Filters data={filters()} />
-						</div>
-						<Show when={String(pendingRequestPostId())} keyed>
-							{(_pendingRequestPostIdKey) => (
-								<ScrimsTabs
-									filters={filters().filters}
-									pendingRequestPostId={pendingRequestPostId()}
-									autoScrollToPostId={autoScrollToPostId()}
-								/>
-							)}
-						</Show>
-						<div class="mt-6 text-xs text-center text-lighter">
-							{t("calendar:inYourTimeZone")} {timeZone() ?? localTimeZone()}
-						</div>
-					</Main>
-				</UserCardsContext>
+				<Main class="stack lg">
+					<div class="stack horizontal sm items-center flex-wrap">
+						{user() ? (
+							<LinkButton
+								size="small"
+								to={associationsPage()}
+								variant="outlined"
+							>
+								{t("scrims:associations.title")}
+							</LinkButton>
+						) : null}
+						<Filters data={filters()} />
+					</div>
+					<Show when={String(pendingRequestPostId())} keyed>
+						{(_pendingRequestPostIdKey) => (
+							<ScrimsTabs
+								filters={filters().filters}
+								pendingRequestPostId={pendingRequestPostId()}
+								autoScrollToPostId={autoScrollToPostId()}
+							/>
+						)}
+					</Show>
+					<div class="mt-6 text-xs text-center text-lighter">
+						{t("calendar:inYourTimeZone")} {timeZone() ?? localTimeZone()}
+					</div>
+				</Main>
 			</ScrimPostsContext>
 		</Show>
 	);

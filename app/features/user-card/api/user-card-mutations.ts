@@ -20,7 +20,7 @@ import {
 import type { HideableUserCardStat } from "../user-card-types";
 import { isValidUnverifiedXp } from "../user-card-utils";
 
-// the note and the edited card show on the cards of any page, wherever their data comes from
+// pages return note sentiments and order groups by them, the card itself is refreshed by the tab's `UserCardsProvider`
 const EVERY_QUERY = "*";
 
 /** Saves the viewer's card edit form and goes back where they came from, by default their user page. */

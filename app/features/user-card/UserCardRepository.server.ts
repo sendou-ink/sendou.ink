@@ -1,6 +1,7 @@
 import { sub } from "date-fns";
 import type { Expression, ExpressionBuilder, Selectable } from "kysely";
 import { sql } from "kysely";
+import * as R from "remeda";
 import { ServerConfig } from "~/config.server";
 import { db } from "~/db/sql";
 import type { DB, Tables } from "~/db/tables";
@@ -24,6 +25,7 @@ import {
 } from "~/utils/kysely.server";
 import { PRESET_COLORS } from "../tier-list-maker/tier-list-maker-constants";
 import type {
+	FriendCodesByUserId,
 	HideableUserCardStat,
 	UserCardData,
 	UserCardStat,
@@ -35,15 +37,12 @@ import { isValidUnverifiedXp } from "./user-card-utils";
 /**
  * `UserCardData` for many users, keyed by user id. One batched query ({@link userCardDataJsonObject})
  * merged with the in-memory SEASON cache (`userSkills`); `privateNote` is scoped to the acting user.
- * Spread the result into a query's value so `UserCard` can find it.
  */
 export async function findAllByUserIds({
 	userIds,
-	include,
 	includeHiddenStats = false,
 }: {
 	userIds: Array<number>;
-	include?: { friendCode?: boolean };
 	/** Keep hidden stats in `stats`; only the edit page opts in, so hidden values never reach a viewer. */
 	includeHiddenStats?: boolean;
 }): Promise<{ userCards: UserCardsById }> {
@@ -54,7 +53,6 @@ export async function findAllByUserIds({
 			await queryUserCards({
 				userIds,
 				viewerId: actorIdOrNull(),
-				include,
 				includeHiddenStats,
 			}),
 		),
@@ -69,18 +67,15 @@ const cardCache = new LRUCache<
 >({ max: CARD_CACHE_MAX_ENTRIES });
 
 /**
- * Like {@link findAllByUserIds} but viewer-independent card data comes from a 30s in-memory cache
- * (for revalidation bursts on the SendouQ looking page); `privateNote` and `friendCode` are overlaid
- * fresh per call. The cache holds the in-flight query so concurrent misses share one query.
+ * Like {@link findAllByUserIds} but viewer-independent card data comes from a 30s in-memory cache;
+ * `privateNote` is overlaid fresh per call. The cache holds the in-flight query so concurrent misses share one query.
  */
 export async function findAllByUserIdsCached({
 	userIds,
-	include,
 }: {
 	userIds: Array<number>;
-	include?: { friendCode?: boolean };
 }): Promise<{ userCards: UserCardsById }> {
-	if (ServerConfig.disableCache) return findAllByUserIds({ userIds, include });
+	if (ServerConfig.disableCache) return findAllByUserIds({ userIds });
 	if (userIds.length === 0) return { userCards: {} };
 
 	const now = Date.now();
@@ -109,16 +104,12 @@ export async function findAllByUserIdsCached({
 	}
 
 	const privateNotes = await findPrivateNotesByTargetIds([...cards.keys()]);
-	const friendCodes = include?.friendCode
-		? await findFriendCodesByUserIds([...cards.keys()])
-		: new Map<number, string>();
 
 	const userCards: UserCardsById = {};
 	for (const [userId, card] of cards) {
 		userCards[userId] = {
 			...card,
 			privateNote: privateNotes.get(userId) ?? null,
-			friendCode: friendCodes.get(userId) ?? null,
 		};
 	}
 
@@ -126,8 +117,8 @@ export async function findAllByUserIdsCached({
 }
 
 /**
- * What a roster shows of its players' cards before one is opened, for a page whose cards are loaded on the press
- * (`loadOnOpen`): the sentiment of the acting user's private note, and the friend code where opted into.
+ * What a query needs of its players' cards itself, as the cards load after the page: the sentiment of the acting
+ * user's private note, and the friend code where opted into.
  */
 export async function findRosterFieldsByUserIds({
 	userIds,
@@ -139,16 +130,21 @@ export async function findRosterFieldsByUserIds({
 	const privateNotes = await findPrivateNotesByTargetIds(userIds);
 	const friendCodes = include?.friendCode
 		? await findFriendCodesByUserIds(userIds)
-		: new Map<number, string>();
+		: {};
 
 	return (userId: number) => ({
 		noteSentiment: privateNotes.get(userId)?.sentiment ?? null,
-		friendCode: friendCodes.get(userId) ?? null,
+		friendCode: friendCodes[userId] ?? null,
 	});
 }
 
 export function clearUserCardCache() {
 	cardCache.clear();
+}
+
+/** Drops the user's card from the cache, after a change to what it shows. */
+export function clearCachedUserCard(userId: number) {
+	cardCache.delete(userId);
 }
 
 function cacheQueriedCard({
@@ -177,20 +173,16 @@ function cacheQueriedCard({
 async function queryUserCards({
 	userIds,
 	viewerId,
-	include,
 	includeHiddenStats = false,
 }: {
 	userIds: Array<number>;
 	viewerId: number | null;
-	include?: { friendCode?: boolean };
 	includeHiddenStats?: boolean;
 }): Promise<Map<number, UserCardData>> {
 	// a user's card surfaces the better of their last two finished seasons (see bestSeasonResult)
 	const rows = await db
 		.selectFrom("User")
-		.select((eb) =>
-			userCardDataJsonObject(eb, { viewerId, include }).as("cardData"),
-		)
+		.select((eb) => userCardDataJsonObject(eb, viewerId).as("cardData"))
 		.where("User.id", "in", userIds)
 		.execute();
 	const finishedSeasons = await Promise.all(
@@ -234,8 +226,10 @@ async function findPrivateNotesByTargetIds(
 	);
 }
 
-/** Latest friend code per user; scanned oldest to newest so the newest wins, like {@link friendCodeScalar}. */
-async function findFriendCodesByUserIds(userIds: Array<number>) {
+/** Latest friend code per user, keyed by user id. The caller decides whether the viewer may see them. */
+export async function findFriendCodesByUserIds(
+	userIds: Array<number>,
+): Promise<FriendCodesByUserId> {
 	const rows = await db
 		.selectFrom("UserFriendCode")
 		.select(["UserFriendCode.userId", "UserFriendCode.friendCode"])
@@ -243,7 +237,8 @@ async function findFriendCodesByUserIds(userIds: Array<number>) {
 		.orderBy("UserFriendCode.createdAt", "asc")
 		.execute();
 
-	return new Map(rows.map((row) => [row.userId, row.friendCode]));
+	// oldest to newest, so the newest wins
+	return R.mapToObj(rows, (row) => [row.userId, row.friendCode]);
 }
 
 /** Raw card fields the edit form needs that are not part of {@link UserCardData}. */
@@ -329,7 +324,7 @@ export async function updateOwnCard(
 			.execute();
 	});
 
-	cardCache.delete(userId);
+	clearCachedUserCard(userId);
 }
 
 /** SQLite `case` expression mapping `User.id % PRESET_COLORS.length` to a preset banner color. */
@@ -340,17 +335,10 @@ const BANNER_PRESET_COLOR_CASE = `case "User"."id" % ${PRESET_COLORS.length}\n${
 /**
  * JSON object of all DB-resident card fields of one user; `"User"` must be in scope. SEASON stats
  * come from in-memory caches and are merged in the enrich pass, which also narrows `banner`.
- * `friendCode` is opt-in so callers that never surface it skip the correlated subquery.
  */
 function userCardDataJsonObject(
 	eb: ExpressionBuilder<Tables, "User">,
-	{
-		viewerId,
-		include,
-	}: {
-		viewerId: number | null;
-		include?: { friendCode?: boolean };
-	},
+	viewerId: number | null,
 ) {
 	return jsonBuildObject({
 		...commonUserObjectFields(eb),
@@ -361,9 +349,6 @@ function userCardDataJsonObject(
 		customTheme: supporterCustomTheme,
 		hiddenCardStats: eb.ref("User.hiddenCardStats"),
 		banner: bannerJson(eb),
-		friendCode: include?.friendCode
-			? friendCodeScalar(eb)
-			: sql<string | null>`null`,
 		privateNote: privateNoteJson(eb, viewerId),
 		freeAgentPostId: freeAgentPostIdScalar(eb),
 		stream: liveStreamJson(eb),
@@ -402,16 +387,6 @@ function bannerJson(eb: ExpressionBuilder<DB, "User">) {
 			number | null
 		>`iif("User"."bannerPresetImg" GLOB '[0-9]*', CAST("User"."bannerPresetImg" AS INTEGER), null)`,
 	});
-}
-
-function friendCodeScalar(eb: ExpressionBuilder<Tables, "User">) {
-	return eb
-		.selectFrom("UserFriendCode")
-		.select("UserFriendCode.friendCode")
-		.whereRef("UserFriendCode.userId", "=", "User.id")
-		.orderBy("UserFriendCode.createdAt", "desc")
-		.limit(1)
-		.$asScalar();
 }
 
 function privateNoteJson(
@@ -582,7 +557,6 @@ function enrichUserCardData(
 		isPlaceholder: Boolean(cardData.isPlaceholder),
 		customTheme: cardData.customTheme,
 		banner: enrichBanner(cardData.banner),
-		friendCode: cardData.friendCode,
 		freeAgentPostId: cardData.freeAgentPostId,
 		stream: cardData.stream
 			? {

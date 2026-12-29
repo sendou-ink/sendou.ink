@@ -68,6 +68,21 @@ describe("tournamentMatchDetails", () => {
 			expect(data.mapList?.[0].stageId).toBe(1);
 		});
 
+		test("friend codes go to the players of the match and not to a user outside of it or a logged out viewer", async () => {
+			const forLoggedOut = await loadPageMatch();
+			const [player, otherPlayer] = forLoggedOut.match.players;
+			const forPlayer = await loadMatch(page.tournamentId, page.matchId, {
+				user: player.id,
+			});
+			const forOutsider = await loadMatch(page.tournamentId, page.matchId, {
+				user: players.id(10),
+			});
+
+			expect(forLoggedOut.friendCodes).toEqual({});
+			expect(forOutsider.friendCodes).toEqual({});
+			expect(forPlayer.friendCodes[otherPlayer.id]).toEqual(expect.any(String));
+		});
+
 		test("matchIsOver is false for a new match", async () => {
 			const data = await loadPageMatch();
 

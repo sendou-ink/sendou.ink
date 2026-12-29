@@ -61,6 +61,7 @@ import { SubNav, SubNavLink } from "~/components/SubNav";
 import { Table } from "~/components/Table";
 import { TierPill } from "~/components/TierPill";
 import { WeaponSelect } from "~/components/WeaponSelect";
+import { ADMIN_ID } from "~/features/admin/admin-constants";
 import type {
 	AvailabilityEditorWeek,
 	EditorCommitment,
@@ -99,7 +100,6 @@ import {
 	TrophyContextProvider,
 } from "~/features/trophies/components/Trophy";
 import { UserCard } from "~/features/user-card/components/UserCard";
-import type { UserCardData } from "~/features/user-card/user-card-types";
 import { VoiceActivity } from "~/features/voice/components/VoiceActivity";
 import {
 	setVoiceActivityOverride,
@@ -1693,51 +1693,12 @@ function AvatarSection() {
 	);
 }
 
-const USER_CARD_DATA = {
-	id: 1,
-	username: "Sendou",
-	avatar: null,
-	customUrl: "sendou",
-	banner: { type: "STAGE", stageId: 5 },
-	shortBio: "Very show bio goes here maybe max two lines that gets clamped.",
-	pronouns: { subject: "he", object: "him" },
-	isPlaceholder: false,
-	customTheme: null,
-	friendCode: "1234-1234-1234",
-	freeAgentPostId: 1,
-	stream: { platform: "TWITCH", url: "https://twitch.tv/sendou" },
-	privateNote: {
-		text: "Played with them, very friendly",
-		sentiment: "POSITIVE",
-		updatedAt: 1704067200,
-	},
-	stats: [
-		{
-			type: "XP",
-			values: [
-				{ isVerified: false, region: "JPN", points: 3123 },
-				{ isVerified: true, region: "JPN", points: 2901 },
-			],
-		},
-		{
-			type: "SEASON",
-			top: 59,
-			value: {
-				isPlus: true,
-				name: "LEVIATHAN",
-			},
-		},
-		{ type: "DIV", value: "1" },
-		{ type: "PLUS", value: 1 },
-	],
-} satisfies UserCardData;
-
 function UserCardSection() {
 	return (
 		<SendouSection>
 			<div class="stack md">
 				<ComponentRow label="Click the trigger">
-					<UserCard data={USER_CARD_DATA}>Sendou</UserCard>
+					<UserCard userId={ADMIN_ID}>Sendou</UserCard>
 				</ComponentRow>
 			</div>
 		</SendouSection>

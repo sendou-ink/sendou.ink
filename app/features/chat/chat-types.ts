@@ -94,7 +94,10 @@ export type MessageCustomImage =
 
 /** What a link embed's card shows, for the link kinds whose data is loaded (`linkEmbed` of the chat queries, see `LinkEmbeds`). */
 export type LinkEmbedData =
-	| { type: "user"; card: UserCardData }
+	| {
+			type: "user";
+			card: Pick<UserCardData, keyof CommonUser | "pronouns" | "shortBio">;
+	  }
 	| {
 			type: "tournament";
 			name: string;

@@ -530,37 +530,6 @@ describe("UserCardRepository.findAllByUserIdsCached", () => {
 		expect(userCards[target.id]?.shortBio).toBe("edited");
 	});
 
-	test("overlays the latest friend code only when opted in", async () => {
-		const user = await UserFactory.create({ friendCode: null });
-		for (const [friendCode, createdAt] of [
-			["1111-2222-3333", new Date("2024-01-01")],
-			["4444-5555-6666", new Date("2025-01-01")],
-		] as const) {
-			await UserRepository.insertFriendCode({
-				userId: user.id,
-				submitterUserId: user.id,
-				friendCode,
-				createdAt: dateToDatabaseTimestamp(createdAt),
-			});
-		}
-
-		const withoutInclude = await cachedCard(user.id);
-		expect(withoutInclude.userCards[user.id]?.friendCode).toBeNull();
-
-		// served from the entry the call above cached, with the friend code overlaid on top
-		const withInclude = await withNoUser(() =>
-			UserCardRepository.findAllByUserIdsCached({
-				userIds: [user.id],
-				include: { friendCode: true },
-			}),
-		);
-		expect(withInclude.userCards[user.id]?.friendCode).toBe("4444-5555-6666");
-
-		// the include must not have stuck to the cached entry
-		const withoutIncludeAgain = await cachedCard(user.id);
-		expect(withoutIncludeAgain.userCards[user.id]?.friendCode).toBeNull();
-	});
-
 	test("coalesces concurrent misses for the same user into one query", async () => {
 		const [first, second] = await Promise.all([
 			cachedCard(target.id, viewer.id),
@@ -571,6 +540,31 @@ describe("UserCardRepository.findAllByUserIdsCached", () => {
 		expect(first.userCards[target.id]?.stats).toBe(
 			second.userCards[target.id]?.stats,
 		);
+	});
+});
+
+describe("UserCardRepository.findFriendCodesByUserIds", () => {
+	test("returns the latest friend code of the users who have one", async () => {
+		const user = await UserFactory.create({ friendCode: null });
+		const withoutFriendCode = await UserFactory.create({ friendCode: null });
+		for (const [friendCode, createdAt] of [
+			["4444-5555-6666", new Date("2025-01-01")],
+			["1111-2222-3333", new Date("2024-01-01")],
+		] as const) {
+			await UserRepository.insertFriendCode({
+				userId: user.id,
+				submitterUserId: user.id,
+				friendCode,
+				createdAt: dateToDatabaseTimestamp(createdAt),
+			});
+		}
+
+		expect(
+			await UserCardRepository.findFriendCodesByUserIds([
+				user.id,
+				withoutFriendCode.id,
+			]),
+		).toEqual({ [user.id]: "4444-5555-6666" });
 	});
 });
 

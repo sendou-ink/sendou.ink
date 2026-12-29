@@ -126,7 +126,6 @@ function userCardData(): UserCardData {
 		shortBio: "Bio of Alice",
 		isPlaceholder: false,
 		customTheme: null,
-		friendCode: null,
 		freeAgentPostId: null,
 		stream: null,
 		privateNote: null,

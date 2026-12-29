@@ -3,6 +3,7 @@
 import { redirect, reload } from "@solidjs/web";
 import type { Tables } from "~/db/tables";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
+import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import * as userPageQueries from "~/features/user-page/api/user-page-queries";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
@@ -88,6 +89,8 @@ export const savePost = defineFormMutation(
 			});
 		}
 
+		UserCardRepository.clearCachedUserCard(postToEdit?.author.id ?? user.id);
+
 		return redirect(LFG_PAGE, { revalidate: POST_KEYS });
 	},
 );
@@ -99,6 +102,7 @@ export const deletePost = defineMutation(id, async (postId) => {
 	requirePermission(post, "DELETE");
 
 	await LFGRepository.deletePost(postId);
+	UserCardRepository.clearCachedUserCard(post.author.id);
 
 	return reload({ revalidate: POST_KEYS });
 });
@@ -110,6 +114,7 @@ export const bumpPost = defineMutation(id, async (postId) => {
 	requirePermission(post, "EDIT");
 
 	await LFGRepository.bumpPost(postId);
+	UserCardRepository.clearCachedUserCard(post.author.id);
 
 	return reload({ revalidate: POST_KEYS });
 });

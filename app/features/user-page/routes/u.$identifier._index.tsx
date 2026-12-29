@@ -9,10 +9,8 @@ import {
 	Puzzle as PuzzleIcon,
 } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
-import {
-	UserCard,
-	UserCardsContext,
-} from "~/features/user-card/components/UserCard";
+import { UserCard } from "~/features/user-card/components/UserCard";
+import { useUserCards } from "~/features/user-card/user-card-hooks";
 import { useRomanizedName } from "~/hooks/useRomanizedName";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { countryCodeToTranslatedName } from "~/utils/i18n";
@@ -40,100 +38,100 @@ export default function UserInfoPage(props: RouteProps<"/u/:identifier">) {
 	const mainWidgets = () => data().widgets.filter((w) => w.slot === "main");
 	const sideWidgets = () => data().widgets.filter((w) => w.slot === "side");
 
+	useUserCards(() => [layoutData().user.id]);
+
 	const isOwnPage = () => layoutData().user.id === user()?.id;
 	const romanizedUsername = useRomanizedName(() => layoutData().user.username);
 	const identifier = () =>
 		layoutData().user.customUrl ?? String(layoutData().user.id);
 
 	return (
-		<UserCardsContext value={() => data().userCards}>
-			<div class={styles.container}>
-				<div class="stack sm">
-					<div class={styles.header}>
-						<UserCard userId={layoutData().user.id}>
-							<Avatar
-								user={layoutData().user}
-								size="xmd"
-								loading="eager"
-								withStatus
+		<div class={styles.container}>
+			<div class="stack sm">
+				<div class={styles.header}>
+					<UserCard userId={layoutData().user.id}>
+						<Avatar
+							user={layoutData().user}
+							size="xmd"
+							loading="eager"
+							withStatus
+						/>
+					</UserCard>
+					<div class={styles.userInfo}>
+						<div class={styles.nameGroup}>
+							{romanizedUsername() ? (
+								<div class={styles.reading}>{romanizedUsername()}</div>
+							) : null}
+							<h1 class={styles.username}>
+								<UserCard userId={layoutData().user.id}>
+									{layoutData().user.username}
+								</UserCard>
+							</h1>
+							<ProfileSubtitle
+								inGameName={layoutData().user.inGameName}
+								pronouns={layoutData().user.pronouns}
+								plusTier={layoutData().user.plusTier}
+								country={layoutData().user.country}
+								language={i18n.language}
 							/>
-						</UserCard>
-						<div class={styles.userInfo}>
-							<div class={styles.nameGroup}>
-								{romanizedUsername() ? (
-									<div class={styles.reading}>{romanizedUsername()}</div>
-								) : null}
-								<h1 class={styles.username}>
-									<UserCard userId={layoutData().user.id}>
-										{layoutData().user.username}
-									</UserCard>
-								</h1>
-								<ProfileSubtitle
-									inGameName={layoutData().user.inGameName}
-									pronouns={layoutData().user.pronouns}
-									plusTier={layoutData().user.plusTier}
-									country={layoutData().user.country}
-									language={i18n.language}
-								/>
-							</div>
-						</div>
-						<div class={styles.desktopIconNav}>
-							<UserPageIconNav items={navItems()} />
 						</div>
 					</div>
-					<MutualFriends mutualFriends={layoutData().mutualFriends} />
+					<div class={styles.desktopIconNav}>
+						<UserPageIconNav items={navItems()} />
+					</div>
 				</div>
-				{isOwnPage() ? (
-					<div class={styles.editButtons}>
-						<LinkButton
-							to={`/u/${identifier()}/edit-widgets`}
-							variant="outlined"
-							size="small"
-							icon={<PuzzleIcon />}
-						>
-							{t("user:widgets.edit")}
-						</LinkButton>
-						<LinkButton
-							to={`/u/${identifier()}/edit`}
-							variant="outlined"
-							size="small"
-							icon={<EditIcon />}
-						>
-							{t("user:widgets.editProfile")}
-						</LinkButton>
-					</div>
-				) : null}
-
-				<div class={styles.mobileIconNav}>
-					<UserPageIconNav items={navItems()} />
+				<MutualFriends mutualFriends={layoutData().mutualFriends} />
+			</div>
+			{isOwnPage() ? (
+				<div class={styles.editButtons}>
+					<LinkButton
+						to={`/u/${identifier()}/edit-widgets`}
+						variant="outlined"
+						size="small"
+						icon={<PuzzleIcon />}
+					>
+						{t("user:widgets.edit")}
+					</LinkButton>
+					<LinkButton
+						to={`/u/${identifier()}/edit`}
+						variant="outlined"
+						size="small"
+						icon={<EditIcon />}
+					>
+						{t("user:widgets.editProfile")}
+					</LinkButton>
 				</div>
+			) : null}
 
-				<div class={styles.widgets}>
-					<div class={styles.side}>
-						<For each={sideWidgets()} keyed={(widget) => widget.id}>
-							{(widget) => (
-								<Widget
-									widget={widget()}
-									user={layoutData().user}
-									gameBadgeNames={data().gameBadgeNames}
-								/>
-							)}
-						</For>
-					</div>
-					<div class={styles.main}>
-						<For each={mainWidgets()} keyed={(widget) => widget.id}>
-							{(widget) => (
-								<Widget
-									widget={widget()}
-									user={layoutData().user}
-									gameBadgeNames={data().gameBadgeNames}
-								/>
-							)}
-						</For>
-					</div>
+			<div class={styles.mobileIconNav}>
+				<UserPageIconNav items={navItems()} />
+			</div>
+
+			<div class={styles.widgets}>
+				<div class={styles.side}>
+					<For each={sideWidgets()} keyed={(widget) => widget.id}>
+						{(widget) => (
+							<Widget
+								widget={widget()}
+								user={layoutData().user}
+								gameBadgeNames={data().gameBadgeNames}
+							/>
+						)}
+					</For>
+				</div>
+				<div class={styles.main}>
+					<For each={mainWidgets()} keyed={(widget) => widget.id}>
+						{(widget) => (
+							<Widget
+								widget={widget()}
+								user={layoutData().user}
+								gameBadgeNames={data().gameBadgeNames}
+							/>
+						)}
+					</For>
 				</div>
 			</div>
-		</UserCardsContext>
+		</div>
 	);
 }
 

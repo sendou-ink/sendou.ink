@@ -1,5 +1,4 @@
 import { query } from "@solidjs/router";
-import * as R from "remeda";
 import * as v from "valibot";
 import { getUser } from "~/features/auth/core/user.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
@@ -7,7 +6,6 @@ import {
 	nextNonCompletedVoting,
 	rangeToMonthYear,
 } from "~/features/plus-voting/core";
-import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import { redirect } from "~/utils/http";
 import { notFound } from "~/utils/http-errors.server";
 import * as PlusSuggestionRepository from "../PlusSuggestionRepository.server";
@@ -41,7 +39,6 @@ export const plusSuggestions = query(async (tier: PlusTierParam) => {
 				suggestedForTiers: [],
 				hasSuggested: false,
 			},
-			userCards: {},
 		};
 	}
 
@@ -65,18 +62,10 @@ export const plusSuggestions = query(async (tier: PlusTierParam) => {
 		userId: user?.id ?? null,
 	});
 
-	const cardUserIds = R.unique(
-		suggestions.flatMap((suggestion) => [
-			suggestion.suggested.id,
-			...suggestion.entries.map((entry) => entry.author.id),
-		]),
-	);
-
 	return {
 		tier: shownTier,
 		suggestions,
 		summary,
-		...(await UserCardRepository.findAllByUserIds({ userIds: cardUserIds })),
 	};
 }, "plusSuggestions");
 

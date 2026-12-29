@@ -27,6 +27,7 @@ import {
 } from "~/features/sendouq/q-constants";
 import * as teamQueries from "~/features/team/api/team-queries";
 import * as ThemePalette from "~/features/theme/core/ThemePalette";
+import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import * as userBuildQueries from "~/features/user-page/api/user-build-queries";
 import * as userPageQueries from "~/features/user-page/api/user-page-queries";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
@@ -69,6 +70,7 @@ export const updateCustomTheme = defineMutation(
 		await UserRepository.updateOwnCustomTheme(
 			newValue ? ThemePalette.build(newValue) : null,
 		);
+		UserCardRepository.clearCachedUserCard(user.id);
 
 		return reload({
 			revalidate: [

@@ -30,6 +30,7 @@ import {
 	UserCard,
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
+import { useUserCards } from "~/features/user-card/user-card-hooks";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
@@ -60,6 +61,7 @@ export default function TeamIndexPage() {
 	const teamMutations = useTeamMutations();
 
 	const members = () => layoutData().team.members;
+	useUserCards(() => members().map((member) => member.id));
 	const playerMembers = () =>
 		members().filter((member) => getMemberRoleType(member) !== "OTHER");
 	const otherMembers = () =>

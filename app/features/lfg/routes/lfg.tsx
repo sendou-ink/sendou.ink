@@ -11,7 +11,10 @@ import { Pagination } from "~/components/Pagination";
 import { WeaponSelect } from "~/components/WeaponSelect";
 import { useUser } from "~/features/auth/core/user";
 import { TIERS } from "~/features/mmr/mmr-constants";
-import { UserCardsContext } from "~/features/user-card/components/UserCard";
+import {
+	useRefreshOwnUserCard,
+	useUserCards,
+} from "~/features/user-card/user-card-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useKeyedMutation, useMutation } from "~/hooks/useMutation";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
@@ -56,6 +59,7 @@ export default function LFGPage() {
 	const data = createMemo(() => queries.lfgPosts(searchParams()));
 	const deletePost = useMutation(mutations.deletePost);
 	const bumpPost = useKeyedMutation(mutations.bumpPost);
+	const refreshOwnCard = useRefreshOwnUserCard();
 
 	useMetaTags(() => ({
 		title: "LFG",
@@ -64,6 +68,13 @@ export default function LFGPage() {
 			"Find people to play Splatoon with. Create a post or browse existing ones. For looking players, teams, scrim partners and coaches alike.",
 		image: ogPageImage("lfg"),
 	}));
+
+	useUserCards(() =>
+		data().posts.flatMap((post) => [
+			post.author.id,
+			...(post.team?.members ?? []).map((member) => member.id),
+		]),
+	);
 
 	const pagination = useSearchParamPagination({
 		definition: lfgSearchParams,
@@ -76,14 +87,14 @@ export default function LFGPage() {
 			<div class={styles.posts}>
 				<Filters isViewerTimezoneKnown={data().viewerTimezone !== null} />
 				{data().posts.length > 0 ? (
-					<UserCardsContext value={() => data().userCards}>
-						<PostsList
-							posts={data().posts}
-							onDelete={(postId) => void deletePost(postId)}
-							onBump={(postId) => void bumpPost(postId, postId)}
-							isBumpPending={bumpPost.isPendingFor}
-						/>
-					</UserCardsContext>
+					<PostsList
+						posts={data().posts}
+						onDelete={(postId) => void deletePost(postId).then(refreshOwnCard)}
+						onBump={(postId) =>
+							void bumpPost(postId, postId).then(refreshOwnCard)
+						}
+						isBumpPending={bumpPost.isPendingFor}
+					/>
 				) : null}
 			</div>
 			<Show

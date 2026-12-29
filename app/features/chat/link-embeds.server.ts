@@ -110,7 +110,16 @@ async function resolveUser(identifier: string): Promise<LinkEmbedData | null> {
 	});
 	const card = userCards[user.id];
 
-	return card ? { type: "user", card } : null;
+	return card
+		? {
+				type: "user",
+				card: {
+					...commonUserOf(card),
+					pronouns: card.pronouns,
+					shortBio: card.shortBio,
+				},
+			}
+		: null;
 }
 
 async function resolveTeam(customUrl: string): Promise<LinkEmbedData | null> {

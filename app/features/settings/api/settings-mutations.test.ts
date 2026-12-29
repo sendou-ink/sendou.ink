@@ -12,8 +12,11 @@ import {
 	SendouQ,
 } from "~/features/sendouq/core/SendouQ.server";
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
+import * as ThemePalette from "~/features/theme/core/ThemePalette";
+import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
-import { callMutationAnswer } from "~/utils/Test";
+import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
+import { callMutationAnswer, withNoUser } from "~/utils/Test";
 import { errorToastMessageOf } from "~/utils/toasts.server";
 import * as mutations from "./settings-mutations";
 
@@ -44,6 +47,38 @@ const ownWeaponsInQueue = () =>
 	SendouQ.findOwnGroup(actorId())
 		?.members.find((member) => member.id === actorId())
 		?.weapons?.map((weapon) => weapon.weaponSplId);
+
+describe("updateCustomTheme", () => {
+	const cardTheme = async () => {
+		const { userCards } = await withNoUser(() =>
+			UserCardRepository.findAllByUserIdsCached({ userIds: [actorId()] }),
+		);
+
+		return userCards[actorId()]?.customTheme;
+	};
+
+	const updateTheme = (theme: ThemePalette.ThemeInput | null) =>
+		callMutationAnswer(() => mutations.updateCustomTheme(theme), {
+			user: actorId(),
+		});
+
+	beforeEach(async () => {
+		UserCardRepository.clearUserCardCache();
+		await users.create(1, null, { patronTier: SUPPORTER_MIN_PATRON_TIER });
+	});
+
+	test("a saved theme shows on the user's card right away, and a reset one is gone from it", async () => {
+		const before = await cardTheme();
+
+		await updateTheme(ThemePalette.DEFAULT_THEME_INPUT);
+		const saved = await cardTheme();
+		await updateTheme(null);
+
+		expect(before).toBeNull();
+		expect(saved).toEqual(ThemePalette.build(ThemePalette.DEFAULT_THEME_INPUT));
+		expect(await cardTheme()).toBeNull();
+	});
+});
 
 describe("updateMatchProfile", () => {
 	beforeEach(async () => {

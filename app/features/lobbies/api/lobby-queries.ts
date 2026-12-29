@@ -28,7 +28,7 @@ import * as ScoreboardAttribution from "../core/ScoreboardAttribution";
 import * as LobbyMatchRepository from "../LobbyMatchRepository.server";
 import * as LobbyRepository from "../LobbyRepository.server";
 import { LOBBY_SIDE_TEAM_ID } from "../lobbies-constants";
-import { lobbyPagePath, mapsFormValues } from "../lobbies-utils";
+import { lobbyPagePath, lobbyUserIds, mapsFormValues } from "../lobbies-utils";
 
 export type LobbiesData = NoArgsQueryData<typeof lobbies>;
 
@@ -60,7 +60,7 @@ export const lobbies = query(async () => {
 /**
  * The lobby of the `/lobbies/:id` page as the viewer sees it, reached with its share key (`shareKey`, the page's
  * `key` search param) when they may only see it through that: its participants and sets, its status and what the
- * viewer can do in it, with the user cards of everyone in it. Its scoreboards, reported weapons and leaderboard are
+ * viewer can do in it, with the friend codes of everyone in it for its participants. Its scoreboards, reported weapons and leaderboard are
  * {@link lobbyWeapons}. A link-only lobby opened without its link answers with a 403, the page telling it is invite
  * only, and one of its viewers opening it without its share key is redirected to the URL with it, keeping the
  * address bar a working invite link. Viewing it resolves the participant's lobby notifications.
@@ -106,17 +106,12 @@ export const lobbyView = query(
 			now: databaseTimestampNow(),
 		});
 
-		const userIds = R.unique([
-			...lobby.participants.map((participant) => participant.id),
-			...lobby.applications.map((application) => application.id),
-			...sets.flatMap((set) => set.participants.map((p) => p.userId)),
-		]);
-
 		return {
-			...(await UserCardRepository.findAllByUserIds({
-				userIds,
-				include: { friendCode: Boolean(viewer) },
-			})),
+			friendCodes: viewer
+				? await UserCardRepository.findFriendCodesByUserIds(
+						lobbyUserIds({ lobby, sets }),
+					)
+				: {},
 			lobby,
 			status,
 			isCheckInOpen,

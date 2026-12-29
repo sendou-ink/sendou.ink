@@ -346,8 +346,8 @@ export const tournamentTeamList = query(
 
 /**
  * The team page of `/to/:id/teams/:tid`: the team with its sets, record, placement and division, the invite link of
- * its add sub popover (for its own captain only) and the user cards of its members and opponents, with their friend
- * codes for who may see them. A team that didn't check in to a started tournament is not found.
+ * its add sub popover (for its own captain only) and the friend codes of its members and opponents for who may see
+ * them. A team that didn't check in to a started tournament is not found.
  */
 export const tournamentTeamPage = query(
 	async (tournamentId: string, tournamentTeamId: string) => {
@@ -400,28 +400,28 @@ export const tournamentTeamPage = query(
 			(bracket) => bracket.isUnderground,
 		)?.idx;
 
-		const { userCards } = await UserCardRepository.findAllByUserIdsCached({
-			userIds: R.unique([
-				...team.members.map((member) => member.userId),
-				...sets.flatMap((set) =>
-					set.opponent.roster.map((opponent) => opponent.id),
-				),
-			]),
-			include: {
-				friendCode: canSeeTournamentFriendCodes({ ctx, user }),
-			},
+		const memberIds = team.members.map((member) => member.userId);
+		const rosterFields = await UserCardRepository.findRosterFieldsByUserIds({
+			userIds: memberIds,
 		});
+		const friendCodes = canSeeTournamentFriendCodes({ ctx, user })
+			? await UserCardRepository.findFriendCodesByUserIds([
+					...memberIds,
+					...sets.flatMap((set) =>
+						set.opponent.roster.map((opponent) => opponent.id),
+					),
+				])
+			: {};
 
 		return {
-			userCards,
+			friendCodes,
 			tournamentTeamId: parsedTournamentTeamId,
 			team: {
 				...team,
 				members: team.members.map((member) => ({
 					...member,
-					noteSentiment:
-						userCards[member.userId]?.privateNote?.sentiment ?? null,
-					friendCode: userCards[member.userId]?.friendCode ?? null,
+					noteSentiment: rosterFields(member.userId).noteSentiment,
+					friendCode: friendCodes[member.userId] ?? null,
 				})),
 			},
 			// the invite link of the add sub popover, only the team's own members get it
@@ -679,7 +679,7 @@ export const tournamentResults = query(async (tournamentId: string) => {
 }, "tournamentResults");
 
 /**
- * The live streams of the tournament's players and casters with their user cards. For a viewer without Splattercolor
+ * The live streams of the tournament's players and casters. For a viewer without Splattercolor
  * Screen, each stream also tells whether the match it shows allows it.
  */
 export const tournamentStreams = query(async (tournamentId: string) => {
@@ -701,11 +701,6 @@ export const tournamentStreams = query(async (tournamentId: string) => {
 		streams: showsScreenLegality
 			? await withScreenLegality(streams, tournament)
 			: streams.map((stream) => ({ ...stream, screenLegal: undefined })),
-		...(await UserCardRepository.findAllByUserIds({
-			userIds: streams.flatMap((stream) =>
-				stream.userId !== null ? [stream.userId] : [],
-			),
-		})),
 	};
 }, "tournamentStreams");
 

@@ -11,9 +11,9 @@ import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import {
 	UserCard,
-	UserCardsContext,
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
+import { useUserCards } from "~/features/user-card/user-card-hooks";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
@@ -56,6 +56,7 @@ export default function QReadyPage() {
 
 	useEventsTopic(() => sqGroupChannel(data().group.id));
 	useLiveQueries([queries.sqReadyCheck.key]);
+	useUserCards(() => data().group.members.map((member) => member.id));
 
 	useMetaTags(() => ({
 		title: "SendouQ - Ready Check",
@@ -70,39 +71,37 @@ export default function QReadyPage() {
 	};
 
 	return (
-		<UserCardsContext value={() => data().userCards}>
-			<Main class={styles.page}>
-				<div class="stack md items-center">
-					<Countdown expiresAt={data().expiresAt} />
-					<h2 class={styles.header}>{t("q:ready.header")}</h2>
+		<Main class={styles.page}>
+			<div class="stack md items-center">
+				<Countdown expiresAt={data().expiresAt} />
+				<h2 class={styles.header}>{t("q:ready.header")}</h2>
+			</div>
+			<div class="stack md items-center">
+				{!ownIsReady() ? (
+					<SendouButton
+						size="big"
+						isPending={confirmReady.pending()}
+						onClick={() => void confirmReady()}
+					>
+						{t("q:ready.actions.ready")}
+					</SendouButton>
+				) : null}
+				<GroupLeaver type="LEAVE_GROUP" />
+			</div>
+			<div class={styles.sides}>
+				<OwnGroupRoster
+					members={data().group.members}
+					readyUserIds={data().readyUserIds}
+				/>
+				<div class={styles.versus} aria-hidden="true">
+					VS
 				</div>
-				<div class="stack md items-center">
-					{!ownIsReady() ? (
-						<SendouButton
-							size="big"
-							isPending={confirmReady.pending()}
-							onClick={() => void confirmReady()}
-						>
-							{t("q:ready.actions.ready")}
-						</SendouButton>
-					) : null}
-					<GroupLeaver type="LEAVE_GROUP" />
-				</div>
-				<div class={styles.sides}>
-					<OwnGroupRoster
-						members={data().group.members}
-						readyUserIds={data().readyUserIds}
-					/>
-					<div class={styles.versus} aria-hidden="true">
-						VS
-					</div>
-					<OpponentStatus
-						memberCount={data().theirGroup.memberCount}
-						readyCount={data().theirGroup.readyCount}
-					/>
-				</div>
-			</Main>
-		</UserCardsContext>
+				<OpponentStatus
+					memberCount={data().theirGroup.memberCount}
+					readyCount={data().theirGroup.readyCount}
+				/>
+			</div>
+		</Main>
 	);
 }
 

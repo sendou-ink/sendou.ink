@@ -29,10 +29,12 @@ import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tournament.server";
 import {
 	UserCard,
-	UserCardsContext,
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
-import { useUserCardFriendCodes } from "~/features/user-card/user-card-hooks";
+import {
+	useUserCardFriendCodes,
+	useUserCards,
+} from "~/features/user-card/user-card-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { TournamentMaplistSource } from "~/modules/tournament-map-list-generator/types";
@@ -66,7 +68,13 @@ export default function TournamentTeamPage(
 		queries.tournamentTeamPage(props.params.id, props.params.tid),
 	);
 
-	useUserCardFriendCodes(() => data().userCards);
+	useUserCards(() => [
+		...data().team.members.map((member) => member.userId),
+		...data().sets.flatMap((set) =>
+			set.opponent.roster.map((opponent) => opponent.id),
+		),
+	]);
+	useUserCardFriendCodes(() => data().friendCodes);
 
 	useMetaTags(() => ({
 		title: `${data().team.name} @ ${data().tournamentName}`,
@@ -83,9 +91,7 @@ export default function TournamentTeamPage(
 
 	return (
 		<TeamPageContext value={data}>
-			<UserCardsContext value={() => data().userCards}>
-				<TeamPageContent />
-			</UserCardsContext>
+			<TeamPageContent />
 		</TeamPageContext>
 	);
 }

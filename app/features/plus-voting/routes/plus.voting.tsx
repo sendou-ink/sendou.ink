@@ -11,8 +11,9 @@ import {
 } from "~/features/plus-voting/core";
 import {
 	UserCard,
-	UserCardsContext,
+	useUserCardData,
 } from "~/features/user-card/components/UserCard";
+import { useUserCards } from "~/features/user-card/user-card-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
 import { ogPageImage } from "~/utils/meta-tags";
@@ -58,13 +59,11 @@ export default function PlusVotingPage() {
 			</Match>
 			<Match when={votingData()}>
 				{(voting) => (
-					<UserCardsContext value={() => voting().userCards}>
-						<Voting
-							data={voting()}
-							onSubmit={(votes) => void submitVotes(votes)}
-							isSubmitting={submitVotes.pending()}
-						/>
-					</UserCardsContext>
+					<Voting
+						data={voting()}
+						onSubmit={(votes) => void submitVotes(votes)}
+						isSubmitting={submitVotes.pending()}
+					/>
 				)}
 			</Match>
 		</Switch>
@@ -103,6 +102,14 @@ function Voting(props: {
 	const randomTip = tips[Math.floor(Math.random() * 3)];
 	const { currentUser, previous, votes, addVote, undoLast, isReady, progress } =
 		usePlusVoting(() => props.data.usersForVoting);
+	const votedUserCard = useUserCardData(() => currentUser()?.user.id);
+
+	useUserCards(() =>
+		props.data.usersForVoting.flatMap(({ user, suggestion }) => [
+			user.id,
+			...(suggestion?.entries ?? []).map((entry) => entry.author.id),
+		]),
+	);
 
 	return (
 		<Show when={isReady()}>
@@ -177,10 +184,7 @@ function Voting(props: {
 										<Avatar
 											user={votedUser().user}
 											size="lg"
-											sentiment={
-												props.data.userCards[votedUser().user.id]?.privateNote
-													?.sentiment
-											}
+											sentiment={votedUserCard()?.privateNote?.sentiment}
 										/>
 										{votedUser().user.username}
 									</span>

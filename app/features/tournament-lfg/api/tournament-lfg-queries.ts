@@ -1,5 +1,4 @@
 import { query } from "@solidjs/router";
-import * as R from "remeda";
 import type { getUser } from "~/features/auth/core/user.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
@@ -9,7 +8,7 @@ import {
 	tournamentFromParams,
 	tournamentTeamsFullCached,
 } from "~/features/tournament-bracket/core/Tournament.server";
-import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
+import * as PrivateNoteSort from "~/features/user-card/core/PrivateNoteSort.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { notFound } from "~/utils/http-errors.server";
 import type {
@@ -28,7 +27,7 @@ export type SubEntry = Extract<
 
 /**
  * The `/to/:id/looking` page: while registration is open the queue of groups looking for members (the viewer's own
- * group or registered team, the likes it gave and got), after it the sub posts. Viewing it resolves the viewer's
+ * group or registered team, the likes it gave and got, the others sorted by the viewer's private notes), after it the sub posts. Viewing it resolves the viewer's
  * notifications of likes received and accepted.
  */
 export const tournamentLfg = query(async (tournamentId: string) => {
@@ -109,17 +108,9 @@ async function lookingMode({
 		ownGroup,
 	});
 
-	const cardUserIds = R.unique([
-		...groups.flatMap((group) => group.members.map((member) => member.id)),
-		...(ownTeam?.members ?? []).map((member) => member.id),
-	]);
-
 	return {
 		mode: "looking" as const,
-		...(await UserCardRepository.findAllByUserIds({
-			userIds: cardUserIds,
-		})),
-		groups: otherGroups,
+		groups: await PrivateNoteSort.groups(otherGroups),
 		ownGroup,
 		ownTeam,
 		likes,
@@ -169,9 +160,6 @@ async function subsMode({
 
 	return {
 		mode: "subs" as const,
-		...(await UserCardRepository.findAllByUserIds({
-			userIds: subs.map((sub) => sub.userId),
-		})),
 		subs,
 		hasOwnSubPost,
 		matchProfile: hasOwnSubPost ? null : await findOwnMatchProfile(user),

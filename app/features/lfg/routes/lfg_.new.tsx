@@ -9,6 +9,7 @@ import type { Tables } from "~/db/tables";
 import { useUser } from "~/features/auth/core/user";
 import { MatchProfileSummary } from "~/features/match-profile/components/MatchProfileSummary";
 import { PLUS_TIERS } from "~/features/plus-suggestions/plus-suggestions-constants";
+import { useRefreshOwnUserCard } from "~/features/user-card/user-card-hooks";
 import { FormField } from "~/form/FormField";
 import { SendouForm, useFormValue } from "~/form/SendouForm";
 import type { FormFieldItemsWithImage, SelectOption } from "~/form/types";
@@ -48,6 +49,7 @@ export default function LFGNewPostPage() {
 	const data = createMemo(() => queries.lfgPostForm(searchParams().postId));
 	const { t } = useTranslation(["common", "lfg"]);
 	const user = useUser();
+	const refreshOwnCard = useRefreshOwnUserCard();
 	const { timeZone, isLoaded } = useUserIntlPreference();
 
 	useMetaTags(() => ({ title: "New LFG post", image: ogPageImage("lfg") }));
@@ -104,6 +106,7 @@ export default function LFGNewPostPage() {
 					<SendouForm
 						schema={lfgNewSchema}
 						mutation={mutations.savePost}
+						onSuccess={refreshOwnCard}
 						title={data().postToEdit ? "Editing LFG post" : "New LFG post"}
 						defaultValues={{
 							postId: data().postToEdit?.id,

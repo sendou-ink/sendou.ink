@@ -1,6 +1,5 @@
 import { createSignal, flush } from "solid-js";
 import { expect, test } from "vitest";
-import { UserCardsContext } from "~/features/user-card/components/UserCard";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { render } from "~/utils/test-render";
 import { LobbyContext } from "../lobbies-hooks";
@@ -34,9 +33,7 @@ async function renderParticipants(
 					lobbyRef: () => ({ lobbyId: 1, shareKey: null }),
 				}}
 			>
-				<UserCardsContext value={() => undefined}>
-					{props.children}
-				</UserCardsContext>
+				{props.children}
 			</LobbyContext>
 		),
 	});

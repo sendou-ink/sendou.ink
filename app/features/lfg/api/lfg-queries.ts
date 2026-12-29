@@ -1,5 +1,4 @@
 import { query } from "@solidjs/router";
-import * as R from "remeda";
 import * as v from "valibot";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
@@ -9,7 +8,6 @@ import { userSkills } from "~/features/mmr/tiered.server";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { getMemberRoleType } from "~/features/team/team-utils";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
-import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { notFound } from "~/utils/http-errors.server";
 import { paginate } from "~/utils/pagination.server";
@@ -67,19 +65,9 @@ export const lfgPosts = query(
 				}),
 		});
 
-		const cardUserIds = R.unique(
-			board.items.flatMap((eachPost) => [
-				eachPost.author.id,
-				...(eachPost.team?.members ?? []).map((member) => member.id),
-			]),
-		);
-
 		return {
 			posts: board.items,
 			viewerTimezone,
-			...(await UserCardRepository.findAllByUserIdsCached({
-				userIds: cardUserIds,
-			})),
 			...pagination,
 		};
 	},

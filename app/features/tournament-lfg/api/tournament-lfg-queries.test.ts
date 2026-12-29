@@ -1,5 +1,6 @@
 import { addDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
+import * as PrivateUserNoteFactory from "~/db/seed/factories/PrivateUserNoteFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentLFGTeamFactory from "~/db/seed/factories/TournamentLFGTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
@@ -20,7 +21,7 @@ const lfgOf = (tournamentId: number, userId: number) =>
 
 describe("tournamentLfg", () => {
 	beforeEach(async () => {
-		await users.create(3);
+		await users.create(5);
 	});
 
 	test("while registration is open lists the viewer's own group apart from the others", async () => {
@@ -42,6 +43,39 @@ describe("tournamentLfg", () => {
 		invariant(data.mode === "looking");
 		expect(data.ownGroup?.id).toBe(ownGroup.id);
 		expect(data.groups.map((group) => group.id)).toEqual([otherGroup.id]);
+	});
+
+	test("sorts the groups by the viewer's private notes on their members", async () => {
+		const tournament = await TournamentFactory.create({
+			authorId: organizerId(),
+			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 7))],
+		});
+		for (const userId of users.ids(5).slice(1)) {
+			await TournamentLFGTeamFactory.create({
+				tournamentId: tournament.id,
+				userId,
+			});
+		}
+		const shownUserIds = async () => {
+			const data = await lfgOf(tournament.id, viewerId());
+			invariant(data.mode === "looking");
+
+			return data.groups.map((group) => group.members[0].id);
+		};
+		const [first, second, third] = await shownUserIds();
+
+		await PrivateUserNoteFactory.create({
+			authorId: viewerId(),
+			targetId: first,
+			sentiment: "NEGATIVE",
+		});
+		await PrivateUserNoteFactory.create({
+			authorId: viewerId(),
+			targetId: third,
+			sentiment: "POSITIVE",
+		});
+
+		expect(await shownUserIds()).toEqual([third, second, first]);
 	});
 
 	test("once registration has closed lists the sub posts", async () => {

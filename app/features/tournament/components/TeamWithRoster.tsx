@@ -120,7 +120,7 @@ function TeamMember(props: {
 	isInactive: boolean;
 }) {
 	return (
-		<UserCard userId={props.member.userId} loadOnOpen>
+		<UserCard userId={props.member.userId}>
 			<span
 				class={[
 					styles.teamWithRosterMember,

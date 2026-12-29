@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import {
 	assertResponseErrored,
 	callMutation,
 	callMutationAnswer,
+	withNoUser,
 	withUserId,
 } from "~/utils/Test";
 import * as AvatarAccessoryRepository from "../AvatarAccessoryRepository.server";
@@ -16,6 +18,8 @@ vi.mock("../core/accessory-image.server", () => ({
 }));
 
 const IN_SEASON = new Date("2026-12-10T12:00:00Z");
+// the expiry of a worn accessory is compared with the real clock, which SQLite reads
+const IN_FUTURE_SEASON = new Date("2099-12-10T12:00:00Z");
 const OFF_SEASON = new Date("2026-06-10T12:00:00Z");
 
 const users = UserFactory.pool();
@@ -34,7 +38,16 @@ const putOnHat = () =>
 const ownAccessory = () =>
 	withUserId(wearerId(), () => AvatarAccessoryRepository.findOwn());
 
+const cardAvatar = async () => {
+	const { userCards } = await withNoUser(() =>
+		UserCardRepository.findAllByUserIdsCached({ userIds: [wearerId()] }),
+	);
+
+	return userCards[wearerId()]?.avatar;
+};
+
 beforeEach(() => {
+	UserCardRepository.clearUserCardCache();
 	vi.useFakeTimers({ toFake: ["Date"] });
 	vi.setSystemTime(IN_SEASON);
 });
@@ -53,6 +66,22 @@ describe("wearAvatarAccessory", () => {
 			accessory: "SANTA_HAT",
 			fileName: "avatar-with-hat.webp",
 		});
+	});
+
+	test("shows on the user's card right away, and is gone from it once taken off", async () => {
+		vi.setSystemTime(IN_FUTURE_SEASON);
+		await createWearer();
+		const before = await cardAvatar();
+
+		await putOnHat();
+		const worn = await cardAvatar();
+		await callMutation(() => mutations.takeOffAvatarAccessory(), {
+			user: wearerId(),
+		});
+
+		expect(before).not.toContain("avatar-with-hat.webp");
+		expect(worn).toContain("avatar-with-hat.webp");
+		expect(await cardAvatar()).toBe(before);
 	});
 
 	test("rejects an accessory out of season", async () => {

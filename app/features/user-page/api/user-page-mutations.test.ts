@@ -3,6 +3,7 @@ import { REGULAR_USER_TEST_ID, STAFF_TEST_ID } from "~/db/seed/constants";
 import * as ImageFactory from "~/db/seed/factories/ImageFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
+import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import type { ImageFieldValue } from "~/form/image-field";
 import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
 import { invariant } from "~/utils/invariant";
@@ -10,6 +11,7 @@ import {
 	assertResponseErrored,
 	callMutationAnswer,
 	type TestUser,
+	withNoUser,
 } from "~/utils/Test";
 import * as UserRepository from "../UserRepository.server";
 import * as mutations from "./user-page-mutations";
@@ -48,6 +50,32 @@ describe("editProfile", () => {
 			(await UserRepository.findEditableProfileById(REGULAR_USER_TEST_ID))
 				?.country,
 		).toBe("FI");
+	});
+
+	test("shows the new name on the user's card right away", async () => {
+		UserCardRepository.clearUserCardCache();
+		const cardName = async () => {
+			const { userCards } = await withNoUser(() =>
+				UserCardRepository.findAllByUserIdsCached({
+					userIds: [REGULAR_USER_TEST_ID],
+				}),
+			);
+
+			return userCards[REGULAR_USER_TEST_ID]?.username;
+		};
+		const nameBefore = await cardName();
+
+		await callMutationAnswer(
+			() =>
+				mutations.editProfile({
+					...DEFAULT_PROFILE_FIELDS,
+					customName: "Renamed",
+				}),
+			{ user: "regular" },
+		);
+
+		expect(nameBefore).not.toBe("Renamed");
+		expect(await cardName()).toBe("Renamed");
 	});
 
 	describe("custom avatar of a non-supporter", () => {

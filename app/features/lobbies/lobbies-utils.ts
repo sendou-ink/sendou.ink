@@ -1,4 +1,5 @@
 import { addHours } from "date-fns";
+import * as R from "remeda";
 import type * as v from "valibot";
 import * as Visibility from "~/features/associations/core/Visibility";
 import { CHANNEL_PREFIX } from "~/features/events/events-types";
@@ -8,12 +9,31 @@ import type { ModeShort, ModeWithStage } from "~/modules/in-game-lists/types";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { assertUnreachable } from "~/utils/types";
 import { lobbyPage, newLobbyPage, SENDOU_INK_BASE_URL } from "~/utils/urls";
+import type { LobbySetWithGames } from "./LobbyMatchRepository.server";
+import type { LobbyById } from "./LobbyRepository.server";
 import { CHAT_ROOM_LIFESPAN_HOURS, type LobbyMaps } from "./lobbies-constants";
 import type { editLobbySchema } from "./lobbies-schemas";
 import {
 	lobbySearchParams,
 	newLobbySearchParams,
 } from "./lobbies-search-params";
+
+/** Everyone the lobby's page shows: signed up, applying, or in a set even if they have left since. */
+export function lobbyUserIds({
+	lobby,
+	sets,
+}: {
+	lobby: Pick<LobbyById, "participants" | "applications">;
+	sets: Array<Pick<LobbySetWithGames, "participants">>;
+}) {
+	return R.unique([
+		...lobby.participants.map((participant) => participant.id),
+		...lobby.applications.map((application) => application.id),
+		...sets.flatMap((set) =>
+			set.participants.map((participant) => participant.userId),
+		),
+	]);
+}
 
 /** Topic the lobby's page revalidates on: every change to its participants and sets. */
 export const lobbyChannel = (lobbyId: number) =>

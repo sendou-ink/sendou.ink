@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "vitest";
+import * as PrivateUserNoteFactory from "~/db/seed/factories/PrivateUserNoteFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as Seasons from "~/features/mmr/core/Seasons";
@@ -81,13 +82,11 @@ describe("sqReadyCheck", () => {
 			"group",
 			"readyUserIds",
 			"theirGroup",
-			"userCards",
 		]);
 
 		const shownUserIds = [
 			...data.group.members.map((member) => member.id),
 			...data.readyUserIds,
-			...Object.keys(data.userCards).map(Number),
 		];
 		for (const member of theirMembers) {
 			expect(shownUserIds).not.toContain(member.id);
@@ -125,5 +124,39 @@ describe("sqReadyCheck", () => {
 				),
 			).toEqual([]);
 		}
+	});
+});
+
+describe("sqLookingGroups", () => {
+	pinClockInsideSeason();
+
+	test("sorts the groups by the viewer's private notes on their members", async () => {
+		const admin = await UserFactory.createAdmin();
+		const others = await UserFactory.createMany(3);
+		for (const { id } of [admin, ...others]) {
+			await SQGroupFactory.create({ memberUserIds: [id] });
+		}
+		await refreshSendouQInstance();
+		const shownUserIds = async () => {
+			const { groups } = await readQuery(() => queries.sqLookingGroups(false), {
+				user: "admin",
+			});
+
+			return groups.map((group) => group.members![0].id);
+		};
+		const [first, second, third] = await shownUserIds();
+
+		await PrivateUserNoteFactory.create({
+			authorId: admin.id,
+			targetId: first,
+			sentiment: "NEGATIVE",
+		});
+		await PrivateUserNoteFactory.create({
+			authorId: admin.id,
+			targetId: third,
+			sentiment: "POSITIVE",
+		});
+
+		expect(await shownUserIds()).toEqual([third, second, first]);
 	});
 });

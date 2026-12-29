@@ -7,8 +7,10 @@ import { Main } from "~/components/Main";
 import { MatchPage } from "~/components/match-page/MatchPage";
 import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
-import { UserCardsContext } from "~/features/user-card/components/UserCard";
-import { useUserCardFriendCodes } from "~/features/user-card/user-card-hooks";
+import {
+	useUserCardFriendCodes,
+	useUserCards,
+} from "~/features/user-card/user-card-hooks";
 import { useVoiceFollow } from "~/features/voice/voice-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -33,7 +35,7 @@ import {
 	useRevalidateOnStatusChange,
 } from "../lobbies-hooks";
 import { lobbySearchParams } from "../lobbies-search-params";
-import { lobbyChannel } from "../lobbies-utils";
+import { lobbyChannel, lobbyUserIds } from "../lobbies-utils";
 
 export const route = defineFileRoute("/lobbies/:id", {
 	preload: ({ params, location }) => {
@@ -70,7 +72,8 @@ export default function LobbyPage(props: RouteProps<"/lobbies/:id">) {
 		shareKey: searchParams().key,
 	});
 
-	useUserCardFriendCodes(() => data().userCards);
+	useUserCards(() => lobbyUserIds(data()));
+	useUserCardFriendCodes(() => data().friendCodes);
 
 	useMetaTags(() => ({
 		title: data().lobby.name,
@@ -80,9 +83,7 @@ export default function LobbyPage(props: RouteProps<"/lobbies/:id">) {
 
 	return (
 		<LobbyContext value={{ data, weapons, lobbyRef }}>
-			<UserCardsContext value={() => data().userCards}>
-				<LobbyPageContent />
-			</UserCardsContext>
+			<LobbyPageContent />
 		</LobbyContext>
 	);
 }

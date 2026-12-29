@@ -3,6 +3,7 @@ import { SendouButton } from "~/components/elements/Button";
 import { Main } from "~/components/Main";
 import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
+import { useUserCards } from "~/features/user-card/user-card-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -36,6 +37,7 @@ export default function QPreparingPage() {
 
 	useEventsTopic(() => sqGroupChannel(data().group.id));
 	useLiveQueries([queries.sqPreparing.key]);
+	useUserCards(() => data().group.members.map((member) => member.id));
 
 	useMetaTags(() => ({
 		title: "SendouQ - Preparing Group",

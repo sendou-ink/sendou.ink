@@ -165,7 +165,6 @@ function userCardData(
 		shortBio: `Bio of ${user.username}`,
 		isPlaceholder: false,
 		customTheme: null,
-		friendCode: null,
 		freeAgentPostId: null,
 		stream: null,
 		privateNote: null,
@@ -181,7 +180,7 @@ type TestRoute = {
 	element?: JSX.Element;
 };
 
-// the cards a `loadOnOpen` user card loads
+// the cards a pressed user card loads
 const stubUserCards = (cards: UserCardData[], onLoad?: () => void) => {
 	userCardsServer.cards = cards;
 	userCardsServer.onLoad = onLoad;
@@ -2071,6 +2070,7 @@ describe("Chat", () => {
 			const screen = await renderChat(
 				[createMessage({ contents: `ask ${Config.siteDomain}/u/bob` })],
 				{},
+				{ userCards: [bob] },
 			);
 
 			const embeds = screen.getByTestId("chat-link-embeds");

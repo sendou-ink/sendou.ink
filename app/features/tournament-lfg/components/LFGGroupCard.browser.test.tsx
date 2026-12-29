@@ -3,7 +3,6 @@ import { createSignal, flush } from "solid-js";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TournamentProvider } from "~/features/tournament/tournament-context";
 import { testTournament } from "~/features/tournament-bracket/core/tests/test-utils";
-import { UserCardsContext } from "~/features/user-card/components/UserCard";
 import { render } from "~/utils/test-render";
 import type { TournamentLfgData } from "../api/tournament-lfg-queries";
 import { LfgPageContext, useLfgPageMutations } from "../tournament-lfg-context";
@@ -170,7 +169,7 @@ function LfgPage(props: { children: JSX.Element }) {
 		<LfgPageContext
 			value={{ data: () => ({}) as TournamentLfgData, mutations }}
 		>
-			<UserCardsContext value={() => ({})}>{props.children}</UserCardsContext>
+			{props.children}
 		</LfgPageContext>
 	);
 }

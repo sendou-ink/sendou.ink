@@ -1,7 +1,6 @@
 import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, For } from "solid-js";
 import { Main } from "~/components/Main";
-import { useUser } from "~/features/auth/core/user";
 import { HowToLinkPopover } from "~/features/top-search/components/HowToLinkPopover";
 import { type CustomFieldRenderProps, FormField } from "~/form/FormField";
 import { existingImage } from "~/form/image-field";
@@ -13,7 +12,7 @@ import type { NoArgsQueryData } from "~/utils/types";
 import { PRESET_COLORS } from "../../tier-list-maker/tier-list-maker-constants";
 import * as queries from "../api/user-card-edit-queries";
 import * as mutations from "../api/user-card-mutations";
-import { useUserCardsStore } from "../UserCardsProvider";
+import { useRefreshOwnUserCard } from "../user-card-hooks";
 import { updateUserCardSchema } from "../user-card-schemas";
 import { userCardEditSearchParams } from "../user-card-search-params";
 import { isValidUnverifiedXp } from "../user-card-utils";
@@ -27,8 +26,7 @@ type UserCardEditFormData = NoArgsQueryData<typeof queries.userCardEditForm>;
 
 export default function UserCardEditPage() {
 	const { t } = useTranslation(["user"]);
-	const user = useUser();
-	const cards = useUserCardsStore();
+	const refreshOwnCard = useRefreshOwnUserCard();
 	const data = createMemo(() => queries.userCardEditForm());
 	const [returnTo] = useSearchParam(userCardEditSearchParams, "returnTo");
 
@@ -45,10 +43,7 @@ export default function UserCardEditPage() {
 					schema={updateUserCardSchema}
 					mutation={mutations.updateUserCard}
 					defaultValues={{ ...defaultValues(data()), returnTo: returnTo() }}
-					onSuccess={() => {
-						const viewer = user();
-						if (viewer) cards.refresh(viewer.id);
-					}}
+					onSuccess={refreshOwnCard}
 				>
 					<CardEditFields
 						isSupporter={data().isSupporter}

@@ -18,9 +18,9 @@ import {
 } from "~/features/plus-voting/core";
 import {
 	UserCard,
-	UserCardsContext,
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
+import { useUserCards } from "~/features/user-card/user-card-hooks";
 import { SendouForm } from "~/form/SendouForm";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
@@ -68,6 +68,13 @@ export default function PlusSuggestionsPage(props: { children?: JSX.Element }) {
 	);
 	const user = useUser();
 	const tierVisible = () => data().tier;
+
+	useUserCards(() =>
+		data().suggestions.flatMap((suggestion) => [
+			suggestion.suggested.id,
+			...suggestion.entries.map((entry) => entry.author.id),
+		]),
+	);
 
 	useMetaTags(() => ({
 		title: "Plus Server suggestions",
@@ -147,23 +154,21 @@ export default function PlusSuggestionsPage(props: { children?: JSX.Element }) {
 							</div>
 						</div>
 						<div class="stack lg">
-							<UserCardsContext value={() => data().userCards}>
-								<For
-									each={data().suggestions}
-									keyed={(suggestion) =>
-										`${suggestion.suggested.id}-${tierVisible()}`
-									}
-								>
-									{(suggestion) => (
-										<SuggestedUser
-											suggestion={suggestion()}
-											suggestions={data().suggestions}
-											tier={tierVisible()}
-											onDeleteEntry={(entryId) => void deleteEntry(entryId)}
-										/>
-									)}
-								</For>
-							</UserCardsContext>
+							<For
+								each={data().suggestions}
+								keyed={(suggestion) =>
+									`${suggestion.suggested.id}-${tierVisible()}`
+								}
+							>
+								{(suggestion) => (
+									<SuggestedUser
+										suggestion={suggestion()}
+										suggestions={data().suggestions}
+										tier={tierVisible()}
+										onDeleteEntry={(entryId) => void deleteEntry(entryId)}
+									/>
+								)}
+							</For>
 							{data().suggestions.length === 0 ? (
 								<div class={[styles.suggestedInfoText, "text-center"]}>
 									No suggestions yet

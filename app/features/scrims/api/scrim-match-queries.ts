@@ -3,7 +3,6 @@ import * as v from "valibot";
 import { getUser, requireUser } from "~/features/auth/core/user.server";
 import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
-import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import {
 	forbidden,
@@ -41,13 +40,11 @@ export const scrimMatch = query(async (scrimPostId: string) => {
 		meta: { id: post.id },
 	});
 
-	const participantIds = Scrim.participantIdsListFromAccepted(post);
-
 	return {
-		...(await UserCardRepository.findAllByUserIds({ userIds: participantIds })),
 		post,
-		anyUserPrefersNoScreen:
-			await UserRepository.anyUserPrefersNoScreen(participantIds),
+		anyUserPrefersNoScreen: await UserRepository.anyUserPrefersNoScreen(
+			Scrim.participantIdsListFromAccepted(post),
+		),
 	};
 }, "scrimMatch");
 

@@ -104,6 +104,19 @@ describe("lobbyView", () => {
 		(await withUserId(hostId(), () => LobbyRepository.findById(lobbyId)))
 			?.shareKey ?? null;
 
+	test("friend codes go to the participants only", async () => {
+		const lobby = await LobbyFactory.create(
+			{ hostUserId: hostId() },
+			{ signedUpUserIds: [participantId()] },
+		);
+
+		const forParticipant = await lobbyOf(participantId(), lobby.id, null);
+		const forVisitor = await lobbyOf(visitorId(), lobby.id, null);
+
+		expect(forParticipant.friendCodes[hostId()]).toEqual(expect.any(String));
+		expect(forVisitor.friendCodes).toEqual({});
+	});
+
 	test("a link-only lobby opened without its key is forbidden", async () => {
 		const lobby = await LobbyFactory.create({
 			hostUserId: hostId(),

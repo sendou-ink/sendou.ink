@@ -33,6 +33,7 @@ import { Config } from "~/config";
 import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import { UserCard } from "~/features/user-card/components/UserCard";
+import { useUserCards } from "~/features/user-card/user-card-hooks";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { CommonUser } from "~/utils/kysely.server";
 import { logger } from "~/utils/logger";
@@ -206,13 +207,15 @@ function RemoteEmbed(props: { target: LinkEmbeds.RemoteTarget; path: string }) {
 function UserEmbed(props: { embed: EmbedOf<"user">; path: string }) {
 	const { t } = useTranslation(["common"]);
 
+	useUserCards(() => [props.embed.card.id]);
+
 	return (
 		<Embed
 			header={
 				<EmbedHeader
 					image={<Avatar user={props.embed.card} size="xxsm" />}
 					title={
-						<UserCard data={props.embed.card} class={styles.titleButton}>
+						<UserCard userId={props.embed.card.id} class={styles.titleButton}>
 							<span class={styles.truncate}>{props.embed.card.username}</span>
 						</UserCard>
 					}
@@ -230,7 +233,7 @@ function UserEmbed(props: { embed: EmbedOf<"user">; path: string }) {
 			}
 			footer={
 				<>
-					<UserCard data={props.embed.card} class={styles.footerAction}>
+					<UserCard userId={props.embed.card.id} class={styles.footerAction}>
 						<IdCard />
 						{t("common:chat.embed.profileCard")}
 					</UserCard>

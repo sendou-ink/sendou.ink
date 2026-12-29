@@ -1,6 +1,5 @@
 import { query } from "@solidjs/router";
 import { respond } from "@solidjs/web";
-import * as R from "remeda";
 import { getUser, requireUser } from "~/features/auth/core/user.server";
 import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
 import * as LobbyRepository from "~/features/lobbies/LobbyRepository.server";
@@ -11,7 +10,7 @@ import { resolveNotifications } from "~/features/notifications/core/resolve.serv
 import * as ScrimPostRepository from "~/features/scrims/ScrimPostRepository.server";
 import { cachedStreams } from "~/features/sendouq-streams/core/streams.server";
 import * as TournamentLFGRepository from "~/features/tournament-lfg/TournamentLFGRepository.server";
-import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
+import * as PrivateNoteSort from "~/features/user-card/core/PrivateNoteSort.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import { redirect } from "~/utils/http";
@@ -83,7 +82,7 @@ export const sqFrontPage = query(async (inviteCode: string | null) => {
 
 /**
  * The `/q/looking` page: the viewer's own group with its likes, suggestions and members that can be kicked, the
- * groups of the pool as the viewer sees them and what else they could play within the hour. `preview` shows a
+ * groups of the pool as the viewer sees them, sorted by their private notes, and what else they could play within the hour. `preview` shows a
  * supporter without a group the pool. A viewer whose group is elsewhere (preparing, in a ready check or a match) is
  * sent there.
  */
@@ -118,18 +117,8 @@ export const sqLookingGroups = query(async (preview: boolean) => {
 			? []
 			: groups;
 
-	const cardUserIds = R.unique([
-		...(ownGroup?.members ?? []).map((member) => member.id),
-		...groupsToShow.flatMap((group) =>
-			(group.members ?? []).map((member) => member.id),
-		),
-	]);
-
 	return {
-		...(await UserCardRepository.findAllByUserIdsCached({
-			userIds: cardUserIds,
-		})),
-		groups: groupsToShow,
+		groups: await PrivateNoteSort.groups(groupsToShow),
 		ownGroup,
 		likes: ownGroup
 			? await likesWithVisibleReceived(ownGroup.id, groups)
@@ -238,9 +227,6 @@ export const sqReadyCheck = query(async () => {
 	);
 
 	return {
-		...(await UserCardRepository.findAllByUserIdsCached({
-			userIds: ownGroup!.members.map((member) => member.id),
-		})),
 		group: ownGroup!,
 		expiresAt: dateToDatabaseTimestamp(ReadyCheck.expiresAt(readyCheck)),
 		readyUserIds: readyCheck.members
@@ -268,7 +254,7 @@ export const sqTiers = query(async () => {
 	);
 }, "sqTiers");
 
-/** The live streams of SendouQ matches in progress of `/q/streams`, with their streamers' cards. */
+/** The live streams of SendouQ matches in progress of `/q/streams`. */
 export const sqStreams = query(async () => {
 	"use server";
 
@@ -281,9 +267,6 @@ export const sqStreams = query(async () => {
 		showsScreenLegality: user
 			? await MatchProfileRepository.hasNoScreenByUserId(user.id)
 			: false,
-		...(await UserCardRepository.findAllByUserIds({
-			userIds: streams.map((stream) => stream.user.id),
-		})),
 	};
 }, "sqStreams");
 

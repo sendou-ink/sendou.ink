@@ -2109,7 +2109,6 @@ export function buildCases(fx: Fixtures): {
 	add("UserCardRepository.findAllByUserIds", fx.manyUserIds, (userIds) =>
 		UserCardRepository.findAllByUserIds({
 			userIds,
-			include: { friendCode: true },
 			includeHiddenStats: true,
 		}),
 	);
@@ -2124,6 +2123,11 @@ export function buildCases(fx: Fixtures): {
 				userIds,
 				include: { friendCode: true },
 			}),
+	);
+	add(
+		"UserCardRepository.findFriendCodesByUserIds",
+		fx.manyUserIds,
+		(userIds) => UserCardRepository.findFriendCodesByUserIds(userIds),
 	);
 	add("UserCardRepository.findCardEditExtrasByUserId", fx.heavyUser, (user) =>
 		UserCardRepository.findCardEditExtrasByUserId(user.id),

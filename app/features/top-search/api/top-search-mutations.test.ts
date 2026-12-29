@@ -5,8 +5,13 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as XRankPlacementFactory from "~/db/seed/factories/XRankPlacementFactory";
 import { SPLATOON_3_XP_BADGE_VALUES } from "~/features/badges/badges-constants";
 import * as BuildRepository from "~/features/builds/BuildRepository.server";
+import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
-import { assertResponseErrored, callMutationAnswer } from "~/utils/Test";
+import {
+	assertResponseErrored,
+	callMutationAnswer,
+	withNoUser,
+} from "~/utils/Test";
 import * as XRankPlacementRepository from "../XRankPlacementRepository.server";
 import * as mutations from "./top-search-mutations";
 
@@ -21,6 +26,7 @@ const unlinkPlayer = (playerId: number, userId: number) =>
 
 describe("unlinkPlayer", () => {
 	beforeEach(async () => {
+		UserCardRepository.clearUserCardCache();
 		await users.create(2);
 		await BadgeFactory.createMany(SPLATOON_3_XP_BADGE_VALUES.length, (i) => ({
 			code: String(SPLATOON_3_XP_BADGE_VALUES[i]),
@@ -45,6 +51,31 @@ describe("unlinkPlayer", () => {
 
 		const [build] = await BuildRepository.findAllByUserId(linkedUserId());
 		expect(build.weapons[0].isTop500).toBe(0);
+	});
+
+	test("removes the verified XP from the user's card right away", async () => {
+		await XRankPlacementFactory.create(
+			{ playerUserId: linkedUserId() },
+			{ refreshPeakXp: true },
+		);
+		const cardStatTypes = async () => {
+			const { userCards } = await withNoUser(() =>
+				UserCardRepository.findAllByUserIdsCached({
+					userIds: [linkedUserId()],
+				}),
+			);
+
+			return userCards[linkedUserId()]?.stats.map((stat) => stat.type);
+		};
+		const statTypesBefore = await cardStatTypes();
+		const [placement] = await XRankPlacementRepository.findPlacementsByUserId(
+			linkedUserId(),
+		);
+
+		await unlinkPlayer(placement.playerId, linkedUserId());
+
+		expect(statTypesBefore).toContain("XP");
+		expect(await cardStatTypes()).not.toContain("XP");
 	});
 
 	test("rejects unlinking a player linked to someone else", async () => {

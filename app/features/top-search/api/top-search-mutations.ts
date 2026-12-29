@@ -4,6 +4,7 @@ import { REVALIDATE_ALL } from "@solidjs/web";
 import * as BadgeRepository from "~/features/badges/BadgeRepository.server";
 import * as BuildRepository from "~/features/builds/BuildRepository.server";
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
+import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import { clearXPLeaderboardCaches } from "~/features/user-page/core/widgets/utils.server";
 import { defineMutation } from "~/form/mutation.server";
 import { notFoundIfNullish } from "~/utils/http-errors.server";
@@ -30,6 +31,7 @@ export const unlinkPlayer = defineMutation(id, async (playerId, { user }) => {
 
 	await XRankPlacementRepository.unlinkPlayerByUserId(user.id);
 	clearXPLeaderboardCaches();
+	UserCardRepository.clearCachedUserCard(user.id);
 
 	await BadgeRepository.syncXPBadges();
 	await TrophyRepository.syncSpecialTrophies();

@@ -10,7 +10,6 @@ import * as BadgeRepository from "~/features/badges/BadgeRepository.server";
 import * as FriendRepository from "~/features/friends/FriendRepository.server";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
-import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import * as UserReportRepository from "~/features/user-report/UserReportRepository.server";
 import * as VodRepository from "~/features/vods/VodRepository.server";
 import { VODS_PAGE_BATCH_SIZE } from "~/features/vods/vods-constants";
@@ -104,16 +103,11 @@ export const userWidgets = query(async (identifier: string) => {
 
 	const userId = await pageUserId(identifier);
 
-	const userCards = await UserCardRepository.findAllByUserIds({
-		userIds: [userId],
-	});
-
 	const widgets = await UserRepository.findWidgetsByUserId(userId);
 
 	return {
 		widgets,
 		gameBadgeNames: shownGameBadgeNames(widgets),
-		...userCards,
 	};
 }, "userWidgets");
 

@@ -13,7 +13,8 @@ export interface UserCardData extends CommonUser {
 	/** Player without an account, who can't be befriended, see `User.isPlaceholder`. */
 	isPlaceholder: boolean;
 	customTheme: CustomTheme | null;
-	friendCode: string | null;
+	/** Added by the page showing the card, for who may see it, see `useUserCardFriendCodes`. */
+	friendCode?: string;
 	freeAgentPostId: number | null;
 	/** The user's most viewed live stream on their connected accounts, `null` when they aren't live. */
 	stream: { platform: StreamPlatform; url: string } | null;
@@ -26,6 +27,9 @@ export interface UserCardData extends CommonUser {
 
 /** User cards keyed by user id, a plain object so queries can return it. */
 export type UserCardsById = Partial<Record<number, UserCardData>>;
+
+/** Friend codes keyed by user id. */
+export type FriendCodesByUserId = Partial<Record<number, string | null>>;
 
 /** Viewer-relative fields loaded by `userCardFriendship` when a card opens. */
 export interface UserCardFriendship {

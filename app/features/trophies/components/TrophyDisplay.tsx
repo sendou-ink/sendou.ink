@@ -6,6 +6,7 @@ import { WeaponImage } from "~/components/Image";
 import { DivisionImage } from "~/features/top-search/components/DivisionImage";
 import type { XRankPlacementRegion } from "~/features/top-search/top-search-types";
 import { UserCard } from "~/features/user-card/components/UserCard";
+import { useUserCards } from "~/features/user-card/user-card-hooks";
 import { ParticipationPill } from "~/features/user-page/components/ParticipationPill";
 import { usePagination } from "~/hooks/usePagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -187,26 +188,26 @@ function TrophyPlacements(props: { trophyId: number; userId: number }) {
 }
 
 function TrophyWins(props: { trophyId: number; userId: number }) {
-	const data = createMemo(() =>
+	const wins = createMemo(() =>
 		queries.trophyWins({ trophyId: props.trophyId, userId: props.userId }),
+	);
+	useUserCards(() =>
+		wins().flatMap((win) => win.members.map((member) => member.id)),
 	);
 
 	return (
-		<For each={data().wins} keyed={(win) => win.tournamentId}>
+		<For each={wins()} keyed={(win) => win.tournamentId}>
 			{(win) => (
 				<div>
 					<Divider />
-					<TrophyWinDetails win={win()} userCards={data().userCards} />
+					<TrophyWinDetails win={win()} />
 				</div>
 			)}
 		</For>
 	);
 }
 
-function TrophyWinDetails(props: {
-	win: queries.TrophyWins["wins"][number];
-	userCards: queries.TrophyWins["userCards"];
-}) {
+function TrophyWinDetails(props: { win: queries.TrophyWins[number] }) {
 	return (
 		<div class={styles.win}>
 			<TournamentSummaryRow tournament={props.win} class={styles.winHeader} />
@@ -216,7 +217,7 @@ function TrophyWinDetails(props: {
 						<For each={props.win.members} keyed={(member) => member.id}>
 							{(member) => (
 								<div class={styles.winMember}>
-									<UserCard data={props.userCards[member().id]}>
+									<UserCard userId={member().id}>
 										<span class={styles.winMemberUser}>
 											<Avatar size="xxxs" user={member()} />
 											<span class="truncate">{member().username}</span>

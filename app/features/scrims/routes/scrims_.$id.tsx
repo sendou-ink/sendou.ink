@@ -3,7 +3,7 @@ import { defineFileRoute } from "@solidjs/router/fs";
 import { Main } from "~/components/Main";
 import { MatchPage } from "~/components/match-page/MatchPage";
 import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
-import { UserCardsContext } from "~/features/user-card/components/UserCard";
+import { useUserCards } from "~/features/user-card/user-card-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { ogPageImage } from "~/utils/meta-tags";
@@ -12,6 +12,7 @@ import * as queries from "../api/scrim-match-queries";
 import { ScrimMatchBanner } from "../components/ScrimMatchBanner";
 import { ScrimMatchHeader } from "../components/ScrimMatchHeader";
 import { ScrimMatchTabs } from "../components/ScrimMatchTabs";
+import * as Scrim from "../core/Scrim";
 import { ScrimMapByMapContext, ScrimMatchContext } from "../scrims-hooks";
 
 export const route = defineFileRoute("/scrims/:id", {
@@ -35,6 +36,8 @@ export default function ScrimPage(props: RouteProps<"/scrims/:id">) {
 	]);
 	useLiveQueries([queries.scrimMatch.key, queries.scrimMapByMap.key]);
 
+	useUserCards(() => Scrim.participantIdsListFromAccepted(scrim().post));
+
 	useMetaTags(() => ({
 		title: "Scrim",
 		image: ogPageImage("scrims"),
@@ -43,15 +46,13 @@ export default function ScrimPage(props: RouteProps<"/scrims/:id">) {
 	return (
 		<ScrimMatchContext value={scrim}>
 			<ScrimMapByMapContext value={mapByMap}>
-				<UserCardsContext value={() => scrim().userCards}>
-					<Main>
-						<MatchPage>
-							<ScrimMatchHeader />
-							<ScrimMatchBanner />
-							<ScrimMatchTabs />
-						</MatchPage>
-					</Main>
-				</UserCardsContext>
+				<Main>
+					<MatchPage>
+						<ScrimMatchHeader />
+						<ScrimMatchBanner />
+						<ScrimMatchTabs />
+					</MatchPage>
+				</Main>
 			</ScrimMapByMapContext>
 		</ScrimMatchContext>
 	);

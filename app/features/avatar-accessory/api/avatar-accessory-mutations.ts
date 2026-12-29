@@ -3,6 +3,7 @@
 import { reload } from "@solidjs/web";
 import * as v from "valibot";
 import * as rootQueries from "~/features/layout/api/root-queries";
+import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import * as userPageQueries from "~/features/user-page/api/user-page-queries";
 import { defineMutation } from "~/form/mutation.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
@@ -54,17 +55,22 @@ export const wearAvatarAccessory = defineMutation(
 			await deleteFiles([replacedFileName]);
 		}
 
-		return ownAvatarChanged();
+		return ownAvatarChanged(user.id);
 	},
 );
 
-export const takeOffAvatarAccessory = defineMutation(v.void(), async () => {
-	await deleteFiles(await AvatarAccessoryRepository.deleteOwn());
+export const takeOffAvatarAccessory = defineMutation(
+	v.void(),
+	async (_input, { user }) => {
+		await deleteFiles(await AvatarAccessoryRepository.deleteOwn());
 
-	return ownAvatarChanged();
-});
+		return ownAvatarChanged(user.id);
+	},
+);
 
-function ownAvatarChanged() {
+function ownAvatarChanged(userId: number) {
+	UserCardRepository.clearCachedUserCard(userId);
+
 	return reload({
 		revalidate: [
 			rootQueries.viewer.key,

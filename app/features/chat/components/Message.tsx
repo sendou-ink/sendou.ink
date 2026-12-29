@@ -124,7 +124,6 @@ export function Message(props: {
 							{(messageAuthor) => (
 								<UserCard
 									userId={messageAuthor().id}
-									loadOnOpen
 									class={styles.userCardTrigger}
 								>
 									<span
@@ -370,7 +369,7 @@ function AuthorAvatar(props: { author: ChatMessageAuthor }) {
 	};
 
 	return (
-		<UserCard userId={props.author.id} loadOnOpen>
+		<UserCard userId={props.author.id}>
 			<Avatar
 				user={props.author}
 				size="xs"
@@ -567,7 +566,7 @@ export function Mention(props: { userId: number }) {
 	const context = useContext(MessagesContext);
 
 	return (
-		<UserCard userId={props.userId} loadOnOpen class={styles.userCardTrigger}>
+		<UserCard userId={props.userId} class={styles.userCardTrigger}>
 			<span
 				class={[
 					styles.mention,

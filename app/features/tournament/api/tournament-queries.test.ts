@@ -254,6 +254,38 @@ describe("private fields of the rosters", () => {
 		},
 	);
 
+	test.each([
+		{ viewer: "the organizer", user: organizerId, isOrganizer: true },
+		{ viewer: "a player", user: playerId, isOrganizer: false },
+		{
+			viewer: "a logged out viewer",
+			user: () => undefined,
+			isOrganizer: false,
+		},
+	])(
+		"tournamentTeamPage: friend codes of the team and the opponents of its sets for $viewer: $isOrganizer",
+		async ({ user, isOrganizer }) => {
+			const { id, teams } = await TournamentFactory.createPlayed(
+				{ authorId: organizerId(), minMembersPerTeam: 1 },
+				{ teamRosters: [[playerId()], [users.id(3)]] },
+			);
+
+			const data = await readQuery(
+				() => queries.tournamentTeamPage(String(id), String(teams[0].id)),
+				{ user: user() },
+			);
+
+			expect(data.friendCodes).toEqual(
+				isOrganizer
+					? {
+							[playerId()]: expect.any(String),
+							[users.id(3)]: expect.any(String),
+						}
+					: {},
+			);
+		},
+	);
+
 	test("tournamentTeamList: leaves the user cards out, a pressed one loads on its own", async () => {
 		const { tournamentId } = await createTournament({ isStarted: false });
 

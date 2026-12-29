@@ -6,7 +6,6 @@ import { createMemo, For } from "solid-js";
 import { Flag } from "~/components/Flag";
 import { BskyIcon } from "~/components/icons/Bsky";
 import { containerClassName, Main } from "~/components/Main";
-import { UserCardsContext } from "~/features/user-card/components/UserCard";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { bskyUrl, navIconUrl, TEAM_SEARCH_PAGE, teamPage } from "~/utils/urls";
@@ -63,18 +62,16 @@ export default function TeamPage(
 	// breakout container so the schedule tab's table can use the full content area
 	return (
 		<TeamContext value={data}>
-			<UserCardsContext value={() => data().userCards}>
-				<Main breakoutContainer>
-					<div class={`${containerClassName("normal")} stack sm`}>
-						<div class="stack sm">
-							<TeamBanner />
-						</div>
-						<MobileTeamNameCountry />
-						{/* the server left the page out when the team is missing */}
-						{data() ? props.children : null}
+			<Main breakoutContainer>
+				<div class={`${containerClassName("normal")} stack sm`}>
+					<div class="stack sm">
+						<TeamBanner />
 					</div>
-				</Main>
-			</UserCardsContext>
+					<MobileTeamNameCountry />
+					{/* the server left the page out when the team is missing */}
+					{data() ? props.children : null}
+				</div>
+			</Main>
 		</TeamContext>
 	);
 }

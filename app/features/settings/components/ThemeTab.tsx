@@ -3,6 +3,7 @@ import { FormMessage } from "~/components/FormMessage";
 import { useOwnCustomTheme } from "~/features/auth/core/user";
 import { Theme, useTheme } from "~/features/theme/core/provider";
 import type { ThemeInput } from "~/features/theme/core/ThemePalette";
+import { useRefreshOwnUserCard } from "~/features/user-card/user-card-hooks";
 import { SelectFormField } from "~/form/fields/SelectFormField";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -50,13 +51,14 @@ function CustomColorSelector() {
 	const ownCustomTheme = useOwnCustomTheme();
 	const isSupporter = useHasRole("SUPPORTER");
 	const updateCustomTheme = useMutation(mutations.updateCustomTheme);
+	const refreshOwnCard = useRefreshOwnUserCard();
 
 	const handleSave = (themeInput: ThemeInput) => {
-		void updateCustomTheme(themeInput);
+		void updateCustomTheme(themeInput).then(refreshOwnCard);
 	};
 
 	const handleReset = () => {
-		void updateCustomTheme(null);
+		void updateCustomTheme(null).then(refreshOwnCard);
 	};
 
 	return (
