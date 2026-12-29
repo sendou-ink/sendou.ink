@@ -2,6 +2,8 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { invariant } from "~/utils/invariant";
 import { render } from "~/utils/test-render";
+import { SendouButton } from "./Button";
+import { SendouDialog } from "./Dialog";
 import { SendouPopover } from "./Popover";
 import { SendouSelect, SendouSelectItem } from "./Select";
 import { closeKeyboard, KEYBOARD_HEIGHT, openKeyboard } from "./tests/keyboard";
@@ -428,5 +430,74 @@ describe("useFloatingLayer", () => {
 		await vi.waitFor(() => {
 			expect(getComputedStyle(popover).visibility).toBe("hidden");
 		});
+	});
+
+	test("shows a popover opened from a popover that sticks out of a clipping container", async () => {
+		const screen = await render(() => (
+			<div style={{ height: "60px", overflow: "hidden" }}>
+				<SendouPopover trigger={<button type="button">Members</button>}>
+					<div style={{ "padding-top": "100px" }}>
+						<SendouPopover trigger={<button type="button">Sendou</button>}>
+							User card
+						</SendouPopover>
+					</div>
+				</SendouPopover>
+			</div>
+		));
+
+		await screen.getByRole("button", { name: "Members" }).click();
+		await screen.getByRole("button", { name: "Sendou" }).click();
+
+		await expect.element(screen.getByText("User card")).toBeVisible();
+	});
+
+	test("shows a popover opened from a dialog rendered inside a clipping container", async () => {
+		const screen = await render(() => (
+			<div style={{ height: "60px", overflow: "hidden" }}>
+				<SendouDialog
+					trigger={<SendouButton>Open</SendouButton>}
+					heading="Roster"
+				>
+					<SendouPopover trigger={<button type="button">Sendou</button>}>
+						User card
+					</SendouPopover>
+				</SendouDialog>
+			</div>
+		));
+
+		await screen.getByRole("button", { name: "Open" }).click();
+		await screen.getByRole("button", { name: "Sendou" }).click();
+
+		await expect.element(screen.getByText("User card")).toBeVisible();
+	});
+
+	test("hides once the popover its trigger is in scrolls the trigger out of sight", async () => {
+		const screen = await render(() => (
+			<div style={{ "padding-top": "200px" }}>
+				<SendouPopover trigger={<button type="button">Members</button>}>
+					<div style={{ height: "300vh" }}>
+						<SendouPopover trigger={<button type="button">Sendou</button>}>
+							User card
+						</SendouPopover>
+					</div>
+				</SendouPopover>
+			</div>
+		));
+
+		await screen.getByRole("button", { name: "Members" }).click();
+		const members = openPopover();
+		const user = screen.getByRole("button", { name: "Sendou" });
+		await user.click();
+		const card = screen.getByText("User card");
+		await expect.element(card).toBeVisible();
+		await waitForFocus(card.element());
+
+		members.scrollTop = 100;
+
+		await expect.element(card).not.toBeVisible();
+		// still inside the viewport, so only the popover clips it
+		expect(rectOf(user.element()).top).toBeGreaterThan(
+			lengthOf(members, "--popover-boundary-top"),
+		);
 	});
 });

@@ -272,6 +272,8 @@ function isAnchorDetached(
 			bottom = Math.min(bottom, rect.bottom);
 			left = Math.max(left, rect.left);
 		}
+		if (isInTopLayer(element)) break;
+
 		element = element.parentElement;
 	}
 
@@ -281,6 +283,11 @@ function isAnchorDetached(
 		anchorRect.right <= left ||
 		anchorRect.left >= right
 	);
+}
+
+// the ancestors of a top layer element don't clip it
+function isInTopLayer(element: Element) {
+	return element.matches(":popover-open, :modal");
 }
 
 function isViewportAnchored(anchor: Element) {
