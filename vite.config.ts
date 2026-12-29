@@ -30,11 +30,13 @@ export default defineConfig((config) => {
 					"**/*.tmp.*",
 					"**/*.tmp/**",
 					"**/test-results/**",
+					"**/scripts/**",
 				],
 			},
 		},
 		plugins: [
 			settleServerReloadsBetweenRequests(),
+			requestFrontPageOnStart(),
 			reloadOnDocumentShellUpdate(),
 			cacheFontsInDev(),
 			keepSetupFiles(),
@@ -343,6 +345,22 @@ function settleServerReloadsBetweenRequests(): Plugin {
 					});
 				});
 			};
+		},
+	};
+}
+
+/** Has the server modules compiled while the browser is still being opened, the first page would wait seconds for them. */
+function requestFrontPageOnStart(): Plugin {
+	return {
+		name: "request-front-page-on-start",
+		apply: "serve",
+		configureServer(server) {
+			server.httpServer?.once("listening", () => {
+				const address = server.httpServer?.address();
+				if (!address || typeof address === "string") return;
+
+				fetch(`http://localhost:${address.port}/`).catch(() => {});
+			});
 		},
 	};
 }

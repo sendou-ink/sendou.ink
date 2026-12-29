@@ -8,8 +8,7 @@
 	"scripts": {
 		"deploy": "pnpm install --frozen-lockfile && pnpm run build",
 		"build": "pnpm run i18n:usage && vite build",
-		"dev": "cross-env DB_PATH=db.sqlite3 pnpm run migrate up && pnpm run setup && pnpm run i18n:usage && vite dev --host",
-		"dev:fast": "vite dev --host",
+		"dev": "node scripts/dev.ts",
 		"dev:docs": "astro dev --root docs/site",
 		"perf:compare": "node scripts/perf/compare.ts",
 		"dev:tools": "node --env-file-if-exists=.env scripts/dev-tools.ts",

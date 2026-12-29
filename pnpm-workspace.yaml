@@ -1,3 +1,6 @@
+# without it pnpm looks for projects in every folder, following the scripts/dicts symlinks, on each `pnpm run`
+packages:
+  - .
 allowBuilds:
   aws-sdk: false
   core-js: false
