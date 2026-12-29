@@ -1,12 +1,13 @@
 import { Main } from "~/components/Main";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
-import { HELPDESK_PAGE } from "~/utils/urls";
+import { DOCS_SITE_URL, HELPDESK_PAGE } from "~/utils/urls";
 
 import styles from "./faq.module.css";
 
-const AMOUNT_OF_QUESTIONS = 8;
+const AMOUNT_OF_QUESTIONS = 9;
 const CLOUDFLARE_WARP_URL = "https://one.one.one.one/";
+const CONTRIBUTING_URL = `${DOCS_SITE_URL}/project/contributing/`;
 
 export default function FAQPage() {
 	useMetaTags(() => ({
@@ -36,6 +37,11 @@ export default function FAQPage() {
 											target="_blank"
 											rel="noreferrer"
 										>
+											{text}
+										</a>
+									),
+									contributingLink: (text) => (
+										<a href={CONTRIBUTING_URL} target="_blank" rel="noreferrer">
 											{text}
 										</a>
 									),
