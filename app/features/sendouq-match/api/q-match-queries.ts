@@ -80,10 +80,7 @@ export const sqMatchDetails = query(async (matchId: string) => {
 			viewerGroup?.members.some((member) => joinedNewGroup(member.id)),
 		),
 		match,
-		ingestedScoreboards: ingestedScoreboards.map((scoreboard) => ({
-			...scoreboard,
-			data: R.omit(scoreboard.data, ["objective", "playerStatus"]),
-		})),
+		ingestedScoreboards,
 		// of the map being played, which gives the viewer the notes tab
 		hasMapNotes: currentMap
 			? await MapNoteRepository.existsVisibleByStageId(currentMap.stageId)
@@ -110,7 +107,9 @@ export const sqScannedTimelines = query(async (matchId: string) => {
 	if (!(await SQMatchRepository.exists(parsedMatchId))) notFound();
 
 	const scoreboards =
-		await ScannerIngestRepository.findScoreboardsByGroupMatchId(parsedMatchId);
+		await ScannerIngestRepository.findScoreboardsByGroupMatchId(parsedMatchId, {
+			withTimelines: true,
+		});
 
 	return scoreboards.map(({ mapIndex, data }) => ({
 		mapIndex,

@@ -157,7 +157,7 @@ async function playFirstMapWithWeapon() {
 	);
 
 	const report = await SQMatchRepository.reportMapWinner({
-		matchId: match.id,
+		match: (await SQMatchRepository.findById(match.id))!,
 		winnerId: match.alphaGroup.id,
 		reportedByUserId: playerId(),
 		reportedCount: 0,

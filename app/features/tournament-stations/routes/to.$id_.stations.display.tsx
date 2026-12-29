@@ -40,6 +40,7 @@ export const route = defineFileRoute("/to/:id/stations/display", {
 
 /** A connection that went this long without a heartbeat is dead without having errored, so it's opened again. */
 const STREAM_SILENCE_LIMIT_MS = HEARTBEAT_INTERVAL_MS * 2.5;
+const CATCH_UP_SPREAD_MS = 1_500;
 
 export default function TournamentStationsDisplayPage(
 	props: RouteProps<"/to/:id/stations/display">,
@@ -360,10 +361,10 @@ function useStationsDisplayStream(
 		"tournamentId" | "topicsKey"
 	>,
 ) {
-	const onChanged = () =>
+	const onChanged = (spreadMs: number) =>
 		scheduleBroadcastRevalidation(
 			() => revalidate(tournamentStationsDisplay.key),
-			undefined,
+			{ spreadMs },
 		);
 
 	const streamTournamentId = createMemo(() => stream().tournamentId);
@@ -387,18 +388,20 @@ function useStationsDisplayStream(
 				// what changed before the stream listened (page load, a reconnect) is only caught up on by refetching
 				source.onopen = () => {
 					lastMessageAt = Date.now();
-					onChanged();
+					onChanged(CATCH_UP_SPREAD_MS);
 				};
 				// the stream refusing to open (e.g. the tournament got finalized) is only learned of by refetching
 				source.onerror = () => {
-					if (source?.readyState === EventSource.CLOSED) onChanged();
+					if (source?.readyState === EventSource.CLOSED) {
+						onChanged(CATCH_UP_SPREAD_MS);
+					}
 				};
 				source.onmessage = (event) => {
 					lastMessageAt = Date.now();
 					const message = JSON.parse(
 						event.data,
 					) as StationsDisplayStreamMessage;
-					if (message.kind === "changed") onChanged();
+					if (message.kind === "changed") onChanged(message.spreadMs);
 				};
 			};
 

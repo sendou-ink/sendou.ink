@@ -8,7 +8,6 @@ import type { StationsDisplayStreamMessage } from "../tournament-stations-types"
 import { stationsBoardTopics } from "../tournament-stations-utils";
 
 const HEARTBEAT_MESSAGE = message({ kind: "heartbeat" });
-const CHANGED_MESSAGE = message({ kind: "changed" });
 
 /**
  * Public SSE stream of a LAN tournament's display screen: a `changed` message whenever the stations board may have
@@ -68,7 +67,9 @@ export const GET = async ({ params, request }: HandlerArgs) => {
 					topics,
 					disconnect.signal,
 				)) {
-					if (event.kind === "revalidate") write(CHANGED_MESSAGE);
+					if (event.kind === "revalidate") {
+						write(message({ kind: "changed", spreadMs: event.spreadMs }));
+					}
 				}
 			})();
 		},

@@ -21,17 +21,16 @@ type RevalidateBroadcast = {
 };
 
 const REVALIDATE_BROADCAST_THROTTLE_WINDOW_MS = 2_000;
+/** A subscriber's refetch takes about 1ms of server time, the rest is headroom. */
+const REVALIDATE_SPREAD_PER_SUBSCRIBER_MS = 5;
+const REVALIDATE_MAX_SPREAD_MS = 1_500;
 
 const revalidateThrottle = createRevalidateBroadcastThrottle({
 	windowMs: REVALIDATE_BROADCAST_THROTTLE_WINDOW_MS,
 	sendLeading: (msg) => publishRevalidate(msg),
 	// no author on purpose: the trailing broadcast covers many actors' changes,
 	// so no client may skip it as a duplicate of their own submission
-	sendTrailing: (msg) =>
-		EventBus.publish([msg.channel], {
-			kind: "revalidate",
-			scope: msg.revalidateScope,
-		}),
+	sendTrailing: (msg) => publishRevalidate({ ...msg, authorUserId: null }),
 });
 
 /** Publishes a contentless revalidate broadcast to the channel(s) so subscribed pages refetch. Throttled per channel unless `unthrottled`, see {@link createRevalidateBroadcastThrottle}. */
@@ -78,10 +77,7 @@ async function persistAndPublish(args: {
 		[...room.participantUserIds.map(userChannel), chatRoomChannel(args.roomId)],
 		{ kind: "chatMessage", roomId: args.roomId, message },
 	);
-	EventBus.publish([chatRoomChannel(args.roomId)], {
-		kind: "revalidate",
-		...revalidateAuthor(),
-	});
+	publishRevalidate({ channel: chatRoomChannel(args.roomId) });
 }
 
 function publishRevalidate(msg: {
@@ -92,6 +88,11 @@ function publishRevalidate(msg: {
 	EventBus.publish([msg.channel], {
 		kind: "revalidate",
 		scope: msg.revalidateScope,
+		spreadMs: Math.min(
+			EventBus.subscriberCount(msg.channel) *
+				REVALIDATE_SPREAD_PER_SUBSCRIBER_MS,
+			REVALIDATE_MAX_SPREAD_MS,
+		),
 		...(msg.authorUserId === null ? {} : revalidateAuthor(msg.authorUserId)),
 	});
 }

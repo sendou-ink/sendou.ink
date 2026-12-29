@@ -234,7 +234,7 @@ async function playOutMatch(matchId: number) {
 	invariant(match, "Match not found");
 
 	const confirmation = await SQMatchRepository.reportMapWinner({
-		matchId,
+		match,
 		winnerId,
 		reportedByUserId: match.groupBravo.members[0].id,
 		reportedCount: reportedCount + 1,
@@ -252,7 +252,7 @@ async function reportMaps(matchId: number, count: number) {
 
 	for (let reportedCount = 0; reportedCount < count; reportedCount++) {
 		const result = await SQMatchRepository.reportMapWinner({
-			matchId,
+			match: (await SQMatchRepository.findById(matchId))!,
 			winnerId: match.groupAlpha.id,
 			reportedByUserId: match.groupAlpha.members[0].id,
 			reportedCount,
@@ -275,7 +275,7 @@ async function reportMatch(matchId: number) {
 
 	let reportedCount = 0;
 	let result = await SQMatchRepository.reportMapWinner({
-		matchId,
+		match: (await SQMatchRepository.findById(matchId))!,
 		winnerId,
 		reportedByUserId,
 		reportedCount,
@@ -284,7 +284,7 @@ async function reportMatch(matchId: number) {
 	while (result.status === "MAP_REPORTED") {
 		reportedCount++;
 		result = await SQMatchRepository.reportMapWinner({
-			matchId,
+			match: (await SQMatchRepository.findById(matchId))!,
 			winnerId,
 			reportedByUserId,
 			reportedCount,

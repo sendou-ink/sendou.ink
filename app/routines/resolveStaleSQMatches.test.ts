@@ -80,7 +80,7 @@ describe("ResolveStaleSQMatchesRoutine", () => {
 		});
 		for (const reportedCount of [0, 1]) {
 			await SQMatchRepository.reportMapWinner({
-				matchId: match.id,
+				match: (await SQMatchRepository.findById(match.id))!,
 				winnerId: match.alphaGroup.id,
 				reportedByUserId: users.id(1),
 				reportedCount,

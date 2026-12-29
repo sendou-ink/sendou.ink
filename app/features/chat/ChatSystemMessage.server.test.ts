@@ -33,7 +33,12 @@ describe("ChatSystemMessage.send", () => {
 		await flushEvents();
 
 		expect(received).toEqual([
-			{ kind: "revalidate", scope: "MATCH_RESULTS", authorUserId: 5 },
+			{
+				kind: "revalidate",
+				scope: "MATCH_RESULTS",
+				spreadMs: 5,
+				authorUserId: 5,
+			},
 		]);
 	});
 
@@ -46,7 +51,12 @@ describe("ChatSystemMessage.send", () => {
 		await flushEvents();
 
 		expect(received).toEqual([
-			{ kind: "revalidate", authorUserId: 5, authorSessionId: "tab-1" },
+			{
+				kind: "revalidate",
+				spreadMs: 5,
+				authorUserId: 5,
+				authorSessionId: "tab-1",
+			},
 		]);
 	});
 
@@ -61,8 +71,28 @@ describe("ChatSystemMessage.send", () => {
 		);
 		await flushEvents();
 
-		expect(received).toEqual([{ kind: "revalidate" }]);
+		expect(received).toEqual([{ kind: "revalidate", spreadMs: 5 }]);
 	});
+
+	test.each([
+		{ why: "a match's players", subscribers: 8, expected: 40 },
+		{ why: "a crowd, capped", subscribers: 400, expected: 1_500 },
+	])(
+		"spreads the refetches by the size of the audience: $why",
+		async ({ subscribers, expected }) => {
+			const channel = `tournament__20${subscribers}`;
+			const received = Array.from({ length: subscribers }, () =>
+				subscribeTo(channel),
+			);
+
+			ChatSystemMessage.send({ channel, authorUserId: null });
+			await flushEvents();
+
+			expect(received.at(-1)).toEqual([
+				{ kind: "revalidate", spreadMs: expected },
+			]);
+		},
+	);
 
 	test("delivers every unthrottled broadcast, bypassing the throttle", async () => {
 		const received = subscribeTo("sq-group__102");
@@ -80,8 +110,8 @@ describe("ChatSystemMessage.send", () => {
 		await flushEvents();
 
 		expect(received).toEqual([
-			{ kind: "revalidate", authorUserId: 5 },
-			{ kind: "revalidate", authorUserId: 5 },
+			{ kind: "revalidate", spreadMs: 5, authorUserId: 5 },
+			{ kind: "revalidate", spreadMs: 5, authorUserId: 5 },
 		]);
 	});
 
@@ -156,7 +186,7 @@ describe("ChatSystemMessage.sendPersisted", () => {
 
 		expect(roomReceived).toEqual([
 			expect.objectContaining({ kind: "chatMessage" }),
-			{ kind: "revalidate" },
+			{ kind: "revalidate", spreadMs: 5 },
 		]);
 	});
 

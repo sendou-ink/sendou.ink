@@ -54,7 +54,7 @@ export const reportScore = defineMutation(
 	) =>
 		withMatch(matchId, user, async ({ match, isParticipant, isStaff }) => {
 			const result = await SQMatchRepository.reportMapWinner({
-				matchId,
+				match,
 				winnerId,
 				reportedByUserId: user.id,
 				reportedCount,
@@ -92,7 +92,10 @@ export const reportScore = defineMutation(
 				refreshStreamsCache();
 			}
 
-			await refreshSendouQInstance();
+			// a map that doesn't decide the set leaves the queue's groups as they were
+			if (result.status !== "MAP_REPORTED") {
+				await refreshSendouQInstance();
+			}
 
 			notifyMatchStatusChanged(match);
 
@@ -374,8 +377,6 @@ export const undoMapReport = defineMutation(
 			if (result.status === "ALREADY_LOCKED") {
 				return matchRefreshed();
 			}
-
-			await refreshSendouQInstance();
 
 			notifyMatchStatusChanged(match);
 			broadcastMatchUpdate(match, "MATCH_RESULTS");

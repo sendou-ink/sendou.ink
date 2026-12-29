@@ -330,7 +330,7 @@ export async function measureRevalidations(
 			const startedAt = performance.now();
 			const { delivered } = (await probe(
 				app,
-				`publish?channel=${encodeURIComponent(`user__${conditions.viewer}`)}&event=${encodeURIComponent(JSON.stringify({ kind: "revalidate" }))}`,
+				`publish?channel=${encodeURIComponent(`user__${conditions.viewer}`)}&event=${encodeURIComponent(JSON.stringify({ kind: "revalidate", spreadMs: 0 }))}`,
 			)) as { delivered: number };
 			if (delivered === 0) throw new Error(`${app}: no event stream open`);
 			await waitFor(

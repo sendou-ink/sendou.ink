@@ -98,7 +98,7 @@ const fetchChatRoom = async (chatRoomId: number) => {
 const playOutMatch = async (setup: Awaited<ReturnType<typeof setupMatch>>) => {
 	let reportedCount = 0;
 	let result = await SQMatchRepository.reportMapWinner({
-		matchId: setup.match.id,
+		match: (await SQMatchRepository.findById(setup.match.id))!,
 		winnerId: setup.alphaGroupId,
 		reportedByUserId: setup.alphaMembers[0].id,
 		reportedCount,
@@ -106,7 +106,7 @@ const playOutMatch = async (setup: Awaited<ReturnType<typeof setupMatch>>) => {
 	while (result.status === "MAP_REPORTED") {
 		reportedCount++;
 		result = await SQMatchRepository.reportMapWinner({
-			matchId: setup.match.id,
+			match: (await SQMatchRepository.findById(setup.match.id))!,
 			winnerId: setup.alphaGroupId,
 			reportedByUserId: setup.alphaMembers[0].id,
 			reportedCount,
@@ -115,7 +115,7 @@ const playOutMatch = async (setup: Awaited<ReturnType<typeof setupMatch>>) => {
 	expect(result.status).toBe("MATCH_REPORTED");
 
 	return SQMatchRepository.reportMapWinner({
-		matchId: setup.match.id,
+		match: (await SQMatchRepository.findById(setup.match.id))!,
 		winnerId: setup.alphaGroupId,
 		reportedByUserId: setup.bravoMembers[0].id,
 		reportedCount: reportedCount + 1,
@@ -588,7 +588,7 @@ describe("finalizeMatch", () => {
 
 		let reportedCount = 0;
 		let result = await SQMatchRepository.reportMapWinner({
-			matchId: setup.match.id,
+			match: (await SQMatchRepository.findById(setup.match.id))!,
 			winnerId: setup.alphaGroupId,
 			reportedByUserId: setup.alphaMembers[0].id,
 			reportedCount,
@@ -596,7 +596,7 @@ describe("finalizeMatch", () => {
 		while (result.status === "MAP_REPORTED") {
 			reportedCount++;
 			result = await SQMatchRepository.reportMapWinner({
-				matchId: setup.match.id,
+				match: (await SQMatchRepository.findById(setup.match.id))!,
 				winnerId: setup.alphaGroupId,
 				reportedByUserId: setup.alphaMembers[0].id,
 				reportedCount,
@@ -606,7 +606,7 @@ describe("finalizeMatch", () => {
 		expect((await fetchChatRoom(setup.match.chatRoomId!)).inactive).toBe(0);
 
 		const confirmation = await SQMatchRepository.reportMapWinner({
-			matchId: setup.match.id,
+			match: (await SQMatchRepository.findById(setup.match.id))!,
 			winnerId: setup.alphaGroupId,
 			reportedByUserId: setup.bravoMembers[0].id,
 			reportedCount: reportedCount + 1,
@@ -623,7 +623,7 @@ describe("finalizeMatch", () => {
 
 		let reportedCount = 0;
 		let result = await SQMatchRepository.reportMapWinner({
-			matchId: setup.match.id,
+			match: (await SQMatchRepository.findById(setup.match.id))!,
 			winnerId: setup.alphaGroupId,
 			reportedByUserId: setup.alphaMembers[0].id,
 			reportedCount,
@@ -631,7 +631,7 @@ describe("finalizeMatch", () => {
 		while (result.status === "MAP_REPORTED") {
 			reportedCount++;
 			result = await SQMatchRepository.reportMapWinner({
-				matchId: setup.match.id,
+				match: (await SQMatchRepository.findById(setup.match.id))!,
 				winnerId: setup.alphaGroupId,
 				reportedByUserId: setup.alphaMembers[0].id,
 				reportedCount,
@@ -643,13 +643,13 @@ describe("finalizeMatch", () => {
 
 		const [first, second] = await Promise.all([
 			SQMatchRepository.reportMapWinner({
-				matchId: setup.match.id,
+				match: (await SQMatchRepository.findById(setup.match.id))!,
 				winnerId: setup.alphaGroupId,
 				reportedByUserId: setup.bravoMembers[0].id,
 				reportedCount: reportedCount + 1,
 			}),
 			SQMatchRepository.reportMapWinner({
-				matchId: setup.match.id,
+				match: (await SQMatchRepository.findById(setup.match.id))!,
 				winnerId: setup.alphaGroupId,
 				reportedByUserId: setup.bravoMembers[1].id,
 				reportedCount: reportedCount + 1,
@@ -675,7 +675,7 @@ describe("reportMapWinner confirmation", () => {
 		const reportedCount = await countReportedMaps(setup.match.id);
 
 		const result = await SQMatchRepository.reportMapWinner({
-			matchId: setup.match.id,
+			match: (await SQMatchRepository.findById(setup.match.id))!,
 			winnerId: setup.alphaGroupId,
 			reportedByUserId: setup.bravoMembers[0].id,
 			reportedCount: reportedCount - 2,
@@ -696,7 +696,7 @@ describe("reportMapWinner confirmation", () => {
 			const setup = await setupMatch({ isReported: true });
 
 			const result = await SQMatchRepository.reportMapWinner({
-				matchId: setup.match.id,
+				match: (await SQMatchRepository.findById(setup.match.id))!,
 				winnerId: winner === "alpha" ? setup.alphaGroupId : setup.bravoGroupId,
 				reportedByUserId: setup.bravoMembers[0].id,
 				reportedCount: (await countReportedMaps(setup.match.id)) - 1,
@@ -714,7 +714,7 @@ describe("reportMapWinner confirmation", () => {
 			const reportSweep = async () => {
 				let reportedCount = 0;
 				let result = await SQMatchRepository.reportMapWinner({
-					matchId: setup.match.id,
+					match: (await SQMatchRepository.findById(setup.match.id))!,
 					winnerId: setup.alphaGroupId,
 					reportedByUserId: setup.alphaMembers[0].id,
 					reportedCount,
@@ -722,7 +722,7 @@ describe("reportMapWinner confirmation", () => {
 				while (result.status === "MAP_REPORTED") {
 					reportedCount++;
 					result = await SQMatchRepository.reportMapWinner({
-						matchId: setup.match.id,
+						match: (await SQMatchRepository.findById(setup.match.id))!,
 						winnerId: setup.alphaGroupId,
 						reportedByUserId: setup.alphaMembers[0].id,
 						reportedCount,
@@ -751,7 +751,7 @@ describe("reportMapWinner confirmation", () => {
 				isStaff: false,
 			});
 			await SQMatchRepository.reportMapWinner({
-				matchId: setup.match.id,
+				match: (await SQMatchRepository.findById(setup.match.id))!,
 				winnerId: setup.alphaGroupId,
 				reportedByUserId: setup.alphaMembers[0].id,
 				reportedCount: reportedCount - 1,
@@ -760,7 +760,7 @@ describe("reportMapWinner confirmation", () => {
 			expect(replacementReportedAt).not.toBe(originalReportedAt);
 
 			const staleConfirmation = await SQMatchRepository.reportMapWinner({
-				matchId: setup.match.id,
+				match: (await SQMatchRepository.findById(setup.match.id))!,
 				winnerId: setup.alphaGroupId,
 				reportedByUserId: setup.bravoMembers[0].id,
 				reportedCount,
@@ -772,7 +772,7 @@ describe("reportMapWinner confirmation", () => {
 			).toBeFalsy();
 
 			const confirmation = await SQMatchRepository.reportMapWinner({
-				matchId: setup.match.id,
+				match: (await SQMatchRepository.findById(setup.match.id))!,
 				winnerId: setup.alphaGroupId,
 				reportedByUserId: setup.bravoMembers[0].id,
 				reportedCount,
@@ -794,7 +794,7 @@ describe("undoMatchReport", () => {
 
 		let reportedCount = 0;
 		let result = await SQMatchRepository.reportMapWinner({
-			matchId: setup.match.id,
+			match: (await SQMatchRepository.findById(setup.match.id))!,
 			winnerId: setup.alphaGroupId,
 			reportedByUserId: setup.alphaMembers[0].id,
 			reportedCount,
@@ -802,7 +802,7 @@ describe("undoMatchReport", () => {
 		while (result.status === "MAP_REPORTED") {
 			reportedCount++;
 			result = await SQMatchRepository.reportMapWinner({
-				matchId: setup.match.id,
+				match: (await SQMatchRepository.findById(setup.match.id))!,
 				winnerId: setup.alphaGroupId,
 				reportedByUserId: setup.alphaMembers[0].id,
 				reportedCount,

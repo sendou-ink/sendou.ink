@@ -41,9 +41,12 @@ describe("station display screen stream", () => {
 
 		EventBus.publish([tournamentStationsChannel(tournamentId)], {
 			kind: "revalidate",
+			spreadMs: 5,
 		});
 
-		expect(await stream.nextChunk()).toBe('data: {"kind":"changed"}\n\n');
+		expect(await stream.nextChunk()).toBe(
+			'data: {"kind":"changed","spreadMs":5}\n\n',
+		);
 	});
 
 	test("stops listening when the viewer goes away", async () => {

@@ -517,7 +517,7 @@ async function concludeGroupMatch(matchId: number) {
 
 	let reportedCount = 0;
 	let result = await SQMatchRepository.reportMapWinner({
-		matchId,
+		match: (await SQMatchRepository.findById(matchId))!,
 		winnerId,
 		reportedByUserId,
 		reportedCount,
@@ -525,7 +525,7 @@ async function concludeGroupMatch(matchId: number) {
 	while (result.status === "MAP_REPORTED") {
 		reportedCount++;
 		result = await SQMatchRepository.reportMapWinner({
-			matchId,
+			match: (await SQMatchRepository.findById(matchId))!,
 			winnerId,
 			reportedByUserId,
 			reportedCount,
@@ -537,7 +537,7 @@ async function concludeGroupMatch(matchId: number) {
 	);
 
 	const confirmation = await SQMatchRepository.reportMapWinner({
-		matchId,
+		match: (await SQMatchRepository.findById(matchId))!,
 		winnerId,
 		reportedByUserId: match.groupBravo.members[0]!.id,
 		reportedCount: reportedCount + 1,

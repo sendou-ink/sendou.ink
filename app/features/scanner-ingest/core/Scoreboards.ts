@@ -328,7 +328,7 @@ export interface IngestedScoreboardPlayer {
 export interface IngestedScoreboardData {
 	/** game scores [winner, loser] (0-100; a knockout's winner is 100) */
 	scores: [number | null, number | null];
-	/** scores [winner, loser] implied by the last counter reads, standing in for one missing from `scores` (see `matchScoresFromObjective`) */
+	/** scores [winner, loser] implied by the last counter reads, standing in for one missing from `scores` (see `matchScoresFromObjective`). Read without the timelines they are null when none is */
 	objectiveScores: [number | null, number | null];
 	/** in scoreboard order: rows 0-3 winning team, rows 4-7 losing team */
 	players: IngestedScoreboardPlayer[];
@@ -384,7 +384,7 @@ export function deriveScoreboardData({
 
 	let merged = first.data;
 	for (const other of rest) {
-		merged = Matches.mergeMatches(merged, other.data).merged;
+		merged = Matches.mergeMatches(merged, other.data);
 	}
 
 	const view = winnerFirstView(merged);

@@ -1,8 +1,5 @@
-import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import type { RevalidateScope } from "./chat-types";
 import * as RevalidateScopes from "./core/RevalidateScopes";
-
-const BROADCAST_REVALIDATE_MAX_JITTER_MS = IS_E2E_TEST_RUN ? 250 : 1_500;
 
 /**
  * By query key, the scope whose changes can't touch the query's data: revalidations of a broadcast within it
@@ -86,13 +83,13 @@ export function revalidateWithScope(
 }
 
 /**
- * Runs a broadcast triggered revalidation after a random delay so a topic's clients do not all
- * refetch in the same instant (thundering herd on e.g. the SendouQ looking channel). A broadcast
+ * Runs a broadcast triggered revalidation after a random delay of up to `spreadMs` so a topic's clients do not
+ * all refetch in the same instant (thundering herd on e.g. the SendouQ looking channel). A broadcast
  * arriving while one is scheduled is absorbed into it, widening its scope as needed.
  */
 export function scheduleBroadcastRevalidation(
 	revalidate: Revalidate,
-	scope: RevalidateScope | undefined,
+	{ scope, spreadMs }: { scope?: RevalidateScope; spreadMs: number },
 ) {
 	if (scheduledBroadcast) {
 		scheduledBroadcast.scope = RevalidateScopes.wider(
@@ -107,7 +104,7 @@ export function scheduleBroadcastRevalidation(
 	setTimeout(() => {
 		scheduledBroadcast = null;
 		revalidateWithScope(revalidate, pending.scope);
-	}, Math.random() * BROADCAST_REVALIDATE_MAX_JITTER_MS);
+	}, Math.random() * spreadMs);
 }
 
 /**

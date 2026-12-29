@@ -93,13 +93,14 @@ describe("useServerRevalidationEvents", () => {
 
 		emitServerEvent({
 			kind: "revalidate",
+			spreadMs: 40,
 			scope: "MATCH_RESULTS",
 			authorUserId: 2,
 		});
 
 		expect(mocks.scheduleBroadcastRevalidation).toHaveBeenCalledWith(
 			expect.any(Function),
-			"MATCH_RESULTS",
+			expect.objectContaining({ scope: "MATCH_RESULTS", spreadMs: 40 }),
 		);
 	});
 
@@ -108,6 +109,7 @@ describe("useServerRevalidationEvents", () => {
 
 		emitServerEvent({
 			kind: "revalidate",
+			spreadMs: 40,
 			authorUserId: 1,
 			authorSessionId: getSessionId(),
 		});
@@ -120,6 +122,7 @@ describe("useServerRevalidationEvents", () => {
 
 		emitServerEvent({
 			kind: "revalidate",
+			spreadMs: 40,
 			authorUserId: 1,
 			authorSessionId: "other-tab",
 		});

@@ -74,15 +74,28 @@ describe("scheduleBroadcastRevalidation", () => {
 	afterEach(() => {
 		vi.runAllTimers();
 		vi.useRealTimers();
+		vi.restoreAllMocks();
 	});
 
 	test("revalidates once after a delay instead of immediately", () => {
 		const revalidate = vi.fn();
 
-		scheduleBroadcastRevalidation(revalidate, undefined);
+		scheduleBroadcastRevalidation(revalidate, { spreadMs: 100 });
 		expect(revalidate).not.toHaveBeenCalled();
 
 		vi.runAllTimers();
+		expect(revalidate).toHaveBeenCalledTimes(1);
+	});
+
+	test("the delay is at most the broadcast's spread", () => {
+		vi.spyOn(Math, "random").mockReturnValue(0.99);
+		const revalidate = vi.fn();
+
+		scheduleBroadcastRevalidation(revalidate, { spreadMs: 40 });
+		vi.advanceTimersByTime(30);
+		expect(revalidate).not.toHaveBeenCalled();
+
+		vi.advanceTimersByTime(10);
 		expect(revalidate).toHaveBeenCalledTimes(1);
 	});
 
@@ -108,7 +121,7 @@ describe("scheduleBroadcastRevalidation", () => {
 			const revalidate = vi.fn();
 
 			for (const scope of scopes) {
-				scheduleBroadcastRevalidation(revalidate, scope);
+				scheduleBroadcastRevalidation(revalidate, { scope, spreadMs: 100 });
 			}
 			vi.runAllTimers();
 

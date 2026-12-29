@@ -11,6 +11,7 @@ import type {
 	ScannerMatchObjective,
 	ScannerMatchTeam,
 } from "~/features/scanner/core/scanner-match";
+import * as ScannerIngestRepository from "~/features/scanner-ingest/ScannerIngestRepository.server";
 import * as sendouqMatchQueries from "~/features/sendouq-match/api/q-match-queries";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import * as tournamentMatchQueries from "~/features/tournament-match/api/tournament-match-queries";
@@ -562,7 +563,7 @@ describe("SendouQ flow", () => {
 		expect(res.linkedGamesCount).toBe(0);
 
 		await SQMatchRepository.reportMapWinner({
-			matchId: w.match.id,
+			match: (await SQMatchRepository.findById(w.match.id))!,
 			winnerId: w.match.alphaGroup.id,
 			reportedByUserId: w.povUser.id,
 			reportedCount: 0,
@@ -585,7 +586,7 @@ describe("SendouQ flow", () => {
 		const w = await sendouqWorld();
 		const reportFirstMap = async (winnerId: number) => {
 			await SQMatchRepository.reportMapWinner({
-				matchId: w.match.id,
+				match: (await SQMatchRepository.findById(w.match.id))!,
 				winnerId,
 				reportedByUserId: w.povUser.id,
 				reportedCount: 0,
@@ -658,7 +659,9 @@ describe("lobby flow", () => {
 	test("L4 counter samples stay out of the lobby's scoreboards and come with its set's timelines", async () => {
 		const w = await lobbyWorld();
 		const [map] = await w.report();
-		await ingest(w.povUser, [w.scanned(map!, { objective: OBJECTIVE })]);
+		await ingest(w.povUser, [
+			w.scanned(map!, { objective: OBJECTIVE, matchScores: [100, null] }),
+		]);
 		const lobbyId = String(w.lobbyId);
 
 		const { ingestedScoreboards } = await readQuery(() =>
@@ -681,6 +684,32 @@ describe("lobby flow", () => {
 			},
 		]);
 	});
+});
+
+describe("scores of a scoreboard read without its timelines", () => {
+	test.each([
+		{ why: "both read", matchScores: [100, 48], expected: [null, null] },
+		{ why: "loser's unread", matchScores: [100, null], expected: [0, 10] },
+		{ why: "loser's read as 0", matchScores: [100, 0], expected: [0, 10] },
+	] as const)(
+		"the counter stands in only when one is missing: $why",
+		async ({ matchScores, expected }) => {
+			const w = await sendouqWorld();
+			await w.conclude();
+			await ingest(w.povUser, [
+				w.scanned(w.maps[0]!, {
+					objective: OBJECTIVE,
+					matchScores: [...matchScores],
+				}),
+			]);
+
+			const [scoreboard] =
+				await ScannerIngestRepository.findScoreboardsByGroupMatchId(w.match.id);
+
+			expect(scoreboard!.data.objectiveScores).toEqual(expected);
+			expect(scoreboard!.data.hasTimelines).toBe(true);
+		},
+	);
 });
 
 describe("tournament flow", () => {

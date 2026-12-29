@@ -84,6 +84,7 @@ describe("BroadcastHub.connect", () => {
 		for (let i = 0; i < 3; i++) {
 			EventBus.publish([tournamentChannel(KEY.tournamentId)], {
 				kind: "revalidate",
+				spreadMs: 5,
 			});
 		}
 		await vi.advanceTimersByTimeAsync(249);

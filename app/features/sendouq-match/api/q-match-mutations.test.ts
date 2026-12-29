@@ -4,7 +4,10 @@ import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { mayHaveChanged } from "~/features/chat/revalidation-scope";
-import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
+import {
+	refreshSendouQInstance,
+	SendouQ,
+} from "~/features/sendouq/core/SendouQ.server";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
 import { assertResponseErrored, callMutationAnswer } from "~/utils/Test";
 import * as ReportedWeaponRepository from "../ReportedWeaponRepository.server";
@@ -126,6 +129,38 @@ describe("lookAgain", () => {
 		expect((answer as Response).headers.get("X-Revalidate")).toBe(
 			queries.sqMatchDetails.key,
 		);
+	});
+});
+
+describe("reportScore", () => {
+	test("frees the reporting group from the queue once the set is decided, not before", async () => {
+		await users.create(FULL_GROUP_SIZE * 2);
+		const match = await SQMatchFactory.create({
+			alphaUserIds: users.ids().slice(0, FULL_GROUP_SIZE),
+			bravoUserIds: users.ids().slice(FULL_GROUP_SIZE),
+		});
+		await refreshSendouQInstance();
+		const reportNextMap = (reportedCount: number) =>
+			callMutationAnswer(
+				() =>
+					mutations.reportScore({
+						matchId: match.id,
+						winnerId: match.alphaGroup.id,
+						reportedCount,
+					}),
+				{ user: playerId() },
+			);
+		const { mapList } = (await SQMatchRepository.findById(match.id))!;
+		const mapsToWin = Math.ceil(mapList.length / 2);
+
+		for (let reported = 0; reported < mapsToWin - 1; reported++) {
+			await reportNextMap(reported);
+		}
+		expect(SendouQ.findOwnGroup(playerId())).toBeDefined();
+
+		await reportNextMap(mapsToWin - 1);
+		expect(SendouQ.findOwnGroup(playerId())).toBeUndefined();
+		expect(SendouQ.findOwnGroup(enemyId())).toBeDefined();
 	});
 });
 

@@ -303,10 +303,12 @@ export async function staffTournamentIdsAt({
 /** A tournament match's ingested scoreboards with 0-based map indexes, derived from each game's linked ingests. */
 export async function findScoreboardsByTournamentMatchId(
 	tournamentMatchId: number,
+	options?: { withTimelines?: boolean },
 ) {
-	const scoreboards = await findScoreboardsByTournamentMatchIds([
-		tournamentMatchId,
-	]);
+	const scoreboards = await findScoreboardsByTournamentMatchIds(
+		[tournamentMatchId],
+		options,
+	);
 
 	return scoreboards.map(({ mapIndex, data }) => ({ mapIndex, data }));
 }
@@ -314,6 +316,7 @@ export async function findScoreboardsByTournamentMatchId(
 /** Ingested scoreboards of several tournament matches in one query, each tagged with its match id and 0-based map index. */
 export async function findScoreboardsByTournamentMatchIds(
 	tournamentMatchIds: number[],
+	{ withTimelines = false }: { withTimelines?: boolean } = {},
 ) {
 	const rows = await linkedTournamentIngestsQuery()
 		.select([
@@ -332,10 +335,9 @@ export async function findScoreboardsByTournamentMatchIds(
 		.orderBy("IngestedMatchLink.id", "asc")
 		.execute();
 
-	return scoreboardsByGame(
-		rows,
-		(row) => row.matchGameResultId,
-		(first) => ({
+	return scoreboardsByGame(rows, {
+		gameIdOf: (row) => row.matchGameResultId,
+		teamsOf: (first) => ({
 			winnerTeamId: first.winnerTeamId,
 			loserTeamId: loserOf(
 				first.winnerTeamId,
@@ -343,7 +345,8 @@ export async function findScoreboardsByTournamentMatchIds(
 				first.opponentTwoId,
 			),
 		}),
-	).map(({ first, data }) => ({
+		withTimelines,
+	}).map(({ first, data }) => ({
 		tournamentMatchId: first.matchId,
 		mapIndex: first.number - 1,
 		data,
@@ -393,7 +396,10 @@ export function findReplayCodesByTournamentId({
 }
 
 /** A SendouQ match's ingested scoreboards with 0-based map indexes, derived from each map's linked ingests. */
-export async function findScoreboardsByGroupMatchId(groupMatchId: number) {
+export async function findScoreboardsByGroupMatchId(
+	groupMatchId: number,
+	{ withTimelines = false }: { withTimelines?: boolean } = {},
+) {
 	const rows = await linkedIngestsQuery()
 		.innerJoin(
 			"GroupMatchMap",
@@ -416,10 +422,9 @@ export async function findScoreboardsByGroupMatchId(groupMatchId: number) {
 		.orderBy("IngestedMatchLink.id", "asc")
 		.execute();
 
-	return scoreboardsByGame(
-		rows,
-		(row) => row.groupMatchMapId,
-		(first) => {
+	return scoreboardsByGame(rows, {
+		gameIdOf: (row) => row.groupMatchMapId,
+		teamsOf: (first) => {
 			const winnerGroupId = first.winnerGroupId!;
 			return {
 				winnerTeamId: winnerGroupId,
@@ -429,13 +434,17 @@ export async function findScoreboardsByGroupMatchId(groupMatchId: number) {
 						: first.alphaGroupId,
 			};
 		},
-	).map(({ first, data }) => ({ mapIndex: first.mapIndex, data }));
+		withTimelines,
+	}).map(({ first, data }) => ({ mapIndex: first.mapIndex, data }));
 }
 
 /** The lobby's ingested scoreboards per set and 0-based map index, derived from each map's linked ingests. With `setId` only that set's. */
 export async function findScoreboardsByLobbyId(
 	lobbyId: number,
-	{ setId }: { setId?: number } = {},
+	{
+		setId,
+		withTimelines = false,
+	}: { setId?: number; withTimelines?: boolean } = {},
 ) {
 	const rows = await linkedIngestsQuery()
 		.innerJoin("LobbyGame", "LobbyGame.id", "IngestedMatchLink.lobbyGameId")
@@ -457,10 +466,9 @@ export async function findScoreboardsByLobbyId(
 		.orderBy("IngestedMatchLink.id", "asc")
 		.execute();
 
-	return scoreboardsByGame(
-		rows,
-		(row) => row.lobbyGameId,
-		(first) => {
+	return scoreboardsByGame(rows, {
+		gameIdOf: (row) => row.lobbyGameId,
+		teamsOf: (first) => {
 			const winnerSide = first.winnerSide!;
 			return {
 				winnerTeamId: LOBBY_SIDE_TEAM_ID[winnerSide],
@@ -468,7 +476,8 @@ export async function findScoreboardsByLobbyId(
 					LOBBY_SIDE_TEAM_ID[winnerSide === "ALPHA" ? "BRAVO" : "ALPHA"],
 			};
 		},
-	).map(({ first, data }) => ({
+		withTimelines,
+	}).map(({ first, data }) => ({
 		lobbySetId: first.lobbySetId,
 		mapIndex: first.mapIndex,
 		data,
@@ -820,8 +829,8 @@ async function addOrMergeMatch(
 		return { id: inserted.id, data: canonical, outcome: "inserted" };
 	}
 
-	const { merged, changed } = Matches.mergeMatches(stored.data, canonical);
-	if (!changed) {
+	const merged = Matches.mergeMatches(stored.data, canonical);
+	if (Matches.isEqual(merged, stored.data)) {
 		await backfillHints(trx, stored, hints);
 		return { id: stored.id, data: stored.data, outcome: "unchanged" };
 	}
@@ -1476,27 +1485,57 @@ function linkedTournamentIngestsQuery() {
 		);
 }
 
-/** Groups linked ingest rows by game (in row order) and derives each game's scoreboard, leaving out games without one. */
+/** Groups linked ingest rows by game (in row order) and derives each game's scoreboard, leaving out games without one. The samples only come `withTimelines`. */
 function scoreboardsByGame<Row extends LinkedIngestRow>(
 	rows: Row[],
-	gameIdOf: (row: Row) => number,
-	teamsOf: (first: Row) => { winnerTeamId: number; loserTeamId: number | null },
+	{
+		gameIdOf,
+		teamsOf,
+		withTimelines,
+	}: {
+		gameIdOf: (row: Row) => number;
+		teamsOf: (first: Row) => {
+			winnerTeamId: number;
+			loserTeamId: number | null;
+		};
+		withTimelines: boolean;
+	},
 ) {
 	const now = new Date();
 	return [...Map.groupBy(rows, gameIdOf).values()].flatMap((gameRows) => {
 		const first = gameRows[0]!;
-		const data = Scoreboards.deriveScoreboardData({
-			linked: gameRows.map((row) => ({
-				data: StoredMatches.fromStored(row),
-				povUserId: row.povUserId,
-				createdAt: row.createdAt,
-			})),
-			...teamsOf(first),
-			now,
-		});
+		const derive = (rowsToDerive: LinkedIngestRow[]) =>
+			Scoreboards.deriveScoreboardData({
+				linked: rowsToDerive.map((row) => ({
+					data: StoredMatches.fromStored(row),
+					povUserId: row.povUserId,
+					createdAt: row.createdAt,
+				})),
+				...teamsOf(first),
+				now,
+			});
+
+		if (withTimelines) {
+			const data = derive(gameRows);
+			return data ? [{ first, data }] : [];
+		}
+
+		// decompressing the timelines is most of the work, so it is only done for a score they stand in for
+		const data = derive(gameRows.map((row) => ({ ...row, timelines: null })));
 		if (!data) return [];
 
-		return [{ first, data }];
+		return [
+			{
+				first,
+				data: {
+					...data,
+					objectiveScores: data.scores.every(Boolean)
+						? data.objectiveScores
+						: derive(gameRows)!.objectiveScores,
+					hasTimelines: gameRows.some((row) => row.timelines !== null),
+				},
+			},
+		];
 	});
 }
 

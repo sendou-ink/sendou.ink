@@ -350,7 +350,7 @@ export function useServerRevalidationEvents(userId: Accessor<number>) {
 
 		// jittered so a broadcast fanning out to a whole room does not make
 		// every subscribed client refetch in the same instant
-		scheduleBroadcastRevalidation(revalidateLiveQueries, event.scope);
+		scheduleBroadcastRevalidation(revalidateLiveQueries, event);
 	});
 }
 

@@ -37,6 +37,8 @@ export type ServerEvent =
 	| {
 			kind: "revalidate";
 			scope?: RevalidateScope;
+			/** Each client refetches after a random delay of up to this, so a big audience doesn't all at once */
+			spreadMs: number;
 			authorUserId?: number;
 			/** Browser tab that caused it, see `getSessionId` */
 			authorSessionId?: string;

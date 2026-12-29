@@ -80,13 +80,13 @@ export const joinQueue = defineMutation(
 				userId: user.id,
 			});
 
+			await refreshSendouQInstance();
+
 			if (chatRoomIdToRevalidate) {
 				ChatSystemMessage.send({
 					channel: chatRoomChannel(chatRoomIdToRevalidate),
 				});
 			}
-
-			await refreshSendouQInstance();
 
 			ChatSystemMessage.notifyStatusChanged([user.id]);
 
@@ -127,13 +127,13 @@ export const joinGroup = defineMutation(
 				{ userId: user.id },
 			);
 
+			await refreshSendouQInstance();
+
 			if (chatRoomIdToRevalidate) {
 				ChatSystemMessage.send({
 					channel: chatRoomChannel(chatRoomIdToRevalidate),
 				});
 			}
-
-			await refreshSendouQInstance();
 
 			ChatSystemMessage.notifyStatusChanged(
 				SendouQ.findUncensoredGroupById(groupInvitedTo.id)?.members.map(
@@ -260,13 +260,13 @@ export const addFriend = defineMutation(id, async (friendId, { user }) => {
 			},
 		);
 
+		await refreshSendouQInstance();
+
 		if (chatRoomIdToRevalidate) {
 			ChatSystemMessage.send({
 				channel: chatRoomChannel(chatRoomIdToRevalidate),
 			});
 		}
-
-		await refreshSendouQInstance();
 
 		const updatedGroup = SendouQ.findOwnGroup(user.id);
 		const updatedMemberIds = updatedGroup

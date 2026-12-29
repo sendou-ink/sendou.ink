@@ -8,6 +8,7 @@ import type {
 } from "kysely";
 import { sql } from "kysely";
 import * as R from "remeda";
+import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
@@ -172,8 +173,8 @@ export async function findLiveStateById(id: number) {
 		.executeTakeFirst();
 }
 
-export async function findById(id: number) {
-	const result = await db
+const matchByIdQuery = precompileSelect(({ id }: { id: number }) =>
+	db
 		.selectFrom("GroupMatch")
 		.select((eb) => [
 			"GroupMatch.id",
@@ -222,8 +223,11 @@ export async function findById(id: number) {
 		.$narrowType<{
 			groupAlpha: NotNull;
 			groupBravo: NotNull;
-		}>()
-		.executeTakeFirst();
+		}>(),
+);
+
+export async function findById(id: number) {
+	const result = await matchByIdQuery.executeTakeFirst({ id });
 
 	if (!result) return null;
 
@@ -241,7 +245,7 @@ export async function findById(id: number) {
  * preceded it for the same player or roster in the same season. `null` when the match produced
  * the season's first rating for them.
  */
-const previousSkillColumn = (column: "ordinal" | "matchesCount") => {
+function previousSkillColumn(column: "ordinal" | "matchesCount") {
 	// the two are kept apart rather than joined on `is`, so that each can be an equality
 	// the season's `userId` and `identifier` indexes serve
 	const previous = (of: "userId" | "identifier") =>
@@ -259,7 +263,7 @@ const previousSkillColumn = (column: "ordinal" | "matchesCount") => {
 		when "Skill"."userId" is not null then ${previous("userId")}
 		else ${previous("identifier")}
 	end`;
-};
+}
 
 /**
  * What a finished match did to the SP of everyone who played it, keyed the way the match page
@@ -1421,23 +1425,21 @@ export type ReportMapWinnerResult =
 	| { status: "STALE" };
 
 export async function reportMapWinner({
-	matchId,
+	match,
 	winnerId,
 	reportedByUserId,
 	reportedCount,
 	confirmingReportedAt,
 	isStaffReport,
 }: {
-	matchId: number;
+	/** As it is right now: what the report leads to is decided from it. */
+	match: FoundMatch;
 	winnerId: number;
 	reportedByUserId: number;
 	reportedCount: number;
 	confirmingReportedAt?: number;
 	isStaffReport?: boolean;
 }): Promise<ReportMapWinnerResult> {
-	const match = await findById(matchId);
-	invariant(match, "Match not found");
-
 	if (match.isLocked) {
 		return { status: "ALREADY_LOCKED" };
 	}

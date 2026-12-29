@@ -238,10 +238,7 @@ export const tournamentMatchDetails = query(
 							(weapon) => weapon.weaponSplId,
 						)
 					: null,
-			ingestedScoreboards: ingestedScoreboards.map((scoreboard) => ({
-				...scoreboard,
-				data: R.omit(scoreboard.data, ["objective", "playerStatus"]),
-			})),
+			ingestedScoreboards,
 			mapList,
 			// of the map played next, which gives the viewer the notes tab
 			hasMapNotes: currentMap
@@ -336,6 +333,7 @@ export const tournamentScannedTimelines = query(
 		const scoreboards =
 			await ScannerIngestRepository.findScoreboardsByTournamentMatchId(
 				match.id,
+				{ withTimelines: true },
 			);
 
 		return scoreboards.map(({ mapIndex, data }) => ({

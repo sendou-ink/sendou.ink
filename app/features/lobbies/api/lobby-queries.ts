@@ -161,10 +161,7 @@ export const lobbyWeapons = query(
 
 		return {
 			reportedWeapons,
-			ingestedScoreboards: ingestedScoreboards.map((scoreboard) => ({
-				...scoreboard,
-				data: R.omit(scoreboard.data, ["objective", "playerStatus"]),
-			})),
+			ingestedScoreboards,
 			leaderboard: Leaderboard.rows({
 				sets,
 				weapons: playedWeapons({ sets, reportedWeapons, ingestedScoreboards }),
@@ -189,7 +186,7 @@ export const lobbyScannedTimelines = query(
 
 		const scoreboards = await ScannerIngestRepository.findScoreboardsByLobbyId(
 			parsedLobbyId,
-			{ setId: parsedId(setId) ?? notFound() },
+			{ setId: parsedId(setId) ?? notFound(), withTimelines: true },
 		);
 
 		return scoreboards.map(({ mapIndex, data }) => ({

@@ -284,9 +284,12 @@ describe("sse topics", () => {
 			expect(EventBus.subscriberCount("tournament__5")).toBe(1);
 		});
 
-		EventBus.publish(["tournament__5"], { kind: "revalidate" });
+		EventBus.publish(["tournament__5"], { kind: "revalidate", spreadMs: 5 });
 
-		expect(await stream.nextEvent()).toEqual({ kind: "revalidate" });
+		expect(await stream.nextEvent()).toEqual({
+			kind: "revalidate",
+			spreadMs: 5,
+		});
 	});
 
 	test("replaces the topic set wholesale", async () => {
@@ -306,12 +309,18 @@ describe("sse topics", () => {
 
 		EventBus.publish(["tournament__5"], {
 			kind: "revalidate",
+			spreadMs: 5,
 			authorUserId: 1,
 		});
-		EventBus.publish(["match__9"], { kind: "revalidate", authorUserId: 2 });
+		EventBus.publish(["match__9"], {
+			kind: "revalidate",
+			spreadMs: 5,
+			authorUserId: 2,
+		});
 
 		expect(await stream.nextEvent()).toEqual({
 			kind: "revalidate",
+			spreadMs: 5,
 			authorUserId: 2,
 		});
 	});

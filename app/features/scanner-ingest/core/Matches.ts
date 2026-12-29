@@ -113,18 +113,18 @@ export function isSameMatch(a: ScannerMatch, b: ScannerMatch): boolean {
 /**
  * Merges an ingested partial into the stored match: incoming teams are aligned to the stored
  * orientation (a scoreboard match's teams[0] is the winner, a minimap match's is alpha), then
- * every field fills stored nulls, stored values winning. `changed` is false when nothing was added.
+ * every field fills stored nulls, stored values winning.
  */
 export function mergeMatches(
 	existing: ScannerMatch,
 	incoming: ScannerMatch,
-): { merged: ScannerMatch; changed: boolean } {
+): ScannerMatch {
 	const oriented =
 		bestAlignment(existing, incoming).orientation === "swapped"
 			? swapSides(incoming)
 			: incoming;
 
-	const merged: ScannerMatch = {
+	return {
 		startsAt: existing.startsAt ?? oriented.startsAt,
 		endsAt: existing.endsAt ?? oriented.endsAt,
 		playedAt: existing.playedAt ?? oriented.playedAt,
@@ -146,13 +146,12 @@ export function mergeMatches(
 		winner: existing.winner ?? oriented.winner,
 		pov: existing.pov ?? oriented.pov,
 	};
+}
 
-	return {
-		merged,
-		changed:
-			JSON.stringify(canonicalMatch(merged)) !==
-			JSON.stringify(canonicalMatch(existing)),
-	};
+export function isEqual(a: ScannerMatch, b: ScannerMatch): boolean {
+	return (
+		JSON.stringify(canonicalMatch(a)) === JSON.stringify(canonicalMatch(b))
+	);
 }
 
 /** Wall-clock ms of the game's first read (live reads count `startsAt` in wall-clock seconds), null when it isn't one shortly before its results screen. */

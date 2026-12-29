@@ -5,11 +5,13 @@ import { backdate } from "~/db/seed/core/backdate";
 import * as FriendshipFactory from "~/db/seed/factories/FriendshipFactory";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
+import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import type { UserMapModePreferences } from "~/db/tables-json";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
+import { chatRoomChannel } from "~/features/events/events-types";
 import * as LobbyActivity from "~/features/lobbies/core/LobbyActivity.server";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
@@ -55,6 +57,37 @@ const SZ_ONLY_PREFERENCE: UserMapModePreferences["modes"] = [
 const users = UserFactory.pool();
 const actorId = () => users.id(1);
 const friendId = () => users.id(2);
+
+describe("joinQueue", () => {
+	pinClockInsideSeason();
+
+	test("the previous match's page hears of it once the new group is in place", async () => {
+		await users.create(FULL_GROUP_SIZE * 2);
+		const match = await SQMatchFactory.create(
+			{
+				alphaUserIds: users.ids().slice(0, FULL_GROUP_SIZE),
+				bravoUserIds: users.ids().slice(FULL_GROUP_SIZE),
+				isMatchmade: true,
+			},
+			{ isConcluded: true },
+		);
+		await refreshSendouQInstance();
+		const channel = chatRoomChannel(match.chatRoomId!);
+		const hadNewGroupWhenSent: boolean[] = [];
+		vi.mocked(ChatSystemMessage.send).mockImplementation((broadcast) => {
+			if (!Array.isArray(broadcast) && broadcast.channel === channel) {
+				hadNewGroupWhenSent.push(Boolean(SendouQ.findOwnGroup(actorId())));
+			}
+		});
+
+		await callMutation(() => mutations.joinQueue({ direct: true }), {
+			user: actorId(),
+		});
+		vi.mocked(ChatSystemMessage.send).mockReset();
+
+		expect(hadNewGroupWhenSent).toEqual([true]);
+	});
+});
 
 describe("joinGroup", () => {
 	pinClockInsideSeason();

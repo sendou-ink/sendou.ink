@@ -222,17 +222,17 @@ describe("isSameMatch", () => {
 });
 
 describe("mergeMatches", () => {
-	test("fills stored nulls and reports no change when nothing was added", () => {
+	test("fills stored nulls and equals the stored match when nothing was added", () => {
 		const existing = scannerMatch({ mode: null, playedAt: null });
 		const incoming = scannerMatch({ mode: "SZ", playedAt: 1_700_000_000_000 });
 
 		const first = Matches.mergeMatches(existing, incoming);
-		expect(first.changed).toBe(true);
-		expect(first.merged.mode).toBe("SZ");
-		expect(first.merged.playedAt).toBe(1_700_000_000_000);
+		expect(Matches.isEqual(first, existing)).toBe(false);
+		expect(first.mode).toBe("SZ");
+		expect(first.playedAt).toBe(1_700_000_000_000);
 
-		const second = Matches.mergeMatches(first.merged, incoming);
-		expect(second.changed).toBe(false);
+		const second = Matches.mergeMatches(first, incoming);
+		expect(Matches.isEqual(second, first)).toBe(true);
 	});
 
 	test("stored values win on conflict", () => {
@@ -243,7 +243,7 @@ describe("mergeMatches", () => {
 			999 as MainWeaponId,
 		);
 
-		const { merged } = Matches.mergeMatches(existing, incoming);
+		const merged = Matches.mergeMatches(existing, incoming);
 		expect(merged.stage).toBe(0);
 		expect(merged.teams[0].players[0]!.name).toBe("w1");
 	});
@@ -268,7 +268,7 @@ describe("mergeMatches", () => {
 			}),
 		);
 
-		const { merged } = Matches.mergeMatches(existing, incoming);
+		const merged = Matches.mergeMatches(existing, incoming);
 		expect(merged.objective!.samples[0]).toMatchObject({
 			score: [100, 60],
 			control: 1,
@@ -282,7 +282,7 @@ describe("mergeMatches", () => {
 			scannerMatch({ matchScores: [84, 71], playedAt: 1_700_000_000_000 }),
 		);
 
-		const { merged } = Matches.mergeMatches(existing, incoming);
+		const merged = Matches.mergeMatches(existing, incoming);
 		expect(merged.winner).toBe(0);
 		expect(merged.matchScores).toEqual([84, 71]);
 		expect(merged.teams[0].players.map((p) => p.name)).toEqual(
@@ -301,7 +301,7 @@ describe("mergeMatches", () => {
 			scannerMatchPlayer("l4", WEAPONS[7]!),
 		];
 
-		const { merged } = Matches.mergeMatches(existing, incoming);
+		const merged = Matches.mergeMatches(existing, incoming);
 		const l2 = merged.teams[1].players[1]!;
 		expect(l2.weaponId).toBe(WEAPONS[5]);
 		expect(l2.ka).toBe(12);
@@ -317,8 +317,7 @@ describe("mergeMatches", () => {
 		});
 		const incoming = scannerMatch({ replayCode: "RABC-DEFG-HIJK-LMNO" });
 
-		const { merged, changed } = Matches.mergeMatches(existing, incoming);
-		expect(changed).toBe(true);
+		const merged = Matches.mergeMatches(existing, incoming);
 		expect(merged.winner).toBe(0);
 		expect(merged.teams[0].players.map((p) => p.name)).toEqual(
 			NAMES.slice(0, 4),
@@ -415,14 +414,13 @@ describe("playerStatus", () => {
 			scannerMatch(),
 			scannerMatch({ playerStatus: STATUS }),
 		);
-		expect(filled.merged.playerStatus).toEqual(STATUS);
-		expect(filled.changed).toBe(true);
+		expect(filled.playerStatus).toEqual(STATUS);
 
 		const kept = Matches.mergeMatches(
 			scannerMatch({ playerStatus: STATUS }),
 			scannerMatch({ playerStatus: { samples: [] } }),
 		);
-		expect(kept.merged.playerStatus).toEqual(STATUS);
+		expect(kept.playerStatus).toEqual(STATUS);
 	});
 
 	test.each([
@@ -447,7 +445,7 @@ describe("playerStatus", () => {
 				{ ...STATUS.samples[0]!, spectated: { team: 0 as const, index: 2 } },
 			],
 		};
-		const { merged } = Matches.mergeMatches(
+		const merged = Matches.mergeMatches(
 			scannerMatch({ winner: null, matchScores: null, playerStatus: null }),
 			sideSwapped(scannerMatch({ playerStatus: status })),
 		);
@@ -456,7 +454,7 @@ describe("playerStatus", () => {
 
 	test("side-aligning an incoming match swaps its status samples too", () => {
 		const incoming = sideSwapped(scannerMatch({ playerStatus: STATUS }));
-		const { merged } = Matches.mergeMatches(
+		const merged = Matches.mergeMatches(
 			scannerMatch({ winner: null, matchScores: null, playerStatus: null }),
 			incoming,
 		);
