@@ -352,7 +352,7 @@ function UpdateTrophySection(props: { trophies: EditableTrophy[] }) {
 
 function UpdateTrophyForm(props: { trophy: EditableTrophy }) {
 	const { t } = useTranslation(["forms"]);
-	const model = createMemo(() => queries.trophyModel(props.trophy.id));
+	const model = createMemo(() => queries.editableTrophyModel(props.trophy.id));
 
 	return (
 		<SendouForm

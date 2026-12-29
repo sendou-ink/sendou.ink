@@ -1,4 +1,5 @@
 import { query } from "@solidjs/router";
+import { respond } from "@solidjs/web";
 import * as R from "remeda";
 import * as v from "valibot";
 import {
@@ -20,6 +21,7 @@ import * as TrophyBackfill from "../core/TrophyBackfill.server";
 import * as TrophyCache from "../core/TrophyCache.server";
 import * as XpTrophy from "../core/XpTrophy";
 import * as TrophyRepository from "../TrophyRepository.server";
+import { TROPHY_MODEL_CACHE_CONTROL } from "../trophies-constants";
 import { canBackfillTrophies, canReviewTrophies } from "../trophies-utils";
 
 export type TrophyTournament = Awaited<
@@ -85,10 +87,17 @@ export const trophyDetails = query(async (trophyId: string) => {
 export const trophyModel = query(async (trophyId: number) => {
 	"use server";
 
-	return notFoundIfNullish(
-		await TrophyRepository.findModelById(parsedId(trophyId)),
-	);
+	return respond(await modelOfTrophy(trophyId), {
+		headers: { "Cache-Control": TROPHY_MODEL_CACHE_CONTROL },
+	});
 }, "trophyModel");
+
+/** {@link trophyModel} without the caching: the edit form submits the model back, so an old one would undo an edit. */
+export const editableTrophyModel = query(async (trophyId: number) => {
+	"use server";
+
+	return modelOfTrophy(trophyId);
+}, "editableTrophyModel");
 
 /** The tournaments a trophy was awarded in, read by the trophy dialog of an organization's page. */
 export const trophyTournaments = query(async (trophyId: number) => {
@@ -224,6 +233,12 @@ export const backfillableTournaments = query(
 const trophyOfUserSchema = v.object({ trophyId: id, userId: id });
 
 const trophyOfSeriesSchema = v.object({ trophyId: id, seriesId: id });
+
+async function modelOfTrophy(trophyId: number) {
+	return notFoundIfNullish(
+		await TrophyRepository.findModelById(parsedId(trophyId)),
+	);
+}
 
 function parsedId(trophyId: string | number) {
 	return parseParams({ params: { id: String(trophyId) }, schema: idObject }).id;

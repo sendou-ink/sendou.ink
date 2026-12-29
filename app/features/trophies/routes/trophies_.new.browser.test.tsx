@@ -7,7 +7,7 @@ import { compressTrophyModel } from "../trophies-utils";
 import NewTrophyPage from "./trophies_.new";
 
 const mocks = vi.hoisted(() => ({
-	trophyModel: vi.fn<(trophyId: number) => Promise<string>>(),
+	editableTrophyModel: vi.fn<(trophyId: number) => Promise<string>>(),
 }));
 
 vi.mock("../components/Trophy", () => ({
@@ -26,7 +26,7 @@ vi.mock("../api/trophy-queries", () => ({
 		backfillTrophies: [],
 		backfillSeries: [],
 	}),
-	trophyModel: mocks.trophyModel,
+	editableTrophyModel: mocks.editableTrophyModel,
 }));
 vi.mock("../api/trophy-mutations", () => ({
 	submitTrophy: async () => {},
@@ -44,7 +44,7 @@ const trophy = (id: number, name: string) => ({
 
 describe("NewTrophyPage", () => {
 	test("reads the model of a trophy once it is picked for an update", async () => {
-		mocks.trophyModel.mockImplementation(async (trophyId) =>
+		mocks.editableTrophyModel.mockImplementation(async (trophyId) =>
 			compressTrophyModel(`model of trophy ${trophyId}`),
 		);
 		const screen = await render(() => <NewTrophyPage />, {
@@ -62,7 +62,7 @@ describe("NewTrophyPage", () => {
 		const model = screen.getByRole("textbox", { name: "3D model state" });
 
 		await screen.getByRole("tab", { name: "Manage" }).click();
-		expect(mocks.trophyModel).not.toHaveBeenCalled();
+		expect(mocks.editableTrophyModel).not.toHaveBeenCalled();
 
 		await pickTrophy("Sundae Cup");
 		await expect.element(model).toHaveValue("model of trophy 1");

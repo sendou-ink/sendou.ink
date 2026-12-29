@@ -1,6 +1,7 @@
 import { TZDate } from "@date-fns/tz";
 import { addDays, differenceInSeconds, startOfDay } from "date-fns";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import { publicCacheControl } from "~/utils/cache-control";
 
 const MAX_CACHE_SECONDS = 60 * 60 * 4;
 
@@ -15,7 +16,7 @@ export const GET = async () => {
 		},
 		{
 			headers: {
-				"Cache-Control": `public, max-age=${cacheSeconds()}`,
+				"Cache-Control": publicCacheControl({ seconds: cacheSeconds() }),
 			},
 		},
 	);

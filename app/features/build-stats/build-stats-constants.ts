@@ -1,11 +1,11 @@
 import { MAX_AP } from "~/features/build-analyzer/analyzer-constants";
 import { RECENT_PATCHES } from "~/features/builds/builds-constants";
+import { publicCacheControl } from "~/utils/cache-control";
 
 export const POPULAR_BUILDS_MAX_COUNT = 25;
 
-// xxx: some common cache control builder function
 /** The stats aggregate every build and move slowly: a client or the CDN may keep them for six hours. */
-export const BUILD_STATS_CACHE_CONTROL = "public, max-age=21600";
+export const BUILD_STATS_CACHE_CONTROL = publicCacheControl({ hours: 6 });
 
 export const STAPLES_COUNT = 7;
 

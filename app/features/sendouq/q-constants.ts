@@ -1,4 +1,5 @@
 import { CHANNEL_PREFIX } from "~/features/events/events-types";
+import { publicCacheControl } from "~/utils/cache-control";
 
 export const SENDOUQ = {
 	OWN_PUBLIC_NOTE_MAX_LENGTH: 160,
@@ -12,6 +13,9 @@ export const SENDOUQ = {
 export const FRIEND_CODE_MAX_LENGTH = 32;
 
 export const FULL_GROUP_SIZE = 4;
+
+/** The SP of the tiers moves slowly during a season: a client or the CDN may keep it for 10 minutes. */
+export const TIERS_CACHE_CONTROL = publicCacheControl({ minutes: 10 });
 
 export const SENDOUQ_BEST_OF = 7;
 

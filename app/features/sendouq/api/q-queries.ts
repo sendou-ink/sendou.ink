@@ -1,4 +1,5 @@
 import { query } from "@solidjs/router";
+import { respond } from "@solidjs/web";
 import * as R from "remeda";
 import { getUser, requireUser } from "~/features/auth/core/user.server";
 import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
@@ -18,7 +19,7 @@ import { SENDOUQ_LOOKING_PAGE } from "~/utils/urls";
 import { groupExpiryStatus } from "../core/groups";
 import * as ReadyCheck from "../core/ready-check.server";
 import { SendouQ, sqRedirectIfNeeded } from "../core/SendouQ.server";
-import { FULL_GROUP_SIZE } from "../q-constants";
+import { FULL_GROUP_SIZE, TIERS_CACHE_CONTROL } from "../q-constants";
 import { qLookingSearchParams } from "../q-search-params";
 import { userCanJoinQueueAt } from "../q-utils";
 import * as SQGroupRepository from "../SQGroupRepository.server";
@@ -261,7 +262,10 @@ export const sqTiers = query(async () => {
 	const season = Seasons.currentOrPrevious();
 	const { intervals } = await userSkills(season!.nth);
 
-	return { intervals };
+	return respond(
+		{ intervals },
+		{ headers: { "Cache-Control": TIERS_CACHE_CONTROL } },
+	);
 }, "sqTiers");
 
 /** The live streams of SendouQ matches in progress of `/q/streams`, with their streamers' cards. */

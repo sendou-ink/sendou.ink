@@ -1,7 +1,8 @@
+import { publicCacheControl } from "~/utils/cache-control";
 import type { DamageType, TenacityPlayerDeficit } from "./analyzer-types";
 
 /** The weapons' kits only change with a deploy: a client or the CDN may keep them for an hour. */
-export const WEAPON_KITS_CACHE_CONTROL = "public, max-age=3600";
+export const WEAPON_KITS_CACHE_CONTROL = publicCacheControl({ hours: 1 });
 
 /** Opponent's remaining points when Last-Ditch Effort starts ramping up in ranked modes. */
 export const LDE_START_POINTS = 50;

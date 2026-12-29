@@ -1,3 +1,5 @@
+import { publicCacheControl } from "~/utils/cache-control";
+
 export const HIGHLIGHT_CHECKBOX_NAME = "highlightTeamIds";
 export const HIGHLIGHT_TOURNAMENT_CHECKBOX_NAME = "highlightTournamentTeamIds";
 
@@ -363,4 +365,4 @@ export const COUNTRY_CODES = [
 ] as const;
 
 /** Of the public answers with a user's weapon usage on a stage, so a popover opened again shows it at once. */
-export const WEAPON_USAGE_CACHE_CONTROL = "public, max-age=600";
+export const WEAPON_USAGE_CACHE_CONTROL = publicCacheControl({ minutes: 10 });

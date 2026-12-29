@@ -3,6 +3,7 @@ import {
 	mainWeaponIds,
 	weaponCategories,
 } from "~/modules/in-game-lists/weapon-ids";
+import { publicCacheControl } from "~/utils/cache-control";
 
 export const MATCHES_COUNT_NEEDED_FOR_LEADERBOARD = 7;
 export const DEFAULT_LEADERBOARD_MAX_SIZE = 500;
@@ -27,4 +28,4 @@ export const LEADERBOARD_TYPES = [
 ] as const;
 
 /** The user leaderboards, the same for everyone and recalculated every 30 minutes: kept by the browser and a CDN for 10 minutes. */
-export const LEADERBOARDS_CACHE_CONTROL = "public, max-age=600";
+export const LEADERBOARDS_CACHE_CONTROL = publicCacheControl({ minutes: 10 });

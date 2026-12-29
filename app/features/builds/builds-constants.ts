@@ -1,5 +1,6 @@
 import { differenceInCalendarDays } from "date-fns";
 import type { BuildAbilitiesTupleWithUnknown } from "~/modules/in-game-lists/types";
+import { publicCacheControl } from "~/utils/cache-control";
 
 export const MAX_BUILD_FILTERS = 6;
 
@@ -68,7 +69,7 @@ export const BUILD = {
 export const BUILDS_PAGE_SIZE = 24;
 
 /** The build count of every weapon moves slowly: a client or the CDN may keep it for twelve hours. */
-export const BUILD_COUNTS_CACHE_CONTROL = "public, max-age=43200";
+export const BUILD_COUNTS_CACHE_CONTROL = publicCacheControl({ hours: 12 });
 
 export const EMPTY_BUILD: BuildAbilitiesTupleWithUnknown = [
 	["UNKNOWN", "UNKNOWN", "UNKNOWN", "UNKNOWN"],
