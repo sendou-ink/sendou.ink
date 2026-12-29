@@ -302,7 +302,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..fc4fb348febfa855fbaf3743e84a2e5a
        statusText: head.statusText,
        headers: head.headers
 diff --git a/dist/web.dev.js b/dist/web.dev.js
-index 1ab8992dfd3a24abce378b596dee1c13b1b4ea01..0283fed66d92abaef3f5aaff104c461c20700255 100644
+index 1ab8992dfd3a24abce378b596dee1c13b1b4ea01..d515052441a208937cdf5884beb24cc92adebd14 100644
 --- a/dist/web.dev.js
 +++ b/dist/web.dev.js
 @@ -1557,7 +1557,8 @@ function gateHeadResource(props) {
@@ -323,7 +323,23 @@ index 1ab8992dfd3a24abce378b596dee1c13b1b4ea01..0283fed66d92abaef3f5aaff104c461c
      if (headRegistrations.indexOf(reg) === -1) headRegistrations.push(reg);
      scheduleHeadApply();
      return () => {
-@@ -2544,7 +2544,9 @@ function createElement(tagName, is = undefined, xmlns = undefined) {
+@@ -1792,6 +1792,15 @@ function getNextMarker(start) {
+     count = 0,
+     current = [];
+   if (isHydrating(start)) {
++    // elements an ad or a browser extension added shift the walk ahead of the opening marker
++    const opening = start && start.previousSibling;
++    if (opening && (opening.nodeType !== 8 || opening.nodeValue !== "$")) {
++      for (let node = start; node; node = node.nextSibling) {
++        if (node.nodeType !== 8) continue;
++        if (node.nodeValue === "$") end = node.nextSibling;
++        if (node.nodeValue === "$" || node.nodeValue === "/") break;
++      }
++    }
+     while (end) {
+       if (end.nodeType === 8) {
+         const v = end.nodeValue;
+@@ -2544,7 +2553,9 @@ function createElement(tagName, is = undefined, xmlns = undefined) {
    });
  }
  function loadClientOnly(fn, setComp, exportName) {
@@ -335,7 +351,7 @@ index 1ab8992dfd3a24abce378b596dee1c13b1b4ea01..0283fed66d92abaef3f5aaff104c461c
  function clientOnly(fn, options = {},
  _moduleUrl) {
 diff --git a/dist/web.js b/dist/web.js
-index b6c59b6cfc189afbebe9dfcb59dadb3a97c66068..34d4a794684d5f82d4957f6f1786d5cfcb7c4a62 100644
+index b6c59b6cfc189afbebe9dfcb59dadb3a97c66068..1922092bba8d8f15c3594ca64e35b7682b99462d 100644
 --- a/dist/web.js
 +++ b/dist/web.js
 @@ -1295,7 +1295,8 @@ function gateHeadResource(props) {
@@ -356,7 +372,23 @@ index b6c59b6cfc189afbebe9dfcb59dadb3a97c66068..34d4a794684d5f82d4957f6f1786d5cf
      if (headRegistrations.indexOf(reg) === -1) headRegistrations.push(reg);
      scheduleHeadApply();
      return () => {
-@@ -2206,7 +2206,9 @@ function createElement(tagName, is = undefined, xmlns = undefined) {
+@@ -1503,6 +1503,15 @@ function getNextMarker(start) {
+     count = 0,
+     current = [];
+   if (isHydrating(start)) {
++    // elements an ad or a browser extension added shift the walk ahead of the opening marker
++    const opening = start && start.previousSibling;
++    if (opening && (opening.nodeType !== 8 || opening.nodeValue !== "$")) {
++      for (let node = start; node; node = node.nextSibling) {
++        if (node.nodeType !== 8) continue;
++        if (node.nodeValue === "$") end = node.nextSibling;
++        if (node.nodeValue === "$" || node.nodeValue === "/") break;
++      }
++    }
+     while (end) {
+       if (end.nodeType === 8) {
+         const v = end.nodeValue;
+@@ -2206,7 +2215,9 @@ function createElement(tagName, is = undefined, xmlns = undefined) {
    });
  }
  function loadClientOnly(fn, setComp, exportName) {
@@ -368,7 +400,7 @@ index b6c59b6cfc189afbebe9dfcb59dadb3a97c66068..34d4a794684d5f82d4957f6f1786d5cf
  function clientOnly(fn, options = {},
  _moduleUrl) {
 diff --git a/dist/web.observe.js b/dist/web.observe.js
-index 9a587090e6a1adfa9763a46ee7334e3d064cd534..9b8a512000f3a502a5ee545f8d24e06b819408f8 100644
+index 9a587090e6a1adfa9763a46ee7334e3d064cd534..f3acae16e451c29fa663e932149cdf120c2c155c 100644
 --- a/dist/web.observe.js
 +++ b/dist/web.observe.js
 @@ -1346,7 +1346,8 @@ function gateHeadResource(props) {
@@ -389,7 +421,23 @@ index 9a587090e6a1adfa9763a46ee7334e3d064cd534..9b8a512000f3a502a5ee545f8d24e06b
      if (headRegistrations.indexOf(reg) === -1) headRegistrations.push(reg);
      scheduleHeadApply();
      return () => {
-@@ -2257,7 +2257,9 @@ function createElement(tagName, is = undefined, xmlns = undefined) {
+@@ -1554,6 +1554,15 @@ function getNextMarker(start) {
+     count = 0,
+     current = [];
+   if (isHydrating(start)) {
++    // elements an ad or a browser extension added shift the walk ahead of the opening marker
++    const opening = start && start.previousSibling;
++    if (opening && (opening.nodeType !== 8 || opening.nodeValue !== "$")) {
++      for (let node = start; node; node = node.nextSibling) {
++        if (node.nodeType !== 8) continue;
++        if (node.nodeValue === "$") end = node.nextSibling;
++        if (node.nodeValue === "$" || node.nodeValue === "/") break;
++      }
++    }
+     while (end) {
+       if (end.nodeType === 8) {
+         const v = end.nodeValue;
+@@ -2257,7 +2266,9 @@ function createElement(tagName, is = undefined, xmlns = undefined) {
    });
  }
  function loadClientOnly(fn, setComp, exportName) {

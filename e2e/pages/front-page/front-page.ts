@@ -19,6 +19,11 @@ export class FrontPage {
 		await navigate({ page: this.page, url: "/" });
 	}
 
+	/** Opens the page without waiting for it to hydrate, for a test holding its scripts back. */
+	async gotoWithoutHydrating() {
+		await this.page.goto("/", { waitUntil: "domcontentloaded" });
+	}
+
 	async openWelcomeBanner() {
 		await this.locators.welcomeBanner.click();
 		return new WelcomePage(this.page);

@@ -156,6 +156,7 @@ Don't reimplement what Solid's router and server functions provide natively: sin
 
 - `useHead` numbers a registration when it is created and not when its effect runs, so a nested page's title wins over its layout's also when it is opened by a link. Goes once upstream orders them so.
 - `loadClientOnly` turns a chunk that can't be loaded into a component that throws, so the page's error boundary shows instead of nothing. Goes once `clientOnly()` handles the failure itself. Test: `app/utils/client-only.browser.test.tsx`.
+- `getNextMarker` looks for the opening marker of its slot when the walk doesn't start right after one: browser extensions and the ads' consent banner add elements to `<head>` and `<body>` before hydration, which shifted the walk and left the whole page dead. The change of [solidjs/solid#5508](https://github.com/solidjs/solid/pull/5508). Goes once upstream handles such elements in both `<head>` and `<body>` ([#5489](https://github.com/solidjs/solid/pull/5489) alone covers only `<head>`). Test: `e2e/foreign-elements.spec.ts`.
 
 `@solidjs/web`, the production server build (`server.js`):
 
