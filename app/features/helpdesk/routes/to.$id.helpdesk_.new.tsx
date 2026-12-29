@@ -66,6 +66,9 @@ export default function TournamentHelpdeskNewPage(
 				blockReason={newPost().blockReason}
 				entries={newPost().categories}
 				newPage={(values) => tournamentHelpdeskNewPage(tournamentId(), values)}
+				selfServicePages={{
+					ADD_PLAYER: newPost().addPlayerPage ?? undefined,
+				}}
 				listPage={tournamentHelpdeskPage(tournamentId())}
 				formNote={
 					newPost().teamMembers.length > 0

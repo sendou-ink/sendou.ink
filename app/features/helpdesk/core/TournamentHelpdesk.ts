@@ -10,6 +10,7 @@ import type {
 import * as OrganizerRoster from "~/features/tournament/core/OrganizerRoster";
 import type * as TeamEligibility from "~/features/tournament/core/TeamEligibility.server";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
+import { tournamentRegisterPage, tournamentTeamPage } from "~/utils/urls";
 import {
 	TOURNAMENT_HELPDESK_CATEGORIES,
 	TOURNAMENT_TEAM_CATEGORIES,
@@ -81,6 +82,22 @@ export function categoriesOf(requester?: {
 			requester.hasTeam ||
 			!TOURNAMENT_TEAM_CATEGORIES.includes(category),
 	);
+}
+
+/** Where the user has players join their team without the organizers, its invite link shown there. `null` when they can't, so adding one takes a request. */
+export function addPlayerPageOf(
+	tournament: Tournament,
+	user: { id: number },
+): string | null {
+	const team = tournament.teamMemberOfByUser(user);
+	if (!team || !tournament.canInviteMembers(user, team.id)) return null;
+	if (team.memberUserIds.length >= tournament.maxMembersPerTeam) return null;
+
+	const tournamentId = tournament.ctx.id;
+
+	return tournament.hasStarted
+		? tournamentTeamPage({ tournamentId, tournamentTeamId: team.id })
+		: tournamentRegisterPage(tournamentId);
 }
 
 /** The started brackets' matches of the team that have both teams set, in bracket order. */

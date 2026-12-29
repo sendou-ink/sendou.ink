@@ -1,3 +1,4 @@
+import { addDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
@@ -9,6 +10,7 @@ import * as EventBus from "~/features/events/core/EventBus.server";
 import { userChannel } from "~/features/events/events-types";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
 import { progressions } from "~/features/tournament-bracket/core/tests/test-utils";
+import { dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	assertResponseErrored,
 	callMutationAnswer,
@@ -123,6 +125,28 @@ describe("filing a tournament helpdesk post", () => {
 		);
 		expect((await HelpdeskRepository.findById(post.id))?.tournamentTeamId).toBe(
 			teamId,
+		);
+	});
+
+	test("a team that can add the player with its invite link can't request them", async () => {
+		const tournament = await TournamentFactory.create({
+			authorId: organizerId(),
+			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 7))],
+			helpdesk: { enabled: true, readBeforeAsking: null },
+		});
+		await TournamentTeamFactory.create({
+			tournamentId: tournament.id,
+			memberUserIds: [captainId(), teammateId()],
+		});
+
+		const response = await submitPost(addPlayerRequest(subId()), {
+			user: teammateId(),
+			id: tournament.id,
+		});
+
+		assertResponseErrored(
+			response,
+			"You can add players with your team's invite link",
 		);
 	});
 

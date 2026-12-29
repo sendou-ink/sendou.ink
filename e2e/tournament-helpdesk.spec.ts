@@ -1,6 +1,8 @@
+import { subHours } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
-import { expect, impersonate, test } from "./helpers/playwright";
+import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import {
 	createInProgressMatch,
 	createTeams,
@@ -11,6 +13,7 @@ import { HelpdeskPostPage } from "./pages/helpdesk/helpdesk-post-page";
 import { NewHelpdeskPostPage } from "./pages/helpdesk/new-helpdesk-post-page";
 import { ChatSidebar } from "./pages/layout/chat-sidebar";
 import { TournamentMatchPage } from "./pages/tournament/tournament-match-page";
+import { TournamentRegisterPage } from "./pages/tournament/tournament-register-page";
 import { TournamentTeamsPage } from "./pages/tournament/tournament-teams-page";
 
 /**
@@ -28,6 +31,8 @@ test.describe("Tournament helpdesk", () => {
 			authorId: ADMIN_ID,
 			name: "Squid Sprint",
 			startTimes: upcomingTournamentTimes(),
+			// closed already, so the team can't add players without an organizer
+			regClosesAt: dateToDatabaseTimestamp(subHours(new Date(), 1)),
 			helpdesk: { enabled: true, readBeforeAsking: null },
 		});
 		await createTeams(factories, tournament.id, [
@@ -63,6 +68,37 @@ test.describe("Tournament helpdesk", () => {
 		await teamsPage.goto(tournament.id);
 		await expect(teamsPage.teamNamed("Velvet Current")).toBeVisible();
 		await expect(teamsPage.memberNamed("Mika")).toBeVisible();
+	});
+
+	test("a team member who can add players without an organizer is led to the invite link", async ({
+		page,
+		factories,
+	}) => {
+		const tournament = await factories.TournamentFactory.create({
+			authorId: ADMIN_ID,
+			name: "Squid Sprint",
+			startTimes: upcomingTournamentTimes(),
+			helpdesk: { enabled: true, readBeforeAsking: null },
+		});
+		const [captain, teammate, friend] =
+			await factories.UserFactory.createMany(3);
+		await factories.FriendshipFactory.create({
+			userOneId: teammate.id,
+			userTwoId: friend.id,
+		});
+		await createTeams(factories, tournament.id, [
+			{ members: [captain.id, teammate.id] },
+		]);
+
+		await impersonate(page, teammate.id);
+		const newPost = new NewHelpdeskPostPage(page);
+		await newPost.gotoTournament(tournament.id);
+		await newPost.openCategory("Add a player");
+
+		const register = new TournamentRegisterPage(page);
+		await expect(register.locators.copyInviteLinkButton).toBeVisible();
+		// adding a friend directly stays the captain's
+		await isNotVisible(register.locators.addPlayerButton);
 	});
 
 	test("a player requests a TO from the match page and the organizer takes it", async ({

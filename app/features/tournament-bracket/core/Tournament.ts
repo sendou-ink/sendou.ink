@@ -1235,6 +1235,19 @@ export class Tournament {
 		return this.hasStarted ? this.autonomousSubs : this.registrationOpen;
 	}
 
+	/** Whether the user is on the team and can have players join it by its invite link, without the organizer: after the start only while the team is still playing. Leaves out whether the roster has room. */
+	canInviteMembers(user: OptionalIdObject, tournamentTeamId: number) {
+		const team = this.teamById(tournamentTeamId);
+		if (!user || !team?.memberUserIds.includes(user.id)) return false;
+		if (!this.playersCanJoinTeams) return false;
+		if (!this.hasStarted) return true;
+
+		return (
+			!this.everyBracketOver &&
+			this.teamMemberOfProgressStatus(user)?.type !== "THANKS_FOR_PLAYING"
+		);
+	}
+
 	/** Played over many weeks, each starting bracket a division the organizer places teams in. */
 	get isLeague() {
 		return this.ctx.settings.isLeague === true;

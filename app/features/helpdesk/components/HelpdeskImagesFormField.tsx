@@ -56,15 +56,10 @@ export function HelpdeskImagesFormField(
 	};
 
 	const displayedError = () => pickError() ?? props.error;
-	const bottomText = () =>
-		maxCount() === HELPDESK_POST.IMAGES_MAX_COUNT
-			? t("forms:bottomTexts.helpdeskImages", { count: maxCount() })
-			: t("forms:bottomTexts.helpdeskMoreImages");
 	const fieldAria = () =>
 		ariaAttributes({
 			name: props.name,
 			error: displayedError(),
-			bottomText: bottomText(),
 		});
 
 	return (
@@ -73,7 +68,6 @@ export function HelpdeskImagesFormField(
 			name={props.name}
 			label="forms:labels.helpdeskImages"
 			error={displayedError()}
-			bottomText={bottomText()}
 			valueLimits={{ current: props.value.length, max: maxCount() }}
 		>
 			{props.value.length > 0 ? (

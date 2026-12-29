@@ -855,7 +855,7 @@ function FillRoster(props: {
 	const teamIsFull = () =>
 		ownTeamMembers().length >= tournament().maxMembersPerTeam;
 	const canAddMembers = () =>
-		!teamIsFull() && tournament().registrationOpen && !readOnly();
+		!teamIsFull() && tournament().registrationOpen && !tournament().hasStarted;
 
 	const entryByUserId = createMemo(() => availabilityEntryByUserId(data()));
 	const requireInGameNames = () => tournament().ctx.settings.requireInGameNames;

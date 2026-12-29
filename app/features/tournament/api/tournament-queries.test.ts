@@ -1,3 +1,4 @@
+import { addDays } from "date-fns";
 import * as R from "remeda";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
@@ -12,6 +13,7 @@ import {
 	CAST_ACCOUNT,
 	createUnstartedTournament,
 } from "~/features/tournament-stream-queue/tests/fixtures";
+import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { readQuery } from "~/utils/Test";
 import * as queries from "./tournament-queries";
 
@@ -260,6 +262,74 @@ describe("private fields of the rosters", () => {
 		);
 
 		expect(data).not.toHaveProperty("userCards");
+	});
+});
+
+describe("tournamentTeamPage subInviteCode", () => {
+	const opponentId = () => users.id(6);
+
+	beforeEach(async () => {
+		await users.create(9);
+	});
+
+	/** Two checked in teams of a tournament, the first the player's. */
+	const createTournamentWithTeams = async (startTimes?: number[]) => {
+		const { id: tournamentId } = await TournamentFactory.create({
+			authorId: organizerId(),
+			...(startTimes ? { startTimes } : {}),
+		});
+		const team = await TournamentTeamFactory.create(
+			{
+				tournamentId,
+				memberUserIds: [playerId(), users.id(3), users.id(4), users.id(5)],
+			},
+			{ isCheckedIn: true },
+		);
+		await TournamentTeamFactory.create(
+			{
+				tournamentId,
+				memberUserIds: [opponentId(), users.id(7), users.id(8), users.id(9)],
+			},
+			{ isCheckedIn: true },
+		);
+
+		return { tournamentId, teamId: team.id };
+	};
+
+	const subInviteCodeOf = async (
+		{ tournamentId, teamId }: { tournamentId: number; teamId: number },
+		user: number | undefined,
+	) => {
+		const data = await readQuery(
+			() => queries.tournamentTeamPage(String(tournamentId), String(teamId)),
+			{ user },
+		);
+
+		return data.subInviteCode;
+	};
+
+	test.each([
+		{ why: "the captain", viewerId: playerId, isShown: true },
+		{ why: "a regular member", viewerId: () => users.id(3), isShown: true },
+		{ why: "a player of another team", viewerId: opponentId, isShown: false },
+		{ why: "the organizer", viewerId: organizerId, isShown: false },
+		{ why: "a logged out viewer", viewerId: () => undefined, isShown: false },
+	])(
+		"$why gets it after the start: $isShown",
+		async ({ viewerId, isShown }) => {
+			const teams = await createTournamentWithTeams();
+			await TournamentFactory.startBracket(teams.tournamentId);
+
+			expect((await subInviteCodeOf(teams, viewerId())) !== null).toBe(isShown);
+		},
+	);
+
+	test("is left out before the start, even while registration is open", async () => {
+		const teams = await createTournamentWithTeams([
+			dateToDatabaseTimestamp(addDays(new Date(), 7)),
+		]);
+
+		expect(await subInviteCodeOf(teams, playerId())).toBeNull();
 	});
 });
 

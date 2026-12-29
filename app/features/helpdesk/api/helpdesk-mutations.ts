@@ -177,6 +177,12 @@ export const createTournamentPost = defineFormMutation(
 			),
 			"This category isn't available",
 		);
+		errorToastIfFalsy(
+			checked.output.category !== "ADD_PLAYER" ||
+				!TournamentHelpdesk.addPlayerPageOf(tournament, user),
+			"You can add players with your team's invite link",
+			{ revalidate: NEW_POST_KEYS },
+		);
 		const { images, ...request } = HelpdeskCategory.splitRequest(
 			checked.output,
 		);

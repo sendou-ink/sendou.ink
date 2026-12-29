@@ -67,6 +67,8 @@ export function HelpdeskNewPost(props: {
 	blockReason: HelpdeskPost.NewPostBlockReason | null;
 	/** What the category picker offers, in order. */
 	entries: HelpdeskPickerEntry[];
+	/** Where users do what the category is for themselves: its entry leads there instead of to its form. */
+	selfServicePages?: Partial<Record<HelpdeskCategoryName, string>>;
 	/** The helpdesk's new post page with the step in its search params. */
 	newPage: (values?: NewPageValues) => string;
 	listPage: string;
@@ -81,7 +83,9 @@ export function HelpdeskNewPost(props: {
 	const readNotes = usePersistedMapState(readBeforeAskingPersisted);
 	const category = () => {
 		const categoryParam = params().category;
-		return categoryParam && props.entries.includes(categoryParam)
+		return categoryParam &&
+			props.entries.includes(categoryParam) &&
+			!props.selfServicePages?.[categoryParam]
 			? categoryParam
 			: null;
 	};
@@ -106,7 +110,11 @@ export function HelpdeskNewPost(props: {
 			/>
 			<Switch
 				fallback={
-					<CategoryPicker entries={props.entries} newPage={props.newPage} />
+					<CategoryPicker
+						entries={props.entries}
+						selfServicePages={props.selfServicePages ?? {}}
+						newPage={props.newPage}
+					/>
 				}
 			>
 				<Match when={props.blockReason}>
@@ -196,9 +204,12 @@ function ReadBeforeAsking(props: { note: Note }) {
 
 function CategoryPicker(props: {
 	entries: HelpdeskPickerEntry[];
+	selfServicePages: Partial<Record<HelpdeskCategoryName, string>>;
 	newPage: (values?: NewPageValues) => string;
 }) {
 	const { t } = useTranslation(["helpdesk"]);
+	const selfServicePageOf = (entry: HelpdeskPickerEntry) =>
+		entry === "REPORT_USER" ? undefined : props.selfServicePages[entry];
 
 	return (
 		<section class="stack md">
@@ -211,11 +222,16 @@ function CategoryPicker(props: {
 								to={
 									entry === "REPORT_USER"
 										? props.newPage({ step: "REPORT_USER" })
-										: props.newPage({ category: entry })
+										: (selfServicePageOf(entry) ??
+											props.newPage({ category: entry }))
 								}
 								icon={<HelpdeskCategoryIcon category={entry} />}
 								title={t(`helpdesk:categories.${entry}.name`)}
-								subtitle={t(`helpdesk:categories.${entry}.description`)}
+								subtitle={
+									selfServicePageOf(entry)
+										? t("helpdesk:categoryPicker.selfService")
+										: t(`helpdesk:categories.${entry}.description`)
+								}
 							/>
 						</li>
 					)}

@@ -145,6 +145,7 @@ export const tournamentHelpdeskNewPost = query(
 				? await UserRepository.findAllByIds(team.memberUserIds)
 				: [],
 			teamCaptainId: team?.ownerUserId ?? null,
+			addPlayerPage: TournamentHelpdesk.addPlayerPageOf(tournament, user),
 		};
 	},
 	"tournamentHelpdeskNewPost",

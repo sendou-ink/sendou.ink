@@ -161,10 +161,7 @@ const banAppealSchema = v.object({
 
 const addPlayerSchema = v.object({
 	category: stringConstant("ADD_PLAYER"),
-	player: userSearch({
-		label: "labels.helpdeskPlayerToAdd",
-		bottomText: "bottomTexts.helpdeskPlayerToAdd",
-	}),
+	player: userSearch({ label: "labels.helpdeskPlayerToAdd" }),
 	message: optionalMessage,
 	images,
 });

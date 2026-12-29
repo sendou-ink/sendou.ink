@@ -8,6 +8,7 @@
 	"readBefore.confirm": "I've read this",
 	"readBefore.continue": "Continue",
 	"categoryPicker.title": "What do you need help with?",
+	"categoryPicker.selfService": "You can do this yourself with your team's invite link",
 	"categories.REQUEST_ROLE.name": "Request a role",
 	"categories.REQUEST_ROLE.description": "Artist or video adder",
 	"categories.CHANGE_FRIEND_CODE.name": "Change friend code",

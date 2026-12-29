@@ -48,12 +48,17 @@ export class NewHelpdeskPostPage {
 
 	/** Opens the form of the category, by the name the picker shows (e.g. "Add a player"). */
 	async pickCategory(name: string) {
+		await this.openCategory(name);
+		await this.page.getByRole("heading", { name, exact: true }).waitFor();
+	}
+
+	/** Clicks the category in the picker, wherever it leads. */
+	async openCategory(name: string) {
 		await this.page
 			.getByRole("main")
 			.getByRole("link")
 			.filter({ hasText: name })
 			.click();
-		await this.page.getByRole("heading", { name, exact: true }).waitFor();
 	}
 
 	/** Files the request, which lands on its page. */

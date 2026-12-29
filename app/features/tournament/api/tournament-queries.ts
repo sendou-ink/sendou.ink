@@ -424,12 +424,14 @@ export const tournamentTeamPage = query(
 					friendCode: userCards[member.userId]?.friendCode ?? null,
 				})),
 			},
-			// the invite link of the add sub popover, only the team's own captain gets it
-			subInviteCode: canAddSubs(fullTournament, parsedTournamentTeamId, user)
-				? await TournamentTeamRepository.findInviteCodeById(
-						parsedTournamentTeamId,
-					)
-				: null,
+			// the invite link of the add sub popover, only the team's own members get it
+			subInviteCode:
+				fullTournament.hasStarted &&
+				fullTournament.canInviteMembers(user, parsedTournamentTeamId)
+					? await TournamentTeamRepository.findInviteCodeById(
+							parsedTournamentTeamId,
+						)
+					: null,
 			activePlayers:
 				sets.length > 0
 					? fullTournament.participatedPlayerUserIdsByTeamId(
@@ -788,21 +790,6 @@ function teamSeedInfo(tournament: Tournament) {
 				},
 			] as const;
 		}),
-	);
-}
-
-function canAddSubs(
-	tournament: Tournament,
-	tournamentTeamId: number,
-	user: { id: number } | undefined,
-) {
-	if (tournament.ownedTeamByUser(user)?.id !== tournamentTeamId) return false;
-
-	return (
-		tournament.hasStarted &&
-		!tournament.everyBracketOver &&
-		tournament.autonomousSubs &&
-		tournament.teamMemberOfProgressStatus(user)?.type !== "THANKS_FOR_PLAYING"
 	);
 }
 

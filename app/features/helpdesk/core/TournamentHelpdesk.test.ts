@@ -1,3 +1,4 @@
+import { addDays } from "date-fns";
 import { describe, expect, test } from "vitest";
 import {
 	member,
@@ -10,6 +11,7 @@ import {
 	testTournament,
 	tournamentCtxTeam,
 } from "~/features/tournament-bracket/core/tests/test-utils";
+import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as TournamentHelpdesk from "./TournamentHelpdesk";
 
 describe("TournamentHelpdesk.settingsOf", () => {
@@ -51,6 +53,99 @@ describe("TournamentHelpdesk.categoriesOf", () => {
 		},
 	])("$why", ({ requester, expected }) => {
 		expect(TournamentHelpdesk.categoriesOf(requester)).toEqual(expected);
+	});
+});
+
+describe("TournamentHelpdesk.addPlayerPageOf", () => {
+	const captain = member(1, 0);
+	const regClosesAt = dateToDatabaseTimestamp(addDays(new Date(), 1));
+	/** Team 1 lost its first match of eight teams' single elimination. */
+	const knockedOut = () => {
+		const teamIds = [1, 2, 3, 4, 5, 6, 7, 8];
+		const bracket = Engine.create({
+			type: "single_elimination",
+			seeding: teamIds,
+			settings: {},
+		});
+		const match = bracket.match.find(
+			(candidate) => candidate.opponent1?.id === 1,
+		)!;
+
+		return testTournament({
+			data: Engine.endSet(bracket, {
+				matchId: match.id,
+				winnerTeamId: match.opponent2!.id!,
+			}).data,
+			ctx: {
+				settings: { bracketProgression: progressions.singleElimination },
+				teams: teamIds.map((teamId) =>
+					tournamentCtxTeam(teamId, {
+						memberUserIds: [member(teamId, 0)],
+						ownerUserId: member(teamId, 0),
+					}),
+				),
+			},
+		});
+	};
+
+	test.each([
+		{
+			why: "the register page while registration is open",
+			tournament: () => upcomingTournament({ settings: { regClosesAt } }),
+			userId: captain,
+			expected: "/to/1/register",
+		},
+		{
+			why: "the team's page with autonomous subs after the start",
+			tournament: () => startedTournament(),
+			userId: captain,
+			expected: "/to/1/teams/1",
+		},
+		{
+			why: "none between registration closing and the start",
+			tournament: () => upcomingTournament(),
+			userId: captain,
+			expected: null,
+		},
+		{
+			why: "none with autonomous subs off after the start",
+			tournament: () => {
+				const tournament = startedTournament();
+				tournament.ctx.settings.autonomousSubs = false;
+				return tournament;
+			},
+			userId: captain,
+			expected: null,
+		},
+		{
+			why: "none once the team is knocked out",
+			tournament: knockedOut,
+			userId: captain,
+			expected: null,
+		},
+		{
+			why: "none with a full roster",
+			tournament: () =>
+				upcomingTournament({ teamOneSize: 6, settings: { regClosesAt } }),
+			userId: captain,
+			expected: null,
+		},
+		{
+			why: "the same page for a member who isn't the captain",
+			tournament: () => startedTournament(),
+			userId: member(1, 1),
+			expected: "/to/1/teams/1",
+		},
+		{
+			why: "none without a team",
+			tournament: () => startedTournament(),
+			userId: 999,
+			expected: null,
+		},
+	])("$why", ({ tournament, userId, expected }) => {
+		expect(
+			TournamentHelpdesk.addPlayerPageOf(tournament(), { id: userId }),
+		).toBe(expected);
 	});
 });
 
