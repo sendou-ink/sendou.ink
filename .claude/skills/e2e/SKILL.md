@@ -133,13 +133,14 @@ Key rules:
 - An assertion that something is absent needs one before it proving the page or section had rendered, and a URL assertion needs one on what the target page shows: the URL changes a commit before the page does
 - Switches are set with `setSwitch(locator, checked)`, which fails if the switch does not take the state — never `click({ force: true })`
 - Use `impersonate(page, userId?)` to authenticate. Default is admin (ADMIN_ID); prefer N-ZAP (`NZAP_TEST_ID`) when the flow doesn't need admin rights
+- Tests run with reduced motion (`playwright.config.ts`), as a click waits out the animation of what it lands on. A test about something only shown with motion turns it back on with `page.emulateMedia({ reducedMotion: "no-preference" })` before opening the page
 - Avoid `page.waitForTimeout` — use assertions or `waitFor` patterns instead (the one exception is `waitForDropToSettle`, the post-drop click suppression has nothing observable to wait on)
 - Import `test` from `./helpers/playwright` (not from `@playwright/test`) — it includes worker port fixtures and the database reset
 - Factory writes must be followed by a helper that talks to the server (`navigate`, `impersonate`, `submit`) or the test fails with "writes the server never saw"
 
 ## CI
 
-`.github/workflows/e2e-tests.yml` runs the suite on 4 workers. There a failed test is retried once (`retries` in `playwright.config.ts`) and the run fails either way (`failOnFlakyTests`): the summary lists it under "flaky" when the retry passed and under "failed" when it did not, which tells a race from a break. Locally nothing is retried.
+`.github/workflows/e2e-tests.yml` runs the suite on 4 workers, on pull requests split over three jobs (`--shard`), on `main` in one that also captures the living docs. There a failed test is retried once (`retries` in `playwright.config.ts`) and the run fails either way (`failOnFlakyTests`): the summary lists it under "flaky" when the retry passed and under "failed" when it did not, which tells a race from a break. Locally nothing is retried.
 
 ## Environment variables
 

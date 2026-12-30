@@ -82,6 +82,8 @@ test.describe("Chat", () => {
 
 		await new SendouQMatchPage(page).goto(match.id);
 		const other = await secondUser(bravo[0].id);
+		// with reduced motion a sticker shows as a still copy instead
+		await other.page.emulateMedia({ reducedMotion: "no-preference" });
 		await new SendouQMatchPage(other.page).goto(match.id);
 
 		await new ChatSidebar(page).chat().sendSticker("Splatted");

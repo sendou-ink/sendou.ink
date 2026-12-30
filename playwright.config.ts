@@ -49,6 +49,10 @@ const config: PlaywrightTestConfig = {
 		// tests never use it and each fresh context would install it again
 		serviceWorkers: "block",
 
+		// a click waits for its target to hold still, retrying with a back-off that
+		// makes every one in a dialog still zooming in take ~400ms
+		contextOptions: { reducedMotion: "reduce" },
+
 		permissions: ["clipboard-read", "clipboard-write"],
 
 		launchOptions: {

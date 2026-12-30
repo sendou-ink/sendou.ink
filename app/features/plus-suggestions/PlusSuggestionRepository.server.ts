@@ -52,6 +52,7 @@ export async function findAllByMonth(args: MonthYear & { tier?: number }) {
 
 	const allRows = await query
 		.orderBy("PlusSuggestion.createdAt", "asc")
+		.orderBy("PlusSuggestion.id", "asc")
 		.$narrowType<{ author: NotNull; suggested: NotNull }>()
 		.execute();
 
@@ -111,6 +112,7 @@ export async function findMonthSummary(
 		.where("PlusSuggestion.month", "=", args.month)
 		.where("PlusSuggestion.year", "=", args.year)
 		.orderBy("PlusSuggestion.createdAt", "asc")
+		.orderBy("PlusSuggestion.id", "asc")
 		.execute();
 
 	const suggestionCountsByTier = { ...ZERO_SUGGESTION_COUNTS };
