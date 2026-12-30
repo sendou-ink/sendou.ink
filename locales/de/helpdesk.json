@@ -79,7 +79,7 @@
 	"handler.adminOnly": "Nur Sendou beantwortet Einsprüche gegen Sperren. Hinterlasse deine Gedanken als interne Notiz.",
 	"handler.revokeHelpdesk.confirm": "Helpdesk-Zugriff von {{user}} entziehen?",
 	"handler.revokeHelpdesk.description": "{{user}} ist auf der Seite gesperrt. Wenn diese Anfrage als erledigt markiert wird, wird der Zugriff auf den Helpdesk bis zum Ende der Sperre ebenfalls entzogen.",
-	"handler.revokeHelpdesk.descriptionWithoutResolving": "{{user}} ist auf der Seite gesperrt. Der Zugriff auf den Helpdesk geht bis zum Ende der Sperre verloren, sodass {{user}} in dieser Anfrage nicht mehr schreiben und keine neuen Anfragen mehr senden kann.",
+	"handler.revokeHelpdesk.descriptionWithoutResolving": "{{user}} ist auf der Seite gesperrt. Der Zugriff auf den Helpdesk geht bis zum Ende der Sperre verloren, sodass er in dieser Anfrage nicht mehr schreiben und keine neuen Anfragen mehr senden kann.",
 	"handler.actions.REOPEN": "Erneut öffnen",
 	"handler.actions.ESCALATE": "An Sendou eskalieren",
 	"handler.actions.DEESCALATE": "Eskalation aufheben",
