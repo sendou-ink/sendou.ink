@@ -1,5 +1,6 @@
 import { addDays, subDays } from "date-fns";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import * as BuildFactory from "~/db/seed/factories/BuildFactory";
 import * as CalendarEventFactory from "~/db/seed/factories/CalendarEventFactory";
 import * as CalendarEventResultFactory from "~/db/seed/factories/CalendarEventResultFactory";
 import * as ImageFactory from "~/db/seed/factories/ImageFactory";
@@ -575,6 +576,32 @@ describe("UserRepository", () => {
 				await UserRepository.filterOutPlaceholders([placeholder.id, user.id]),
 			).toEqual([user.id]);
 		});
+	});
+
+	describe("UserRepository.findLayoutDataById", () => {
+		test.each([
+			{ viewer: "the owner", viewerOf: (ownerId: number) => ownerId, count: 2 },
+			{
+				viewer: "another user",
+				viewerOf: (ownerId: number) => ownerId + 1,
+				count: 1,
+			},
+			{ viewer: "a logged out viewer", viewerOf: () => undefined, count: 1 },
+		])(
+			"counts $count of a public and a private build for $viewer",
+			async ({ viewerOf, count }) => {
+				const owner = await UserFactory.create();
+				await BuildFactory.create({ ownerId: owner.id });
+				await BuildFactory.create({ ownerId: owner.id, isPrivate: 1 });
+
+				const user = await UserRepository.findLayoutDataById(
+					owner.id,
+					viewerOf(owner.id),
+				);
+
+				expect(user?.buildsCount).toBe(count);
+			},
+		);
 	});
 
 	describe("UserRepository.findStoredWidgetsByUserId", () => {

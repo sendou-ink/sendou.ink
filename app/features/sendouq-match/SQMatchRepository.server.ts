@@ -647,87 +647,13 @@ export async function findSeasonResultsByUserId({
 	userId,
 	season,
 	page = 1,
-	source,
+	source = "ALL",
 }: SeasonResultsArgs & { page: number }) {
-	const rows = await db
-		.with("userSkill", () => userSeasonSkills({ userId, season }))
-		.with("rosterSkill", (cte) =>
-			cte
-				.selectFrom("Skill")
-				.select((eb) => [
-					"Skill.id",
-					"Skill.tournamentId",
-					"Skill.ordinal",
-					"Skill.matchesCount",
-					...previousRatingColumns(eb, "Skill.identifier"),
-				])
-				.where("Skill.season", "=", season)
-				// every rating of the rosters, not only the tournament ones, as a rating's predecessor can be from SendouQ
-				.where("Skill.identifier", "in", (eb) =>
-					eb
-						.selectFrom("Skill as Own")
-						.innerJoin(
-							"Skill as Roster",
-							"Roster.tournamentId",
-							"Own.tournamentId",
-						)
-						.select("Roster.identifier")
-						.where("Own.userId", "=", userId)
-						.where("Own.season", "=", season)
-						.where((rosterEb) =>
-							isInRoster(rosterEb.ref("Roster.identifier"), userId),
-						),
-				),
-		)
-		.with("tournamentRosterSkill", (cte) =>
-			cte
-				.selectFrom("rosterSkill")
-				.select((eb) => [
-					"rosterSkill.tournamentId",
-					rosterSp.as("teamSp"),
-					spDiffOf("rosterSkill").as("teamSpDiff"),
-					// a user plays for several rosters when their team subbed mid-tournament,
-					// in which case the roster they played the most sets with is theirs.
-					// note the ranking happens over every roster and not only the ranked ones,
-					// so that an unranked roster of theirs still wins and simply shows nothing
-					eb.fn
-						.agg<number>("row_number")
-						.over((ob) =>
-							ob
-								.partitionBy("rosterSkill.tournamentId")
-								.orderBy(
-									sql<number>`${sql.ref("rosterSkill.matchesCount")} - coalesce(${sql.ref("rosterSkill.previousMatchesCount")}, 0)`,
-									"desc",
-								)
-								.orderBy("rosterSkill.id", "desc"),
-						)
-						.as("rosterRank"),
-				])
-				.where("rosterSkill.tournamentId", "is not", null),
-		)
-		.selectFrom("Skill")
-		.innerJoin("userSkill", "userSkill.id", "Skill.id")
-		.leftJoin("tournamentRosterSkill", (join) =>
-			join
-				.onRef("tournamentRosterSkill.tournamentId", "=", "Skill.tournamentId")
-				.on("tournamentRosterSkill.rosterRank", "=", 1),
-		)
-		.select((eb) => [
-			"Skill.id",
-			seasonSetPlayedAt(eb).as("createdAt"),
-			spDiffOf("userSkill").as("spDiff"),
-			"tournamentRosterSkill.teamSp",
-			"tournamentRosterSkill.teamSpDiff",
-			jsonObjectFrom(tournamentResultsSubQuery(eb, userId)).as(
-				"tournamentResult",
-			),
-			jsonObjectFrom(groupMatchResultsSubQuery(eb)).as("groupMatch"),
-		])
-		.where((eb) => isSeasonResult(eb, { userId, season, source }))
-		.limit(MATCHES_PER_SEASONS_PAGE)
-		.offset(MATCHES_PER_SEASONS_PAGE * (page - 1))
-		.orderBy("Skill.id", "desc")
-		.execute();
+	const rows = await seasonResultsQueries[source].execute({
+		userId,
+		season,
+		offset: MATCHES_PER_SEASONS_PAGE * (page - 1),
+	});
 
 	return rows
 		.map((row) => {
@@ -787,6 +713,102 @@ export async function findSeasonResultsByUserId({
 		})
 		.filter((result) => result !== null);
 }
+
+const seasonResultsQuery = (source: SeasonResultSource) =>
+	precompileSelect(
+		({ userId, season, offset }: UserSeason & { offset: number }) =>
+			db
+				.with("userSkill", () => userSeasonSkills({ userId, season }))
+				.with("rosterSkill", (cte) =>
+					cte
+						.selectFrom("Skill")
+						.select((eb) => [
+							"Skill.id",
+							"Skill.tournamentId",
+							"Skill.ordinal",
+							"Skill.matchesCount",
+							...previousRatingColumns(eb, "Skill.identifier"),
+						])
+						.where("Skill.season", "=", season)
+						// every rating of the rosters, not only the tournament ones, as a rating's predecessor can be from SendouQ
+						.where("Skill.identifier", "in", (eb) =>
+							eb
+								.selectFrom("Skill as Own")
+								.innerJoin(
+									"Skill as Roster",
+									"Roster.tournamentId",
+									"Own.tournamentId",
+								)
+								.select("Roster.identifier")
+								.where("Own.userId", "=", userId)
+								.where("Own.season", "=", season)
+								.where((rosterEb) =>
+									isInRoster(rosterEb.ref("Roster.identifier"), userId),
+								),
+						),
+				)
+				.with("tournamentRosterSkill", (cte) =>
+					cte
+						.selectFrom("rosterSkill")
+						.select((eb) => [
+							"rosterSkill.tournamentId",
+							rosterSp.as("teamSp"),
+							spDiffOf("rosterSkill").as("teamSpDiff"),
+							// a user plays for several rosters when their team subbed mid-tournament,
+							// in which case the roster they played the most sets with is theirs.
+							// note the ranking happens over every roster and not only the ranked ones,
+							// so that an unranked roster of theirs still wins and simply shows nothing
+							eb.fn
+								.agg<number>("row_number")
+								.over((ob) =>
+									ob
+										.partitionBy("rosterSkill.tournamentId")
+										.orderBy(
+											sql<number>`${sql.ref("rosterSkill.matchesCount")} - coalesce(${sql.ref("rosterSkill.previousMatchesCount")}, 0)`,
+											"desc",
+										)
+										.orderBy("rosterSkill.id", "desc"),
+								)
+								.as("rosterRank"),
+						])
+						.where("rosterSkill.tournamentId", "is not", null),
+				)
+				.selectFrom("Skill")
+				.innerJoin("userSkill", "userSkill.id", "Skill.id")
+				.leftJoin("tournamentRosterSkill", (join) =>
+					join
+						.onRef(
+							"tournamentRosterSkill.tournamentId",
+							"=",
+							"Skill.tournamentId",
+						)
+						.on("tournamentRosterSkill.rosterRank", "=", 1),
+				)
+				.select((eb) => [
+					"Skill.id",
+					seasonSetPlayedAt(eb).as("createdAt"),
+					spDiffOf("userSkill").as("spDiff"),
+					"tournamentRosterSkill.teamSp",
+					"tournamentRosterSkill.teamSpDiff",
+					jsonObjectFrom(tournamentResultsSubQuery(eb, userId)).as(
+						"tournamentResult",
+					),
+					jsonObjectFrom(groupMatchResultsSubQuery(eb)).as("groupMatch"),
+				])
+				.where((eb) => isSeasonResult(eb, { userId, season, source }))
+				.limit(MATCHES_PER_SEASONS_PAGE)
+				.offset(offset)
+				.orderBy("Skill.id", "desc"),
+	);
+
+const seasonResultsQueries: Record<
+	SeasonResultSource,
+	ReturnType<typeof seasonResultsQuery>
+> = {
+	ALL: seasonResultsQuery("ALL"),
+	SENDOUQ: seasonResultsQuery("SENDOUQ"),
+	TOURNAMENT: seasonResultsQuery("TOURNAMENT"),
+};
 
 /**
  * Summary of each of the given days (`yyyy-MM-dd` in `timeZone`, UTC by default, ascending) a user played season sets on, SendouQ matches,

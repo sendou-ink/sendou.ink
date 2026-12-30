@@ -60,6 +60,13 @@ export function dateInTimeZoneSql(
 	return sql<string>`date(${timestamp} + ${offsetSeconds}, 'unixepoch')`;
 }
 
+/** The values of a list given as one JSON parameter, for an `in` whose SQL doesn't change with the length of the list (see `precompileSelect`). An empty list matches nothing. */
+export function jsonListValues<T extends string | number = number>(
+	listJson: string,
+) {
+	return sql<T>`(select "value" from json_each(${listJson}))`;
+}
+
 /** Base query selecting the user by URL identifier (user id, Discord id or custom URL). */
 export function userByIdentifierQuery(identifier: string) {
 	return db
@@ -640,7 +647,8 @@ export function isInRoster(
 	identifier: Expression<string | null>,
 	userId: number,
 ) {
-	return sql<SqlBool>`instr('-' || ${identifier} || '-', ${`-${userId}-`}) > 0`;
+	// the driver binds numbers as floats, without the cast the id would read "1.0"
+	return sql<SqlBool>`instr('-' || ${identifier} || '-', '-' || cast(${userId} as integer) || '-') > 0`;
 }
 
 /**

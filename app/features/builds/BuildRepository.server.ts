@@ -628,18 +628,16 @@ function filterConditions(
 		...abilities.map((filter) =>
 			abilityFilterCondition(filter, abilityPointsAtLeast),
 		),
-		...(mode !== null
-			? [
-					// a quoted two letter code can't match inside another, and a substring search is far cheaper than `json_each`
-					onBuild(
-						sql<SqlBool>`instr("Build"."modes", ${JSON.stringify(mode)}) > 0`,
-					),
-				]
-			: []),
+		...(mode !== null ? [onBuild(isBuildOfMode(mode))] : []),
 		...(date !== null
 			? [sql<SqlBool>`${sql.ref(updatedAt)} > ${toTimestamp(date)}`]
 			: []),
 	];
+}
+
+/** A quoted two letter code can't match inside another, and a substring search is far cheaper than `json_each`. */
+function isBuildOfMode(mode: ModeShort) {
+	return sql<SqlBool>`instr("Build"."modes", ${JSON.stringify(mode)}) > 0`;
 }
 
 function toTimestamp(date: string) {
@@ -684,10 +682,12 @@ function userBuildSortKeys(
 			return nullsLast(weaponPoolIndex(weaponPool));
 		case "MODE":
 			return nullsLast(
-				sql`(select min(case "value" ${sql.join(
-					modesShort.map((mode, i) => sql`when ${mode} then ${i}`),
+				sql`case ${sql.join(
+					modesShort.map(
+						(mode, i) => sql`when ${isBuildOfMode(mode)} then ${i}`,
+					),
 					sql` `,
-				)} end) from json_each("Build"."modes"))`,
+				)} end`,
 			);
 		case "TOP_500":
 			return [
@@ -731,12 +731,12 @@ function weaponPoolIndex(weaponPool: MainWeaponId[]) {
 	)} end) from "BuildWeapon" where "buildId" = "Build"."id")`;
 }
 
+/** Ascending sort of an integer expression. One key instead of an extra `is null` one, which would evaluate the expression twice. */
 function nullsLast(
 	expression: Expression<unknown>,
 ): Array<Pagination.SortKey<"Build">> {
 	return [
-		[sql`${expression} is null`, "asc"],
-		[expression, "asc"],
+		[sql`coalesce(${expression}, ${sql.lit(Number.MAX_SAFE_INTEGER)})`, "asc"],
 	];
 }
 

@@ -11,13 +11,27 @@ const RISE_MARGIN = 1;
 // what a repeat shows past its wavelength, so that no seam shows where two meet
 const REPEAT_OVERLAP = 12;
 
+const motions = new WeakMap<WaveLogoGeometry, Motion | null>();
+
 /**
  * The distances of the sinking of a geometry, in its own units: `riseBy` up and `driftBy` to the right for the
  * lines, the stretch of the lines to repeat (`repeat.x` to `repeat.x + repeat.width`, drawn again moved by each of
  * `repeat.offsets`) and the line of the bottom ink that follows the lines up (`flood`). Null for a geometry
- * without a line of the bottom ink.
+ * without a line of the bottom ink. Worked out once per geometry, as the logo is on every page.
  */
-export function motion(geometry: WaveLogoGeometry) {
+export function motion(geometry: WaveLogoGeometry): Motion | null {
+	let known = motions.get(geometry);
+	if (known === undefined) {
+		known = calculatedMotion(geometry);
+		motions.set(geometry, known);
+	}
+
+	return known;
+}
+
+type Motion = NonNullable<ReturnType<typeof calculatedMotion>>;
+
+function calculatedMotion(geometry: WaveLogoGeometry) {
 	const surfaceSegment = geometry.segments.find(
 		(segment) => segment.ink === "b",
 	);

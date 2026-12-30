@@ -40,6 +40,8 @@ export async function findSentimentsByTargetIds({
 	authorId: number;
 	targetIds: number[];
 }): Promise<Map<number, Tables["PrivateUserNote"]["sentiment"]>> {
+	if (targetIds.length === 0) return new Map();
+
 	const rows = await db
 		.selectFrom("PrivateUserNote")
 		.select(["PrivateUserNote.targetId", "PrivateUserNote.sentiment"])

@@ -1,4 +1,5 @@
 import type { Insertable, Transaction, Updateable } from "kysely";
+import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB, Tables } from "~/db/tables";
 import type { CustomTheme, UserMapModePreferences } from "~/db/tables-json";
@@ -112,7 +113,19 @@ export async function findAllByMemberUserId<
 	userId: number,
 	{ withMembers }: FindAllByMemberUserIdOptions<WithMembers> = {},
 ) {
-	const rows = await db
+	const query = withMembers ? teamsWithMembersOfUserQuery : teamsOfUserQuery;
+
+	return (await query.execute({ userId })) as Awaited<
+		ReturnType<
+			WithMembers extends true
+				? typeof teamsWithMembersOfUserQuery.execute
+				: typeof teamsOfUserQuery.execute
+		>
+	>;
+}
+
+const teamsOfUser = ({ userId }: { userId: number }) =>
+	db
 		.selectFrom("TeamMemberWithSecondary")
 		.innerJoin("Team", "Team.id", "TeamMemberWithSecondary.teamId")
 		.select((eb) => [
@@ -124,33 +137,29 @@ export async function findAllByMemberUserId<
 			"TeamMemberWithSecondary.isMainTeam",
 			submittedImageUrl(eb.ref("Team.avatarImgId")).as("logoUrl"),
 		])
-		.$if(Boolean(withMembers), (qb) =>
-			qb.select((eb) =>
-				jsonArrayFrom(
-					eb
-						.selectFrom("TeamMemberWithSecondary as m2")
-						.innerJoin("User", "User.id", "m2.userId")
-						.select((memberEb) => [
-							...commonUserSelect(memberEb),
-							"m2.role",
-							"m2.roleType",
-						])
-						.whereRef("TeamMemberWithSecondary.teamId", "=", "m2.teamId")
-						.orderBy("m2.order", "asc"),
-				).as("members"),
-			),
-		)
 		.where("TeamMemberWithSecondary.userId", "=", userId)
 		.orderBy("TeamMemberWithSecondary.isMainTeam", "desc")
-		.orderBy("Team.name", "asc")
-		.execute();
+		.orderBy("Team.name", "asc");
 
-	type Row = (typeof rows)[number];
+const teamsOfUserQuery = precompileSelect(teamsOfUser);
 
-	return rows as Array<
-		WithMembers extends true ? Required<Row> : Omit<Row, "members">
-	>;
-}
+const teamsWithMembersOfUserQuery = precompileSelect(
+	(params: { userId: number }) =>
+		teamsOfUser(params).select((eb) =>
+			jsonArrayFrom(
+				eb
+					.selectFrom("TeamMemberWithSecondary as m2")
+					.innerJoin("User", "User.id", "m2.userId")
+					.select((memberEb) => [
+						...commonUserSelect(memberEb),
+						"m2.role",
+						"m2.roleType",
+					])
+					.whereRef("TeamMemberWithSecondary.teamId", "=", "m2.teamId")
+					.orderBy("m2.order", "asc"),
+			).as("members"),
+		),
+);
 
 export async function countByMemberUserId(
 	userId: number,

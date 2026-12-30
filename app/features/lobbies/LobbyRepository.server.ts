@@ -231,6 +231,8 @@ export async function findAllVisible({
 	userId: number;
 	lobbyIds: number[];
 }) {
+	if (lobbyIds.length === 0) return [];
+
 	const now = databaseTimestampNow();
 	const rows = await db
 		.selectFrom("Lobby")

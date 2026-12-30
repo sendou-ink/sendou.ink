@@ -54,4 +54,30 @@ describe("leafPatternMatch", () => {
 		expect(leafPatternMatch(patterns, "/to/5")?.pattern).toBe("/to/:id");
 		expect(patterns).toEqual(["*", "/to/:id", "/to/new"]);
 	});
+
+	test.each([
+		{ why: "the root", pathname: "/", expected: "/" },
+		{ why: "another case", pathname: "/To/5", expected: "/to/:id" },
+		{ why: "a trailing slash", pathname: "/to/", expected: "/to" },
+		{
+			why: "a param first when no literal pattern fits",
+			pathname: "/to/5/unknown",
+			expected: "/:section/:id/:page",
+		},
+		{
+			why: "a param first",
+			pathname: "/x/5/y",
+			expected: "/:section/:id/:page",
+		},
+		{ why: "the catch-all", pathname: "/unknown", expected: "*" },
+	])("matches $why", ({ pathname, expected }) => {
+		const patterns = ["*", "/", "/:section/:id/:page", "/to", "/to/:id"];
+
+		expect(leafPatternMatch(patterns, pathname)?.pattern).toBe(expected);
+	});
+
+	test("returns null when no pattern matches", () => {
+		expect(leafPatternMatch(["/to/:id", "/u/:id"], "/to")).toBeNull();
+		expect(leafPatternMatch(["/to/:id", "/u/:id"], "/x/5")).toBeNull();
+	});
 });

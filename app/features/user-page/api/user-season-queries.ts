@@ -29,6 +29,7 @@ import { avatarUrl } from "~/utils/urls";
 import * as SeasonPlayerActivity from "../core/SeasonPlayerActivity";
 import * as UserRepository from "../UserRepository.server";
 import {
+	SEASON_RESULT_SOURCES,
 	type SeasonResultSource,
 	WEAPON_USAGE_CACHE_CONTROL,
 } from "../user-page-constants";
@@ -146,6 +147,7 @@ export const userSeasonResults = query(
 		"use server";
 
 		requireUser();
+		if (!v.is(v.picklist(SEASON_RESULT_SOURCES), source)) badRequest();
 
 		const userId = await pageUserId(identifier);
 		const season =
@@ -197,7 +199,12 @@ export const userSeasonStats = query(
 			overview: tabToLoad === "overview" ? await overview(args) : null,
 			stages:
 				tabToLoad === "stages"
-					? MapResults.byStage(await seasonMapResults(args))
+					? MapResults.byStage(
+							await PlayerStatRepository.findMapResultsByUserId({
+								userId,
+								seasons: [args.season],
+							}),
+						)
 					: null,
 			weapons:
 				tabToLoad === "weapons"
@@ -269,9 +276,14 @@ export const seasonSummaryGraphic = query(
 			userId,
 			season,
 		});
-		const { sets: setWinrate, mates } =
-			await PlayerStatRepository.findPlayerResultsByUserId({ userId, season });
-		const mapResults = await seasonMapResults({ userId, season });
+		const {
+			sets: setWinrate,
+			maps: mapResults,
+			mates,
+		} = await PlayerStatRepository.findPlayerResultsByUserId({
+			userId,
+			season,
+		});
 		const mapWinrate = MapResults.total(mapResults);
 
 		const teamEntry = await findUserTeamEntry({ season, userId });
@@ -390,10 +402,11 @@ export const seasonSummaryGraphic = query(
 );
 
 async function statsPeek(args: { season: number; userId: number }) {
-	const stages = MapResults.byStage(await seasonMapResults(args));
+	const { maps, mates } =
+		await PlayerStatRepository.findPlayerResultsByUserId(args);
+	const stages = MapResults.byStage(maps);
 	const weapons =
 		await ReportedWeaponRepository.findSeasonReportedWeaponsByUserId(args);
-	const { mates } = await PlayerStatRepository.findPlayerResultsByUserId(args);
 	const [topMate] = await PlayerStatRepository.findAllPlayerResultUsers(
 		mates.slice(0, 1),
 	);
@@ -481,8 +494,7 @@ async function seasonResults(args: {
 
 async function overview(args: { season: number; userId: number }) {
 	const skill = await rankedUserSkill(args);
-	const mapResults = await seasonMapResults(args);
-	const { sets, mates, enemies } =
+	const { sets, maps, mates, enemies } =
 		await PlayerStatRepository.findPlayerResultsByUserId(args);
 	const tournamentPlacements =
 		await PlayerStatRepository.findSeasonTournamentPlacementsByUserId(args);
@@ -495,7 +507,7 @@ async function overview(args: { season: number; userId: number }) {
 
 	return {
 		skill,
-		winrates: { maps: MapResults.total(mapResults), sets },
+		winrates: { maps: MapResults.total(maps), sets },
 		tournaments: {
 			count: tournamentPlacements.length,
 			bestPlacement:
@@ -504,7 +516,7 @@ async function overview(args: { season: number; userId: number }) {
 					: null,
 		},
 		skills,
-		stages: MapResults.byStage(mapResults),
+		stages: MapResults.byStage(maps),
 		weapons,
 		mates: await PlayerStatRepository.findAllPlayerResultUsers(
 			mates.slice(0, OVERVIEW_PLAYERS_COUNT),
@@ -513,19 +525,6 @@ async function overview(args: { season: number; userId: number }) {
 			enemies.slice(0, OVERVIEW_PLAYERS_COUNT),
 		),
 	};
-}
-
-function seasonMapResults({
-	season,
-	userId,
-}: {
-	season: number;
-	userId: number;
-}) {
-	return PlayerStatRepository.findMapResultsByUserId({
-		userId,
-		seasons: [season],
-	});
 }
 
 async function playersWithActivity(args: {

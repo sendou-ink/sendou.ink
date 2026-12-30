@@ -1,4 +1,4 @@
-import { TZDate } from "@date-fns/tz";
+import { TZDate, tzOffset } from "@date-fns/tz";
 import type { Locale } from "date-fns";
 import {
 	formatDistanceToNow as dateFnsFormatDistanceToNow,
@@ -12,6 +12,7 @@ import type { DayMonthYear } from "./schema";
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
+const WEEK_MS = 7 * DAY_MS;
 const HALF_MONTH_MS = 15 * DAY_MS;
 
 // en-US ships with date-fns core as the default locale, so it costs no extra bytes
@@ -250,8 +251,7 @@ export function utcOffsetPeriods(
 	timeZone: string,
 	{ starts, ends }: { starts: Date; ends: Date },
 ): UtcOffsetPeriod[] {
-	const offsetSecondsAt = (ms: number) =>
-		-new TZDate(ms, timeZone).getTimezoneOffset() * 60;
+	const offsetSecondsAt = (ms: number) => tzOffset(timeZone, new Date(ms)) * 60;
 
 	const periods = [
 		{
@@ -259,16 +259,18 @@ export function utcOffsetPeriods(
 			offsetSeconds: offsetSecondsAt(starts.getTime()),
 		},
 	];
+	// no zone changes its offset twice within a week
 	for (
-		let dayMs = starts.getTime() + DAY_MS;
-		dayMs < ends.getTime() + DAY_MS;
-		dayMs += DAY_MS
+		let weekStartMs = starts.getTime();
+		weekStartMs < ends.getTime();
+		weekStartMs += WEEK_MS
 	) {
-		const offsetSeconds = offsetSecondsAt(dayMs);
+		const weekEndMs = Math.min(weekStartMs + WEEK_MS, ends.getTime());
+		const offsetSeconds = offsetSecondsAt(weekEndMs);
 		if (offsetSeconds === periods[periods.length - 1].offsetSeconds) continue;
 
-		let unchangedMs = dayMs - DAY_MS;
-		let changedMs = dayMs;
+		let unchangedMs = weekStartMs;
+		let changedMs = weekEndMs;
 		while (changedMs - unchangedMs > MINUTE_MS) {
 			const middleMs = Math.floor((unchangedMs + changedMs) / 2);
 			if (offsetSecondsAt(middleMs) === offsetSeconds) {

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import * as PlayerResults from "./PlayerResults";
 
 const OWN_TEAM = 100;
@@ -10,8 +11,20 @@ const SUB = 9;
 
 const game = (
 	won: boolean,
-	{ own = OWN_ROSTER, other = OTHER_ROSTER } = {},
+	{
+		own = OWN_ROSTER,
+		other = OTHER_ROSTER,
+		mode = "SZ",
+		stageId = 1,
+	}: {
+		own?: number[];
+		other?: number[];
+		mode?: ModeShort;
+		stageId?: StageId;
+	} = {},
 ): PlayerResults.PlayedSet["games"][number] => ({
+	mode,
+	stageId,
 	winnerTeamId: won ? OWN_TEAM : OTHER_TEAM,
 	participants: [
 		...own.map((userId) => ({ userId, teamId: OWN_TEAM })),
@@ -47,6 +60,23 @@ describe("PlayerResults.summarize", () => {
 		expect(enemies).toEqual(
 			OTHER_ROSTER.map((otherUserId) => ({ otherUserId, ...record })),
 		);
+	});
+
+	test("counts the maps the player was on per mode and stage", () => {
+		const { maps } = PlayerResults.summarize(PLAYER, [
+			set(true, [
+				game(true, { mode: "SZ", stageId: 1 }),
+				game(true, { mode: "TC", stageId: 1 }),
+				game(false, { mode: "SZ", stageId: 1 }),
+				game(true, { mode: "SZ", stageId: 1, own: [2, 3, 4, SUB] }),
+			]),
+			set(false, [game(false, { mode: "SZ", stageId: 1 })]),
+		]);
+
+		expect(maps).toEqual([
+			{ mode: "SZ", stageId: 1, wins: 1, losses: 2 },
+			{ mode: "TC", stageId: 1, wins: 1, losses: 0 },
+		]);
 	});
 
 	test("counts the same whether or not the games share one participants list", () => {

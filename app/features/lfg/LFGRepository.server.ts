@@ -25,6 +25,7 @@ import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	commonUserSelect,
 	jsonArrayFrom,
+	jsonListValues,
 	jsonObjectFrom,
 	matchProfileWeapons,
 	submittedImageUrl,
@@ -366,11 +367,15 @@ function filteredBoardPosts(filters: BoardFilters, viewerId: number | null) {
 		query = query.where(
 			"LFGPost.timezone",
 			"in",
-			jsonEachValues(filters.timezones),
+			jsonListValues<string>(JSON.stringify(filters.timezones)),
 		);
 	}
 	if (filters.postIds) {
-		query = query.where("LFGPost.id", "in", jsonEachValues(filters.postIds));
+		query = query.where(
+			"LFGPost.id",
+			"in",
+			jsonListValues(JSON.stringify(filters.postIds)),
+		);
 	}
 
 	return query;
@@ -396,9 +401,4 @@ function hasParticipant(
 				),
 		),
 	]);
-}
-
-// one bound parameter however long the list, and an empty list matches nothing instead of being invalid SQL
-function jsonEachValues<T extends string | number>(values: T[]) {
-	return sql<T>`(select "value" from json_each(${JSON.stringify(values)}))`;
 }

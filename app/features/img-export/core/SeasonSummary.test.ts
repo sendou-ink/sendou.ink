@@ -116,6 +116,14 @@ describe("topModeUsage", () => {
 			}),
 		).toEqual({ mode: "SZ", usagePercentage: 70 });
 	});
+
+	test("breaks a tie by the in-game mode order", () => {
+		expect(
+			SeasonSummary.topModeUsage({
+				1: { TC: { wins: 2, losses: 1 }, SZ: { wins: 1, losses: 2 } },
+			}),
+		).toEqual({ mode: "SZ", usagePercentage: 50 });
+	});
 });
 
 describe("tournamentRunScore", () => {

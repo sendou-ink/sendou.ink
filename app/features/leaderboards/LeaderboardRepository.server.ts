@@ -348,6 +348,8 @@ function xpLeaderboardQuery(where?: {
 								.$if(typeof where?.weaponSplId === "number", (qb) =>
 									qb.where("Better.weaponSplId", "=", where!.weaponSplId!),
 								)
+								// implied by the `or`, but only on its own does it get the index range read
+								.whereRef("Better.power", ">=", "XRankPlacement.power")
 								.where((betterEb) =>
 									betterEb.or([
 										betterEb(
@@ -355,18 +357,11 @@ function xpLeaderboardQuery(where?: {
 											">",
 											betterEb.ref("XRankPlacement.power"),
 										),
-										betterEb.and([
-											betterEb(
-												"Better.power",
-												"=",
-												betterEb.ref("XRankPlacement.power"),
-											),
-											betterEb(
-												"Better.id",
-												"<",
-												betterEb.ref("XRankPlacement.id"),
-											),
-										]),
+										betterEb(
+											"Better.id",
+											"<",
+											betterEb.ref("XRankPlacement.id"),
+										),
 									]),
 								),
 						),

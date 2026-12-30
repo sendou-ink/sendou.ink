@@ -1,5 +1,6 @@
 import * as R from "remeda";
 import * as Seasons from "~/features/mmr/core/Seasons";
+import { modesShort } from "~/modules/in-game-lists/modes";
 import type {
 	MainWeaponId,
 	ModeShort,
@@ -113,7 +114,7 @@ export function mostPlayedStage(
 	return { stageId: top.stageId, winratePercentage: top.winratePercentage };
 }
 
-/** Mode with the most maps played across stages, with its share of all maps played; `null` when no maps were played. */
+/** Mode with the most maps played across stages, with its share of all maps played, the in-game mode order breaking ties; `null` when no maps were played. */
 export function topModeUsage(
 	stages: Partial<
 		Record<
@@ -136,7 +137,11 @@ export function topModeUsage(
 	}
 
 	const totalMapsPlayed = R.sum([...mapsPlayedByMode.values()]);
-	const top = R.firstBy([...mapsPlayedByMode], [([, count]) => count, "desc"]);
+	const top = R.firstBy(
+		[...mapsPlayedByMode],
+		[([, count]) => count, "desc"],
+		([mode]) => modesShort.indexOf(mode),
+	);
 	if (!top || totalMapsPlayed === 0) return null;
 
 	return {

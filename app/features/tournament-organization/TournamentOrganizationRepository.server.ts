@@ -1,5 +1,6 @@
 import { type NotNull, sql } from "kysely";
 import * as R from "remeda";
+import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { Tables, TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
@@ -154,7 +155,8 @@ export async function findHelpdeskWebhookUrlsById(id: number) {
 	return organization ?? null;
 }
 
-export function findByUserId(
+/** The user's organizations, archived ones left out, only those they have one of the `roles` in if given. */
+export async function findByUserId(
 	userId: number,
 	{
 		roles = [],
@@ -162,32 +164,37 @@ export function findByUserId(
 		roles?: Array<Tables["TournamentOrganizationMember"]["role"]>;
 	} = {},
 ) {
-	return db
-		.selectFrom("TournamentOrganizationMember")
-		.innerJoin(
-			"TournamentOrganization",
-			"TournamentOrganization.id",
-			"TournamentOrganizationMember.organizationId",
-		)
-		.select((eb) => [
-			"TournamentOrganization.id",
-			"TournamentOrganization.name",
-			"TournamentOrganization.slug",
-			"TournamentOrganization.isEstablished",
-			"TournamentOrganizationMember.role",
-			"TournamentOrganizationMember.roleDisplayName",
-			submittedImageUrl(eb.ref("TournamentOrganization.avatarImgId")).as(
-				"logoUrl",
-			),
-		])
-		.where("TournamentOrganizationMember.userId", "=", userId)
-		.where("TournamentOrganization.isArchived", "=", 0)
-		.$if(roles.length > 0, (qb) =>
-			qb.where("TournamentOrganizationMember.role", "in", roles),
-		)
-		.orderBy("TournamentOrganization.id", "asc")
-		.execute();
+	const organizations = await organizationsOfUserQuery.execute({ userId });
+
+	return roles.length > 0
+		? organizations.filter((organization) => roles.includes(organization.role))
+		: organizations;
 }
+
+const organizationsOfUserQuery = precompileSelect(
+	({ userId }: { userId: number }) =>
+		db
+			.selectFrom("TournamentOrganizationMember")
+			.innerJoin(
+				"TournamentOrganization",
+				"TournamentOrganization.id",
+				"TournamentOrganizationMember.organizationId",
+			)
+			.select((eb) => [
+				"TournamentOrganization.id",
+				"TournamentOrganization.name",
+				"TournamentOrganization.slug",
+				"TournamentOrganization.isEstablished",
+				"TournamentOrganizationMember.role",
+				"TournamentOrganizationMember.roleDisplayName",
+				submittedImageUrl(eb.ref("TournamentOrganization.avatarImgId")).as(
+					"logoUrl",
+				),
+			])
+			.where("TournamentOrganizationMember.userId", "=", userId)
+			.where("TournamentOrganization.isArchived", "=", 0)
+			.orderBy("TournamentOrganization.id", "asc"),
+);
 
 export function searchByName({
 	query,

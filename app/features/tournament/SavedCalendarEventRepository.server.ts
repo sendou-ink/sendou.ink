@@ -1,3 +1,4 @@
+import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import { actorId } from "~/features/auth/core/user.server";
 import type { ShowcaseCalendarEvent } from "~/features/calendar/calendar-types";
@@ -66,16 +67,7 @@ export async function countUpcomingByUserId(userId: number): Promise<number> {
 export async function findAllUpcomingByUserId(
 	userId: number,
 ): Promise<ShowcaseCalendarEvent[]> {
-	const saved = await db
-		.selectFrom("SavedCalendarEvent")
-		.innerJoin(
-			"CalendarEvent",
-			"CalendarEvent.id",
-			"SavedCalendarEvent.calendarEventId",
-		)
-		.select("CalendarEvent.tournamentId")
-		.where("SavedCalendarEvent.userId", "=", userId)
-		.execute();
+	const saved = await savedTournamentIdsQuery.execute({ userId });
 	const savedTournamentIds = saved.map((row) => row.tournamentId);
 
 	const tournaments = await ShowcaseTournaments.upcomingTournaments();
@@ -84,6 +76,19 @@ export async function findAllUpcomingByUserId(
 		(t) => !t.hidden && savedTournamentIds.includes(t.id),
 	);
 }
+
+const savedTournamentIdsQuery = precompileSelect(
+	({ userId }: { userId: number }) =>
+		db
+			.selectFrom("SavedCalendarEvent")
+			.innerJoin(
+				"CalendarEvent",
+				"CalendarEvent.id",
+				"SavedCalendarEvent.calendarEventId",
+			)
+			.select("CalendarEvent.tournamentId")
+			.where("SavedCalendarEvent.userId", "=", userId),
+);
 
 export function deleteByTournamentId(tournamentId: number) {
 	return db

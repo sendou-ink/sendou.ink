@@ -10,6 +10,7 @@ import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
 import {
 	commonUserSelect,
+	jsonListValues,
 	jsonObjectFrom,
 	userChatNameHue,
 } from "~/utils/kysely.server";
@@ -62,11 +63,7 @@ const tournamentMatchRoomsQuery = (column: "opponentOne" | "opponentTwo") =>
 			db
 				.selectFrom("TournamentMatch")
 				.select("TournamentMatch.chatRoomId as id")
-				.where(
-					opponentTeamId(column),
-					"in",
-					sql<number>`(select "value" from json_each(${teamIdsJson}))`,
-				)
+				.where(opponentTeamId(column), "in", jsonListValues(teamIdsJson))
 				// only the matches with a room are in the opponent + room indexes
 				.where("TournamentMatch.chatRoomId", "is not", null)
 				.where(isOpenRoom("TournamentMatch.chatRoomId", now)),
@@ -117,15 +114,35 @@ const openRoomQueries = [
 			.where("TournamentTeam.chatRoomId", "is not", null)
 			.where(isOpenRoom("TournamentTeam.chatRoomId", now)),
 	),
-	// open broadcast rooms are few, so unlike the others this starts from them; mirrors
-	// who `organizerPermissions` lets manage matches
+	// open broadcast rooms are few, so unlike the others this starts from them (the cross join
+	// keeps the planner from starting from every broadcast); mirrors who `organizerPermissions`
+	// lets manage matches
 	precompileSelect(({ userId, now }: OpenRoomParams) =>
 		db
-			.selectFrom("TournamentBroadcast")
-			.select("TournamentBroadcast.chatRoomId as id")
-			.where(isOpenRoom("TournamentBroadcast.chatRoomId", now))
+			.selectFrom("ChatRoom")
+			.crossJoin("TournamentBroadcast")
+			.innerJoin(
+				"CalendarEvent",
+				"CalendarEvent.tournamentId",
+				"TournamentBroadcast.tournamentId",
+			)
+			.select("ChatRoom.id")
+			.where("ChatRoom.type", "=", "TOURNAMENT_BROADCAST")
+			.where("ChatRoom.expiresAt", ">", now)
+			.where("ChatRoom.closedAt", "is", null)
+			.whereRef("TournamentBroadcast.chatRoomId", "=", "ChatRoom.id")
 			.where((eb) =>
 				eb.or([
+					eb("CalendarEvent.authorId", "=", userId),
+					eb(
+						"CalendarEvent.organizationId",
+						"in",
+						eb
+							.selectFrom("TournamentOrganizationMember")
+							.select("TournamentOrganizationMember.organizationId")
+							.where("TournamentOrganizationMember.userId", "=", userId)
+							.where("TournamentOrganizationMember.role", "!=", "MEMBER"),
+					),
 					eb.exists(
 						eb
 							.selectFrom("TournamentStaff")
@@ -136,36 +153,6 @@ const openRoomQueries = [
 								"TournamentBroadcast.tournamentId",
 							)
 							.where("TournamentStaff.userId", "=", userId),
-					),
-					eb.exists(
-						eb
-							.selectFrom("CalendarEvent")
-							.leftJoin("TournamentOrganizationMember", (join) =>
-								join
-									.onRef(
-										"TournamentOrganizationMember.organizationId",
-										"=",
-										"CalendarEvent.organizationId",
-									)
-									.on("TournamentOrganizationMember.userId", "=", userId)
-									.on("TournamentOrganizationMember.role", "!=", "MEMBER"),
-							)
-							.select("CalendarEvent.id")
-							.whereRef(
-								"CalendarEvent.tournamentId",
-								"=",
-								"TournamentBroadcast.tournamentId",
-							)
-							.where((innerEb) =>
-								innerEb.or([
-									innerEb("CalendarEvent.authorId", "=", userId),
-									innerEb(
-										"TournamentOrganizationMember.userId",
-										"is not",
-										null,
-									),
-								]),
-							),
 					),
 				]),
 			),
@@ -365,6 +352,8 @@ export async function findMessageStatsByRoomIds(
 	userId: number,
 	roomIds: number[],
 ) {
+	if (roomIds.length === 0) return [];
+
 	return db
 		.selectFrom("ChatMessage")
 		.leftJoin("ChatMessageReadIndicator", (join) =>

@@ -413,15 +413,13 @@ function latestTeamIdByDuplicatedUserId(
 
 /** Live streams of checked-in participants and of the tournament's cast accounts. */
 export async function findStreamsByTournamentId(tournamentId: number) {
+	// live streams are few and a big tournament's players thousands, the cross joins keep the planner from
+	// starting from the players or going through every team per stream
 	const participantStreams = await db
-		.selectFrom("TournamentTeam")
-		.innerJoin(
-			"TournamentTeamMember",
-			"TournamentTeamMember.tournamentTeamId",
-			"TournamentTeam.id",
-		)
-		.innerJoin("User", "User.id", "TournamentTeamMember.userId")
-		.innerJoin("LiveStream", (join) => join.on(isLiveStreamOf()))
+		.selectFrom("LiveStream")
+		.crossJoin("User")
+		.crossJoin("TournamentTeamMember")
+		.crossJoin("TournamentTeam")
 		.select((eb) => [
 			"User.id as userId",
 			"LiveStream.platform",
@@ -432,6 +430,9 @@ export async function findStreamsByTournamentId(tournamentId: number) {
 			"TournamentTeam.id as teamId",
 			...commonUserSelect(eb, { inTournament: true }),
 		])
+		.where(isLiveStreamOf())
+		.whereRef("TournamentTeamMember.userId", "=", "User.id")
+		.whereRef("TournamentTeam.id", "=", "TournamentTeamMember.tournamentTeamId")
 		.where("TournamentTeam.tournamentId", "=", tournamentId)
 		.where("TournamentTeam.isPlaceholder", "=", 0)
 		.where(({ exists, selectFrom }) =>
@@ -1091,20 +1092,34 @@ export async function findOrganizerPermissionsByTournamentIds(
 export async function findTopThreeResultsByTournamentIds(
 	tournamentIds: number[],
 ) {
-	return db
+	const tournaments = await db
+		.selectFrom("Tournament")
+		.select(["Tournament.id", "Tournament.settings"])
+		.where("Tournament.id", "in", tournamentIds)
+		.execute();
+	const settingsById = new Map(
+		tournaments.map((tournament) => [tournament.id, tournament.settings]),
+	);
+
+	// the settings are read apart from the rows, parsing them for every player is most of the cost
+	const results = await db
 		.selectFrom("TournamentResult")
 		.innerJoin("User", "User.id", "TournamentResult.userId")
-		.innerJoin("Tournament", "Tournament.id", "TournamentResult.tournamentId")
 		.select((eb) => [
 			"TournamentResult.placement",
+			"TournamentResult.tournamentId",
 			"TournamentResult.tournamentTeamId",
 			"TournamentResult.div",
-			"Tournament.settings",
 			...commonUserSelect(eb),
 		])
 		.where("TournamentResult.tournamentId", "in", tournamentIds)
 		.where("TournamentResult.placement", "<=", 3)
 		.execute();
+
+	return results.map((result) => ({
+		...result,
+		settings: settingsById.get(result.tournamentId)!,
+	}));
 }
 
 export async function findFriendCodesByTournamentId(tournamentId: number) {

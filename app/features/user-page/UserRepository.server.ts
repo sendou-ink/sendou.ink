@@ -9,7 +9,7 @@ import { sql } from "kysely";
 import * as R from "remeda";
 import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
-import type { DB, Tables, TablesInsertable } from "~/db/tables";
+import type { DB, DBBoolean, Tables, TablesInsertable } from "~/db/tables";
 import type { CustomTheme, UserPreferences } from "~/db/tables-json";
 import { actorId } from "~/features/auth/core/user.server";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
@@ -111,7 +111,9 @@ export async function filterOutPlaceholders(userIds: number[]) {
 }
 
 /** The common fields of the users, in no particular order. */
-export function findAllByIds(userIds: number[]) {
+export async function findAllByIds(userIds: number[]) {
+	if (userIds.length === 0) return [];
+
 	return db
 		.selectFrom("User")
 		.select((eb) => commonUserSelect(eb))
@@ -168,77 +170,89 @@ export async function findBuildFieldsByUserId(userId: number) {
 }
 
 export function findLayoutDataById(userId: number, loggedInUserId?: number) {
-	return userByIdQuery(userId)
-		.leftJoin("PlusTier", "PlusTier.userId", "User.id")
-		.select((eb) => [
-			...commonUserSelect(eb),
-			"User.pronouns",
-			"User.country",
-			"User.inGameName",
-			"User.isPlaceholder",
-			"User.isFakePlayer",
-			"PlusTier.tier as plusTier",
-			"User.commissionText",
-			"User.commissionsOpen",
-			supporterCustomTheme.as("customTheme"),
-			eb
-				.selectFrom("TournamentResult")
-				.whereRef("TournamentResult.userId", "=", "User.id")
-				.select(({ fn }) => fn.countAll<number>().as("count"))
-				.as("tournamentResultsCount"),
-			eb
-				.selectFrom("CalendarEventResultPlayer")
-				.whereRef("CalendarEventResultPlayer.userId", "=", "User.id")
-				.select(({ fn }) => fn.countAll<number>().as("count"))
-				.as("calendarEventResultsCount"),
-			eb
-				.selectFrom("Build")
-				.select(({ fn }) => fn.countAll<number>().as("count"))
-				.whereRef("Build.ownerId", "=", "User.id")
-				.$if(userId !== loggedInUserId, (qb) =>
-					qb.where("Build.isPrivate", "=", 0),
-				)
-				.as("buildsCount"),
-			eb
-				.selectFrom("VideoMatchPlayer")
-				.innerJoin(
-					"VideoMatch",
-					"VideoMatch.id",
-					"VideoMatchPlayer.videoMatchId",
-				)
-				.select(({ fn }) =>
-					fn.count<number>("VideoMatch.videoId").distinct().as("count"),
-				)
-				.whereRef("VideoMatchPlayer.playerUserId", "=", "User.id")
-				.as("vodsCount"),
-			// indexed union: an OR spanning Art and ArtUserMetadata would scan the whole Art table
-			eb
-				.selectFrom("Art")
-				.innerJoin("UserSubmittedImage", "UserSubmittedImage.id", "Art.imgId")
-				.select(({ fn }) => fn.countAll<number>().as("count"))
-				.where("Art.id", "in", (innerEb) =>
-					innerEb
-						.selectFrom("Art")
-						.select("Art.id")
-						.whereRef("Art.authorId", "=", "User.id")
-						.union(
-							innerEb
-								.selectFrom("ArtUserMetadata")
-								.select("ArtUserMetadata.artId as id")
-								.whereRef("ArtUserMetadata.userId", "=", "User.id"),
-						),
-				)
-				.as("artCount"),
-		])
-		.$narrowType<{
-			calendarEventResultsCount: NotNull;
-			tournamentResultsCount: NotNull;
-			buildsCount: NotNull;
-			vodsCount: NotNull;
-			artCount: NotNull;
-		}>()
-		.executeTakeFirst();
+	return layoutDataByIdQuery.executeTakeFirst({
+		userId,
+		maxBuildIsPrivate: userId === loggedInUserId ? 1 : 0,
+	});
 }
+
+const layoutDataByIdQuery = precompileSelect(
+	({
+		userId,
+		maxBuildIsPrivate,
+	}: {
+		userId: number;
+		/** 0 counts only the public builds, 1 the private ones too. */
+		maxBuildIsPrivate: DBBoolean;
+	}) =>
+		userByIdQuery(userId)
+			.leftJoin("PlusTier", "PlusTier.userId", "User.id")
+			.select((eb) => [
+				...commonUserSelect(eb),
+				"User.pronouns",
+				"User.country",
+				"User.inGameName",
+				"User.isPlaceholder",
+				"User.isFakePlayer",
+				"PlusTier.tier as plusTier",
+				"User.commissionText",
+				"User.commissionsOpen",
+				supporterCustomTheme.as("customTheme"),
+				eb
+					.selectFrom("TournamentResult")
+					.whereRef("TournamentResult.userId", "=", "User.id")
+					.select(({ fn }) => fn.countAll<number>().as("count"))
+					.as("tournamentResultsCount"),
+				eb
+					.selectFrom("CalendarEventResultPlayer")
+					.whereRef("CalendarEventResultPlayer.userId", "=", "User.id")
+					.select(({ fn }) => fn.countAll<number>().as("count"))
+					.as("calendarEventResultsCount"),
+				eb
+					.selectFrom("Build")
+					.select(({ fn }) => fn.countAll<number>().as("count"))
+					.whereRef("Build.ownerId", "=", "User.id")
+					.where("Build.isPrivate", "<=", maxBuildIsPrivate)
+					.as("buildsCount"),
+				eb
+					.selectFrom("VideoMatchPlayer")
+					.innerJoin(
+						"VideoMatch",
+						"VideoMatch.id",
+						"VideoMatchPlayer.videoMatchId",
+					)
+					.select(({ fn }) =>
+						fn.count<number>("VideoMatch.videoId").distinct().as("count"),
+					)
+					.whereRef("VideoMatchPlayer.playerUserId", "=", "User.id")
+					.as("vodsCount"),
+				// indexed union: an OR spanning Art and ArtUserMetadata would scan the whole Art table
+				eb
+					.selectFrom("Art")
+					.innerJoin("UserSubmittedImage", "UserSubmittedImage.id", "Art.imgId")
+					.select(({ fn }) => fn.countAll<number>().as("count"))
+					.where("Art.id", "in", (innerEb) =>
+						innerEb
+							.selectFrom("Art")
+							.select("Art.id")
+							.whereRef("Art.authorId", "=", "User.id")
+							.union(
+								innerEb
+									.selectFrom("ArtUserMetadata")
+									.select("ArtUserMetadata.artId as id")
+									.whereRef("ArtUserMetadata.userId", "=", "User.id"),
+							),
+					)
+					.as("artCount"),
+			])
+			.$narrowType<{
+				calendarEventResultsCount: NotNull;
+				tournamentResultsCount: NotNull;
+				buildsCount: NotNull;
+				vodsCount: NotNull;
+				artCount: NotNull;
+			}>(),
+);
 
 export function findEditableProfileById(userId: number) {
 	return userByIdQuery(userId)
@@ -727,19 +741,20 @@ const baseTournamentResultsQuery = (
 	userId: number,
 	filters: ResultsFilters,
 ) => {
+	// the team and tournament always exist, left joined as SQLite skips a left join nothing is read from
 	let query = db
 		.selectFrom("TournamentResult")
-		.innerJoin(
-			"TournamentTeam",
-			"TournamentTeam.id",
-			"TournamentResult.tournamentTeamId",
-		)
 		.innerJoin(
 			"CalendarEvent",
 			"CalendarEvent.tournamentId",
 			"TournamentResult.tournamentId",
 		)
-		.innerJoin("Tournament", "Tournament.id", "TournamentResult.tournamentId")
+		.leftJoin(
+			"TournamentTeam",
+			"TournamentTeam.id",
+			"TournamentResult.tournamentTeamId",
+		)
+		.leftJoin("Tournament", "Tournament.id", "TournamentResult.tournamentId")
 		.leftJoin("TournamentDivisionTier", (join) =>
 			join.on(isStartingDivisionTier),
 		)
@@ -779,7 +794,7 @@ const baseTournamentResultsQuery = (
 	return query.where((eb) =>
 		eb.and(
 			sharedResultConditions(eb, filters, {
-				teamName: eb.ref("TournamentTeam.name"),
+				teamName: eb.ref("TournamentTeam.name").$notNull(),
 				placement: eb.ref("TournamentResult.placement"),
 				participantCount: eb.ref("TournamentResult.participantCount"),
 			}),
@@ -808,7 +823,13 @@ export async function findResultsByUserId(
 		filters,
 	)
 		.$if(page !== null, (qb) =>
-			qb.where("CalendarEventResultTeam.id", "in", page!.calendarEventTeamIds),
+			page!.calendarEventTeamIds.length > 0
+				? qb.where(
+						"CalendarEventResultTeam.id",
+						"in",
+						page!.calendarEventTeamIds,
+					)
+				: qb.where(NEVER_MATCHES),
 		)
 		.select(({ eb, fn }) => [
 			"CalendarEvent.id as eventId",
@@ -852,11 +873,13 @@ export async function findResultsByUserId(
 
 	const tournamentResultsQuery = baseTournamentResultsQuery(userId, filters)
 		.$if(page !== null, (qb) =>
-			qb.where(
-				"TournamentResult.tournamentTeamId",
-				"in",
-				page!.tournamentTeamIds,
-			),
+			page!.tournamentTeamIds.length > 0
+				? qb.where(
+						"TournamentResult.tournamentTeamId",
+						"in",
+						page!.tournamentTeamIds,
+					)
+				: qb.where(NEVER_MATCHES),
 		)
 		.select(({ eb }) => [
 			sql<number>`null`.as("eventId"),
@@ -867,8 +890,8 @@ export async function findResultsByUserId(
 			"TournamentResult.div",
 			tournamentLogoOrNull(eb).as("logoUrl"),
 			"CalendarEvent.name as eventName",
-			"TournamentTeam.id as teamId",
-			"TournamentTeam.name as teamName",
+			"TournamentResult.tournamentTeamId as teamId",
+			eb.ref("TournamentTeam.name").$notNull().as("teamName"),
 			"TournamentResult.isHighlight",
 			RESULT_TIER.as("tier"),
 			maxEventStartTimeExpr.as("startsAt"),

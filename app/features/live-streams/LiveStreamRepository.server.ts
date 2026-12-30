@@ -1,9 +1,11 @@
+import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { Tables } from "~/db/tables";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/leaderboards-constants";
 import {
 	commonUserSelect,
 	isLiveStreamOf,
+	jsonListValues,
 	peakXpOverallSql,
 } from "~/utils/kysely.server";
 import * as StreamRanking from "../sidebar/core/StreamRanking";
@@ -55,18 +57,9 @@ export async function findStreamingUserIds() {
 
 /** The most viewed live stream of each of the users on their connected accounts, keyed by user id. */
 export async function findMostViewedByUserIds(userIds: number[]) {
-	const rows = await db
-		.selectFrom("LiveStream")
-		.select([
-			"LiveStream.userId",
-			"LiveStream.platform",
-			"LiveStream.account",
-			"LiveStream.videoId",
-			"LiveStream.viewerCount",
-		])
-		.where("LiveStream.userId", "in", userIds)
-		.orderBy("LiveStream.viewerCount", "desc")
-		.execute();
+	const rows = await streamsByUserIdsQuery.execute({
+		userIdsJson: JSON.stringify(userIds),
+	});
 
 	const result = new Map<number, (typeof rows)[number]>();
 	for (const row of rows) {
@@ -77,6 +70,21 @@ export async function findMostViewedByUserIds(userIds: number[]) {
 
 	return result;
 }
+
+const streamsByUserIdsQuery = precompileSelect(
+	({ userIdsJson }: { userIdsJson: string }) =>
+		db
+			.selectFrom("LiveStream")
+			.select([
+				"LiveStream.userId",
+				"LiveStream.platform",
+				"LiveStream.account",
+				"LiveStream.videoId",
+				"LiveStream.viewerCount",
+			])
+			.where("LiveStream.userId", "in", jsonListValues(userIdsJson))
+			.orderBy("LiveStream.viewerCount", "desc"),
+);
 
 /** The user's ongoing Splatoon 3 streams on their connected accounts, one per platform they are live on, most viewed first. */
 export function findByUserId(userId: number) {

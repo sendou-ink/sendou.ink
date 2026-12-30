@@ -1,16 +1,20 @@
 /**
- * How a player has done with and against every other player, worked out from the sets they played.
+ * How a player has done on every map and with and against every other player, worked out from the sets they played.
  * SendouQ matches and tournament sets are both given as `PlayedSet`s. Maps count for the players who
  * were on them, the set as a whole only for the roster each team used the most during it.
  */
 
 import * as R from "remeda";
+import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
+import * as MapResults from "./MapResults";
 
 /** A finished set. `teamId` is a group id in SendouQ and a tournament team id in tournaments. */
 export interface PlayedSet {
 	winnerTeamId: number;
 	/** Every game of the set in the order played, also those the player sat out. */
 	games: Array<{
+		mode: ModeShort;
+		stageId: StageId;
 		winnerTeamId: number;
 		participants: Array<{ userId: number; teamId: number }>;
 	}>;
@@ -25,9 +29,10 @@ export interface PlayerResult {
 	setLosses: number;
 }
 
-/** Record of the player's sets, and of those with each mate and against each enemy, most played first. */
+/** Record of the player's sets, of their games per mode and stage, and of those with each mate and against each enemy, most played first. */
 export function summarize(userId: number, playedSets: PlayedSet[]) {
 	const sets = { wins: 0, losses: 0 };
+	const maps: MapResults.MapResult[] = [];
 	const mates = new Map<number, PlayerResult>();
 	const enemies = new Map<number, PlayerResult>();
 
@@ -47,15 +52,13 @@ export function summarize(userId: number, playedSets: PlayedSet[]) {
 	};
 
 	for (const set of playedSets) {
-		for (const { participants, winnerTeamId } of set.games) {
+		for (const { mode, stageId, participants, winnerTeamId } of set.games) {
 			const ownTeamId = teamIdOf(userId, participants);
 			if (typeof ownTeamId !== "number") continue;
 
-			addToOthers(
-				participants,
-				ownTeamId,
-				winnerTeamId === ownTeamId ? "mapWins" : "mapLosses",
-			);
+			const won = winnerTeamId === ownTeamId;
+			maps.push({ mode, stageId, wins: won ? 1 : 0, losses: won ? 0 : 1 });
+			addToOthers(participants, ownTeamId, won ? "mapWins" : "mapLosses");
 		}
 
 		const rosters = mostUsedRosters(set.games);
@@ -69,6 +72,7 @@ export function summarize(userId: number, playedSets: PlayedSet[]) {
 
 	return {
 		sets,
+		maps: MapResults.merge(maps),
 		mates: sortedByMostPlayed(mates),
 		enemies: sortedByMostPlayed(enemies),
 	};

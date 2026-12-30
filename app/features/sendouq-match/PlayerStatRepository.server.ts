@@ -34,7 +34,7 @@ interface UserSeason {
 
 /**
  * The user's map record on every mode and stage they played in the given seasons, SendouQ and ranked tournaments.
- * Counts the same games as {@link findPlayerResultsByUserId}.
+ * The same as `maps` of {@link findPlayerResultsByUserId}, for when the rest of it isn't needed.
  */
 export async function findMapResultsByUserId({
 	userId,
@@ -108,7 +108,8 @@ export async function findMapResultsByUserId({
 }
 
 /**
- * The user's set record and their results with every mate and against every enemy, most played first.
+ * The user's set record, their map record on every mode and stage they played and their results with every mate and
+ * against every enemy, most played first.
  * SendouQ and ranked tournaments, of every season if none is given.
  */
 export async function findPlayerResultsByUserId(args: {
@@ -460,7 +461,11 @@ async function findSendouQPlayedSets(args: {
 			jsonArrayFrom(
 				eb
 					.selectFrom("GroupMatchMap")
-					.select("GroupMatchMap.winnerGroupId")
+					.select([
+						"GroupMatchMap.mode",
+						"GroupMatchMap.stageId",
+						"GroupMatchMap.winnerGroupId",
+					])
 					.whereRef("GroupMatchMap.matchId", "=", "GroupMatch.id")
 					.where("GroupMatchMap.winnerGroupId", "is not", null)
 					.orderBy("GroupMatchMap.index", "asc")
@@ -480,6 +485,8 @@ async function findSendouQPlayedSets(args: {
 					? match.alphaGroupId
 					: match.bravoGroupId,
 			games: match.playedMaps.map((map) => ({
+				mode: map.mode,
+				stageId: map.stageId,
 				winnerTeamId: map.winnerGroupId,
 				participants: match.participants,
 			})),
@@ -497,6 +504,8 @@ async function findTournamentPlayedSets(args: {
 				eb
 					.selectFrom("TournamentMatchGameResult")
 					.select((gameEb) => [
+						"TournamentMatchGameResult.mode",
+						"TournamentMatchGameResult.stageId",
 						"TournamentMatchGameResult.winnerTeamId",
 						jsonArrayFrom(
 							gameEb
