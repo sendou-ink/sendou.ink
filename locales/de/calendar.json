@@ -176,7 +176,7 @@
 	"newTournament.copyButton": "Als Vorlage verwenden",
 	"newTournament.copyInfo": "Übernimmt die Einstellungen, Arenen und das Format des ausgewählten Turniers",
 	"newTournament.copied": "Kopiert von <name>{{name}}</name>. Gib deinem Turnier als Nächstes einen Namen und wähle aus, wann es startet",
-	"newTournament.section.rosters": "Teamaufstellungen",
+	"newTournament.section.rosters": "Kader",
 	"newTournament.section.registrationAndSubs": "Anmeldung & Ersatzspieler",
 	"newTournament.section.helpdesk": "Helpdesk",
 	"newTournament.section.typeAndVisibility": "Typ & Sichtbarkeit",

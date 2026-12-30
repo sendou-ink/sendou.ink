@@ -1,0 +1,22 @@
+{
+	"types.PLAYER_FOR_TEAM": "Suche nach einem Team",
+	"types.PLAYER_FOR_COACH": "Suche nach einem persönlichen Coach",
+	"types.TEAM_FOR_PLAYER": "Suche nach Spielern",
+	"types.TEAM_FOR_COACH": "Suche nach einem Team-Coach",
+	"types.TEAM_FOR_SCRIM": "Suche nach Scrim-Partnern",
+	"types.COACH_FOR_TEAM": "Biete Coaching an",
+	"post.lastActive": "aktualisiert",
+	"noPosts": "Keine Beiträge entsprechen dem Filter",
+	"expiring": "Der Beitrag läuft bald ab. Suchst du noch?",
+	"expired": "Der Beitrag ist abgelaufen und für andere ausgeblendet. Suchst du noch?",
+	"filters.Weapon": "Waffenpool",
+	"filters.Type": "Beitragstyp",
+	"filters.Timezone": "Zeitverschiebung in Stunden",
+	"filters.Language": "Gesprochene Sprache",
+	"filters.PlusTier": "Plus-Tier",
+	"filters.MaxTier": "Max. Tier",
+	"filters.MinTier": "Min. Tier",
+	"filters.orAbove": "oder höher",
+	"new.noMorePosts": "Du kannst keine weiteren Beiträge erstellen",
+	"new.weaponPool.header": "Waffenpool"
+}
