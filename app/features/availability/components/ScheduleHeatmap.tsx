@@ -205,7 +205,7 @@ export function ScheduleHeatmap(props: {
 	);
 
 	return (
-		<div class={["stack md", styles.heatmap]} data-testid="schedule-heatmap">
+		<div class="stack md" data-testid="schedule-heatmap">
 			<div class={styles.chips}>
 				<For each={orderedRows()} keyed={(row) => row.userId}>
 					{(row) => (

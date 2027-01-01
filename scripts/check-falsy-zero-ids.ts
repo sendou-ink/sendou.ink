@@ -8,12 +8,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import {
-	API,
-	type Checker,
-	SignatureKind,
-	type Type,
-} from "typescript/unstable/sync";
+import { API, type Checker, SignatureKind, type Type } from "typescript/sync";
 import { parseSync } from "vite";
 
 /** Another directory is only given by the test of this script. */
@@ -45,7 +40,7 @@ async function findProblems() {
 	const result: string[] = [];
 	try {
 		const project = api
-			.updateSnapshot({ openProjects: [path.join(ROOT_DIR, "tsconfig.json")] })
+			.createSnapshot({ openProjects: [path.join(ROOT_DIR, "tsconfig.json")] })
 			.getProjects()[0];
 
 		for (const [file, candidates] of candidatesByFile) {

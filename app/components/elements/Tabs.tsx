@@ -285,9 +285,7 @@ export function SendouTab(props: SendouTabProps) {
 		get "data-testid"() {
 			return props["data-testid"];
 		},
-		get class() {
-			return [styles.tabContainer, { [styles.tabDisabled]: props.isDisabled }];
-		},
+		class: styles.tabContainer,
 		onKeyDown,
 	};
 

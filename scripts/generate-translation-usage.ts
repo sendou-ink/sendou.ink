@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { API, type Type } from "typescript/unstable/sync";
+import { API, type Type } from "typescript/sync";
 import { parseSync } from "vite";
 import { appRoutes } from "./living-docs/app-routes.ts";
 
@@ -243,7 +243,7 @@ function resolveTemplateExpressionValues() {
 	const api = new API({ cwd: ROOT });
 	try {
 		const project = api
-			.updateSnapshot({ openProjects: [path.join(ROOT, "tsconfig.json")] })
+			.createSnapshot({ openProjects: [path.join(ROOT, "tsconfig.json")] })
 			.getProjects()[0];
 
 		for (const [file, { namespaces, templates }] of parsed) {

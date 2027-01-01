@@ -298,6 +298,9 @@
 	border-radius: var(--radius-selector);
 	font-size: var(--font-2xs);
 	font-weight: var(--weight-bold);
+}
+
+.double_elimination {
 	background-color: var(--color-bg-accent);
 	color: var(--color-fg-accent);
 }

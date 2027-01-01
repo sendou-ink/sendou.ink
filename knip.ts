@@ -58,6 +58,7 @@ const config = {
 		"!.claude/skills/*/selftest/**",
 	],
 	compilers: {
+		// finds classes without a use, as unused members of an enum (the type check finds uses without a class)
 		css: (text: string, path: string) => {
 			if (!path.endsWith(".module.css")) {
 				return "";

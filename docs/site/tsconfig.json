@@ -1,7 +1,7 @@
 {
-	// TODO: type-check the .astro files too once TypeScript 7.1 is stable: `astro check` doesn't support
-	// TypeScript 7, its replacement @astrojs/ts-content-mapper needs 7.1 (tried with 7.1.0-beta, it still
-	// trips on Starlight's own .astro files and loses the props types of getStaticPaths)
+	// TODO: type-check the .astro files too: `astro check` doesn't support TypeScript 7 and its replacement
+	// @astrojs/ts-content-mapper (tried 0.2.1 with TypeScript 7.1.2) still trips on Starlight's own .astro
+	// files, loses the props types of getStaticPaths and mixes up Starlight's i18next types with the app's
 	"extends": "astro/tsconfigs/strict",
 	"include": [".astro/types.d.ts", "**/*"],
 	"exclude": ["dist"],

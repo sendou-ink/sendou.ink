@@ -27,5 +27,6 @@
 		"noFallthroughCasesInSwitch": true,
 		"strict": true,
 		"skipLibCheck": true
-	}
+	},
+	"contentMappers": [{ "package": "css-modules-content-mapper" }]
 }
