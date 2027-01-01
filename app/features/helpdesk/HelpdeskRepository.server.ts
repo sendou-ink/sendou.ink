@@ -449,7 +449,7 @@ export async function insert({
 			.insertInto("HelpdeskPost")
 			.values({
 				...args,
-				fields: JSON.stringify(args.fields),
+				fields: args.fields,
 				chatRoomId: room.id,
 			})
 			.returning(["id", "chatRoomId"])
@@ -697,7 +697,7 @@ export async function unlinkUser(userId: number, trx?: Transaction<DB>) {
 
 	await executor
 		.updateTable("HelpdeskPost")
-		.set({ category: "OTHER", fields: JSON.stringify({}) })
+		.set({ category: "OTHER", fields: {} })
 		.where("HelpdeskPost.id", "in", postIds)
 		.execute();
 

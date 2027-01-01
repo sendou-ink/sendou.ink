@@ -312,13 +312,9 @@ export async function updateOwnCard(
 			.updateTable("User")
 			.set({
 				...args,
-				unverifiedPeakXP: args.unverifiedPeakXP
-					? JSON.stringify(args.unverifiedPeakXP)
-					: null,
+				unverifiedPeakXP: args.unverifiedPeakXP,
 				hiddenCardStats:
-					args.hiddenCardStats.length > 0
-						? JSON.stringify(args.hiddenCardStats)
-						: null,
+					args.hiddenCardStats.length > 0 ? args.hiddenCardStats : null,
 			})
 			.where("id", "=", userId)
 			.execute();

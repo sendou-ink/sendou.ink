@@ -20,9 +20,7 @@ export function insert(
 			.values({
 				type: notification.type,
 				pictureUrl: notification.pictureUrl,
-				meta: notificationMeta(notification)
-					? JSON.stringify(notificationMeta(notification))
-					: null,
+				meta: notificationMeta(notification) ?? null,
 			})
 			.returning("id")
 			.executeTakeFirstOrThrow();
@@ -182,7 +180,7 @@ export function upsertOwnSubscription(subscription: NotificationSubscription) {
 
 		await trx
 			.insertInto("NotificationUserSubscription")
-			.values({ userId, subscription: JSON.stringify(subscription) })
+			.values({ userId, subscription })
 			.execute();
 
 		await trx

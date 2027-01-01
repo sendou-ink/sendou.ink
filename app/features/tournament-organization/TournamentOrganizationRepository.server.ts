@@ -565,7 +565,7 @@ export function update({
 				name,
 				description,
 				slug: mySlugify(name),
-				socials: socials ? JSON.stringify(socials) : null,
+				socials,
 				helpdeskWebhookUrl,
 				avatarImgId,
 			})
@@ -600,7 +600,7 @@ export function update({
 		for (const s of series) {
 			const current = currentSeries.find((c) => c.id === s.id);
 			const isRenamed = current?.name !== s.name;
-			const substringMatches = JSON.stringify([s.name.toLowerCase()]);
+			const substringMatches = [s.name.toLowerCase()];
 
 			const values = {
 				name: s.name,

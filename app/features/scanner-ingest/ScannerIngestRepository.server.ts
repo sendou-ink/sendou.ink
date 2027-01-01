@@ -1458,7 +1458,7 @@ async function lobbySetPlayers(setIds: number[]) {
 function storedColumns(match: ScannerMatch) {
 	const { data, timelines } = StoredMatches.toStored(match);
 
-	return { data: JSON.stringify(data), timelines };
+	return { data, timelines };
 }
 
 function linkedIngestsQuery(executor: Kysely<DB> = db) {

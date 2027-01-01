@@ -27,6 +27,7 @@ import * as UserRepository from "../UserRepository.server";
 import {
 	HIGHLIGHT_CHECKBOX_NAME,
 	HIGHLIGHT_TOURNAMENT_CHECKBOX_NAME,
+	SUBJECT_PRONOUNS,
 } from "../user-page-constants";
 import {
 	addModNoteSchema,
@@ -68,10 +69,9 @@ export const editProfile = defineFormMutation(
 		});
 
 		const [subjectPronoun, objectPronoun] = data.pronouns ?? [null, null];
+		const subject = SUBJECT_PRONOUNS.find((it) => it === subjectPronoun);
 		const pronouns =
-			subjectPronoun && objectPronoun
-				? JSON.stringify({ subject: subjectPronoun, object: objectPronoun })
-				: null;
+			subject && objectPronoun ? { subject, object: objectPronoun } : null;
 
 		const isArtist = user.roles?.includes("ARTIST");
 

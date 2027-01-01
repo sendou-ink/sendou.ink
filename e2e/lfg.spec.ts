@@ -527,7 +527,7 @@ function createPost(
 		{
 			type: "PLAYER_FOR_TEAM",
 			...post,
-			languages: languages ? JSON.stringify(languages) : null,
+			languages: languages ?? null,
 		},
 		{
 			updatedAt:

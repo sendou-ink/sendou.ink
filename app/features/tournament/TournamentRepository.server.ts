@@ -1195,13 +1195,11 @@ export function updateProgression({
 		await trx
 			.updateTable("Tournament")
 			.set({
-				settings: JSON.stringify(newSettings),
+				settings: newSettings,
 				preparedMaps:
 					preparedMaps && changedFormatBracketIdxs.length > 0
-						? JSON.stringify(
-								preparedMaps.map((maps, bracketIdx) =>
-									changedFormatBracketIdxs.includes(bracketIdx) ? null : maps,
-								),
+						? preparedMaps.map((maps, bracketIdx) =>
+								changedFormatBracketIdxs.includes(bracketIdx) ? null : maps,
 							)
 						: undefined,
 			})
@@ -1227,7 +1225,7 @@ export function updateBracketOrder({
 
 		await trx
 			.updateTable("Tournament")
-			.set({ settings: JSON.stringify({ ...settings, bracketOrder }) })
+			.set({ settings: { ...settings, bracketOrder } })
 			.where("id", "=", tournamentId)
 			.execute();
 	});
@@ -1328,7 +1326,7 @@ export function upsertPreparedMaps({
 
 		await trx
 			.updateTable("Tournament")
-			.set({ preparedMaps: JSON.stringify(preparedMaps) })
+			.set({ preparedMaps })
 			.where("Tournament.id", "=", tournamentId)
 			.execute();
 	});
@@ -1344,7 +1342,7 @@ export function updateCastAccounts({
 	return db.transaction().execute(async (trx) => {
 		await trx
 			.updateTable("Tournament")
-			.set({ castAccounts: JSON.stringify(castAccounts) })
+			.set({ castAccounts })
 			.where("id", "=", tournamentId)
 			.execute();
 		await TournamentStreamQueueRepository.removeOtherChannels(
@@ -1517,7 +1515,7 @@ export function finalize({
 			return {
 				...result,
 				tournamentId,
-				setResults: JSON.stringify(setResults ?? []),
+				setResults: setResults ?? [],
 			};
 		});
 
@@ -1702,7 +1700,7 @@ export function updateTeamSeeds({
 			.execute();
 
 		const membersByTeamId = R.groupByProp(memberRows, "tournamentTeamId");
-		const snapshot = JSON.stringify({
+		const snapshot = {
 			savedAt: databaseTimestampNow(),
 			teams: teamIds.map((teamId) => ({
 				teamId,
@@ -1710,7 +1708,7 @@ export function updateTeamSeeds({
 					({ userId, username }) => ({ userId, username }),
 				),
 			})),
-		});
+		};
 		await trx
 			.updateTable("Tournament")
 			.set({ seedingSnapshot: snapshot })

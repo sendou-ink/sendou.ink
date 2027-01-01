@@ -97,7 +97,7 @@ export function insertOwn(
 					...tab,
 					noteId: note.id,
 					position,
-					weapons: JSON.stringify(tab.weapons),
+					weapons: tab.weapons,
 				})),
 			)
 			.execute();

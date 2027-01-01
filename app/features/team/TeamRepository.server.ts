@@ -479,7 +479,7 @@ export async function updateCustomTheme({
 	await db
 		.updateTable("AllTeam")
 		.set({
-			customTheme: customTheme ? JSON.stringify(customTheme) : null,
+			customTheme,
 		})
 		.where("id", "=", id)
 		.execute();
@@ -518,7 +518,7 @@ export async function updateMapModePreferences({
 
 	await db
 		.updateTable("AllTeam")
-		.set({ mapModePreferences: JSON.stringify(merged) })
+		.set({ mapModePreferences: merged })
 		.where("id", "=", id)
 		.execute();
 }

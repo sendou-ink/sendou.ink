@@ -369,7 +369,7 @@ describe("reportScore", () => {
 			// biome-ignore lint/plugin: written rather than seeded, see above
 			await db
 				.updateTable("TournamentMatch")
-				.set({ opponentOne: JSON.stringify({ id: null }) })
+				.set({ opponentOne: { id: null } })
 				.where("id", "=", page.matchId)
 				.execute();
 

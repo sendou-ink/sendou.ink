@@ -200,7 +200,7 @@ export async function updateProfile(
 }
 
 async function currentProfile(userId: number): Promise<ProfileArgs> {
-	const user = await db
+	return db
 		.selectFrom("User")
 		.select([
 			"country",
@@ -214,11 +214,6 @@ async function currentProfile(userId: number): Promise<ProfileArgs> {
 		])
 		.where("id", "=", userId)
 		.executeTakeFirstOrThrow();
-
-	return {
-		...user,
-		pronouns: user.pronouns ? JSON.stringify(user.pronouns) : null,
-	};
 }
 
 /** Links the Twitch account the way logging in with it connected on Discord does. */
@@ -233,13 +228,11 @@ export function linkYoutube(userId: number, youtubeId: string | null) {
 
 /** Subject and object forms as one JSON object, as the profile page saves them. */
 export function fakePronouns() {
-	return JSON.stringify(
-		faker.helpers.arrayElement([
-			{ subject: "he", object: "him" },
-			{ subject: "she", object: "her" },
-			{ subject: "they", object: "them" },
-		] satisfies Pronouns[]),
-	);
+	return faker.helpers.arrayElement([
+		{ subject: "he", object: "him" },
+		{ subject: "she", object: "her" },
+		{ subject: "they", object: "them" },
+	] satisfies Pronouns[]);
 }
 
 /** Biased like the player base: US and big European scenes first, anything possible. */

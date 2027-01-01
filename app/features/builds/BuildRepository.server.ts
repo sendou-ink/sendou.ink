@@ -883,23 +883,23 @@ function buildColumns({
 	return {
 		title: args.title,
 		description: args.description,
-		modes: serializeModes(args.modes),
+		modes: sortedModes(args.modes),
 		headGearSplId: args.headGearSplId,
 		clothesGearSplId: args.clothesGearSplId,
 		shoesGearSplId: args.shoesGearSplId,
 		isPrivate: args.isPrivate,
-		abilities: JSON.stringify(args.abilities),
+		abilities: args.abilities,
 		abilitiesSignature: computed.abilitiesSignature,
 		updatedAt,
 	};
 }
 
-function serializeModes(modes: Array<ModeShort> | null) {
+function sortedModes(modes: Array<ModeShort> | null) {
 	if (!modes || modes.length === 0) return null;
 
-	return JSON.stringify(
-		modes.slice().sort((a, b) => modesShort.indexOf(a) - modesShort.indexOf(b)),
-	);
+	return modes
+		.slice()
+		.sort((a, b) => modesShort.indexOf(a) - modesShort.indexOf(b));
 }
 
 interface ComputedBuildData {

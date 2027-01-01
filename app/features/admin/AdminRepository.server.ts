@@ -483,9 +483,7 @@ async function moveTournamentHistory(trx: Transaction<DB>, args: MoveArgs) {
 			await trx
 				.updateTable("TournamentTeam")
 				.set({
-					activeRosterUserIds: JSON.stringify(
-						team.activeRosterUserIds.map(replaceId),
-					),
+					activeRosterUserIds: team.activeRosterUserIds.map(replaceId),
 				})
 				.where("TournamentTeam.id", "=", team.id)
 				.execute();
@@ -494,7 +492,7 @@ async function moveTournamentHistory(trx: Transaction<DB>, args: MoveArgs) {
 			await trx
 				.updateTable("Tournament")
 				.set({
-					seedingSnapshot: JSON.stringify({
+					seedingSnapshot: {
 						...team.seedingSnapshot,
 						teams: team.seedingSnapshot.teams.map((snapshotTeam) => ({
 							...snapshotTeam,
@@ -503,7 +501,7 @@ async function moveTournamentHistory(trx: Transaction<DB>, args: MoveArgs) {
 								userId: replaceId(member.userId),
 							})),
 						})),
-					}),
+					},
 				})
 				.where("Tournament.id", "=", team.tournamentId)
 				.execute();

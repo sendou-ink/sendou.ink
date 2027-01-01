@@ -209,10 +209,10 @@ const SOCIAL_LINK_BASES = [
 	"https://start.gg/",
 ];
 
-const LONGEST_PRONOUNS = JSON.stringify({
+const LONGEST_PRONOUNS = {
 	subject: longest(SUBJECT_PRONOUNS),
 	object: longest(OBJECT_PRONOUNS),
-});
+};
 const LONGEST_COUNTRY_CODE = longest(COUNTRY_CODES);
 const LONGEST_TIMEZONE = longest(TIMEZONES);
 const ALL_LANGUAGES = languagesUnified.map((language) => language.code);
@@ -1332,7 +1332,7 @@ async function seedScrimsAndLFG(
 		type: "PLAYER_FOR_TEAM",
 		text: longText(LFG.MAX_TEXT_LENGTH),
 		timezone: LONGEST_TIMEZONE,
-		languages: JSON.stringify(ALL_LANGUAGES),
+		languages: ALL_LANGUAGES,
 	});
 	await LFGPostFactory.create({
 		authorId: users.words.id,
@@ -1340,7 +1340,7 @@ async function seedScrimsAndLFG(
 		teamId: teams.words.id,
 		text: longText(LFG.MAX_TEXT_LENGTH),
 		timezone: LONGEST_TIMEZONE,
-		languages: JSON.stringify(ALL_LANGUAGES),
+		languages: ALL_LANGUAGES,
 	});
 	await LFGPostFactory.create({
 		authorId: users.minimal.id,

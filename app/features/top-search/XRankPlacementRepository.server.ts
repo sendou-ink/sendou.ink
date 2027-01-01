@@ -2,6 +2,7 @@ import type { InferResult } from "kysely";
 import { sql } from "kysely";
 import { db } from "~/db/sql";
 import type { Tables } from "~/db/tables";
+import type { PeakXP } from "~/db/tables-json";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 
@@ -240,7 +241,7 @@ export async function refreshAllPeakXp() {
 		.updateTable("SplatoonPlayer")
 		.set({
 			// denormalized PeakXP json: overall + per-division peaks (WEST = Tentatek, else Takoroka)
-			peakXp: sql<string | null>`(
+			peakXp: sql<PeakXP | null>`(
 				select iif(
 					max("XRankPlacement"."power") is null,
 					null,

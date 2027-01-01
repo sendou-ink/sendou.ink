@@ -89,7 +89,7 @@ export function upsertOwn(
 
 		const values = {
 			accessory: args.accessory,
-			placement: JSON.stringify(args.placement),
+			placement: args.placement,
 			imgId: image.id,
 			baseImgId: args.baseImgId,
 			expiresAt: args.expiresAt,

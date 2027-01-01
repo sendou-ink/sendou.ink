@@ -1,3 +1,4 @@
+import { sql } from "kysely";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as SkillFactory from "~/db/seed/factories/SkillFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
@@ -455,7 +456,9 @@ async function createUserWithPoollessPreferences(seasonNth: number) {
 	// biome-ignore lint/plugin: no production write leaves out the pool
 	await db
 		.updateTable("User")
-		.set({ mapModePreferences: JSON.stringify({ modes: [] }) })
+		.set({
+			mapModePreferences: sql<UserMapModePreferences>`'{"modes":[]}'`,
+		})
 		.where("id", "=", user.id)
 		.execute();
 

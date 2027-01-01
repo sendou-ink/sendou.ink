@@ -21,6 +21,10 @@ import {
 import { db } from "~/db/sql";
 import type { DB, DBBoolean, Tables } from "~/db/tables";
 import type { CustomTheme } from "~/db/tables-json";
+import {
+	NOT_TIMESTAMP_MARKER,
+	TIMESTAMP_MARKER,
+} from "~/db/timestamp-selections";
 import * as AvatarAccessory from "~/features/avatar-accessory/core/AvatarAccessory";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import type { TournamentStatus } from "~/features/tournament/tournament-urls";
@@ -807,9 +811,14 @@ function visibilityRowsOf(entity: VisibilityEntity, now: number) {
 			and "ContentVisibility"."visibleFrom" <= ${now}`;
 }
 
-export type JSONColumnTypeNullable<
-	SelectType extends object | string | number | null,
-> = ColumnType<SelectType | null, string | null, string | null>;
+/** A JSON column: written as the value itself, never as `JSON.stringify` of it, the dialect does that. */
+export type JSONColumnType<T extends object> = ColumnType<T, T, T>;
+
+export type JSONColumnTypeNullable<T extends object> = ColumnType<
+	T | null,
+	T | null,
+	T | null
+>;
 
 const TEN_STAR_CASE = sql<number>`case when "TenStarWeapon"."weaponSplId" is not null then 1 else 0 end`;
 
@@ -919,6 +928,30 @@ export function jsonBuildObject<O extends Record<string, Expression<unknown>>>(
  */
 function asJson<T>(expr: Expression<T>): RawBuilder<T> {
 	return sql<T>`json(${expr})`;
+}
+
+/**
+ * Marks an expression over a time as one itself, for SQL the dialect can't follow (it throws for those). Only
+ * for a whole value: a field of a nested object is marked inside the object.
+ *
+ * @example
+ * asTimestamp(sql<Temporal.Instant>`coalesce("A"."startsAt", "B"."startsAt")`).as("startsAt")
+ *
+ * @internal
+ */
+export function asTimestamp<T extends Temporal.Instant | null>(
+	expr: Expression<T>,
+): RawBuilder<T> {
+	return sql<T>`${expr}${sql.raw(TIMESTAMP_MARKER)}`;
+}
+
+/**
+ * Marks an expression over a time as not being one itself, e.g. a length of time or a `date()`. See {@link asTimestamp}.
+ *
+ * @internal
+ */
+export function notTimestamp<T>(expr: Expression<T>): RawBuilder<T> {
+	return sql<T>`${expr}${sql.raw(NOT_TIMESTAMP_MARKER)}`;
 }
 
 function jsonObjectArgs(

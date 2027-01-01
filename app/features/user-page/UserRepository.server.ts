@@ -331,7 +331,7 @@ export async function replaceTrophyWidgetTrophyIds(
 
 		await trx
 			.updateTable("UserWidget")
-			.set({ widget: JSON.stringify({ ...widget, settings }) })
+			.set({ widget: { ...widget, settings } })
 			.where("userId", "=", userId)
 			.where("index", "=", index)
 			.execute();
@@ -1425,7 +1425,7 @@ export function updateOwnCustomTheme(css: CustomTheme | null) {
 	return db
 		.updateTable("User")
 		.set({
-			customTheme: css ? JSON.stringify(css) : null,
+			customTheme: css,
 		})
 		.where("id", "=", actorId())
 		.execute();
@@ -1451,7 +1451,7 @@ export function updateOwnPreferences(newPreferences: UserPreferences) {
 		await trx
 			.updateTable("User")
 			.set({
-				preferences: JSON.stringify({ ...preferences, ...newPreferences }),
+				preferences: { ...preferences, ...newPreferences },
 			})
 			.where("id", "=", userId)
 			.execute();
@@ -1497,7 +1497,7 @@ export function updateOwnResultHighlights(args: UpdateResultHighlightsArgs) {
 export function updateOwnBuildSorting(buildSorting: BuildSort[] | null) {
 	return db
 		.updateTable("User")
-		.set({ buildSorting: buildSorting ? JSON.stringify(buildSorting) : null })
+		.set({ buildSorting })
 		.where("id", "=", actorId())
 		.execute();
 }
@@ -1678,7 +1678,7 @@ async function replaceWidgets(
 			widgets.map((widget, index) => ({
 				userId,
 				index,
-				widget: JSON.stringify(widget),
+				widget,
 			})),
 		)
 		.execute();

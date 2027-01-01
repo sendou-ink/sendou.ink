@@ -105,7 +105,7 @@ describe("tournamentMatchDetails", () => {
 			// biome-ignore lint/plugin: a state the surrounding bracket produces
 			await db
 				.updateTable("TournamentMatch")
-				.set({ opponentTwo: JSON.stringify({ id: null }) })
+				.set({ opponentTwo: { id: null } })
 				.where("id", "=", page.matchId)
 				.execute();
 

@@ -12,6 +12,9 @@ type TaggedValue = { [TAG]: [type: TemporalType, value: string] };
 type TemporalType = Exclude<keyof typeof Temporal, "Now">;
 
 export function stringifyWithTemporal(value: unknown): string {
+	// a replacer makes `JSON.stringify` several times slower
+	if (!containsTemporal(value)) return JSON.stringify(value);
+
 	return JSON.stringify(value, function (this: unknown, key, jsonValue) {
 		// `jsonValue` has been through `toJSON` already
 		const type = temporalType((this as Record<string, unknown>)[key]);
@@ -22,9 +25,28 @@ export function stringifyWithTemporal(value: unknown): string {
 
 /** Throws for malformed JSON, a malformed Temporal value included. */
 export function parseWithTemporal(json: string): unknown {
+	// as does a reviver `JSON.parse`
+	if (!json.includes(TAG)) return JSON.parse(json);
+
 	return JSON.parse(json, (_key, value) =>
 		isTagged(value) ? Temporal[value[TAG][0]].from(value[TAG][1]) : value,
 	);
+}
+
+export function containsTemporal(value: unknown): boolean {
+	if (typeof value !== "object" || value === null) return false;
+	if (Array.isArray(value)) return value.some(containsTemporal);
+	if (
+		Object.getPrototypeOf(value) !== Object.prototype &&
+		temporalType(value)
+	) {
+		return true;
+	}
+
+	for (const key of Object.keys(value)) {
+		if (containsTemporal((value as Record<string, unknown>)[key])) return true;
+	}
+	return false;
 }
 
 function temporalType(value: unknown) {

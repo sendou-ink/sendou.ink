@@ -172,7 +172,7 @@ export function insertSet({
 				bestOf,
 				alphaChatRoomId,
 				bravoChatRoomId,
-				rolledWeapons: rolledWeapons ? JSON.stringify(rolledWeapons) : null,
+				rolledWeapons,
 				noScreen: toDBBoolean(noScreen),
 			})
 			.returning("id")

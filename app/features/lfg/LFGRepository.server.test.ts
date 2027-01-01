@@ -192,7 +192,7 @@ describe("LFGRepository.findBoardPage", () => {
 			const { id: postId } = await LFGPostFactory.create({
 				type: "PLAYER_FOR_TEAM",
 				authorId: authorId(),
-				languages: JSON.stringify(["fi", "en"]),
+				languages: ["fr", "en"],
 			});
 			await LFGPostFactory.create({
 				type: "PLAYER_FOR_TEAM",
@@ -386,7 +386,7 @@ describe("LFGRepository.insertPost", () => {
 			type: "PLAYER_FOR_TEAM",
 			text: "Looking for a team",
 			timezone: "Europe/Helsinki",
-			languages: JSON.stringify(["fi"]),
+			languages: ["fr"],
 		});
 
 		const [post] = await withUserId(author.id, LFGRepository.findAllOwn);
@@ -395,7 +395,7 @@ describe("LFGRepository.insertPost", () => {
 			type: "PLAYER_FOR_TEAM",
 			text: "Looking for a team",
 			timezone: "Europe/Helsinki",
-			languages: ["fi"],
+			languages: ["fr"],
 			team: null,
 		});
 		expect(post.updatedAt).toBeGreaterThan(databaseTimestampNow() - 60);
@@ -537,7 +537,7 @@ describe("team posts with picked members", () => {
 			type: "TEAM_FOR_PLAYER",
 			authorId: authorId(),
 			teamId: team.id,
-			teamMemberIds: teamMemberIds ? JSON.stringify(teamMemberIds) : null,
+			teamMemberIds,
 		});
 	};
 

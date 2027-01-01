@@ -140,9 +140,9 @@ export async function updateOwnMatchProfile({
 		await trx
 			.updateTable("User")
 			.set({
-				mapModePreferences: JSON.stringify(newMapModePreferences),
+				mapModePreferences: newMapModePreferences,
 				vc,
-				languages: languages.length > 0 ? JSON.stringify(languages) : null,
+				languages: languages.length > 0 ? languages : null,
 			})
 			.where("id", "=", userId)
 			.execute();

@@ -81,7 +81,7 @@ describe("UserCardRepository.findAllByUserIds", () => {
 	test("gives the pronouns set on the profile, null when none are set", async () => {
 		const withPronouns = await UserFactory.create({
 			profile: {
-				pronouns: JSON.stringify({ subject: "they", object: "them" }),
+				pronouns: { subject: "they", object: "them" },
 			},
 		});
 		const withoutPronouns = await UserFactory.create({ profile: null });

@@ -637,13 +637,11 @@ export function putOnStreamById(
 		await trx
 			.updateTable("Tournament")
 			.set({
-				castedMatchesInfo: JSON.stringify(
-					StreamQueue.historyWith(castedMatchesInfo, {
-						matchId: entry.matchId,
-						channel: entry,
-						timestamp: databaseTimestampNow(),
-					}),
-				),
+				castedMatchesInfo: StreamQueue.historyWith(castedMatchesInfo, {
+					matchId: entry.matchId,
+					channel: entry,
+					timestamp: databaseTimestampNow(),
+				}),
 			})
 			.where("Tournament.id", "=", entry.tournamentId)
 			.execute();

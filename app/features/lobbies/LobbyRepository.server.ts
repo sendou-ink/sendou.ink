@@ -1280,8 +1280,8 @@ function serializeMaps({
 	mapPool,
 }: Pick<Tables["Lobby"], "modes" | "mapPool">) {
 	return {
-		modes: JSON.stringify(modes),
-		mapPool: mapPool ? JSON.stringify(mapPool) : null,
+		modes,
+		mapPool: mapPool ?? null,
 	};
 }
 

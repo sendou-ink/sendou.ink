@@ -150,7 +150,7 @@ export function updateProducer<Item extends ProducerState>({
 
 		await trx
 			.updateTable("TournamentBroadcast")
-			.set({ state: JSON.stringify(changed) })
+			.set({ state: changed })
 			.where("TournamentBroadcast.id", "=", id)
 			.execute();
 
@@ -287,7 +287,7 @@ export function updateObsAudio({
 }) {
 	return db
 		.updateTable("UserBroadcastSetup")
-		.set({ obsAudio: obsAudio ? JSON.stringify(obsAudio) : null })
+		.set({ obsAudio })
 		.where("UserBroadcastSetup.userId", "=", userId)
 		.returning("UserBroadcastSetup.id")
 		.executeTakeFirst();
@@ -373,10 +373,8 @@ async function insertIfMissing<Item extends ProducerState>(
 			tournamentId,
 			platform: channel.platform,
 			account: channel.account,
-			state: JSON.stringify(Producer.initialState(rules)),
-			settings: JSON.stringify(
-				carriedOver?.settings ?? DEFAULT_BROADCAST_SETTINGS,
-			),
+			state: Producer.initialState(rules),
+			settings: carriedOver?.settings ?? DEFAULT_BROADCAST_SETTINGS,
 		})
 		.onConflict((oc) =>
 			oc.columns(["tournamentId", "platform", "account"]).doNothing(),
@@ -407,7 +405,10 @@ async function patchColumn(
 		.updateTable("TournamentBroadcast")
 		.set(
 			column,
-			(eb) => sql<string>`json_set(${eb.ref(column)}, ${jsonSetPairs})`,
+			(eb) =>
+				sql<
+					BroadcastSettings | BroadcastStoredState
+				>`json_set(${eb.ref(column)}, ${jsonSetPairs})`,
 		)
 		.where("TournamentBroadcast.id", "=", id)
 		.execute();

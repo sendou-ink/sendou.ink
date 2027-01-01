@@ -8,7 +8,6 @@ import type {
 	ColumnType,
 	GeneratedAlways,
 	Insertable,
-	JSONColumnType,
 	Selectable,
 } from "kysely";
 import type {
@@ -120,7 +119,10 @@ import type {
 	StageId,
 } from "~/modules/in-game-lists/types";
 import type { DBTournamentMaplistSource } from "~/modules/tournament-map-list-generator/types";
-import type { JSONColumnTypeNullable } from "~/utils/kysely.server";
+import type {
+	JSONColumnType,
+	JSONColumnTypeNullable,
+} from "~/utils/kysely.server";
 
 type Generated<T> =
 	T extends ColumnType<infer S, infer I, infer U>

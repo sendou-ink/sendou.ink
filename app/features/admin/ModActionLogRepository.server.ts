@@ -22,7 +22,7 @@ export function insert(
 			type,
 			targetUserId,
 			actorUserId: actorId(),
-			metadata: metadata ? JSON.stringify(metadata) : null,
+			metadata: metadata ?? null,
 		})
 		.returning("id")
 		.executeTakeFirstOrThrow();
