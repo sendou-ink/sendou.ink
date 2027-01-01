@@ -132,7 +132,7 @@
 		"@astrojs/markdown-satteri": "0.4.10",
 		"@astrojs/solid-js": "8.0.1",
 		"@astrojs/starlight": "0.43.2",
-		"@biomejs/biome": "2.6.10",
+		"@biomejs/biome": "2.6.12",
 		"@faker-js/faker": "10.6.0",
 		"@napi-rs/canvas": "1.2.1",
 		"@playwright/test": "1.65.2",
