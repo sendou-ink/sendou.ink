@@ -38,6 +38,7 @@ import {
 } from "~/modules/search-params/hooks";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { databaseTimestampToDate, localTimeZone } from "~/utils/dates";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { ogPageImage } from "~/utils/meta-tags";
 import { timeString } from "~/utils/schema";
 import { navIconUrl, scrimsPage } from "~/utils/urls";
@@ -268,7 +269,7 @@ function Filters(props: { data: ScrimFiltersData }) {
 			params().useDefaults
 				? props.data.filters
 				: R.pick(params(), ["weekdayTimes", "weekendTimes", "divs"]),
-		{ equals: R.isDeepEqual },
+		{ equals: isDeepEqual },
 	);
 
 	const writeFilters = (partial: Partial<ScrimFilters>) => {

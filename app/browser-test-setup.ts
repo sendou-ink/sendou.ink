@@ -2,6 +2,7 @@ import { afterEach, expect } from "vitest";
 import { allEntries, catalogFor } from "~/modules/i18n/catalog";
 import { GAME_NAMESPACES } from "~/modules/i18n/config";
 import { resources } from "~/modules/i18n/resources.browser";
+import { readTemporalNowFromDate } from "~/utils/clock-test-utils";
 
 import "~/styles/vars.css";
 import "~/styles/normalize.css";
@@ -9,6 +10,8 @@ import "~/styles/common.css";
 import "~/styles/utils.css";
 
 const SOLID_DIAGNOSTIC = /^\[[A-Z][A-Z_]+\]|Hydration/;
+
+readTemporalNowFromDate();
 
 document.documentElement.classList.add("dark");
 document.documentElement.style.setProperty("--popover-boundary-top", "0px");

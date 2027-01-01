@@ -1,4 +1,3 @@
-import * as R from "remeda";
 import { createSignal, For, Show } from "solid-js";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { toastQueue } from "~/components/elements/Toast";
@@ -10,6 +9,7 @@ import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { teamSchedulePage } from "~/utils/urls";
 import * as mutations from "../api/schedule-mutations";
 import { scheduleWeekSearchParams } from "../availability-search-params";
@@ -77,7 +77,7 @@ export function MySchedule(props: {
 			(!navigation ||
 				navigation.currentLocation.pathname !==
 					navigation.nextLocation.pathname) &&
-			(hasPendingDraft || !R.isDeepEqual(weeks(), loaderWeeks())),
+			(hasPendingDraft || !isDeepEqual(weeks(), loaderWeeks())),
 	);
 
 	const weekIndex = () => (params().week === "next" ? 1 : 0);

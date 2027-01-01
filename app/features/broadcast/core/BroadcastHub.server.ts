@@ -1,6 +1,6 @@
-import * as R from "remeda";
 import * as EventBus from "~/features/events/core/EventBus.server";
 import { tournamentChannel } from "~/features/tournament-bracket/tournament-bracket-utils";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { GIT_COMMIT } from "~/utils/git-commit";
 import { logger } from "~/utils/logger";
 import * as BroadcastRepository from "../BroadcastRepository.server";
@@ -462,7 +462,7 @@ async function rebuild(hub: Hub) {
 			hub.retryTimer = null;
 			scheduleAutoTake(hub);
 			scheduleStaleRebuild(hub, built.staleAt);
-			if (!R.isDeepEqual(built.eventChannels, hub.eventChannels)) {
+			if (!isDeepEqual(built.eventChannels, hub.eventChannels)) {
 				hub.eventChannels = built.eventChannels;
 				hub.resubscribe.abort();
 			}

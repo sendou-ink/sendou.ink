@@ -6,6 +6,7 @@ import * as v from "valibot";
 import type { UserPreferences } from "~/db/tables-json";
 import { getUser } from "~/features/auth/core/user.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { notFound } from "~/utils/http-errors.server";
 import type { DayMonthYear } from "~/utils/schema";
 import type { NoArgsQueryData } from "~/utils/types";
@@ -64,7 +65,7 @@ export const calendarWeek = query(
 
 		const canSaveAsDefault =
 			user !== undefined &&
-			!R.isDeepEqual(
+			!isDeepEqual(
 				filters,
 				user.preferences?.defaultCalendarFilters
 					? v.parse(

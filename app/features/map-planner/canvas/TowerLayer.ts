@@ -8,7 +8,7 @@
  * the counts are is `MapTower`'s to say. Plain Konva and DOM, no Solid.
  */
 
-import * as R from "remeda";
+import { isDeepEqual } from "~/utils/deep-equal";
 import * as MapProjection from "../core/MapProjection";
 import * as MapTower from "../core/MapTower";
 import * as PlanCommands from "../core/PlanCommands";
@@ -142,7 +142,7 @@ export function create({
 						)
 					: look;
 				const at = pointAt(checkpoint.fraction);
-				if (!leaving || R.isDeepEqual(leftLook, look)) {
+				if (!leaving || isDeepEqual(leftLook, look)) {
 					drawCheckpoint(context, checkpoint, at, look, 1);
 					continue;
 				}

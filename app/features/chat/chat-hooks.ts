@@ -15,6 +15,7 @@ import {
 import { useExternalStore } from "~/hooks/useExternalStore";
 import { pendingMutations } from "~/hooks/useMutation";
 import { useNavigationType } from "~/hooks/useNavigationType";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { logger } from "~/utils/logger";
 import { getSessionId } from "~/utils/session-id";
 import { useUser } from "../auth/core/user";
@@ -314,7 +315,7 @@ export function createLiveData<TArgs extends unknown[], TData>(
 	...[args]: [] extends TArgs ? [args?: Accessor<TArgs>] : [Accessor<TArgs>]
 ): Accessor<TData> {
 	const currentArgs = createMemo(() => args?.() ?? ([] as unknown[] as TArgs), {
-		equals: R.isDeepEqual,
+		equals: isDeepEqual,
 	});
 	const current = createMemo(() => {
 		const loadedArgs = currentArgs();

@@ -59,5 +59,7 @@ jobs:
         run: pnpm run check-global-classes
       - name: Check truthiness tests of ids that can be 0
         run: pnpm run check-falsy-zero-ids
+      - name: Check comparisons of Temporal values
+        run: pnpm run check-temporal-comparisons
       - name: Build docs site
         run: pnpm run docs:build

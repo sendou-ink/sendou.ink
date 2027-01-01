@@ -15,6 +15,7 @@ import { FormMessage } from "~/components/FormMessage";
 import { RotateCcw } from "~/components/icons/lucide";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { isDeepEqual } from "~/utils/deep-equal";
 import {
 	BROADCAST_CSS_MAX_LENGTH,
 	BROADCAST_WEAPON_IMAGES,
@@ -68,7 +69,7 @@ export function useThemeDraft(saved: () => Theme) {
 	);
 	const isChanged = () =>
 		draft().text !== saved().css ||
-		!R.isDeepEqual(draft().variables, saved().variables);
+		!isDeepEqual(draft().variables, saved().variables);
 	const hasErrors = () =>
 		draft().error !== null ||
 		Object.values(draft().variables).some(
@@ -125,7 +126,7 @@ export function ThemeEditor(props: {
 			: presetOptions().find(
 					(preset) =>
 						preset.css === props.draft.css &&
-						R.isDeepEqual(preset.variables, props.draft.variables),
+						isDeepEqual(preset.variables, props.draft.variables),
 				);
 
 	const loadPreset = (preset: ThemePreset) => {

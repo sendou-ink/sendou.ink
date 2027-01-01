@@ -43,6 +43,7 @@ import {
 	databaseTimestampToJavascriptTimestamp,
 	dateToDatabaseTimestamp,
 } from "~/utils/dates";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { invariant } from "~/utils/invariant";
 import {
 	commonUserSelect,
@@ -876,10 +877,7 @@ async function updateTournamentTables(
 	);
 	const changedMapPickingStyle =
 		existingStyle !== args.mapPickingStyle ||
-		!R.isDeepEqual(
-			existingSettings.teamPick ?? null,
-			settings.teamPick ?? null,
-		);
+		!isDeepEqual(existingSettings.teamPick ?? null, settings.teamPick ?? null);
 
 	await trx
 		.updateTable("Tournament")

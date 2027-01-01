@@ -2,6 +2,7 @@ import * as R from "remeda";
 import type { ResolvedRoom } from "~/features/chat/ChatRoomResolver.server";
 import * as EventBus from "~/features/events/core/EventBus.server";
 import { chatRoomChannel, userChannel } from "~/features/events/events-types";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { logger } from "~/utils/logger";
 import { VOICE_PRESENCE_RECONCILE_INTERVAL_MS } from "../voice-constants";
 import * as Daily from "./Daily.server";
@@ -86,7 +87,7 @@ export async function reconciledUserIdsOf(room: PresenceRoom) {
 			),
 		]);
 
-		const changed = !R.isDeepEqual(
+		const changed = !isDeepEqual(
 			[...current.userIds].sort((a, b) => a - b),
 			[...userIds].sort((a, b) => a - b),
 		);

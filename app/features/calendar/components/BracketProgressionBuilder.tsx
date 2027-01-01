@@ -41,6 +41,7 @@ import type { ArrayItemRenderContext } from "~/form/types";
 import { errorMessageId, setNestedValue } from "~/form/utils";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { isDeepEqual } from "~/utils/deep-equal";
 import {
 	type BracketFormValue,
 	type ProgressionFormValue,
@@ -515,7 +516,7 @@ export function BracketProgressionBuilder(props: { isInvitational: boolean }) {
 
 		if (current?.kind === "move") {
 			const target = moveTargetOf(current, over, delta.y);
-			if (!R.isDeepEqual(target, current.target)) {
+			if (!isDeepEqual(target, current.target)) {
 				writeActiveDrag({ ...current, target });
 			}
 			return;

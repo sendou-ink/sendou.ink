@@ -1,11 +1,12 @@
 import type { JSX } from "@solidjs/web";
-import { isDeepEqual, isShallowEqual, omit } from "remeda";
+import { isShallowEqual, omit } from "remeda";
 import { type Accessor, createMemo, createUniqueId, For } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouLabel } from "~/components/elements/Label";
 import { FormMessage } from "~/components/FormMessage";
 import { ChevronDown, ChevronUp, Plus, Trash } from "~/components/icons/lucide";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { isDeepEqual } from "~/utils/deep-equal";
 import type { FormFieldProps } from "../types";
 import { errorMessageId, infoMessageId } from "../utils";
 import styles from "./ArrayFormField.module.css";

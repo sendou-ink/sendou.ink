@@ -61,10 +61,39 @@ const SNIPPETS = {
 			weaponCode(`use(<Show when={typeof selectedId() === "number"} />);`),
 		],
 	},
+	"check-temporal-comparisons.ts": {
+		extension: "ts",
+		flagged: [
+			temporalCode("use(start < end);"),
+			temporalCode("use(row.at >= start);"),
+			temporalCode("use(start === end);"),
+			temporalCode("use(row.endedAt !== start);"),
+			temporalCode("use(day === row.day());"),
+			temporalCode("instants.sort();"),
+			temporalCode("use(instants.includes(start));"),
+			temporalCode("R.sortBy(rows, (r) => r.at);"),
+			temporalCode(`R.sortBy(rows, [(r) => r.endedAt, "desc"]);`),
+			temporalCode("R.unique(instants);"),
+			temporalCode("use(new Set(instants));"),
+			temporalCode("use(new Map<Temporal.PlainDate, string>());"),
+			temporalCode("use(new Map(rows.map((r) => [r.at, r])));"),
+			temporalCode("use(Map.groupBy(rows, (r) => r.at));"),
+		],
+		allowed: [
+			temporalCode("use(Temporal.Instant.compare(start, end) < 0);"),
+			temporalCode("use(start.epochMilliseconds < end.epochMilliseconds);"),
+			temporalCode("use(start.equals(end));"),
+			temporalCode("use(row.endedAt === null || row.endedAt === undefined);"),
+			temporalCode("instants.sort(Temporal.Instant.compare);"),
+			temporalCode("R.sortBy(rows, (r) => r.at.epochMilliseconds);"),
+			temporalCode("use(new Set(instants.map(String)));"),
+			temporalCode("use(new Map([[1, start]]));"),
+		],
+	},
 };
 
 const BASE_FILES = {
-	"tsconfig.json": `{ "compilerOptions": { "strict": true, "jsx": "preserve" }, "include": ["app"] }`,
+	"tsconfig.json": `{ "compilerOptions": { "strict": true, "jsx": "preserve", "target": "ESNext" }, "include": ["app"] }`,
 	"app/global.css": ".stack { display: flex; } .md\\:stack { display: flex; }",
 };
 
@@ -139,6 +168,23 @@ function weaponCode(statement: string) {
 		"declare const isShown: () => boolean;",
 		"declare const flag: 0 | 1;",
 		"declare function Show(props: { when: unknown }): null;",
+		"declare function use(value: unknown): void;",
+		statement,
+	].join("\n");
+}
+
+function temporalCode(statement: string) {
+	return [
+		"export {};",
+		"type Row = { at: Temporal.Instant; endedAt: Temporal.Instant | null; day: () => Temporal.PlainDate };",
+		"declare const start: Temporal.Instant;",
+		"declare const end: Temporal.Instant;",
+		"declare const day: Temporal.PlainDate;",
+		"declare const instants: Temporal.Instant[];",
+		"declare const row: Row;",
+		"declare const rows: Row[];",
+		"type By<T> = (item: T) => unknown;",
+		`declare const R: { sortBy<T>(items: T[], ...by: Array<By<T> | [By<T>, "asc" | "desc"]>): T[]; unique<T>(items: T[]): T[] };`,
 		"declare function use(value: unknown): void;",
 		statement,
 	].join("\n");

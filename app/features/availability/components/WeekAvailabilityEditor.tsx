@@ -8,6 +8,7 @@ import { Label } from "~/components/Label";
 import { TimeRangeFormField } from "~/form/fields/TimeRangeFormField";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { AVAILABILITY } from "../availability-constants";
 import type {
 	AvailabilityEditorDay,
@@ -747,7 +748,7 @@ export function WeekAvailabilityEditor(props: {
 								const current = openDay();
 								props.onPendingDraftChange?.(
 									current
-										? !R.isDeepEqual(dayFromDraft(current, draft), current)
+										? !isDeepEqual(dayFromDraft(current, draft), current)
 										: false,
 								);
 							}}

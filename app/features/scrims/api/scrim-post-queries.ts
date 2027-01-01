@@ -9,6 +9,7 @@ import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { databaseTimestampNow } from "~/utils/dates";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { notFound } from "~/utils/http-errors.server";
 import type { NoArgsQueryData } from "~/utils/types";
 import * as Scrim from "../core/Scrim";
@@ -101,7 +102,7 @@ export const scrimFilters = query(
 			associationOptions: associations,
 			canSaveAsDefault:
 				user !== undefined &&
-				!R.isDeepEqual(
+				!isDeepEqual(
 					filters,
 					user.preferences?.defaultScrimsFilters ?? Scrim.defaultFilters(),
 				),

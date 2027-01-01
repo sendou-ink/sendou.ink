@@ -409,6 +409,10 @@
 			"plugins": ["./biome-plugins/no-raw-date-formatting.grit"]
 		},
 		{
+			"includes": ["app/**"],
+			"plugins": ["./biome-plugins/no-remeda-is-deep-equal.grit"]
+		},
+		{
 			"includes": [
 				"app/**/*.server.ts",
 				"app/features/*/api/**",

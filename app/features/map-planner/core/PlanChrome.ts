@@ -4,8 +4,8 @@
  * shown there, so dragging or painting them leaves the chrome as it is. Framework-free.
  */
 
-import * as R from "remeda";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
+import { isDeepEqual } from "~/utils/deep-equal";
 import * as Derived from "./Derived";
 import {
 	type MapVariant,
@@ -63,7 +63,7 @@ export function slots(editor: PlanEditor): Derived.Derived<SlotsShown> {
 				towerRiders: towerRiders(document),
 			};
 		},
-		isEqual: R.isDeepEqual,
+		isEqual: isDeepEqual,
 	});
 }
 
@@ -74,7 +74,7 @@ export function map(editor: PlanEditor): Derived.Derived<MapShown> {
 			const { stageId, objective, variant } = editor.getDocument();
 			return { stageId, mode: objective.mode, variant };
 		},
-		isEqual: R.isDeepEqual,
+		isEqual: isDeepEqual,
 	});
 }
 
@@ -88,7 +88,7 @@ export function tabs(editor: PlanEditor): Derived.Derived<TabShown[]> {
 				stageId: board.stageId,
 				mode: board.objective.mode,
 			})),
-		isEqual: R.isDeepEqual,
+		isEqual: isDeepEqual,
 	});
 }
 
@@ -99,7 +99,7 @@ export function teamColors(
 	return Derived.create({
 		sources: [editor],
 		compute: () => teamColorsOf(editor),
-		isEqual: R.isDeepEqual,
+		isEqual: isDeepEqual,
 	});
 }
 
@@ -121,7 +121,7 @@ export function drawingStyle({
 				selection: selection.get(),
 				toolState: tools.get(),
 			}),
-		isEqual: R.isDeepEqual,
+		isEqual: isDeepEqual,
 	});
 }
 

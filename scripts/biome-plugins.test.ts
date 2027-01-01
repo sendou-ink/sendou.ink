@@ -107,6 +107,20 @@ const SNIPPETS: Record<string, { flagged: string[]; allowed: string[] }> = {
 			"const c = !set.has(teams.map((team) => team.id));",
 		],
 	},
+	"no-remeda-is-deep-equal": {
+		flagged: [
+			"if (R.isDeepEqual(previous, next)) close();",
+			"createMemo(() => props.user, { equals: R.isDeepEqual });",
+			`import { isDeepEqual } from "remeda";`,
+			`import { isDeepEqual, omit } from "remeda";`,
+			`import { isDeepEqual as isSame } from "remeda";`,
+		],
+		allowed: [
+			"if (isDeepEqual(previous, next)) close();",
+			`import { isDeepEqual } from "~/utils/deep-equal";`,
+			`import { isShallowEqual, omit } from "remeda";`,
+		],
+	},
 	"no-unasserted-locator-state": {
 		flagged: [
 			"await page.locators.save.isVisible();",

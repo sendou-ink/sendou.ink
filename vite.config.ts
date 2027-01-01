@@ -14,6 +14,7 @@ import {
 } from "./vite-css-plugins.ts";
 import { featureFileRoutes } from "./vite-file-routes.ts";
 import { compiledTranslations } from "./vite-i18n-plugin.ts";
+import { temporalPolyfill } from "./vite-temporal-polyfill-plugin.ts";
 
 export default defineConfig((config) => {
 	const env = loadEnv(config.mode, process.cwd(), "");
@@ -44,6 +45,7 @@ export default defineConfig((config) => {
 			serverFileBoundary(),
 			eagerlyCompileSharedChunks(),
 			compiledTranslations(),
+			temporalPolyfill(),
 			featureFileRoutes({ devRoutes: !isBuild }),
 			solid({
 				ssr: true,

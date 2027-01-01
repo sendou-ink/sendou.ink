@@ -2,6 +2,7 @@ import * as R from "remeda";
 import type * as v from "valibot";
 import { USER } from "~/features/user-page/user-page-constants";
 import type { FormObjectSchema } from "~/form/types";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { TIMEZONES } from "~/utils/timezones";
 import type { ExtractWidgetSettings, StoredWidget, WidgetId } from "./types";
 import {
@@ -395,7 +396,7 @@ export function trophySettingsWithReplacedIds(
 		hiddenTrophyIds: replace(settings.hiddenTrophyIds),
 	};
 
-	return R.isDeepEqual(result, settings) ? null : result;
+	return isDeepEqual(result, settings) ? null : result;
 }
 
 function defineWidget<

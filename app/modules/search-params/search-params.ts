@@ -1,6 +1,6 @@
-import { isDeepEqual } from "remeda";
 import * as v from "valibot";
 import { compressToBase64, decompressFromBase64 } from "~/utils/compression";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { IS_DEV_BUILD } from "~/utils/dev-build";
 
 type AnySchema = v.GenericSchema<any, any>;

@@ -5,6 +5,7 @@ import type { PreparedMaps as PreparedMapsType } from "~/db/tables-json";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import type { StageId } from "~/modules/in-game-lists/types";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { isDeepEqual } from "~/utils/deep-equal";
 import * as Engine from "./engine";
 import type { BracketData } from "./engine/types";
 import * as PreparedMaps from "./PreparedMaps";
@@ -264,7 +265,7 @@ describe("PreparedMaps - eliminationTeamCountOptions", () => {
 				const played = playedRoundNames({ type, teamCount });
 				const preparedFor = playedRoundNames({ type, teamCount: rangeMax });
 
-				if (!R.isDeepEqual(played, preparedFor)) {
+				if (!isDeepEqual(played, preparedFor)) {
 					mismatches.push(
 						`${teamCount} teams play [${played.join(", ")}] but preparing for ${rangeMax} shows [${preparedFor.join(", ")}]`,
 					);

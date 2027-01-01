@@ -10,7 +10,7 @@
  * the game's model. Plain Konva and DOM, no Solid.
  */
 
-import * as R from "remeda";
+import { isDeepEqual } from "~/utils/deep-equal";
 import * as MapMarks from "../core/MapMarks";
 import type { Projection } from "../core/MapProjection";
 import {
@@ -208,7 +208,7 @@ export function create({
 				if (
 					!leaving ||
 					!left ||
-					(left.state === mark.state && R.isDeepEqual(leftColours, colours))
+					(left.state === mark.state && isDeepEqual(leftColours, colours))
 				) {
 					drawMark(context, mark, colours, 1);
 					continue;

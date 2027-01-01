@@ -33,6 +33,7 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { gamesShort, versusShort } from "~/modules/in-game-lists/games";
 import { modesShortWithSpecial } from "~/modules/in-game-lists/modes";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import { isDeepEqual } from "~/utils/deep-equal";
 import * as mutations from "../api/calendar-mutations";
 import type { CalendarWeekData } from "../api/calendar-queries";
 import * as CalendarEvent from "../core/CalendarEvent";
@@ -54,7 +55,7 @@ export function FiltersBar(props: { data: CalendarWeekData }) {
 				? loadedFilters
 				: R.pick(params(), [...CalendarEvent.FILTERS_KEYS]);
 		},
-		{ equals: R.isDeepEqual },
+		{ equals: isDeepEqual },
 	);
 	const defaults = CalendarEvent.defaultFilters();
 	const viewedDayMonthYear = () => {

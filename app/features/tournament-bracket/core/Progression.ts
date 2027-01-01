@@ -6,6 +6,7 @@ import {
 	databaseTimestampToDate,
 	dateToDatabaseTimestamp,
 } from "~/utils/dates";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { invariant } from "../../../utils/invariant";
 import { isEliminationType } from "../tournament-bracket-utils";
 import * as SkippedRounds from "./SkippedRounds";
@@ -887,7 +888,7 @@ export function changedBracketProgression(
 		const oldBracket = oldProgression[i];
 		const newBracket = newProgression.at(i);
 
-		if (!newBracket || !R.isDeepEqual(oldBracket, newBracket)) {
+		if (!newBracket || !isDeepEqual(oldBracket, newBracket)) {
 			changed.push(i);
 		}
 	}
@@ -932,7 +933,7 @@ export function hasSameFormatSettings(
 	a: ParsedBracket["settings"] | null | undefined,
 	b: ParsedBracket["settings"] | null | undefined,
 ): boolean {
-	return R.isDeepEqual(
+	return isDeepEqual(
 		R.omit(a ?? {}, ["tiebreakers"]),
 		R.omit(b ?? {}, ["tiebreakers"]),
 	);
@@ -942,7 +943,7 @@ export function changedStartingBrackets(
 	oldProgression: ParsedBracket[],
 	newProgression: ParsedBracket[],
 ): boolean {
-	return !R.isDeepEqual(
+	return !isDeepEqual(
 		startingBrackets(oldProgression),
 		startingBrackets(newProgression),
 	);
@@ -1196,7 +1197,7 @@ export function isBracketOrder(
 	bracketOrder: number[],
 	progression: ParsedBracket[],
 ): boolean {
-	return R.isDeepEqual(
+	return isDeepEqual(
 		R.sortBy(bracketOrder, (idx) => idx),
 		R.range(0, progression.length),
 	);

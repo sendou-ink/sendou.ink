@@ -1,6 +1,7 @@
 import * as R from "remeda";
 import type { BroadcastSettings } from "~/features/broadcast/broadcast-types";
 import * as ThemeSettings from "~/features/broadcast/core/ThemeSettings";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { BROADCAST_THEME_SETTING_NAMES } from "./broadcast-cast-theme-sources";
 import capsule from "./presets/capsule.css?raw";
 import matchday from "./presets/matchday.css?raw";
@@ -40,7 +41,7 @@ export function presetKeyOf(theme: Theme) {
 	return (
 		BROADCAST_THEME_PRESETS.find(
 			(preset) =>
-				preset.css === css && R.isDeepEqual(preset.variables, variables),
+				preset.css === css && isDeepEqual(preset.variables, variables),
 		)?.key ?? null
 	);
 }

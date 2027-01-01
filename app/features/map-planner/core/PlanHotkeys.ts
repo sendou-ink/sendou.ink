@@ -5,6 +5,7 @@
  * is anything shaped like a `KeyboardEvent`.
  */
 import * as R from "remeda";
+import { isDeepEqual } from "~/utils/deep-equal";
 import * as PlanCommands from "./PlanCommands";
 import {
 	DRAWING_SIZES,
@@ -434,7 +435,7 @@ export function keycaps(keys: string, { isMac }: { isMac: boolean }) {
  */
 export function hint(command: HotkeyCommand, { isMac }: { isMac: boolean }) {
 	const hotkey = HOTKEYS.find((candidate) =>
-		R.isDeepEqual(candidate.command, command),
+		isDeepEqual(candidate.command, command),
 	);
 	if (!hotkey) return "";
 

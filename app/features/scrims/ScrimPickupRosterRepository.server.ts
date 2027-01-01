@@ -3,6 +3,7 @@ import * as R from "remeda";
 import { db } from "~/db/sql";
 import { actorId } from "~/features/auth/core/user.server";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { commonUserSelect, jsonArrayFrom } from "~/utils/kysely.server";
 import { SCRIM } from "./scrims-constants";
 
@@ -58,7 +59,7 @@ export function upsertOwn(memberUserIds: number[]) {
 
 		const sortedMemberUserIds = sortedIds(memberUserIds);
 		const identicalRoster = existingRosters.find((roster) =>
-			R.isDeepEqual(
+			isDeepEqual(
 				sortedIds(roster.users.map((user) => user.userId)),
 				sortedMemberUserIds,
 			),

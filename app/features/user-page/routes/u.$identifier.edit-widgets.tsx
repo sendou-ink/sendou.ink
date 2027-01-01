@@ -1,5 +1,4 @@
 import { defineFileRoute } from "@solidjs/router/fs";
-import * as R from "remeda";
 import { createMemo, createSignal, For, flush, Show } from "solid-js";
 import * as v from "valibot";
 import { SendouButton } from "~/components/elements/Button";
@@ -26,6 +25,7 @@ import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { arrayMove } from "~/utils/arrays";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { SUPPORT_PAGE } from "~/utils/urls";
 import * as mutations from "../api/user-page-mutations";
 import * as queries from "../api/user-page-queries";
@@ -75,7 +75,7 @@ export default function EditWidgetsPage() {
 	useUnsavedChangesChecker(
 		() =>
 			!saveWidgets.pending() &&
-			!R.isDeepEqual(selectedWidgets(), currentWidgets()),
+			!isDeepEqual(selectedWidgets(), currentWidgets()),
 	);
 
 	const mainWidgets = createMemo(() =>

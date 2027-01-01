@@ -69,6 +69,7 @@ import {
 } from "~/modules/search-params/hooks";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
 import {
@@ -463,7 +464,7 @@ function BuildAnalyzerPage(props: { mainWeaponId: MainWeaponId }) {
 			mainWeaponStats
 				.filter((mainWeaponStat) => mainWeaponStat.isShown())
 				.map((mainWeaponStat) => mainWeaponStat.key),
-		{ equals: R.isDeepEqual },
+		{ equals: isDeepEqual },
 	);
 
 	const abilityChunksBuild = () => focusedBuild() ?? build();
@@ -1542,7 +1543,7 @@ function APCompare(props: {
 					(props.abilityPoints.get(ability) ?? 0) > 0 ||
 					(props.abilityPoints2.get(ability) ?? 0) > 0,
 			),
-		{ equals: R.isDeepEqual },
+		{ equals: isDeepEqual },
 	);
 
 	return (
@@ -2171,10 +2172,10 @@ function ConsumptionTable(props: {
 				);
 	const types = createMemo(
 		() => Array.from(new Set(options()[0].map((opt) => opt.type))),
-		{ equals: R.isDeepEqual },
+		{ equals: isDeepEqual },
 	);
 	const subsUsedRows = createMemo(() => R.range(0, maxSubsToUse() + 1), {
-		equals: R.isDeepEqual,
+		equals: isDeepEqual,
 	});
 
 	const rowCells = (subsUsed: number) => {
@@ -2265,6 +2266,6 @@ function isSameStat(
 	return (
 		a.value === b.value &&
 		a.baseValue === b.baseValue &&
-		R.isDeepEqual(a.modifiedBy, b.modifiedBy)
+		isDeepEqual(a.modifiedBy, b.modifiedBy)
 	);
 }

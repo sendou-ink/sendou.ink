@@ -24,6 +24,7 @@ import { UserCard } from "~/features/user-card/components/UserCard";
 import { useUnsavedChangesChecker } from "~/form/UnsavedChangesGuard";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { type Mutation, useMutation } from "~/hooks/useMutation";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { ordinalToRoundedSp } from "../../mmr/mmr-utils";
 import * as mutations from "../api/tournament-admin-mutations";
 import * as queries from "../api/tournament-admin-queries";
@@ -64,7 +65,7 @@ function SeedsView(props: { data: queries.TournamentAdminSeedsData }) {
 				localTeamOrder(),
 				data().teams.map((t) => t.id),
 			),
-		{ equals: R.isDeepEqual },
+		{ equals: isDeepEqual },
 	);
 
 	const sortable = createSortable({
@@ -634,7 +635,7 @@ function SeedAlert(props: {
 					(id) => (bracketIdxById.get(id) ?? 0) === startingBracketIdx,
 				);
 
-			return !R.isDeepEqual(
+			return !isDeepEqual(
 				idsOfBracket(props.teamOrder),
 				idsOfBracket(serverOrder),
 			);
