@@ -61,14 +61,11 @@ interface BannerJoinInfo {
 
 export function TournamentMatchBanner(props: { data: TournamentMatchData }) {
 	const { t } = useTranslation(["tournament"]);
-	const { formatter: leagueRoundDateFormatter } = useDateTimeFormat(
-		{
-			day: "numeric",
-			month: "numeric",
-			year: "numeric",
-		},
-		{ wallClock: true },
-	);
+	const { formatter: leagueRoundDateFormatter } = useDateTimeFormat({
+		day: "numeric",
+		month: "numeric",
+		year: "numeric",
+	});
 	const { formatter: scheduleFormatter } = useDateTimeFormat({
 		weekday: "short",
 		day: "numeric",

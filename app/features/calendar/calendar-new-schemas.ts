@@ -1,4 +1,3 @@
-import { addMilliseconds } from "date-fns";
 import * as v from "valibot";
 import type { TeamPickSettings } from "~/db/tables-json";
 import { HELPDESK_POST } from "~/features/helpdesk/helpdesk-constants";
@@ -35,8 +34,8 @@ import { id, modeShort, superRefine, type ValidationCtx } from "~/utils/schema";
 import { TIMEZONES } from "~/utils/timezones";
 import { CALENDAR_EVENT } from "./calendar-constants";
 import {
-	type BracketFormValue,
 	bracketsFormField,
+	type OpenBracketFormValue,
 	progressionFormField,
 	shiftBracketStartTimes,
 	validateBracketProgressionFormValues,
@@ -362,7 +361,7 @@ function calendarNewSyncRefine(
 		!data.isInvitational &&
 		data.startTime &&
 		data.regClosesAt &&
-		data.regClosesAt > data.startTime
+		Temporal.Instant.compare(data.regClosesAt, data.startTime) > 0
 	) {
 		ctx.addIssue({
 			path: ["regClosesAt"],
@@ -449,7 +448,7 @@ function validateBracketStartTimes(
 			bracketIdx > 0 && data.progression[bracketIdx]?.source === "BRACKET";
 		if (!isFollowUp || !bracket.startTime) continue;
 
-		if (bracket.startTime < data.startTime) {
+		if (Temporal.Instant.compare(bracket.startTime, data.startTime) < 0) {
 			ctx.addIssue({
 				path: ["brackets", bracketIdx, "startTime"],
 				message: "forms:errors.bracketStartBeforeTournamentStart",
@@ -607,6 +606,7 @@ export function customTeamPickPool(data: {
 /**
  * Registration closing and follow-up bracket start times moved by as much as the tournament start time moved,
  * so they keep their distance to it (e.g. when a copy is moved to its new date). Null if either start time is unset.
+ * Takes and returns the times as the open form holds them.
  */
 export function valuesMovedWithStartTime({
 	previousStartTime,
@@ -617,19 +617,22 @@ export function valuesMovedWithStartTime({
 	previousStartTime: unknown;
 	newStartTime: unknown;
 	regClosesAt: unknown;
-	brackets: BracketFormValue[];
+	brackets: OpenBracketFormValue[];
 }) {
-	if (!(previousStartTime instanceof Date) || !(newStartTime instanceof Date)) {
+	if (
+		!(previousStartTime instanceof Temporal.PlainDateTime) ||
+		!(newStartTime instanceof Temporal.PlainDateTime)
+	) {
 		return null;
 	}
 
-	const offsetMs = newStartTime.getTime() - previousStartTime.getTime();
+	const moved = previousStartTime.until(newStartTime);
 
 	return {
 		regClosesAt:
-			regClosesAt instanceof Date
-				? addMilliseconds(regClosesAt, offsetMs)
+			regClosesAt instanceof Temporal.PlainDateTime
+				? regClosesAt.add(moved)
 				: regClosesAt,
-		brackets: shiftBracketStartTimes(brackets, offsetMs),
+		brackets: shiftBracketStartTimes(brackets, moved),
 	};
 }

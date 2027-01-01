@@ -7,6 +7,7 @@ import { FormFieldWrapper } from "~/form/fields/FormFieldWrapper";
 import { useFormFieldContext, useFormValue } from "~/form/SendouForm";
 import { ariaAttributes } from "~/form/utils";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { localTimeZone } from "~/utils/dates";
 import type { notFoundVisibilityField } from "../associations-schemas";
 import styles from "./VisibilityFormFields.module.css";
 
@@ -106,10 +107,10 @@ export function NotFoundVisibilityFormField(props: {
 		baseVisibility() === "PUBLIC" ||
 		baseVisibility() === "LINK_ONLY";
 
-	const handleDateChange = (val: Date | undefined) => {
+	const handleDateChange = (dateTime: Temporal.PlainDateTime | undefined) => {
 		setValue("notFoundVisibility", {
 			...notFoundVisibility(),
-			at: val ?? null,
+			at: dateTime?.toZonedDateTime(localTimeZone()).toInstant() ?? null,
 		});
 	};
 
@@ -122,10 +123,10 @@ export function NotFoundVisibilityFormField(props: {
 		});
 	};
 
-	const dateValue = () => {
-		const at = notFoundVisibility().at;
-		return at ? new Date(at) : undefined;
-	};
+	const dateValue = () =>
+		notFoundVisibility()
+			.at?.toZonedDateTimeISO(localTimeZone())
+			.toPlainDateTime();
 
 	return (
 		<>

@@ -167,7 +167,7 @@ describe("saveEvent: bracket URL", () => {
 	const newEventFields = (overrides: Partial<CalendarNewFormValues>) =>
 		calendarNewFormValues({
 			toToolsEnabled: false,
-			date: [addDays(new Date(), 7).toISOString() as never],
+			date: [Temporal.Now.instant().add({ hours: 7 * 24 })],
 			startTime: null,
 			...overrides,
 		});
@@ -196,7 +196,7 @@ describe("saveEvent: bracket URL", () => {
 			newEventFields({
 				toToolsEnabled: true,
 				date: [],
-				startTime: addDays(new Date(), 7).toISOString() as never,
+				startTime: Temporal.Now.instant().add({ hours: 7 * 24 }),
 			}),
 			{ user: "regular" },
 		);
@@ -529,7 +529,7 @@ describe("saveEvent: venue", () => {
 
 	const calendarEventFields = {
 		toToolsEnabled: false,
-		date: [addDays(new Date(), 7).toISOString() as never],
+		date: [Temporal.Now.instant().add({ hours: 7 * 24 })],
 		startTime: null,
 		bracketUrl: "https://example.com",
 	};
@@ -844,7 +844,7 @@ describe("saveEvent and deleteEvent: the sidebar's events", () => {
 		const res = await saveEvent(
 			calendarNewFormValues({
 				toToolsEnabled: false,
-				date: [addDays(new Date(), 7).toISOString() as never],
+				date: [Temporal.Now.instant().add({ hours: 7 * 24 })],
 				startTime: null,
 				bracketUrl: "https://sendou.ink",
 			}),

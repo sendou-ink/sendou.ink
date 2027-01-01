@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { BracketFormValue } from "../calendar-progression-form";
+import type { OpenBracketFormValue } from "../calendar-progression-form";
 import {
 	newBracketFormValue,
 	newProgressionSource,
@@ -660,13 +660,15 @@ describe("BracketBuilder.fitPlacementsToSources", () => {
 	});
 });
 
-function bracketValue(overrides: Partial<BracketFormValue>): BracketFormValue {
+function bracketValue(
+	overrides: Partial<OpenBracketFormValue>,
+): OpenBracketFormValue {
 	return { ...newBracketFormValue(), name: "Bracket", ...overrides };
 }
 
 function progressionOf(
 	brackets: Array<
-		Partial<BracketFormValue> & {
+		Partial<OpenBracketFormValue> & {
 			sources?: Array<[number, string]>;
 		}
 	>,

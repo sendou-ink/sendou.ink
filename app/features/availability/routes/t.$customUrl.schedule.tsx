@@ -37,7 +37,10 @@ import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
-import { databaseTimestampToDate } from "~/utils/dates";
+import {
+	databaseTimestampToDate,
+	databaseTimestampToInstant,
+} from "~/utils/dates";
 import { EVENTS_PAGE } from "~/utils/urls";
 import * as mutations from "../api/schedule-mutations";
 import type { TeamScheduleData } from "../api/schedule-queries";
@@ -468,7 +471,7 @@ function EditTeamEventDialog(props: {
 					customUrl: team().customUrl,
 					eventId: props.event.id,
 					name: props.event.name,
-					startsAt: databaseTimestampToDate(props.event.startsAt),
+					startsAt: databaseTimestampToInstant(props.event.startsAt),
 					duration: String(
 						(props.event.endsAt - props.event.startsAt) / 60,
 					) as TeamEventDuration,

@@ -16,6 +16,7 @@ import * as ObsWebSocket from "~/features/broadcast/core/ObsWebSocket";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type * as StreamDeck from "~/modules/stream-deck/stream-deck";
+import { withoutUndefined } from "~/utils/without-undefined";
 import { BROADCAST_VOLUME_SAVE_INTERVAL_MS } from "./broadcast-cast-constants";
 import { ADVANCE_ICONS, SCENE_ICONS } from "./broadcast-cast-icons";
 import type * as CastStreamDeck from "./core/CastStreamDeck";
@@ -256,13 +257,6 @@ function keyFace(
 				isDisabled: key.isDisabled,
 			};
 	}
-}
-
-// server function arguments can't hold `undefined`, an optional argument is left out instead
-function withoutUndefined<T extends object>(input: T) {
-	return Object.fromEntries(
-		Object.entries(input).filter(([, value]) => value !== undefined),
-	) as T;
 }
 
 /** An answer such as not logged in anymore, rather than the server out of reach. */

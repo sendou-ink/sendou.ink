@@ -642,6 +642,27 @@ describe("UserRepository", () => {
 				"badges-authored",
 			]);
 		});
+
+		test("gives back the time of a countdown, stored as an ISO string", async () => {
+			const date = Temporal.Instant.from("2027-01-01T12:00:00Z");
+			const { id } = await UserFactory.create(null, {
+				widgets: [{ id: "countdown", settings: { title: "Party", date } }],
+			});
+
+			expect(await UserRepository.findStoredWidgetsByUserId(id)).toEqual([
+				{ id: "countdown", settings: { title: "Party", date } },
+			]);
+
+			const stored = await db
+				.selectFrom("UserWidget")
+				.select("widget")
+				.where("userId", "=", id)
+				.executeTakeFirstOrThrow();
+			expect(stored.widget).toEqual({
+				id: "countdown",
+				settings: { title: "Party", date: "2027-01-01T12:00:00.000Z" },
+			});
+		});
 	});
 
 	describe("UserRepository.findAllPatronsForFooter", () => {

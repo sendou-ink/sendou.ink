@@ -7,7 +7,6 @@ vi.mock("virtual:i18n-build", () => ({
 		compiled: true,
 		localizedChunks: ["page.js"],
 		gameModuleUrls: { en: {} },
-		dateFnsLocaleUrls: {},
 	},
 }));
 

@@ -1,10 +1,19 @@
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	test,
+	vi,
+} from "vitest";
 import {
 	calendarDaysFrom,
 	dateToYYYYMMDDInTimeZone,
-	instantToWallClock,
+	formatDistanceToNow,
+	nextFullHour,
 	utcOffsetPeriods,
-	wallClockToInstant,
 	weekNumberToDate,
 	weekNumberToDateRange,
 	zonesReadSameClock,
@@ -68,112 +77,88 @@ describe("weekNumberToDateRange", () => {
 	});
 });
 
-describe("wallClockToInstant", () => {
-	// the browser's zone, it changes its clocks on different days than the venue
-	const originalTimezone = process.env.TZ;
-	beforeAll(() => {
-		process.env.TZ = "Europe/Helsinki";
+describe("formatDistanceToNow", () => {
+	const NOW = Temporal.Instant.from("2027-01-01T12:00:00Z");
+
+	beforeEach(() => {
+		vi.useFakeTimers({ now: NOW.epochMilliseconds });
 	});
-	afterAll(() => {
-		if (originalTimezone === undefined) {
-			delete process.env.TZ;
-		} else {
-			process.env.TZ = originalTimezone;
-		}
+	afterEach(() => {
+		vi.useRealTimers();
 	});
 
 	test.each([
+		{ fromNow: { seconds: -29 }, withSuffix: "now", without: "1 minute" },
 		{
-			why: "before US DST starts",
-			day: [2026, 2, 7],
-			expected: "2026-03-07T16:00:00.000Z",
+			fromNow: { seconds: -31 },
+			withSuffix: "1 minute ago",
+			without: "1 minute",
 		},
 		{
-			why: "after US DST starts",
-			day: [2026, 2, 9],
-			expected: "2026-03-09T15:00:00.000Z",
+			fromNow: { minutes: 59 },
+			withSuffix: "in 59 minutes",
+			without: "59 minutes",
 		},
 		{
-			why: "before EU DST ends",
-			day: [2026, 9, 24],
-			expected: "2026-10-24T15:00:00.000Z",
+			fromNow: { minutes: -89 },
+			withSuffix: "1 hour ago",
+			without: "1 hour",
+		},
+		{ fromNow: { minutes: 90 }, withSuffix: "in 2 hours", without: "2 hours" },
+		{ fromNow: { hours: -24 }, withSuffix: "1 day ago", without: "1 day" },
+		{
+			fromNow: { hours: -29 * 24 },
+			withSuffix: "29 days ago",
+			without: "29 days",
 		},
 		{
-			why: "after EU DST ends, US not yet",
-			day: [2026, 9, 26],
-			expected: "2026-10-26T15:00:00.000Z",
+			fromNow: { hours: -30 * 24 },
+			withSuffix: "1 month ago",
+			without: "1 month",
 		},
 		{
-			why: "after US DST ends",
-			day: [2026, 10, 2],
-			expected: "2026-11-02T16:00:00.000Z",
+			fromNow: { hours: 340 * 24 },
+			withSuffix: "in 11 months",
+			without: "11 months",
 		},
-	])("10:00 in Chicago $why", ({ day, expected }) => {
-		const [year, month, date] = day as [number, number, number];
-		const wallClock = new Date(Date.UTC(year, month, date, 10, 0));
+		{
+			fromNow: { hours: -360 * 24 },
+			withSuffix: "1 year ago",
+			without: "1 year",
+		},
+	])("$fromNow from now", ({ fromNow, withSuffix, without }) => {
+		const time = NOW.add(fromNow);
 
-		expect(wallClockToInstant(wallClock, "America/Chicago").toISOString()).toBe(
-			expected,
+		expect(formatDistanceToNow(time, { language: "en", addSuffix: true })).toBe(
+			withSuffix,
 		);
+		expect(formatDistanceToNow(time, { language: "en" })).toBe(without);
 	});
 
-	test("keeps a venue time the local zone skips (its spring-forward hour)", () => {
-		const wallClock = new Date(Date.UTC(2026, 2, 29, 3, 30));
-
-		expect(wallClockToInstant(wallClock, "America/Chicago").toISOString()).toBe(
-			"2026-03-29T08:30:00.000Z",
+	test.each([
+		["an Instant", NOW.subtract({ hours: 2 })],
+		["a Date", new Date(NOW.subtract({ hours: 2 }).epochMilliseconds)],
+		["a database timestamp", NOW.epochMilliseconds / 1000 - 2 * 60 * 60],
+	])("takes %s", (_type, time) => {
+		expect(formatDistanceToNow(time, { language: "de", addSuffix: true })).toBe(
+			"vor 2 Stunden",
 		);
 	});
 });
 
-describe("instantToWallClock", () => {
-	const originalTimezone = process.env.TZ;
-	beforeAll(() => {
-		process.env.TZ = "Europe/Helsinki";
-	});
-	afterAll(() => {
-		if (originalTimezone === undefined) {
-			delete process.env.TZ;
-		} else {
-			process.env.TZ = originalTimezone;
-		}
+describe("nextFullHour", () => {
+	afterEach(() => {
+		vi.useRealTimers();
 	});
 
 	test.each([
-		{ why: "in CST", instant: "2026-03-07T16:00:00.000Z", date: 7 },
-		{ why: "in CDT", instant: "2026-03-09T15:00:00.000Z", date: 9 },
-		{
-			why: "after EU DST ends, US not yet",
-			instant: "2026-10-26T15:00:00.000Z",
-			date: 26,
-		},
-	])("reads the venue clock $why", ({ instant, date }) => {
-		const wallClock = instantToWallClock(new Date(instant), "America/Chicago");
+		{ now: "2027-01-01T12:00:00Z", expected: "2027-01-01T12:00:00Z" },
+		{ now: "2027-01-01T12:00:01Z", expected: "2027-01-01T13:00:00Z" },
+		{ now: "2027-01-01T23:59:59Z", expected: "2027-01-02T00:00:00Z" },
+	])("$now -> $expected", ({ now, expected }) => {
+		vi.useFakeTimers({ now: new Date(now) });
 
-		expect(wallClock.getUTCDate()).toBe(date);
-		expect(wallClock.getUTCHours()).toBe(10);
-		expect(wallClock.getUTCMinutes()).toBe(0);
-	});
-
-	test("reads a venue time the local zone skips (its spring-forward hour)", () => {
-		const wallClock = instantToWallClock(
-			new Date("2026-03-29T08:30:00.000Z"),
-			"America/Chicago",
-		);
-
-		expect(wallClock.toISOString()).toBe("2026-03-29T03:30:00.000Z");
-	});
-
-	test.each([
-		{ why: "Chicago", timeZone: "America/Chicago" },
-		{ why: "Tokyo (crosses the date line)", timeZone: "Asia/Tokyo" },
-		{ why: "Kathmandu (45 min offset)", timeZone: "Asia/Kathmandu" },
-	])("round trips with wallClockToInstant in $why", ({ timeZone }) => {
-		const wallClock = new Date(Date.UTC(2026, 10, 1, 23, 45));
-
-		expect(
-			instantToWallClock(wallClockToInstant(wallClock, timeZone), timeZone),
-		).toEqual(wallClock);
+		expect(nextFullHour().toString()).toBe(expected);
 	});
 });
 

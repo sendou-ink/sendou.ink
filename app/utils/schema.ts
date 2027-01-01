@@ -515,16 +515,6 @@ export function actualNumber(value: unknown) {
 	return Number.isNaN(parsed) ? undefined : parsed;
 }
 
-export function date(value: unknown) {
-	if (typeof value === "string" || typeof value === "number") {
-		const valueAsNumber = Number(value);
-
-		return new Date(Number.isNaN(valueAsNumber) ? value : valueAsNumber);
-	}
-
-	return value;
-}
-
 export function noDuplicates(arr: (number | string)[]) {
 	return new Set(arr).size === arr.length;
 }

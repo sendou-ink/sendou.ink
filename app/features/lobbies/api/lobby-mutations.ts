@@ -2,6 +2,7 @@
 
 import { redirect, reload, respond } from "@solidjs/web";
 import type * as v from "valibot";
+import { instantToSeconds } from "~/db/database-time";
 import * as AssociationRepository from "~/features/associations/AssociationRepository.server";
 import * as associationQueries from "~/features/associations/api/association-queries";
 import * as Visibility from "~/features/associations/core/Visibility";
@@ -24,8 +25,7 @@ import {
 import { hasPermission } from "~/modules/permissions/utils";
 import {
 	databaseTimestampNow,
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
+	databaseTimestampToInstant,
 } from "~/utils/dates";
 import { notFoundIfNullish } from "~/utils/http-errors.server";
 import { errorToast, errorToastIfFalsy } from "~/utils/toasts.server";
@@ -101,7 +101,7 @@ export const createLobby = defineFormMutation(
 			name: values.name ?? `${user.username}'s lobby`,
 			description: values.description,
 			label: values.label,
-			startsAt: dateToDatabaseTimestamp(values.startsAt),
+			startsAt: instantToSeconds(values.startsAt),
 			bestOf: Number(values.bestOf) as LobbyBestOf,
 			...maps,
 			weaponRandomizer: values.weaponRandomizer,
@@ -484,7 +484,7 @@ export const editLobby = defineFormMutation(
 			async ({ lobby }) => {
 				requirePermission(lobby, "MANAGE");
 				const [issue] = Visibility.formIssues(values, {
-					startsAt: databaseTimestampToDate(lobby.startsAt),
+					startsAt: databaseTimestampToInstant(lobby.startsAt),
 					isEdit: true,
 					messages: LOBBY_VISIBILITY_ISSUE_MESSAGES,
 				});

@@ -1,11 +1,9 @@
 import * as R from "remeda";
+import { instantToSeconds } from "~/db/database-time";
 import type { Tables } from "~/db/tables";
 import type { TournamentStageSettings } from "~/db/tables-json";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import { isDeepEqual } from "~/utils/deep-equal";
 import { invariant } from "../../../utils/invariant";
 import { isEliminationType } from "../tournament-bracket-utils";
@@ -36,7 +34,7 @@ interface BracketBase {
 export interface InputBracket extends BracketBase {
 	id: string;
 	sources?: EditableSource[];
-	startTime?: Date;
+	startTime?: Temporal.Instant;
 	/** Already underway */
 	disabled?: boolean;
 }
@@ -224,7 +222,7 @@ export function validatedBracketsToInputFormat(
 			type: bracket.type,
 			requiresCheckIn: bracket.requiresCheckIn ?? false,
 			startTime: bracket.startTime
-				? databaseTimestampToDate(bracket.startTime)
+				? databaseTimestampToInstant(bracket.startTime)
 				: undefined,
 			sources: bracket.sources?.map((source) => ({
 				bracketId: String(source.bracketIdx),
@@ -341,7 +339,7 @@ function toOutputBracketFormat(brackets: InputBracket[]): ParsedBracket[] {
 			name: bracket.name,
 			requiresCheckIn: bracket.requiresCheckIn,
 			startTime: bracket.startTime
-				? dateToDatabaseTimestamp(bracket.startTime)
+				? instantToSeconds(bracket.startTime)
 				: undefined,
 			sources: bracket.sources?.map((source) => {
 				const parsed = parsePlacements(source.placements);

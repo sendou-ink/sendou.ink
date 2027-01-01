@@ -8,7 +8,6 @@ import { Search as SearchIcon } from "~/components/icons/lucide";
 import { MainSlotIcon } from "~/components/icons/MainSlot";
 import { SideSlotIcon } from "~/components/icons/SideSlot";
 import { Placeholder } from "~/components/Placeholder";
-import type { Tables } from "~/db/tables";
 import {
 	ALL_WIDGETS,
 	defaultStoredWidget,
@@ -16,6 +15,7 @@ import {
 	maxWidgetsPerSlot,
 	widgetNameKey,
 } from "~/features/user-page/core/widgets/portfolio";
+import type { StoredWidget } from "~/features/user-page/core/widgets/types";
 import { getWidgetFormSchema } from "~/features/user-page/core/widgets/widget-form-schemas";
 import { USER } from "~/features/user-page/user-page-constants";
 import { useUnsavedChangesChecker } from "~/form/UnsavedChangesGuard";
@@ -27,6 +27,7 @@ import { useHasRole } from "~/modules/permissions/hooks";
 import { arrayMove } from "~/utils/arrays";
 import { isDeepEqual } from "~/utils/deep-equal";
 import { SUPPORT_PAGE } from "~/utils/urls";
+import { withoutUndefined } from "~/utils/without-undefined";
 import * as mutations from "../api/user-page-mutations";
 import * as queries from "../api/user-page-queries";
 import { SelectedWidgetsEditor } from "../components/SelectedWidgetsEditor";
@@ -43,7 +44,6 @@ export const route = defineFileRoute("/u/:identifier/edit-widgets", {
 });
 
 type MaxWidgets = ReturnType<typeof maxWidgetsPerSlot>;
-type StoredWidget = Tables["UserWidget"]["widget"];
 
 export default function EditWidgetsPage() {
 	const { t } = useTranslation(["user", "common"]);
@@ -61,9 +61,7 @@ export default function EditWidgetsPage() {
 	const isSupporter = useHasRole("SUPPORTER");
 	const maxWidgets = () => maxWidgetsPerSlot(isSupporter());
 
-	// countdown dates are ISO strings in the db, typed as the form's Date output
-	const currentWidgets = () =>
-		data().currentWidgets as unknown as Array<StoredWidget>;
+	const currentWidgets = () => data().currentWidgets;
 	const [selectedWidgets, setSelectedWidgets] = createSeededSignal(() =>
 		currentWidgets(),
 	);
@@ -145,8 +143,7 @@ export default function EditWidgetsPage() {
 		}
 
 		setSaveRejected(false);
-		// as plain JSON: dates as strings
-		void saveWidgets(JSON.parse(JSON.stringify({ widgets })));
+		void saveWidgets({ widgets: withoutUndefined(widgets) });
 	};
 
 	const handleSettingsChange = (widgetId: string, settings: any) => {

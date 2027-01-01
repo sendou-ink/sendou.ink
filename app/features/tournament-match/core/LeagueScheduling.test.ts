@@ -165,14 +165,16 @@ describe("LeagueScheduling.opensAt", () => {
 describe("LeagueScheduling.playableAtFromDate", () => {
 	test("opens at the start of the picked day in UTC+14", () => {
 		expect(
-			LeagueScheduling.playableAtFromDate(new Date(2027, 0, 25, 18, 30)),
+			LeagueScheduling.playableAtFromDate(
+				Temporal.PlainDate.from("2027-01-25"),
+			),
 		).toBe(Date.UTC(2027, 0, 24, 10) / 1000);
 	});
 });
 
 describe("LeagueScheduling.playableDate", () => {
 	test("gives back the picked day", () => {
-		const picked = new Date(2027, 0, 25);
+		const picked = Temporal.PlainDate.from("2027-01-25");
 
 		expect(
 			LeagueScheduling.playableDate(

@@ -79,7 +79,7 @@ export function tournamentInWeaponReportingWindow({
 	return tournamentStartTime > windowStart;
 }
 
-/** Time the league round's sets are playable from, or null when the round has no such time (or the tournament is no league). */
+/** Day the league round's sets are playable from, or null when the round has no such time (or the tournament is no league). */
 export function leagueRoundPlayableAt(
 	tournament: TournamentClass,
 	bracket: BracketClass | undefined,

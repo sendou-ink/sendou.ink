@@ -1,4 +1,3 @@
-import { addMilliseconds } from "date-fns";
 import * as v from "valibot";
 import type { Tables } from "~/db/tables";
 import type {
@@ -28,7 +27,7 @@ import { assertUnreachable } from "~/utils/types";
 
 const SWISS_DEFAULT_ADVANCE_THRESHOLD = 3;
 
-export interface BracketFormValue {
+export interface BracketFormValue<TTime = Temporal.Instant> {
 	name: string;
 	type: Tables["TournamentStage"]["type"];
 	tiebreakers: TournamentTiebreaker[];
@@ -42,9 +41,12 @@ export interface BracketFormValue {
 	roundCount: string;
 	earlyAdvance: boolean;
 	advanceThreshold: string;
-	startTime?: Date | null;
+	startTime?: TTime | null;
 	requiresCheckIn: boolean;
 }
+
+/** As an open form holds it, see the `timeZone` of `SendouForm`. */
+export type OpenBracketFormValue = BracketFormValue<Temporal.PlainDateTime>;
 
 export interface ProgressionSourceFormValue {
 	/** Index of the source bracket in the `brackets` form field, as a string (select value). */
@@ -201,7 +203,7 @@ export const bracketProgressionFormSchema = v.pipe(
 );
 
 export function defaultBracketsFormValues(): {
-	brackets: BracketFormValue[];
+	brackets: BracketFormValue<never>[];
 	progression: ProgressionFormValue[];
 } {
 	return {
@@ -210,7 +212,7 @@ export function defaultBracketsFormValues(): {
 	};
 }
 
-export function newBracketFormValue(): BracketFormValue {
+export function newBracketFormValue(): BracketFormValue<never> {
 	return {
 		name: "",
 		type: "double_elimination",
@@ -243,7 +245,7 @@ export function newProgressionSource(): ProgressionSourceFormValue {
 export function formValuesToInputBrackets(
 	brackets: BracketFormValue[],
 	progression: ProgressionFormValue[],
-	{ tournamentStartTime }: { tournamentStartTime?: Date } = {},
+	{ tournamentStartTime }: { tournamentStartTime?: Temporal.Instant } = {},
 ): Progression.InputBracket[] {
 	return brackets.map((bracket, bracketIdx) => {
 		const entry = progression[bracketIdx];
@@ -267,7 +269,8 @@ export function formValuesToInputBrackets(
 			requiresCheckIn: bracket.requiresCheckIn,
 			startTime:
 				bracket.startTime &&
-				(!tournamentStartTime || bracket.startTime > tournamentStartTime)
+				(!tournamentStartTime ||
+					Temporal.Instant.compare(bracket.startTime, tournamentStartTime) > 0)
 					? bracket.startTime
 					: undefined,
 			sources: entry.sources.map((source) => ({
@@ -335,21 +338,23 @@ export function progressionToFormValues(
 	};
 }
 
-/** Moves every bracket start time by `offsetMs`, e.g. by as much as a copied tournament's start time moved. */
-export function shiftBracketStartTimes(
-	brackets: BracketFormValue[],
-	offsetMs: number,
-): BracketFormValue[] {
+/** Moves every bracket start time by `duration`, e.g. by as much as a copied tournament's start time moved. */
+export function shiftBracketStartTimes<
+	TTime extends { add: (duration: Temporal.Duration) => TTime },
+>(
+	brackets: BracketFormValue<TTime>[],
+	duration: Temporal.Duration,
+): BracketFormValue<TTime>[] {
 	return brackets.map((bracket) =>
 		bracket.startTime
-			? { ...bracket, startTime: addMilliseconds(bracket.startTime, offsetMs) }
+			? { ...bracket, startTime: bracket.startTime.add(duration) }
 			: bracket,
 	);
 }
 
 /** Whether the source bracket advances teams via a Swiss early advance threshold (so placements are not specified). */
 export function sourceBracketHasEarlyAdvance(
-	brackets: BracketFormValue[],
+	brackets: BracketFormValue<unknown>[],
 	source: ProgressionSourceFormValue,
 ) {
 	const sourceBracket = brackets[Number(source.bracketIdx)];

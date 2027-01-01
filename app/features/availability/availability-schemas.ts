@@ -1,4 +1,3 @@
-import { add, addWeeks, startOfWeek, sub } from "date-fns";
 import * as v from "valibot";
 import { teamCustomUrlSchema } from "~/features/team/team-schemas";
 import { ianaTimezone } from "~/features/timezone/timezone-cookie";
@@ -83,20 +82,21 @@ const teamEventFields = {
 	}),
 	startsAt: datetime({
 		label: "labels.start",
-		min: () => sub(new Date(), { hours: 1 }),
+		min: () => Temporal.Now.instant().subtract({ hours: 1 }),
 		// end of the next week, the furthest the schedule shows, plus hours of slack for server-side
 		// validation running in another timezone than the viewer's (whose week may already have rolled over)
-		max: () =>
-			add(
-				startOfWeek(
-					addWeeks(
-						add(new Date(), { hours: MAX_UTC_OFFSET_HOURS }),
-						AVAILABILITY.WEEK_HORIZON,
-					),
-					{ weekStartsOn: 1 },
-				),
-				{ hours: MAX_UTC_OFFSET_HOURS },
-			),
+		max: () => {
+			const furthestNow = Temporal.Now.zonedDateTimeISO().add({
+				weeks: AVAILABILITY.WEEK_HORIZON,
+				hours: MAX_UTC_OFFSET_HOURS,
+			});
+
+			return furthestNow
+				.startOfDay()
+				.subtract({ days: furthestNow.dayOfWeek - 1 })
+				.add({ hours: MAX_UTC_OFFSET_HOURS })
+				.toInstant();
+		},
 		minMessage: "errors.dateInPast",
 		maxMessage: "errors.dateTooFarAway",
 	}),

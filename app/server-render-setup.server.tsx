@@ -3,14 +3,11 @@ import type { StartServerRenderSetup } from "@solidjs/vite-plugin";
 import { unique } from "remeda";
 import { ALWAYS_PRELOADED_GAME_NAMESPACES } from "~/modules/i18n/config";
 import { fallbackI18nInstance } from "~/modules/i18n/i18next.server";
-import { loadAllDateFnsLocales } from "~/utils/dates";
 import "./modules/i18n/request-locals";
 import { routes } from "./modules/page-routes/file-routes";
 import type { PageRouteInfo } from "./modules/page-routes/page";
 import { plainJsonHydrationPlugin } from "./modules/server-functions/plain-json.server";
 import { matchPattern } from "./utils/route-patterns";
-
-const dateFnsLocalesLoaded = loadAllDateFnsLocales();
 
 /**
  * Before rendering: the request's i18n instance for the app shell, and the matched
@@ -18,7 +15,6 @@ const dateFnsLocalesLoaded = loadAllDateFnsLocales();
  */
 const serverRenderSetup: StartServerRenderSetup = async (event) => {
 	Object.assign(event, { hydrationPlugins: [plainJsonHydrationPlugin] });
-	await dateFnsLocalesLoaded;
 	const url = new URL(event.request.url);
 
 	const pages = matchedPages(routes, url.pathname);

@@ -1,69 +1,99 @@
 import { TZDate, tzOffset } from "@date-fns/tz";
-import type { Locale } from "date-fns";
-import {
-	formatDistanceToNow as dateFnsFormatDistanceToNow,
-	format,
-} from "date-fns";
-import { enUS } from "date-fns/locale/en-US";
+import { format } from "date-fns";
 import type { MonthYear } from "~/features/plus-voting/core";
 import type { LanguageCode } from "~/modules/i18n/config";
-import { logger } from "./logger";
 import type { DayMonthYear } from "./schema";
 
 const MINUTE_MS = 60 * 1000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
 const WEEK_MS = 7 * DAY_MS;
 const HALF_MONTH_MS = 15 * DAY_MS;
 
-// en-US ships with date-fns core as the default locale, so it costs no extra bytes
-const LOCALE_LOADERS: Record<LanguageCode, () => Promise<Locale>> = {
-	de: () => import("date-fns/locale/de").then((module) => module.de),
-	en: () => Promise.resolve(enUS),
-	"es-ES": () => import("date-fns/locale/es").then((module) => module.es),
-	"es-US": () => import("date-fns/locale/es").then((module) => module.es),
-	"fr-EU": () => import("date-fns/locale/fr").then((module) => module.fr),
-	ja: () => import("date-fns/locale/ja").then((module) => module.ja),
-	zh: () => import("date-fns/locale/zh-CN").then((module) => module.zhCN),
-};
+const AVERAGE_MONTH_DAYS = 30.44;
+const AVERAGE_YEAR_DAYS = 365.25;
 
-const loadedLocales = new Map<LanguageCode, Locale>();
+/** A point in time. A `number` is a database timestamp. */
+export type PointInTime = Date | number | Temporal.Instant;
 
-/** Caches the date-fns locale for {@link formatDistanceToNow}; a load failure is logged and falls back to English. */
-export async function loadDateFnsLocale(language: LanguageCode) {
-	if (loadedLocales.has(language)) return;
-
-	const loader = LOCALE_LOADERS[language];
-	if (!loader) return;
-
-	try {
-		loadedLocales.set(language, await loader());
-	} catch (error) {
-		logger.warn(
-			`Failed to load date-fns locale for language ${language}`,
-			error,
-		);
+export function epochMilliseconds(time: PointInTime) {
+	if (typeof time === "number") {
+		return databaseTimestampToJavascriptTimestamp(time);
 	}
+
+	return time instanceof Date ? time.getTime() : time.epochMilliseconds;
 }
 
-/** Loads every date-fns locale (server only, bundle size irrelevant). */
-export function loadAllDateFnsLocales() {
-	return Promise.all(
-		(Object.keys(LOCALE_LOADERS) as LanguageCode[]).map(loadDateFnsLocale),
+const relativeTimeFormats = new Map<LanguageCode, Intl.RelativeTimeFormat>();
+
+/**
+ * Time between now and `time` to the nearest whole unit: "2 hours", or with `addSuffix` "2 hours ago" / "in 2 hours".
+ * The first half a minute is "now" with the suffix, "1 minute" without.
+ */
+export function formatDistanceToNow(
+	time: PointInTime,
+	{
+		language,
+		addSuffix = false,
+	}: { language: LanguageCode; addSuffix?: boolean },
+) {
+	const msFromNow = epochMilliseconds(time) - Date.now();
+	const { amount, unit } = distanceInUnit(Math.abs(msFromNow));
+
+	if (!addSuffix) {
+		return new Intl.NumberFormat(language, {
+			style: "unit",
+			unit,
+			unitDisplay: "long",
+		}).format(Math.max(amount, 1));
+	}
+
+	if (amount === 0) {
+		return new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(
+			0,
+			"second",
+		);
+	}
+
+	let relativeTimeFormat = relativeTimeFormats.get(language);
+	if (!relativeTimeFormat) {
+		relativeTimeFormat = new Intl.RelativeTimeFormat(language);
+		relativeTimeFormats.set(language, relativeTimeFormat);
+	}
+
+	return relativeTimeFormat.format(msFromNow < 0 ? -amount : amount, unit);
+}
+
+function distanceInUnit(ms: number): {
+	amount: number;
+	unit: "minute" | "hour" | "day" | "month" | "year";
+} {
+	const minutes = Math.round(ms / MINUTE_MS);
+	if (minutes < 60) return { amount: minutes, unit: "minute" };
+
+	const hours = Math.round(ms / HOUR_MS);
+	if (hours < 24) return { amount: hours, unit: "hour" };
+
+	const days = Math.round(ms / DAY_MS);
+	if (days < 30) return { amount: days, unit: "day" };
+
+	const months = Math.round(days / AVERAGE_MONTH_DAYS);
+	if (months < 12) return { amount: months, unit: "month" };
+
+	return { amount: Math.round(days / AVERAGE_YEAR_DAYS), unit: "year" };
+}
+
+export function databaseTimestampToInstant(timestamp: number) {
+	return Temporal.Instant.fromEpochMilliseconds(
+		databaseTimestampToJavascriptTimestamp(timestamp),
 	);
 }
 
-/** How long ago / until the date in the given language; falls back to English unless {@link loadDateFnsLocale} ran. */
-export function formatDistanceToNow(
-	date: Parameters<typeof dateFnsFormatDistanceToNow>[0],
-	options: Omit<
-		NonNullable<Parameters<typeof dateFnsFormatDistanceToNow>[1]>,
-		"locale"
-	> & { language: LanguageCode },
-) {
-	return dateFnsFormatDistanceToNow(date, {
-		...options,
-		locale: loadedLocales.get(options.language) ?? enUS,
-	});
+/** Now rounded up to the full hour on the browser's (or server's) clock. */
+export function nextFullHour() {
+	return Temporal.Now.zonedDateTimeISO()
+		.round({ smallestUnit: "hour", roundingMode: "ceil" })
+		.toInstant();
 }
 
 export function databaseTimestampToDate(timestamp: number) {
@@ -82,7 +112,7 @@ export function databaseTimestampNow() {
 	return dateToDatabaseTimestamp(new Date());
 }
 
-export function dayMonthYearToDate({ day, month, year }: DayMonthYear) {
+function dayMonthYearToDate({ day, month, year }: DayMonthYear) {
 	return new Date(Date.UTC(year, month, day, 12));
 }
 
@@ -98,46 +128,14 @@ export function localDateToDayMonthYear(date: Date): DayMonthYear {
 	};
 }
 
-/**
- * Zone a wall-clock time is held in: a `Date` whose UTC fields read the clock time. Unlike a local time `Date`, it
- * can hold any clock time, also one the browser's own zone skips (its spring-forward hour).
- */
-export const WALL_CLOCK_TIME_ZONE = "UTC";
-
-/**
- * The instant at which the clock in `timeZone` reads what `wallClock` (see {@link WALL_CLOCK_TIME_ZONE}) reads,
- * e.g. a "10:00" typed into a form turned into 10:00 at the venue.
- */
-export function wallClockToInstant(wallClock: Date, timeZone: string) {
-	return new Date(
-		new TZDate(
-			wallClock.getUTCFullYear(),
-			wallClock.getUTCMonth(),
-			wallClock.getUTCDate(),
-			wallClock.getUTCHours(),
-			wallClock.getUTCMinutes(),
-			wallClock.getUTCSeconds(),
-			wallClock.getUTCMilliseconds(),
-			timeZone,
-		).getTime(),
-	);
+export function dayMonthYearToPlainDate({ day, month, year }: DayMonthYear) {
+	return Temporal.PlainDate.from({ year, month: month + 1, day });
 }
 
-/** Wall-clock time (see {@link WALL_CLOCK_TIME_ZONE}) the clock in `timeZone` reads at `instant`, the inverse of {@link wallClockToInstant}. */
-export function instantToWallClock(instant: Date, timeZone: string) {
-	const zoned = new TZDate(instant.getTime(), timeZone);
-
-	return new Date(
-		Date.UTC(
-			zoned.getFullYear(),
-			zoned.getMonth(),
-			zoned.getDate(),
-			zoned.getHours(),
-			zoned.getMinutes(),
-			zoned.getSeconds(),
-			zoned.getMilliseconds(),
-		),
-	);
+export function plainDateToDayMonthYear(
+	date: Temporal.PlainDate,
+): DayMonthYear {
+	return { day: date.day, month: date.month - 1, year: date.year };
 }
 
 /**

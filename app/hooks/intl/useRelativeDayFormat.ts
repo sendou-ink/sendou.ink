@@ -1,6 +1,10 @@
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { calendarDaysFrom } from "~/utils/dates";
+import {
+	calendarDaysFrom,
+	epochMilliseconds,
+	type PointInTime,
+} from "~/utils/dates";
 
 /**
  * Formats dates relative to the viewer's current day ("Today", "Tomorrow") in the site language,
@@ -25,8 +29,12 @@ export function useRelativeDayFormat() {
 	});
 
 	/** "Today" / "Tomorrow", null for any other day */
-	const relativeDayLabel = (date: Date) => {
-		const daysFromToday = calendarDaysFrom(new Date(), date, timeZone());
+	const relativeDayLabel = (time: PointInTime) => {
+		const daysFromToday = calendarDaysFrom(
+			new Date(),
+			new Date(epochMilliseconds(time)),
+			timeZone(),
+		);
 		if (daysFromToday !== 0 && daysFromToday !== 1) return null;
 
 		const rtf = new Intl.RelativeTimeFormat(i18n.language, { numeric: "auto" });
@@ -34,16 +42,15 @@ export function useRelativeDayFormat() {
 		return str.charAt(0).toUpperCase() + str.slice(1);
 	};
 
-	/** "Today, 18:00" or a short date time, taking a database timestamp */
-	const formatRelativeDate = (timestamp: number) => {
-		const date = new Date(timestamp * 1000);
-		const dayLabel = relativeDayLabel(date);
+	/** "Today, 18:00" or a short date time */
+	const formatRelativeDate = (time: PointInTime) => {
+		const dayLabel = relativeDayLabel(time);
 
 		if (dayLabel) {
-			return `${dayLabel}, ${timeFormatter().format(date)}`;
+			return `${dayLabel}, ${timeFormatter().format(time)}`;
 		}
 
-		return dateTimeFormatter().format(date);
+		return dateTimeFormatter().format(time);
 	};
 
 	return { relativeDayLabel, formatRelativeDate, isLoaded };

@@ -5,21 +5,21 @@ import { Trash } from "~/components/icons/lucide";
 import { MainSlotIcon } from "~/components/icons/MainSlot";
 import { SideSlotIcon } from "~/components/icons/SideSlot";
 import { createSortable } from "~/components/sortable";
-import type { Tables } from "~/db/tables";
 import {
 	findWidgetById,
 	type maxWidgetsPerSlot,
 	widgetNameKey,
 } from "~/features/user-page/core/widgets/portfolio";
-import type { WidgetId } from "~/features/user-page/core/widgets/types";
+import type {
+	StoredWidget,
+	WidgetId,
+} from "~/features/user-page/core/widgets/types";
 import { USER } from "~/features/user-page/user-page-constants";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { SUPPORT_PAGE } from "~/utils/urls";
 import styles from "./SelectedWidgetsEditor.module.css";
 import { WidgetNavIcon } from "./WidgetNavIcon";
 import { WidgetSettingsForm } from "./WidgetSettingsForm";
-
-type StoredWidget = Tables["UserWidget"]["widget"];
 
 interface SelectedWidgetsEditorProps {
 	mainWidgets: Array<StoredWidget>;

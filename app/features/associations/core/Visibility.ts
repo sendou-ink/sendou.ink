@@ -2,8 +2,8 @@
  * Who sees content limited to an audience (scrim posts, lobbies): an association, friends or a Plus
  * tier, optionally widening at a later time when nobody was found. Stored as `ContentVisibility` rows.
  */
+import { instantToSeconds } from "~/db/database-time";
 import type { Tables } from "~/db/tables";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import type {
 	AssociationIdentifier,
 	AssociationVirtualIdentifier,
@@ -80,7 +80,7 @@ export function fromForm({
 }: {
 	baseVisibility: FormAssociationIdentifier;
 	notFoundVisibility: {
-		at?: Date | null;
+		at?: Temporal.Instant | null;
 		forAssociation: FormAssociationIdentifier;
 	};
 }): AssociationVisibility | null {
@@ -91,7 +91,7 @@ export function fromForm({
 		notFoundInstructions: notFoundVisibility.at
 			? [
 					{
-						at: dateToDatabaseTimestamp(notFoundVisibility.at),
+						at: instantToSeconds(notFoundVisibility.at),
 						forAssociation:
 							notFoundVisibility.forAssociation !== "PUBLIC"
 								? notFoundVisibility.forAssociation
@@ -135,7 +135,7 @@ export function formIssues(
 	values: {
 		baseVisibility: FormAssociationIdentifier | "LINK_ONLY";
 		notFoundVisibility: {
-			at?: Date | null;
+			at?: Temporal.Instant | null;
 			forAssociation: FormAssociationIdentifier;
 		};
 	},
@@ -147,7 +147,7 @@ export function formIssues(
 			startingNow: "forms:errors.canNotSetIfLookingNow",
 		},
 	}: {
-		startsAt: Date;
+		startsAt: Temporal.Instant;
 		isEdit?: boolean;
 		messages?: { afterStart: string; startingNow: string };
 	},
@@ -172,11 +172,13 @@ export function formIssues(
 		issues.push(issue("forms:errors.visibilityNotAllowedWhenPublic"));
 	}
 
-	if (at && at > startsAt) {
+	if (at && Temporal.Instant.compare(at, startsAt) > 0) {
 		issues.push(issue(messages.afterStart));
 	}
 
-	if (at && !isEdit && startsAt < new Date()) {
+	const hasStarted =
+		Temporal.Instant.compare(startsAt, Temporal.Now.instant()) < 0;
+	if (at && !isEdit && hasStarted) {
 		issues.push(issue(messages.startingNow));
 	}
 

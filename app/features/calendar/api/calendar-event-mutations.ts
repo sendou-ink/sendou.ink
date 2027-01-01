@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "@solidjs/web";
+import { instantToSeconds } from "~/db/database-time";
 import * as Badges from "~/features/badges/core/Badges.server";
 import * as frontPageQueries from "~/features/front-page/api/front-page-queries";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
@@ -22,7 +23,6 @@ import {
 	requirePermission,
 	requireRole,
 } from "~/modules/permissions/guards.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	badRequestIfFalsy,
 	forbidden,
@@ -167,7 +167,7 @@ export const saveEvent = defineFormMutation(
 
 		const dates =
 			isAddingTournament && data.startTime ? [data.startTime] : data.date;
-		const startTimes = dates.map((date) => dateToDatabaseTimestamp(date));
+		const startTimes = dates.map(instantToSeconds);
 		const commonArgs = {
 			authorId: user.id,
 			organizationId,
@@ -218,7 +218,7 @@ export const saveEvent = defineFormMutation(
 			tournamentToCopyId: data.tournamentToCopyId,
 			regClosesAt:
 				isAddingTournament && !data.isInvitational && data.regClosesAt
-					? dateToDatabaseTimestamp(data.regClosesAt)
+					? instantToSeconds(data.regClosesAt)
 					: undefined,
 		};
 		errorToastIfFalsy(
@@ -366,7 +366,7 @@ function sortedTagsOrNull(tags: Array<CalendarEventTag>) {
 /** Bracket progression from the `brackets` + `progression` fields, already validated by the schema's refine. */
 function bracketProgressionFromFormData(data: {
 	toToolsEnabled: boolean;
-	startTime?: Date | null;
+	startTime?: Temporal.Instant | null;
 	brackets: Parameters<typeof formValuesToInputBrackets>[0];
 	progression: Parameters<typeof formValuesToInputBrackets>[1];
 }) {

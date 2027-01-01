@@ -2,6 +2,7 @@
 
 import { reload, respond } from "@solidjs/web";
 import * as R from "remeda";
+import { instantToSeconds } from "~/db/database-time";
 import { db } from "~/db/sql";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
 import { OWN_EVENTS_KEYS } from "~/features/availability/api/schedule-queries";
@@ -799,7 +800,7 @@ export const proposeTimes = defineFormMutation(
 				await TournamentMatchRepository.findScheduleProposalsByMatchId(
 					match.id,
 				);
-			const proposedAts = R.unique(values.times.map(dateToDatabaseTimestamp));
+			const proposedAts = R.unique(values.times.map(instantToSeconds));
 			const error = LeagueScheduling.validateProposals({
 				proposedAts,
 				existingProposedAts: proposals
@@ -963,7 +964,7 @@ export const organizerSetTime = defineFormMutation(
 
 			await TournamentMatchRepository.scheduleMatch({
 				matchId: match.id,
-				scheduledAt: dateToDatabaseTimestamp(values.scheduledAt),
+				scheduledAt: instantToSeconds(values.scheduledAt),
 				setByOrganizer: true,
 			});
 

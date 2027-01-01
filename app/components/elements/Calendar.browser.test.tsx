@@ -4,7 +4,7 @@ import { render } from "~/utils/test-render";
 import { SendouCalendar } from "./Calendar";
 
 // February 2024: 29 days, starting on a Thursday
-const FEBRUARY_15 = new Date(2024, 1, 15);
+const FEBRUARY_15 = Temporal.PlainDate.from("2024-02-15");
 
 async function focusDay(
 	screen: Awaited<ReturnType<typeof render>>,
@@ -122,7 +122,7 @@ describe("SendouCalendar", () => {
 			.toHaveFocus();
 	});
 
-	test("clicking a day reports it at local midnight", async () => {
+	test("clicking a day reports it", async () => {
 		const onChange = vi.fn();
 		const screen = await render(() => (
 			<SendouCalendar value={FEBRUARY_15} onChange={onChange} />
@@ -130,6 +130,8 @@ describe("SendouCalendar", () => {
 
 		await screen.getByRole("button", { name: /February 20/ }).click();
 
-		expect(onChange).toHaveBeenCalledWith(new Date(2024, 1, 20));
+		expect(onChange).toHaveBeenCalledWith(
+			Temporal.PlainDate.from("2024-02-20"),
+		);
 	});
 });

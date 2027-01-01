@@ -1,4 +1,3 @@
-import { add } from "date-fns";
 import * as v from "valibot";
 import {
 	array,
@@ -85,7 +84,7 @@ export const vodFormBaseSchema = v.object({
 	}),
 	date: dayMonthYearField({
 		label: "labels.vodDate",
-		max: () => add(new Date(), { days: 1 }),
+		max: () => Temporal.Now.plainDateISO().add({ days: 1 }),
 		maxMessage: "errors.dateMustNotBeFuture",
 		minMessage: "errors.dateTooOld",
 	}),

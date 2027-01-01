@@ -1,6 +1,7 @@
-import { addDays, addHours, subDays, subMinutes } from "date-fns";
+import { addDays, subMinutes } from "date-fns";
 import type * as v from "valibot";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { instantToSeconds } from "~/db/database-time";
 import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
@@ -728,7 +729,7 @@ describe("lobby mutations", () => {
 				editBody(lobby.id, {
 					baseVisibility: association.id,
 					notFoundVisibility: {
-						at: addHours(new Date(), 2),
+						at: Temporal.Now.instant().add({ hours: 2 }),
 						forAssociation: "PUBLIC",
 					},
 				}),
@@ -760,14 +761,14 @@ describe("lobby mutations", () => {
 
 	test("the host edits a lobby whose staged audience came into effect over a day ago", async () => {
 		const association = await AssociationFactory.create({ userId: hostId() });
-		const stagedAt = subDays(new Date(), 2);
+		const stagedAt = Temporal.Now.instant().subtract({ hours: 48 });
 		const lobby = await LobbyFactory.create({
 			hostUserId: hostId(),
 			startsAt: dateToDatabaseTimestamp(addDays(new Date(), 7)),
 			visibility: {
 				forAssociation: association.id,
 				notFoundInstructions: [
-					{ at: dateToDatabaseTimestamp(stagedAt), forAssociation: null },
+					{ at: instantToSeconds(stagedAt), forAssociation: null },
 				],
 			},
 		});

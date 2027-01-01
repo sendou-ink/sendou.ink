@@ -25,6 +25,7 @@ import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import {
 	databaseTimestampToDate,
 	dateToDatabaseTimestamp,
+	dateToYYYYMMDD,
 } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { NZAP_YOUTUBE_ID } from "../constants";
@@ -808,7 +809,9 @@ async function seedLuti({
 			bracketIdx: index * 2,
 			maps: lutiRoundMaps,
 			isPlayableAt: (roundNumber) =>
-				LeagueScheduling.playableAtFromDate(roundMonday(roundNumber)),
+				LeagueScheduling.playableAtFromDate(
+					Temporal.PlainDate.from(dateToYYYYMMDD(roundMonday(roundNumber))),
+				),
 		});
 	}
 

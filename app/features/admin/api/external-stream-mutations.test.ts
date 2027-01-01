@@ -1,4 +1,3 @@
-import { addHours } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import { STAFF_TEST_ID } from "~/db/seed/constants";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
@@ -16,7 +15,7 @@ const createStream = (user: TestUser) =>
 				name: "Big Event",
 				url: "https://www.twitch.tv/sendou",
 				avatar: null,
-				startTime: addHours(new Date(), 1),
+				startTime: Temporal.Now.instant().add({ hours: 1 }),
 			}),
 		{ user },
 	);

@@ -87,13 +87,11 @@ export function compareByTeamCount(a: CalendarEvent, b: CalendarEvent) {
 
 /** Earliest date an event can be given: the release of Splatoon, the first game. */
 export function earliestDate() {
-	return new Date(Date.UTC(2015, 4, 28));
+	return Temporal.Instant.from("2015-05-28T00:00Z");
 }
 
 export function latestDate() {
-	const result = new Date();
-	result.setFullYear(result.getFullYear() + 1);
-	return result;
+	return Temporal.Now.zonedDateTimeISO("UTC").add({ years: 1 }).toInstant();
 }
 
 /** Default empty calendar filters, the fallbacks of {@link calendarFiltersSearchParamsSchema}. */

@@ -109,7 +109,7 @@ export const ALL_WIDGETS = {
 			id: "countdown",
 			slot: "side",
 			schema: countdownSchema,
-			defaultSettings: { title: "", date: new Date() },
+			defaultSettings: { title: "", date: Temporal.Now.instant() },
 		}),
 		defineWidget({
 			id: "markdown",

@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { describe, expect, test } from "vitest";
+import { localTimeZone } from "~/utils/dates";
 import { preprocess } from "~/utils/schema";
 import {
 	array,
@@ -223,8 +224,8 @@ describe("validateField", () => {
 
 describe("wallClocksToInstants", () => {
 	// 10:00 in Chicago, whatever zone the tests run in
-	const CHICAGO_TEN_AM = new Date("2026-11-20T16:00:00.000Z");
-	const tenAmWallClock = () => new Date(Date.UTC(2026, 10, 20, 10, 0));
+	const CHICAGO_TEN_AM = Temporal.Instant.from("2026-11-20T16:00:00Z");
+	const TEN_AM = Temporal.PlainDateTime.from("2026-11-20T10:00");
 
 	const schema = v.object({
 		zone: textFieldOptional({ label: "labels.name", maxLength: 100 }),
@@ -254,10 +255,10 @@ describe("wallClocksToInstants", () => {
 		const result = wallClocksToInstants(
 			schema,
 			{
-				startTime: tenAmWallClock(),
-				bracket: { startTime: tenAmWallClock() },
-				brackets: [{ startTime: tenAmWallClock() }],
-				times: [tenAmWallClock()],
+				startTime: TEN_AM,
+				bracket: { startTime: TEN_AM },
+				brackets: [{ startTime: TEN_AM }],
+				times: [TEN_AM],
 			},
 			"America/Chicago",
 		);
@@ -297,26 +298,51 @@ describe("wallClocksToInstants", () => {
 		expect(result).toEqual({ zone: "x" });
 	});
 
-	test("returns the values as they are without a zone", () => {
-		const values = { startTime: new Date(2026, 10, 20, 10, 0) };
-
-		expect(wallClocksToInstants(schema, values, undefined)).toBe(values);
-	});
-
-	test("reads the wall clock in the local zone when the zone resolves to none", () => {
+	test.each([
+		{ why: "there is no zone", timeZone: undefined },
+		{ why: "the zone resolves to none", timeZone: () => null },
+	])("reads the wall clock in the local zone when $why", ({ timeZone }) => {
 		const result = wallClocksToInstants(
 			schema,
-			{ startTime: tenAmWallClock() },
-			() => null,
+			{ startTime: TEN_AM },
+			timeZone,
 		);
 
-		expect(result.startTime).toEqual(new Date(2026, 10, 20, 10, 0));
+		expect(result.startTime).toEqual(
+			TEN_AM.toZonedDateTime(localTimeZone()).toInstant(),
+		);
+	});
+
+	test.each([
+		{
+			why: "before US DST starts",
+			wallClock: "2026-03-07T10:00",
+			expected: "2026-03-07T16:00:00Z",
+		},
+		{
+			why: "after US DST starts",
+			wallClock: "2026-03-09T10:00",
+			expected: "2026-03-09T15:00:00Z",
+		},
+		{
+			why: "in an hour that the clocks of Europe skip",
+			wallClock: "2026-03-29T03:30",
+			expected: "2026-03-29T08:30:00Z",
+		},
+	])("reads the venue's clock $why", ({ wallClock, expected }) => {
+		const result = wallClocksToInstants(
+			schema,
+			{ startTime: Temporal.PlainDateTime.from(wallClock) },
+			"America/Chicago",
+		);
+
+		expect(String(result.startTime)).toBe(expected);
 	});
 
 	test("resolves a function zone from the values", () => {
 		const result = wallClocksToInstants(
 			schema,
-			{ zone: "America/Chicago", startTime: tenAmWallClock() },
+			{ zone: "America/Chicago", startTime: TEN_AM },
 			(values) => values.zone as string,
 		);
 
@@ -325,8 +351,8 @@ describe("wallClocksToInstants", () => {
 
 	test("round trips with instantsToWallClocks", () => {
 		const values = {
-			startTime: tenAmWallClock(),
-			brackets: [{ startTime: tenAmWallClock() }],
+			startTime: TEN_AM,
+			brackets: [{ startTime: TEN_AM }],
 		};
 
 		expect(

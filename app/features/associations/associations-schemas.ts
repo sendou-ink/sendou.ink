@@ -1,7 +1,6 @@
-import { sub } from "date-fns";
 import * as v from "valibot";
 import { customField, textField } from "~/form/fields";
-import { date, id, preprocess } from "~/utils/schema";
+import { id } from "~/utils/schema";
 import { ASSOCIATION } from "./associations-constants";
 
 export const createNewAssociationSchema = v.object({
@@ -33,7 +32,7 @@ export const baseVisibilityWithLinkOnlyField = customField(
 	v.union([associationIdentifierSchema, v.literal("LINK_ONLY")]),
 );
 
-const notFoundAtSchema = v.nullish(preprocess(date, v.date()));
+const notFoundAtSchema = v.nullish(v.instance(Temporal.Instant));
 
 /** Who sees the content in addition from a later time on ("if not found by then"), see `NotFoundVisibilityFormField`. */
 export const notFoundVisibilityField = customField(
@@ -43,8 +42,9 @@ export const notFoundVisibilityField = customField(
 			notFoundAtSchema,
 			v.check((at) => {
 				if (!at) return true;
-				if (at < sub(new Date(), { days: 1 })) return false;
-				return true;
+
+				const yesterday = Temporal.Now.instant().subtract({ hours: 24 });
+				return Temporal.Instant.compare(at, yesterday) >= 0;
 			}, "forms:errors.dateInPast"),
 		),
 		forAssociation: associationIdentifierSchema,

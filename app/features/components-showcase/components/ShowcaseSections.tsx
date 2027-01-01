@@ -12,7 +12,10 @@ import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
 } from "~/components/elements/ChipRadio";
-import { SendouDatePicker } from "~/components/elements/DatePicker";
+import {
+	SendouDatePicker,
+	SendouDateTimePicker,
+} from "~/components/elements/DatePicker";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
 import { SendouPopover } from "~/components/elements/Popover";
@@ -2400,37 +2403,37 @@ function SubNavSection() {
 }
 
 function DatePickerSection() {
-	const [calendarValue, setCalendarValue] = createSignal(
-		new Date(2024, 11, 27),
-	);
-	const [datePickerValue, setDatePickerValue] = createSignal(
-		new Date(2024, 11, 27),
+	const [date, setDate] = createSignal(Temporal.PlainDate.from("2024-12-27"));
+	const [dateTime, setDateTime] = createSignal(
+		Temporal.PlainDateTime.from("2024-12-27T18:00"),
 	);
 
-	const handleCalendarChange = (value: Date | null) => {
-		if (value) setCalendarValue(value);
-	};
-
-	const handleDatePickerChange = (value: Date | null | undefined) => {
-		if (value) setDatePickerValue(value);
+	const handleDateChange = (value: Temporal.PlainDate | null | undefined) => {
+		if (value) setDate(value);
 	};
 
 	return (
 		<SendouSection>
 			<div class="stack md">
 				<ComponentRow label="Calendar">
-					<SendouCalendar
-						value={calendarValue()}
-						onChange={handleCalendarChange}
-					/>
+					<SendouCalendar value={date()} onChange={handleDateChange} />
 				</ComponentRow>
 
 				<ComponentRow label="DatePicker">
 					<SendouDatePicker
-						granularity="day"
 						aria-label="Select Date"
-						value={datePickerValue()}
-						onChange={handleDatePickerChange}
+						value={date()}
+						onChange={handleDateChange}
+					/>
+				</ComponentRow>
+
+				<ComponentRow label="DateTimePicker">
+					<SendouDateTimePicker
+						aria-label="Select Date and Time"
+						value={dateTime()}
+						onChange={(value) => {
+							if (value) setDateTime(value);
+						}}
 					/>
 				</ComponentRow>
 
@@ -2440,8 +2443,8 @@ function DatePickerSection() {
 						granularity="day"
 						label="Event Date"
 						required={false}
-						value={datePickerValue()}
-						onChange={handleDatePickerChange}
+						value={date()}
+						onChange={handleDateChange}
 						bottomText="Choose the date for your event"
 					/>
 				</ComponentRow>
@@ -2452,8 +2455,8 @@ function DatePickerSection() {
 						granularity="day"
 						label="Required Date"
 						required
-						value={datePickerValue()}
-						onChange={handleDatePickerChange}
+						value={date()}
+						onChange={handleDateChange}
 					/>
 				</ComponentRow>
 
@@ -2463,8 +2466,8 @@ function DatePickerSection() {
 						granularity="day"
 						label="Date with error"
 						required={false}
-						value={datePickerValue()}
-						onChange={handleDatePickerChange}
+						value={date()}
+						onChange={handleDateChange}
 						error="This field is required"
 					/>
 				</ComponentRow>

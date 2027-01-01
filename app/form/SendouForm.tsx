@@ -28,8 +28,8 @@ import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import * as SearchParams from "~/modules/search-params/search-params";
-import { WALL_CLOCK_TIME_ZONE } from "~/utils/dates";
 import { isToastAnswer } from "~/utils/server-toast";
+import { withoutUndefined } from "~/utils/without-undefined";
 import {
 	FormField as FormFieldComponent,
 	type TypedFormFieldComponent,
@@ -111,7 +111,8 @@ type FieldRevealer = (fieldName: string) => void;
 interface FormFieldContextValue
 	extends Omit<FormContextValue, "values" | "clientErrors"> {
 	state: FormState;
-	timeZone: Accessor<FormTimeZone | undefined>;
+	/** Shows or clears the error the value has on its own. */
+	validateValue: (name: string, value: unknown) => void;
 	steps: Accessor<ReadonlyArray<FormStepDefinition> | undefined>;
 	currentStepIdx: Accessor<number>;
 	goToStep: (stepIdx: number) => void;
@@ -168,9 +169,9 @@ type BaseFormProps<T extends v.ObjectEntries> = {
 	/** Shows the submit button on every step, not only the last, e.g. when editing something already valid. */
 	submitOnEveryStep?: boolean;
 	/**
-	 * Zone every `datetime` field is entered in, e.g. a LAN's venue. The fields keep the typed wall-clock times when
-	 * it changes, they become instants in it on submit. Nullish: the browser's zone. Given at all (`null` too), the
-	 * form's `datetime` values are wall-clock times read in `WALL_CLOCK_TIME_ZONE`, see `useFormWallClockZone`.
+	 * Zone every `datetime` field is entered in, e.g. a LAN's venue. Nullish: the browser's zone. The form holds the
+	 * typed times (`Temporal.PlainDateTime`), which stay as they are when the zone changes. Default values, validated
+	 * values and submitted values are instants.
 	 */
 	timeZone?: FormTimeZone;
 };
@@ -263,11 +264,7 @@ function SendouFormInner(props: AnyFormProps & { reset: () => void }) {
 	const submit = async (values: Record<string, unknown>) => {
 		if (!props.mutation) return;
 
-		// as plain JSON: `undefined` fields dropped, dates as strings
-		const result = await formMutation(
-			props.mutation,
-			JSON.parse(JSON.stringify(values)),
-		);
+		const result = await formMutation(props.mutation, withoutUndefined(values));
 		if (!result || ("answer" in result && result.answer?.fieldErrors)) return;
 
 		state.latest.dirty = false;
@@ -282,15 +279,11 @@ function SendouFormInner(props: AnyFormProps & { reset: () => void }) {
 
 	// a one-time snapshot: later default values (a revalidation) must not reset typed input
 	const initial = untrack(() => {
-		const initialValues = instantsToWallClocks(
-			schema(),
-			buildInitialValues(schema(), props.defaultValues),
-			props.timeZone,
-		);
+		const initialValues = buildInitialValues(schema(), props.defaultValues);
 		const saveAttempted = props.saveAttempted ?? false;
 
 		return {
-			values: initialValues,
+			values: instantsToWallClocks(schema(), initialValues, props.timeZone),
 			clientErrors: saveAttempted
 				? computeTopLevelFieldErrors(schema(), initialValues)
 				: {},
@@ -394,7 +387,7 @@ function SendouFormInner(props: AnyFormProps & { reset: () => void }) {
 		revalidateAll: actions.revalidateAll,
 		submitToServer: actions.submitToServer,
 		state,
-		timeZone: () => props.timeZone,
+		validateValue: actions.validateValue,
 		steps,
 		currentStepIdx,
 		goToStep: actions.goToStep,
@@ -764,6 +757,9 @@ function createFormActions({
 		setHasSubmitted(true);
 	};
 
+	const toInstants = (values: Record<string, unknown>) =>
+		wallClocksToInstants(schema(), values, props.timeZone);
+
 	const registerFieldRevealer = (revealer: FieldRevealer) => {
 		fieldRevealers.add(revealer);
 		return () => {
@@ -823,7 +819,10 @@ function createFormActions({
 			return;
 		}
 
-		const errors = computeFieldErrors(schema(), state.latest.values);
+		const errors = computeFieldErrors(
+			schema(),
+			toInstants(state.latest.values),
+		);
 		for (let stepIdx = fromIdx; stepIdx < targetIdx; stepIdx++) {
 			validatedStepIdxs.add(stepIdx);
 
@@ -892,7 +891,10 @@ function createFormActions({
 			validatedStepIdxs.add(stepIdx);
 		}
 
-		const newErrors = computeFieldErrors(schema(), state.latest.values);
+		const newErrors = computeFieldErrors(
+			schema(),
+			toInstants(state.latest.values),
+		);
 
 		if (Object.keys(newErrors).length > 0) {
 			state.setClientErrors(newErrors);
@@ -903,9 +905,6 @@ function createFormActions({
 
 		return true;
 	};
-
-	const toInstants = (values: Record<string, unknown>) =>
-		wallClocksToInstants(schema(), values, props.timeZone);
 
 	const submitValues = (values: Record<string, unknown>) => {
 		// without this the form's own writes join the mutation and only show once it has answered
@@ -925,6 +924,15 @@ function createFormActions({
 		}
 		if (current[name] === error) return;
 		state.setClientErrors({ ...current, [name]: error });
+	};
+
+	const validateValue = (name: string, value: unknown) => {
+		const values = toInstants(withValue(state.latest.values, name, value));
+
+		setClientError(
+			name,
+			validateField(schema(), name, getNestedValue(values, name)),
+		);
 	};
 
 	// server errors are keyed by positional path (e.g. `members[2].userId`); an edit makes the verdict for
@@ -949,17 +957,15 @@ function createFormActions({
 	const setValue = (name: string, newValue: unknown) => {
 		state.latest.dirty = true;
 		const values = state.latest.values;
-		if (name.includes(".") || name.includes("[")) {
-			state.values.set(
-				setNestedValue(
-					seedArrayItemDefaults(schema(), values, name),
-					name,
-					newValue,
-				),
-			);
-		} else {
-			state.values.set({ ...values, [name]: newValue });
-		}
+		state.values.set(
+			withValue(
+				isNestedPath(name)
+					? seedArrayItemDefaults(schema(), values, name)
+					: values,
+				name,
+				newValue,
+			),
+		);
 	};
 
 	const setValueFromPrev = (
@@ -973,7 +979,9 @@ function createFormActions({
 
 	const revalidateAll = (updatedValues: Record<string, unknown>) => {
 		state.setClientErrors(
-			errorsOfValidatedSteps(computeFieldErrors(schema(), updatedValues)),
+			errorsOfValidatedSteps(
+				computeFieldErrors(schema(), toInstants(updatedValues)),
+			),
 		);
 	};
 
@@ -992,13 +1000,14 @@ function createFormActions({
 		const formMode = mode();
 		if (formMode === "submit") return;
 
-		const values = state.latest.values;
-		const isNestedPath = changedName.includes(".") || changedName.includes("[");
-		const updatedValues = isNestedPath
-			? setNestedValue(values, changedName, changedValue)
-			: { ...values, [changedName]: changedValue };
+		const updatedValues = withValue(
+			state.latest.values,
+			changedName,
+			changedValue,
+		);
+		const updatedInstants = toInstants(updatedValues);
 
-		const newErrors = computeTopLevelFieldErrors(schema(), updatedValues);
+		const newErrors = computeTopLevelFieldErrors(schema(), updatedInstants);
 		state.setClientErrors(
 			formMode === "client" && !hasSubmittedNow
 				? errorsAlreadyShown(newErrors, state.latest.clientErrors)
@@ -1007,7 +1016,7 @@ function createFormActions({
 		const hasFieldErrors = Object.keys(newErrors).length > 0;
 
 		if (formMode === "client") {
-			props.onApply?.(toInstants(updatedValues));
+			props.onApply?.(updatedInstants);
 		} else if (formMode === "autoSubmit" && !hasFieldErrors) {
 			submitValues(updatedValues);
 		}
@@ -1041,6 +1050,7 @@ function createFormActions({
 
 	return {
 		setClientError,
+		validateValue,
 		clearServerError,
 		setValue,
 		setValueFromPrev,
@@ -1052,6 +1062,20 @@ function createFormActions({
 		registerFieldRevealer,
 		focusServerErrors,
 	};
+}
+
+function isNestedPath(name: string) {
+	return name.includes(".") || name.includes("[");
+}
+
+function withValue(
+	values: Record<string, unknown>,
+	name: string,
+	value: unknown,
+) {
+	return isNestedPath(name)
+		? setNestedValue(values, name, value)
+		: { ...values, [name]: value };
 }
 
 function stepIdxByName(
@@ -1172,7 +1196,7 @@ function buildInitialValues(
 		const defaultValue = defaultValues?.[key];
 		if (defaultValue !== undefined) {
 			if (formField?.type === "array" && Array.isArray(defaultValue)) {
-				// only fieldset items get a `_key`; spreading would collapse e.g. `Date` into `{}`
+				// only fieldset items get a `_key`; spreading would collapse e.g. a `Temporal.Instant` into `{}`
 				result[key] = (defaultValue as unknown[]).map((item) =>
 					isPlainObject(item)
 						? {
@@ -1222,17 +1246,6 @@ export function useFormFieldContext(): FormContextValue {
 		revalidateAll: context.revalidateAll,
 		submitToServer: context.submitToServer,
 	};
-}
-
-/**
- * Zone to read the form's `datetime` values in when showing them: `WALL_CLOCK_TIME_ZONE` when the form has a
- * `timeZone`, `undefined` (local time) otherwise.
- */
-export function useFormWallClockZone(): Accessor<string | undefined> {
-	const context = useContext(FormContext);
-
-	return () =>
-		context?.timeZone() === undefined ? undefined : WALL_CLOCK_TIME_ZONE;
 }
 
 /** The surrounding form's internals, `null` outside a form (a `FormField` given its `field` schema). */

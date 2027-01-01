@@ -1,4 +1,4 @@
-/** JSON column payload shapes with no natural feature home; feature-owned ones (e.g. `StoredWidget`) live with their feature. */
+/** JSON column payload shapes with no natural feature home; feature-owned ones (e.g. `WidgetJson`) live with their feature. */
 
 import type { DBBoolean } from "~/db/tables";
 import type { CalendarFilters } from "~/features/calendar/calendar-types";

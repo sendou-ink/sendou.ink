@@ -1863,7 +1863,7 @@ function supporterWidgets(): StoredWidget[] {
 			id: "countdown",
 			settings: {
 				title: unbroken(USER.COUNTDOWN_TITLE_MAX_LENGTH),
-				date: addDays(new Date(), 42),
+				date: Temporal.Now.instant().add({ hours: 42 * 24 }),
 			},
 		},
 		{

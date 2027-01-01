@@ -36,7 +36,7 @@ describe("createPost", () => {
 	const newPost = (
 		overrides: Partial<Parameters<typeof mutations.createPost>[0]> = {},
 	): Parameters<typeof mutations.createPost>[0] => ({
-		at: new Date(),
+		at: Temporal.Now.instant(),
 		rangeEnd: null,
 		baseVisibility: "PUBLIC",
 		divs: [null, null],
@@ -95,7 +95,7 @@ describe("createPost", () => {
 
 	test("a post made for now is not scheduled for the future", async () => {
 		const response = await callMutation(
-			() => mutations.createPost(newPost({ at: new Date() })),
+			() => mutations.createPost(newPost({ at: Temporal.Now.instant() })),
 			{ user: "regular" },
 		);
 
@@ -110,7 +110,9 @@ describe("createPost", () => {
 	test("a post made for later is scheduled for the future", async () => {
 		await callMutation(
 			() =>
-				mutations.createPost(newPost({ at: add(new Date(), { hours: 12 }) })),
+				mutations.createPost(
+					newPost({ at: Temporal.Now.instant().add({ hours: 12 }) }),
+				),
 			{ user: "regular" },
 		);
 
@@ -123,7 +125,9 @@ describe("createPost", () => {
 	test("refuses a post starting too long ago to be listed", async () => {
 		const response = await callMutation(
 			() =>
-				mutations.createPost(newPost({ at: sub(new Date(), { hours: 7 }) })),
+				mutations.createPost(
+					newPost({ at: Temporal.Now.instant().subtract({ hours: 7 }) }),
+				),
 			{ user: "regular" },
 		);
 
@@ -218,7 +222,7 @@ describe("requestScrim", () => {
 					scrimPostId: post.id,
 					from: { mode: "PICKUP", users: requesterPickupUserIds },
 					message: null,
-					at: add(postStartsAt, { hours: 5 }),
+					at: add(postStartsAt, { hours: 5 }).toISOString(),
 				}),
 			{ user: "admin" },
 		);
@@ -246,7 +250,7 @@ describe("requestScrim", () => {
 					scrimPostId: post.id,
 					from: { mode: "PICKUP", users: pickup.map((user) => user.id) },
 					message: null,
-					at: add(startsAt, { hours: 5 }),
+					at: add(startsAt, { hours: 5 }).toISOString(),
 				});
 
 				return (answer as unknown as Response).headers.get("X-Revalidate");

@@ -1,5 +1,6 @@
 import * as R from "remeda";
 import { createMemo, createSignal, For, Show } from "solid-js";
+import { instantToSeconds } from "~/db/database-time";
 import { useUser } from "~/features/auth/core/user";
 import type {
 	DayTimeRange,
@@ -19,7 +20,7 @@ import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
 	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
+	databaseTimestampToInstant,
 } from "~/utils/dates";
 import type { ScrimPostFormData } from "../api/scrim-post-queries";
 import * as Scrim from "../core/Scrim";
@@ -52,8 +53,8 @@ export function ScrimSchedulePicker(props: {
 	scheduleUsers: ScrimPostFormData["scheduleUsers"];
 	teams: ScrimPostFormData["teams"];
 	from: FromValue;
-	at: Date | undefined;
-	onPick: (pick: { at: Date; rangeEnd: string | null }) => void;
+	at: Temporal.Instant | undefined;
+	onPick: (pick: { at: Temporal.Instant; rangeEnd: string | null }) => void;
 }) {
 	const user = useUser();
 
@@ -87,8 +88,8 @@ function RosterTimeline(props: {
 	/** Everyone whose name the timeline may need, the viewer included. */
 	names: Array<{ id: number; username: string }>;
 	roster: Array<number>;
-	at: Date | undefined;
-	onPick: (pick: { at: Date; rangeEnd: string | null }) => void;
+	at: Temporal.Instant | undefined;
+	onPick: (pick: { at: Temporal.Instant; rangeEnd: string | null }) => void;
 }) {
 	const { t } = useTranslation(["schedule"]);
 	const [weekIndex, setWeekIndex] = createSignal(0);
@@ -165,11 +166,11 @@ function RosterTimeline(props: {
 		].join(", ");
 	};
 
-	const pickedAt = () => (props.at ? dateToDatabaseTimestamp(props.at) : null);
+	const pickedAt = () => (props.at ? instantToSeconds(props.at) : null);
 
 	const pick = (slot: Scrim.PickableSlot) =>
 		props.onPick({
-			at: databaseTimestampToDate(slot.pick.startsAt),
+			at: databaseTimestampToInstant(slot.pick.startsAt),
 			rangeEnd: slot.pick.rangeEnd,
 		});
 

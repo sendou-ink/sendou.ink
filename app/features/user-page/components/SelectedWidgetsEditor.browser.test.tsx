@@ -1,6 +1,5 @@
 import { createSignal } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import type { Tables } from "~/db/tables";
 import {
 	DEFAULT_WIDGETS,
 	findWidgetById,
@@ -78,9 +77,7 @@ describe("SelectedWidgetsEditor", () => {
 
 async function renderStickyEditor() {
 	function Harness() {
-		const [widgets, setWidgets] = createSignal(
-			DEFAULT_WIDGETS as Array<Tables["UserWidget"]["widget"]>,
-		);
+		const [widgets, setWidgets] = createSignal(DEFAULT_WIDGETS);
 
 		const widgetsOfSlot = (slot: "main" | "side") =>
 			widgets().filter((widget) => findWidgetById(widget.id)?.slot === slot);

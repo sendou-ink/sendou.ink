@@ -1222,11 +1222,11 @@ const COUNTDOWN_UNITS_FAR = ["days", "hours", "minutes"] as const;
 const COUNTDOWN_UNITS_NEAR = ["hours", "minutes", "seconds"] as const;
 
 /** Comes out of the JSON column as an ISO string even though the settings type says `Date`. */
-function CountdownWidget(props: { title: string; date: Date | string }) {
+function CountdownWidget(props: { title: string; date: Temporal.Instant }) {
 	const { t } = useTranslation(["user"]);
 	const now = useAutoRerender("second");
-	const target = () => new Date(props.date);
-	const remaining = () => Countdown.remainingUntil(now(), target());
+	const remaining = () =>
+		Countdown.remainingUntil(now(), new Date(props.date.epochMilliseconds));
 
 	return (
 		<div class="stack sm items-center">
@@ -1252,7 +1252,7 @@ function CountdownWidget(props: { title: string; date: Date | string }) {
 				</div>
 			) : (
 				<LocaleTime
-					date={target()}
+					date={props.date}
 					options={{ day: "numeric", month: "numeric", year: "numeric" }}
 					class={styles.widgetValueMain}
 				/>

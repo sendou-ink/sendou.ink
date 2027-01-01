@@ -1,5 +1,6 @@
 import type { Accessor } from "solid-js";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { PointInTime } from "~/utils/dates";
 import { useDateTimeFormat } from "./useDateTimeFormat";
 
 type MaybeAccessor<T> = T | Accessor<T>;
@@ -45,10 +46,10 @@ export function useVenueTimeFormat(
 		};
 	};
 
-	const format = (date: Date | number) =>
-		present((formatter) => formatter.format(date));
+	const format = (time: PointInTime) =>
+		present((formatter) => formatter.format(time));
 
-	const formatRange = (from: Date | number, to: Date | number) =>
+	const formatRange = (from: PointInTime, to: PointInTime) =>
 		present((formatter) => formatter.formatRange(from, to));
 
 	return { format, formatRange, isLoaded };

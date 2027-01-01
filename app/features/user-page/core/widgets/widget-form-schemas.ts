@@ -1,4 +1,3 @@
-import { addYears } from "date-fns";
 import * as v from "valibot";
 import { ART_SOURCES } from "~/features/art/art-types";
 import { BADGE } from "~/features/badges/badges-constants";
@@ -245,7 +244,10 @@ export const countdownSchema = v.object({
 	}),
 	date: datetime({
 		label: "labels.date",
-		max: () => addYears(new Date(), COUNTDOWN_MAX_YEARS_AHEAD),
+		max: () =>
+			Temporal.Now.zonedDateTimeISO("UTC")
+				.add({ years: COUNTDOWN_MAX_YEARS_AHEAD })
+				.toInstant(),
 	}),
 });
 

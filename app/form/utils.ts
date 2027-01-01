@@ -1,10 +1,6 @@
 import { isPlainObject } from "remeda";
 import * as v from "valibot";
-import {
-	instantToWallClock,
-	localTimeZone,
-	wallClockToInstant,
-} from "~/utils/dates";
+import { localTimeZone } from "~/utils/dates";
 import type { AnySyncSchema } from "~/utils/schema";
 import { getFormFieldMetadata } from "./fields";
 import type { FormField, FormObjectSchema, FormTimeZone } from "./types";
@@ -274,41 +270,42 @@ export function ariaAttributes({
 }
 
 /**
- * A form given a `timeZone` (even one resolving to the browser's own) holds its `datetime` values as wall-clock
- * times (see `WALL_CLOCK_TIME_ZONE`): instants coming in (e.g. default values) become the wall clock they have in
- * the form's time zone, so changing the zone keeps the typed times. Without one they stay local time `Date`s.
+ * Values with the instants of `datetime` fields as the `Temporal.PlainDateTime` they are in the form's time zone,
+ * which is what a form holds: changing the zone keeps the typed times.
  */
 export function instantsToWallClocks(
 	schema: FormObjectSchema,
 	values: Record<string, unknown>,
 	timeZone: FormTimeZone | undefined,
 ) {
-	if (timeZone === undefined) return values;
+	const zone = resolveFormTimeZone(timeZone, values);
 
-	const zone = resolveFormTimeZone(timeZone, values) ?? localTimeZone();
-	return mapDatetimeValues(schema.entries, values, (date) =>
-		instantToWallClock(date, zone),
+	return mapDatetimeValues(schema.entries, values, (value) =>
+		value instanceof Temporal.Instant
+			? value.toZonedDateTimeISO(zone).toPlainDateTime()
+			: value,
 	);
 }
 
-/** Inverse of {@link instantsToWallClocks}, the instants the typed wall-clock times are in the form's time zone. */
+/** Inverse of {@link instantsToWallClocks}, for what the schema validates and the form gives away. */
 export function wallClocksToInstants(
 	schema: FormObjectSchema,
 	values: Record<string, unknown>,
 	timeZone: FormTimeZone | undefined,
 ) {
-	if (timeZone === undefined) return values;
+	const zone = resolveFormTimeZone(timeZone, values);
 
-	const zone = resolveFormTimeZone(timeZone, values) ?? localTimeZone();
-	return mapDatetimeValues(schema.entries, values, (date) =>
-		wallClockToInstant(date, zone),
+	return mapDatetimeValues(schema.entries, values, (value) =>
+		value instanceof Temporal.PlainDateTime
+			? value.toZonedDateTime(zone).toInstant()
+			: value,
 	);
 }
 
 function mapDatetimeValues(
 	entries: v.ObjectEntries,
 	values: Record<string, unknown>,
-	convert: (date: Date) => Date,
+	convert: (value: unknown) => unknown,
 ): Record<string, unknown> {
 	const result = { ...values };
 	for (const [key, fieldSchema] of Object.entries(entries)) {
@@ -327,10 +324,10 @@ function mapDatetimeValues(
 function mapDatetimeValue(
 	formField: FormField | undefined,
 	value: unknown,
-	convert: (date: Date) => Date,
+	convert: (value: unknown) => unknown,
 ): unknown {
 	if (formField?.type === "datetime") {
-		return value instanceof Date ? convert(value) : value;
+		return convert(value);
 	}
 
 	if (formField?.type === "fieldset" && isPlainObject(value)) {
@@ -345,12 +342,11 @@ function mapDatetimeValue(
 	return value;
 }
 
-/** The zone the form's `datetime` fields are entered in, `null` for the browser's own. */
 function resolveFormTimeZone(
 	timeZone: FormTimeZone | undefined,
 	values: Record<string, unknown>,
-): string | null {
+) {
 	const resolved = typeof timeZone === "function" ? timeZone(values) : timeZone;
 
-	return resolved || null;
+	return resolved || localTimeZone();
 }

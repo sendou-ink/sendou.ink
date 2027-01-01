@@ -3,6 +3,7 @@
 import { reload, respond } from "@solidjs/web";
 import * as R from "remeda";
 import * as v from "valibot";
+import { instantToSeconds } from "~/db/database-time";
 import * as rootQueries from "~/features/layout/api/root-queries";
 import { notify } from "~/features/notifications/core/notify.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
@@ -12,7 +13,6 @@ import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { notFoundIfNullish } from "~/utils/http-errors.server";
 import { errorToastIfFalsy } from "~/utils/toasts.server";
 import * as AvailabilityRepository from "../AvailabilityRepository.server";
@@ -149,7 +149,7 @@ export const addTeamEvent = defineFormMutation(
 	async (event, { user }) => {
 		const team = await editableTeam(event.customUrl);
 
-		const startsAt = dateToDatabaseTimestamp(event.startsAt);
+		const startsAt = instantToSeconds(event.startsAt);
 		const participantUserIds = validatedParticipantUserIds(event, team);
 
 		await AvailabilityRepository.insertTeamEvent({
@@ -189,7 +189,7 @@ export const editTeamEvent = defineFormMutation(
 		const team = await editableTeam(values.customUrl);
 		const event = await teamEvent(values.eventId, team.id);
 
-		const startsAt = dateToDatabaseTimestamp(values.startsAt);
+		const startsAt = instantToSeconds(values.startsAt);
 
 		await AvailabilityRepository.updateTeamEvent({
 			id: event.id,

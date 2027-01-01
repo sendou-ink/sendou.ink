@@ -1,24 +1,30 @@
 import { createMemo, createSignal, createUniqueId } from "solid-js";
-import { SendouDatePicker } from "~/components/elements/DatePicker";
-import { useFormWallClockZone } from "../SendouForm";
+import {
+	SendouDatePicker,
+	SendouDateTimePicker,
+} from "~/components/elements/DatePicker";
 import type { FormFieldProps } from "../types";
 import { ariaAttributes } from "../utils";
 import { FormFieldWrapper } from "./FormFieldWrapper";
 
-type DatetimeFormFieldProps = Omit<
-	FormFieldProps<"datetime">,
-	"min" | "max" | "onBlur"
-> & {
-	value: Date | undefined;
-	onChange: (value: Date | undefined) => void;
+type DatetimeFormFieldProps = Omit<FormFieldProps<"datetime">, "onBlur"> & {
 	onBlur?: () => void;
-	granularity?: "day" | "minute";
 	disabled?: boolean;
-};
+} & (
+		| {
+				granularity?: "minute";
+				value: Temporal.PlainDateTime | undefined;
+				onChange: (value: Temporal.PlainDateTime | undefined) => void;
+		  }
+		| {
+				granularity: "day";
+				value: Temporal.PlainDate | undefined;
+				onChange: (value: Temporal.PlainDate | undefined) => void;
+		  }
+	);
 
 export function DatetimeFormField(props: DatetimeFormFieldProps) {
 	const id = createUniqueId();
-	const wallClockZone = useFormWallClockZone();
 	const [hasBadInput, setHasBadInput] = createSignal(false);
 	const displayedError = () =>
 		props.error && hasBadInput() ? "forms:errors.invalidDate" : props.error;
@@ -32,12 +38,24 @@ export function DatetimeFormField(props: DatetimeFormFieldProps) {
 		}),
 	);
 
-	const handleChange = (
-		val: Date | null,
-		{ isBadInput }: { isBadInput: boolean },
-	) => {
-		setHasBadInput(isBadInput);
-		props.onChange(val ?? undefined);
+	const inputProps = {
+		id,
+		get disabled() {
+			return props.disabled;
+		},
+		onBlur: () => props.onBlur?.(),
+		get "aria-invalid"() {
+			return aria()["aria-invalid"];
+		},
+		get "aria-describedby"() {
+			return aria()["aria-describedby"];
+		},
+		get "aria-errormessage"() {
+			return aria()["aria-errormessage"];
+		},
+		get "aria-required"() {
+			return aria()["aria-required"];
+		},
 	};
 
 	return (
@@ -49,19 +67,25 @@ export function DatetimeFormField(props: DatetimeFormFieldProps) {
 			error={displayedError()}
 			bottomText={props.bottomText}
 		>
-			<SendouDatePicker
-				id={id}
-				granularity={props.granularity ?? "minute"}
-				disabled={props.disabled}
-				value={props.value ?? null}
-				onChange={handleChange}
-				timeZone={wallClockZone()}
-				onBlur={() => props.onBlur?.()}
-				aria-invalid={aria()["aria-invalid"]}
-				aria-describedby={aria()["aria-describedby"]}
-				aria-errormessage={aria()["aria-errormessage"]}
-				aria-required={aria()["aria-required"]}
-			/>
+			{props.granularity === "day" ? (
+				<SendouDatePicker
+					{...inputProps}
+					value={props.value ?? null}
+					onChange={(date, { isBadInput }) => {
+						setHasBadInput(isBadInput);
+						props.onChange(date ?? undefined);
+					}}
+				/>
+			) : (
+				<SendouDateTimePicker
+					{...inputProps}
+					value={props.value ?? null}
+					onChange={(dateTime, { isBadInput }) => {
+						setHasBadInput(isBadInput);
+						props.onChange(dateTime ?? undefined);
+					}}
+				/>
+			)}
 		</FormFieldWrapper>
 	);
 }

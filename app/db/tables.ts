@@ -96,7 +96,7 @@ import type {
 } from "~/features/tournament-bracket/core/engine/types";
 import type { TournamentOrganizationRole } from "~/features/tournament-organization/tournament-organization-constants";
 import type { HideableUserCardStat } from "~/features/user-card/user-card-types";
-import type { StoredWidget } from "~/features/user-page/core/widgets/types";
+import type { WidgetJson } from "~/features/user-page/core/widgets/types";
 import type { BuildSort } from "~/features/user-page/user-page-constants";
 import type { UserReportCategory } from "~/features/user-report/user-report-constants";
 import type { videoMatchTypes } from "~/features/vods/vods-constants";
@@ -1397,7 +1397,7 @@ interface UserAvatarAccessory {
 interface UserWidget {
 	userId: number;
 	index: Generated<number>;
-	widget: JSONColumnType<StoredWidget>;
+	widget: JSONColumnType<WidgetJson>;
 }
 
 /**

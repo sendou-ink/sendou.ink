@@ -67,7 +67,7 @@ export function RoundHeader(props: {
 	);
 }
 
-function LeagueRoundStartDate(props: { date: Date }) {
+function LeagueRoundStartDate(props: { date: Temporal.PlainDate }) {
 	return (
 		<div class={styles.elimRoundHeaderInfos}>
 			<div>
@@ -78,7 +78,6 @@ function LeagueRoundStartDate(props: { date: Date }) {
 						day: "numeric",
 					}}
 					inline
-					wallClock
 				/>{" "}
 				→
 			</div>

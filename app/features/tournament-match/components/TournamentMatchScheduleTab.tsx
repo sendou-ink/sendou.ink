@@ -1,4 +1,3 @@
-import { roundToNearestHours } from "date-fns";
 import { createMemo, For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { SendouButton } from "~/components/elements/Button";
@@ -30,7 +29,7 @@ import { SendouForm } from "~/form/SendouForm";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { databaseTimestampToInstant, nextFullHour } from "~/utils/dates";
 import * as mutations from "../api/tournament-match-mutations";
 import * as LeagueScheduling from "../core/LeagueScheduling";
 import {
@@ -358,13 +357,15 @@ function ProposeTimesForm(props: {
 	const { t } = useTranslation(["tournament"]);
 	const match = useMatch();
 
-	const earliest = () =>
-		Math.max(
-			roundToNearestHours(new Date(), { roundingMethod: "ceil" }).getTime(),
-			props.isPlayableAt !== null
-				? databaseTimestampToDate(props.isPlayableAt).getTime()
-				: 0,
-		);
+	const earliest = () => {
+		const nextHour = nextFullHour();
+		if (props.isPlayableAt === null) return nextHour;
+
+		const playableAt = databaseTimestampToInstant(props.isPlayableAt);
+		return Temporal.Instant.compare(playableAt, nextHour) > 0
+			? playableAt
+			: nextHour;
+	};
 	const hasProposed = () => props.ownProposedAts.length > 0;
 
 	return (
@@ -380,8 +381,8 @@ function ProposeTimesForm(props: {
 				defaultValues={{
 					...match.ref(),
 					times: hasProposed()
-						? props.ownProposedAts.map(databaseTimestampToDate)
-						: [new Date(earliest())],
+						? props.ownProposedAts.map(databaseTimestampToInstant)
+						: [earliest()],
 				}}
 				submitButtonText={
 					hasProposed()

@@ -1,16 +1,12 @@
 /**
  * Runs in the browser before hydration: request headers and retries for same-origin fetches, server function
- * arguments that are more than plain JSON, the timezone cookie, the service worker, and the date-fns locale the
- * server rendered with (translations are compiled into the client, see `vite-i18n-plugin.ts`).
+ * arguments that are more than plain JSON, the timezone cookie and the service worker.
  */
 import { enableRichArguments } from "@solidjs/web/server-functions/rich-args";
 import * as ConsoleCapture from "~/features/dev-tools/core/ConsoleCapture";
-import type { LanguageCode } from "~/modules/i18n/config";
 import { sendPagePathWithServerFunctionCalls } from "~/modules/server-functions/page-path";
 import { readServerFunctionsByBuild } from "~/modules/server-functions/reads-by-build";
 import { writeViewerTimezoneCookie } from "./features/timezone/timezone-cookie";
-import { loadDateFnsLocale } from "./utils/dates";
-import { logger } from "./utils/logger";
 import { getSessionId } from "./utils/session-id";
 
 const FETCH_RETRY_DELAYS_MS = [0, 5000, 15000];
@@ -128,11 +124,4 @@ if ("serviceWorker" in navigator) {
 	window.addEventListener("load", () => {
 		void navigator.serviceWorker.register("/sw-2.js");
 	});
-}
-
-// the server rendered with the page language's date-fns locale, so cache it before hydration
-try {
-	await loadDateFnsLocale(document.documentElement.lang as LanguageCode);
-} catch (error) {
-	logger.error(error);
 }

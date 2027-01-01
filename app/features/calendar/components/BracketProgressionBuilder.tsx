@@ -1,6 +1,4 @@
-import { tz } from "@date-fns/tz";
 import type { JSX } from "@solidjs/web";
-import { isSameDay } from "date-fns";
 import type { TFunction } from "i18next";
 import * as R from "remeda";
 import {
@@ -35,7 +33,6 @@ import {
 	useFieldRevealer,
 	useFormFieldContext,
 	useFormValue,
-	useFormWallClockZone,
 } from "~/form/SendouForm";
 import type { ArrayItemRenderContext } from "~/form/types";
 import { errorMessageId, setNestedValue } from "~/form/utils";
@@ -43,7 +40,7 @@ import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { isDeepEqual } from "~/utils/deep-equal";
 import {
-	type BracketFormValue,
+	type OpenBracketFormValue,
 	type ProgressionFormValue,
 	sourceBracketHasEarlyAdvance,
 } from "../calendar-progression-form";
@@ -85,7 +82,7 @@ const AUTO_SCROLL_ACCELERATION = 10;
 const AUTO_SCROLL_INTERVAL_MS = 5;
 const OVERLAY_Z_INDEX = "999";
 
-const BRACKET_TYPE_SHORT: Record<BracketFormValue["type"], string> = {
+const BRACKET_TYPE_SHORT: Record<OpenBracketFormValue["type"], string> = {
 	single_elimination: "SE",
 	double_elimination: "DE",
 	round_robin: "RR",
@@ -163,27 +160,24 @@ type RegisterDroppable = (
  */
 export function BracketProgressionBuilder(props: { isInvitational: boolean }) {
 	const { t } = useTranslation(["calendar", "common", "forms"]);
-	const wallClockZone = useFormWallClockZone();
-	const { formatter: startTimeFormatter, timeZone } = useDateTimeFormat(() => ({
+	const { formatter: startTimeFormatter } = useDateTimeFormat({
 		weekday: "short",
 		hour: "numeric",
 		minute: "2-digit",
-		timeZone: wallClockZone(),
-	}));
-	const { formatter: startDateTimeFormatter } = useDateTimeFormat(() => ({
+	});
+	const { formatter: startDateTimeFormatter } = useDateTimeFormat({
 		weekday: "short",
 		day: "numeric",
 		month: "short",
 		hour: "numeric",
 		minute: "2-digit",
-		timeZone: wallClockZone(),
-	}));
+	});
 	const form = useFormFieldContext();
 	const bracketsValue = useFormValue("brackets");
 	const progressionValue = useFormValue("progression");
 	// handlers act on what the form holds now, also right after a write of the same handler
 	const latestValues = (): BracketBuilder.BuilderValues => ({
-		brackets: (bracketsValue() ?? []) as BracketFormValue[],
+		brackets: (bracketsValue() ?? []) as OpenBracketFormValue[],
 		progression: (progressionValue() ?? []) as ProgressionFormValue[],
 	});
 	const values = createMemo(latestValues);
@@ -304,7 +298,7 @@ export function BracketProgressionBuilder(props: { isInvitational: boolean }) {
 	const fitPlacementsToBracketSettings = () => {
 		const formValues = form.values();
 		const latest: BracketBuilder.BuilderValues = {
-			brackets: formValues.brackets as BracketFormValue[],
+			brackets: formValues.brackets as OpenBracketFormValue[],
 			progression: formValues.progression as ProgressionFormValue[],
 		};
 		const fitted = BracketBuilder.fitPlacementsToSources(latest);
@@ -317,14 +311,13 @@ export function BracketProgressionBuilder(props: { isInvitational: boolean }) {
 		}
 	};
 
-	const isOnTournamentStartDay = (date: Date) => {
+	const isOnTournamentStartDay = (startTime: Temporal.PlainDateTime) => {
 		const tournamentStartTime = form.values().startTime;
-		if (!(tournamentStartTime instanceof Date)) return false;
 
-		const zone = timeZone();
-		return isSameDay(date, tournamentStartTime, {
-			in: zone ? tz(zone) : undefined,
-		});
+		return (
+			tournamentStartTime instanceof Temporal.PlainDateTime &&
+			startTime.toPlainDate().equals(tournamentStartTime.toPlainDate())
+		);
 	};
 
 	const bracketColumns = createMemo(() =>
@@ -1497,7 +1490,7 @@ function ConnectionPanel(props: {
 
 /** Picks which teams of the source move on, by the round they reached rather than by placement numbers. */
 function PlacementPicker(props: {
-	source: BracketFormValue;
+	source: OpenBracketFormValue;
 	sourceName: string;
 	maxTeams: number | null;
 	placements: string;

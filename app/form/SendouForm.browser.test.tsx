@@ -6,6 +6,7 @@ import { userEvent } from "vitest/browser";
 import { SendouToastRegion, toastQueue } from "~/components/elements/Toast";
 import * as SearchParams from "~/modules/search-params/search-params";
 import { SP } from "~/modules/search-params/search-params";
+import { localTimeZone } from "~/utils/dates";
 import { render } from "~/utils/test-render";
 import { CALENDAR_VENUE_SEARCH_ROUTE } from "~/utils/urls";
 import { FormField } from "./FormField";
@@ -306,7 +307,11 @@ describe("SendouForm", () => {
 
 		test("shows invalid date error on submit when the date is incomplete", async () => {
 			const screen = await renderForm(DATETIME, {
-				defaultValues: { startTime: new Date(2026, 8, 15, 18, 0) },
+				defaultValues: {
+					startTime: Temporal.PlainDateTime.from("2026-09-15T18:00")
+						.toZonedDateTime(localTimeZone())
+						.toInstant(),
+				},
 			});
 
 			await userEvent.click(screen.getByLabelText("Start time").element());
@@ -377,7 +382,7 @@ describe("SendouForm", () => {
 
 	describe("datetime field with a time zone", () => {
 		// 10:00 in Chicago, whatever zone the test browser runs in
-		const CHICAGO_TEN_AM = new Date("2026-11-20T16:00:00.000Z");
+		const CHICAGO_TEN_AM = Temporal.Instant.from("2026-11-20T16:00:00Z");
 
 		const zonedSchema = () =>
 			v.object({
@@ -432,10 +437,8 @@ describe("SendouForm", () => {
 			await screen.getByRole("button", { name: "Submit" }).click();
 
 			const values = onApply.mock.calls[0][0];
-			expect(values.startTime.toISOString()).toBe(CHICAGO_TEN_AM.toISOString());
-			expect(values.brackets[0].startTime.toISOString()).toBe(
-				CHICAGO_TEN_AM.toISOString(),
-			);
+			expect(values.startTime).toEqual(CHICAGO_TEN_AM);
+			expect(values.brackets[0].startTime).toEqual(CHICAGO_TEN_AM);
 		});
 
 		test("sends instants in the form's time zone to the server", async () => {
@@ -447,10 +450,8 @@ describe("SendouForm", () => {
 
 			expect(submitMutation).toHaveBeenCalledWith({
 				zone: "America/Chicago",
-				startTime: CHICAGO_TEN_AM.toISOString(),
-				brackets: [
-					expect.objectContaining({ startTime: CHICAGO_TEN_AM.toISOString() }),
-				],
+				startTime: CHICAGO_TEN_AM,
+				brackets: [expect.objectContaining({ startTime: CHICAGO_TEN_AM })],
 			});
 		});
 
@@ -467,8 +468,8 @@ describe("SendouForm", () => {
 				.toHaveValue("2026-03-29T03:30");
 			await screen.getByRole("button", { name: "Submit" }).click();
 
-			expect(onApply.mock.calls[0][0].startTime.toISOString()).toBe(
-				"2026-03-29T08:30:00.000Z",
+			expect(onApply.mock.calls[0][0].startTime.toString()).toBe(
+				"2026-03-29T08:30:00Z",
 			);
 		});
 
@@ -482,7 +483,9 @@ describe("SendouForm", () => {
 			await screen.getByRole("button", { name: "Submit" }).click();
 
 			expect(onApply.mock.calls[0][0].startTime).toEqual(
-				new Date(2026, 10, 20, 10, 0),
+				Temporal.PlainDateTime.from("2026-11-20T10:00")
+					.toZonedDateTime(localTimeZone())
+					.toInstant(),
 			);
 		});
 
@@ -500,8 +503,8 @@ describe("SendouForm", () => {
 				.toHaveValue("2026-11-20T10:00");
 			await screen.getByRole("button", { name: "Submit" }).click();
 
-			expect(onApply.mock.calls[0][0].startTime.toISOString()).toBe(
-				"2026-11-20T01:00:00.000Z",
+			expect(onApply.mock.calls[0][0].startTime.toString()).toBe(
+				"2026-11-20T01:00:00Z",
 			);
 		});
 	});

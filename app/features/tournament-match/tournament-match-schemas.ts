@@ -1,4 +1,3 @@
-import { add } from "date-fns";
 import * as v from "valibot";
 import { array, datetime, idConstant } from "~/form/fields";
 import { modeShort, stageId, weaponSplId } from "~/utils/schema";
@@ -86,8 +85,9 @@ export const acceptProposalSchema = v.object({
 const leagueTimeField = (label: "labels.candidateTime" | "labels.setTime") =>
 	datetime({
 		label,
-		min: () => new Date(),
-		max: () => add(new Date(), { days: CANDIDATE_MAX_DAYS_AHEAD }),
+		min: () => Temporal.Now.instant(),
+		max: () =>
+			Temporal.Now.instant().add({ hours: CANDIDATE_MAX_DAYS_AHEAD * 24 }),
 		minMessage: "errors.dateInPast",
 	});
 

@@ -15,6 +15,7 @@ import { createSeededSignal } from "~/hooks/seeded-signal";
 import { type Mutation, useMutation } from "~/hooks/useMutation";
 import { invariant } from "~/utils/invariant";
 import { tournamentAdminPage } from "~/utils/urls";
+import { withoutUndefined } from "~/utils/without-undefined";
 import {
 	bracketProgressionFormSchema,
 	formValuesToInputBrackets,
@@ -293,7 +294,11 @@ function BracketProgressionEdit() {
 				const inputBrackets = formValuesToInputBrackets(
 					values.brackets,
 					values.progression,
-					{ tournamentStartTime: tournament().ctx.startsAt },
+					{
+						tournamentStartTime: Temporal.Instant.fromEpochMilliseconds(
+							tournament().ctx.startsAt.getTime(),
+						),
+					},
 				);
 
 				// started brackets pass through untouched: re-deriving their settings from form values
@@ -313,10 +318,7 @@ function BracketProgressionEdit() {
 
 				void updateTournamentProgression({
 					tournamentId: tournament().ctx.id,
-					// server function arguments can't hold `undefined`, which the brackets' optional fields are left as
-					bracketProgression: JSON.parse(
-						JSON.stringify(validated),
-					) as typeof validated,
+					bracketProgression: withoutUndefined(validated),
 				});
 			}}
 		>

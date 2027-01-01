@@ -1,13 +1,8 @@
-import { tz } from "@date-fns/tz";
 import type { JSX } from "@solidjs/web";
-import { format, isValid, parse } from "date-fns";
 import { createMemo, omit } from "solid-js";
 import { createControlledValue } from "./controlled-value";
 
-const DATE_INPUT_FORMAT = "yyyy-MM-dd";
-const DATETIME_INPUT_FORMAT = "yyyy-MM-dd'T'HH:mm";
-
-interface SendouDatePickerProps
+interface DateInputProps<T>
 	extends Pick<
 		JSX.InputHTMLAttributes<HTMLInputElement>,
 		| "id"
@@ -18,78 +13,91 @@ interface SendouDatePickerProps
 		| "aria-errormessage"
 		| "aria-required"
 	> {
-	value: Date | null;
+	value: T | null;
 	/** `isBadInput` = the input holds a partial or impossible date, e.g. 31.9. */
-	onChange: (value: Date | null, meta: { isBadInput: boolean }) => void;
-	granularity?: "day" | "minute";
+	onChange: (value: T | null, meta: { isBadInput: boolean }) => void;
 	onBlur?: () => void;
-	/** Zone the value is read and written in, default the browser's own. */
-	timeZone?: string;
 }
 
 /**
- * Native `date` / `datetime-local` input, so the browser owns locale, clock format and the picker UI.
- * Renders only the input: wrap it in `DatetimeFormField` for a label and messages, or pair it with a `<Label>`.
+ * Native `date` input, so the browser owns locale and the picker UI. Renders only the input: wrap it in
+ * `DatetimeFormField` for a label and messages, or pair it with a `<Label>`.
  */
-export function SendouDatePicker(props: SendouDatePickerProps) {
+export function SendouDatePicker(props: DateInputProps<Temporal.PlainDate>) {
+	return (
+		<DateInput
+			{...props}
+			type="date"
+			toInputValue={(date) => date.toString()}
+			fromInputValue={(inputValue) => Temporal.PlainDate.from(inputValue)}
+		/>
+	);
+}
+
+/** `SendouDatePicker` with the time of day: a native `datetime-local` input. */
+export function SendouDateTimePicker(
+	props: DateInputProps<Temporal.PlainDateTime>,
+) {
+	return (
+		<DateInput
+			{...props}
+			type="datetime-local"
+			toInputValue={(dateTime) => dateTime.toString({ smallestUnit: "minute" })}
+			fromInputValue={(inputValue) => Temporal.PlainDateTime.from(inputValue)}
+		/>
+	);
+}
+
+function DateInput<T>(
+	props: DateInputProps<T> & {
+		type: "date" | "datetime-local";
+		toInputValue: (value: T) => string;
+		fromInputValue: (inputValue: string) => T;
+	},
+) {
 	const inputProps = omit(
 		props,
+		"type",
 		"value",
 		"onChange",
-		"granularity",
 		"onBlur",
-		"timeZone",
+		"toInputValue",
+		"fromInputValue",
 	);
-	const granularity = () => props.granularity ?? "minute";
 
 	const inputValue = createMemo(() =>
-		props.value
-			? format(
-					props.value,
-					granularity() === "day" ? DATE_INPUT_FORMAT : DATETIME_INPUT_FORMAT,
-					{ in: props.timeZone ? tz(props.timeZone) : undefined },
-				)
-			: "",
+		props.value ? props.toInputValue(props.value) : "",
 	);
 	const controlled = createControlledValue(inputValue);
+
+	const parse = (raw: string) => {
+		if (!raw) return null;
+
+		try {
+			return props.fromInputValue(raw);
+		} catch {
+			// a year of five digits or more, which the input allows while typing
+			return null;
+		}
+	};
 
 	return (
 		<input
 			{...inputProps}
 			ref={controlled.ref}
 			class="w-full"
-			type={granularity() === "day" ? "date" : "datetime-local"}
+			type={props.type}
 			defaultValue={inputValue()}
 			onInput={(event) => {
 				const input = event.currentTarget;
 				if (!controlled.hasChanged(input)) return;
 
-				props.onChange(
-					parseInputValue(input.value, granularity(), props.timeZone),
-					{ isBadInput: input.validity.badInput },
-				);
+				const value = parse(input.value);
+				props.onChange(value, {
+					isBadInput: input.validity.badInput || (!value && input.value !== ""),
+				});
 			}}
 			onBlur={() => props.onBlur?.()}
 		/>
 	);
-}
-
-// the input's value is local time without a zone, which `new Date(string)`
-// would misread as UTC for date-only values, so it is parsed against the
-// format it was written with
-function parseInputValue(
-	raw: string,
-	granularity: "day" | "minute",
-	timeZone: string | undefined,
-): Date | null {
-	if (!raw) return null;
-
-	const date = parse(
-		raw,
-		granularity === "day" ? DATE_INPUT_FORMAT : DATETIME_INPUT_FORMAT,
-		new Date(),
-		{ in: timeZone ? tz(timeZone) : undefined },
-	);
-
-	return isValid(date) ? new Date(date.getTime()) : null;
 }

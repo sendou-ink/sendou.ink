@@ -67,10 +67,10 @@ describe("addTeamEventSchema", () => {
 		}
 	});
 
-	const eventStartingAt = (startsAt: Date) => ({
+	const eventStartingAt = (startsAt: string) => ({
 		customUrl: "team-1",
 		name: "Practice",
-		startsAt: startsAt.getTime(),
+		startsAt: Temporal.Instant.from(startsAt),
 		duration: "60",
 		participants: "ALL",
 		participantUserIds: [],
@@ -100,7 +100,7 @@ describe("addTeamEventSchema", () => {
 		({ clientTimezone, now, nextWeekSaturdayEvening }) => {
 			vi.useFakeTimers();
 			vi.setSystemTime(new Date(now));
-			const event = eventStartingAt(new Date(nextWeekSaturdayEvening));
+			const event = eventStartingAt(nextWeekSaturdayEvening);
 
 			process.env.TZ = clientTimezone;
 			expect(v.safeParse(addTeamEventSchema, event).success).toBe(true);

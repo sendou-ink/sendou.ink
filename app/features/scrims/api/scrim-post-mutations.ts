@@ -3,6 +3,7 @@
 import { redirect, reload } from "@solidjs/web";
 import { add, sub } from "date-fns";
 import type * as v from "valibot";
+import { instantToSeconds } from "~/db/database-time";
 import * as AssociationRepository from "~/features/associations/AssociationRepository.server";
 import * as associationQueries from "~/features/associations/api/association-queries";
 import * as Visibility from "~/features/associations/core/Visibility";
@@ -43,7 +44,6 @@ import * as ScrimPostRepository from "../ScrimPostRepository.server";
 import {
 	LUTI_DIVS,
 	RANGE_END_MINUTES,
-	type RangeEndOption,
 	SCRIM,
 	SCRIMS_CHANNEL,
 } from "../scrims-constants";
@@ -91,15 +91,15 @@ export const createPost = defineFormMutation(
 			"You can't limit the post to that audience anymore, pick another one",
 		);
 
-		const rangeEndDate = post.rangeEnd
-			? resolveRangeEndToDate(post.at, post.rangeEnd)
-			: null;
-
 		const resolvedDivs = post.divs ? resolveDivs(post.divs) : null;
 
 		await ScrimPostRepository.insert({
-			startsAt: dateToDatabaseTimestamp(post.at),
-			rangeEndsAt: rangeEndDate ? dateToDatabaseTimestamp(rangeEndDate) : null,
+			startsAt: instantToSeconds(post.at),
+			rangeEndsAt: post.rangeEnd
+				? instantToSeconds(
+						post.at.add({ minutes: RANGE_END_MINUTES[post.rangeEnd] }),
+					)
+				: null,
 			maxDiv: resolvedDivs?.[0] ? serializeLutiDiv(resolvedDivs[0]) : null,
 			minDiv: resolvedDivs?.[1] ? serializeLutiDiv(resolvedDivs[1]) : null,
 			text: post.postText,
@@ -110,11 +110,11 @@ export const createPost = defineFormMutation(
 					: post.maps,
 			mapsTournamentId: post.mapsTournamentId,
 			isScheduledForFuture:
-				post.at >
-				// 10 minutes is an arbitrary threshold
-				add(new Date(), {
-					minutes: 10,
-				}),
+				Temporal.Instant.compare(
+					post.at,
+					// 10 minutes is an arbitrary threshold
+					Temporal.Now.instant().add({ minutes: 10 }),
+				) > 0,
 			visibility: Visibility.fromForm(post),
 			teamId: post.from.mode === "TEAM" ? post.from.teamId : null,
 			users: (
@@ -186,7 +186,7 @@ export const requestScrim = defineFormMutation(
 				now: databaseTimestampNow() - SCRIM.REQUEST_START_GRACE_SECONDS,
 			});
 
-			if (!validStarts.includes(dateToDatabaseTimestamp(request.at))) {
+			if (!validStarts.includes(instantToSeconds(request.at))) {
 				return fieldErrors(
 					{
 						at: "Selected time is not available anymore, please pick another one",
@@ -202,9 +202,7 @@ export const requestScrim = defineFormMutation(
 				teamId: request.from.mode === "TEAM" ? request.from.teamId : null,
 				message: request.message,
 				startsAt:
-					post.rangeEndsAt && request.at
-						? dateToDatabaseTimestamp(request.at)
-						: null,
+					post.rangeEndsAt && request.at ? instantToSeconds(request.at) : null,
 				users: (
 					await usersListForPost({ authorId: user.id, from: request.from })
 				).map((userId) => ({
@@ -517,13 +515,6 @@ async function validatePickupAllUnbanned(userIds: number[]) {
 		: {
 				error: "Pickup includes banned users.",
 			};
-}
-
-function resolveRangeEndToDate(
-	startDate: Date,
-	rangeEnd: RangeEndOption,
-): Date {
-	return add(startDate, { minutes: RANGE_END_MINUTES[rangeEnd] });
 }
 
 function resolveDivs(

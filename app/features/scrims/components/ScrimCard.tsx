@@ -1,5 +1,4 @@
 import type { JSX } from "@solidjs/web";
-import { formatDistance } from "date-fns";
 import {
 	createEffect,
 	createMemo,
@@ -35,6 +34,7 @@ import {
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
+import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { ModeShort } from "~/modules/in-game-lists/types";
@@ -365,21 +365,16 @@ function ScrimStartTimeDisplay(props: {
 	canceled: ScrimPost["canceled"];
 }) {
 	const { t } = useTranslation(["scrims"]);
+	const formatDistanceToNow = useFormatDistanceToNow();
 
 	const timePopoverFooterText = () =>
 		t("scrims:postModal.footer", {
-			time: formatDistance(
-				databaseTimestampToDate(props.createdAtTimestamp),
-				new Date(),
-				{
-					addSuffix: true,
-				},
-			),
+			time: formatDistanceToNow(props.createdAtTimestamp, { addSuffix: true }),
 		});
 
 	const timeDisplay = () => (
 		<TimePopover
-			date={databaseTimestampToDate(props.startTimestamp)}
+			date={props.startTimestamp}
 			options={{
 				hour: "numeric",
 				minute: "numeric",

@@ -2,6 +2,7 @@ import { Loading } from "solid-js";
 import { describe, expect, test, vi } from "vitest";
 import { SendouToastRegion } from "~/components/elements/Toast";
 import { pendingMutations } from "~/hooks/useMutation";
+import { localTimeZone } from "~/utils/dates";
 import { render } from "~/utils/test-render";
 import type { UserPageLayoutData } from "../api/user-page-queries";
 import { UserPageLayoutContext } from "../user-page-hooks";
@@ -65,11 +66,14 @@ describe("EditWidgetsPage", () => {
 			.toBeVisible();
 	});
 
-	test("sends an edited countdown date as a string", async () => {
+	test("sends an edited countdown date as an instant", async () => {
 		mocks.currentWidgets.mockReturnValueOnce([
 			{
 				id: "countdown",
-				settings: { title: "Party", date: "2027-01-01T12:00:00.000Z" },
+				settings: {
+					title: "Party",
+					date: Temporal.Instant.from("2027-01-01T12:00:00Z"),
+				},
 			},
 		]);
 		mocks.saveWidgets.mockClear();
@@ -93,7 +97,9 @@ describe("EditWidgetsPage", () => {
 					id: "countdown",
 					settings: {
 						title: "Party",
-						date: new Date("2027-06-01T12:00").toISOString(),
+						date: Temporal.PlainDateTime.from("2027-06-01T12:00")
+							.toZonedDateTime(localTimeZone())
+							.toInstant(),
 					},
 				},
 			],

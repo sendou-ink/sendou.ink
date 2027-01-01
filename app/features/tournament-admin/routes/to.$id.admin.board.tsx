@@ -1175,7 +1175,7 @@ function stationIdOfLane(lane: LaneId) {
 	return Number(lane.replace("station-", ""));
 }
 
-/** A move's station, left out for the Waiting lane: a server function's argument can't hold `undefined`. */
+/** A move's station, left out for the Waiting lane. */
 function optionalStationId(lane: LaneId) {
 	const stationId = stationIdOfLane(lane);
 

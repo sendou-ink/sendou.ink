@@ -1,5 +1,4 @@
 import { For, Match, Show, Switch } from "solid-js";
-import type { Tables } from "~/db/tables";
 import { BADGE } from "~/features/badges/badges-constants";
 import { SMALL_TROPHIES_PER_DISPLAY_PAGE } from "~/features/trophies/trophies-constants";
 import { type CustomFieldRenderProps, FormField } from "~/form/FormField";
@@ -11,6 +10,7 @@ import {
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { rawSensToString } from "~/utils/strings";
+import type { StoredWidget } from "../core/widgets/types";
 import {
 	getWidgetFormSchema,
 	TIMEZONE_OPTIONS,
@@ -20,7 +20,7 @@ import { useWidgetsFormData } from "../user-page-hooks";
 import { GameBadgeSelectField } from "./GameBadgeSelectField";
 
 export function WidgetSettingsForm(props: {
-	widget: Tables["UserWidget"]["widget"];
+	widget: StoredWidget;
 	onSettingsChange: (widgetId: string, settings: unknown) => void;
 	saveAttempted: boolean;
 }) {

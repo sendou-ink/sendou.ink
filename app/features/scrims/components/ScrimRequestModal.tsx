@@ -3,15 +3,13 @@ import { Show } from "solid-js";
 import { Divider } from "~/components/Divider";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { FormMessage } from "~/components/FormMessage";
+import { instantToSeconds } from "~/db/database-time";
 import { AvailabilityWindowText } from "~/features/availability/components/RegistrationAvailabilityPanel";
 import type { CustomFieldRenderProps } from "~/form/FormField";
 import { SendouForm, useFormValue } from "~/form/SendouForm";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import * as mutations from "../api/scrim-post-mutations";
 import * as Scrim from "../core/Scrim";
 import { SCRIM } from "../scrims-constants";
@@ -41,11 +39,9 @@ export function ScrimRequestModal(props: {
 		props.post.rangeEndsAt
 			? requestStarts({ post: props.post, now: data().availability.now }).map(
 					(startsAt) => {
-						const date = databaseTimestampToDate(startsAt);
-
 						return {
-							value: String(date.getTime()),
-							label: timeFormatter().format(date) ?? "",
+							value: databaseTimestampToInstant(startsAt).toString(),
+							label: timeFormatter().format(startsAt),
 						};
 					},
 				)
@@ -125,7 +121,7 @@ function ScrimRequestAvailability(props: { post: ScrimPost }) {
 		teamId,
 		at: () => {
 			const value = at();
-			return value ? dateToDatabaseTimestamp(new Date(Number(value))) : null;
+			return value ? instantToSeconds(Temporal.Instant.from(value)) : null;
 		},
 	});
 

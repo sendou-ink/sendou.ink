@@ -122,8 +122,6 @@ export interface FormFieldRadioGroup<T extends string, V extends string>
 }
 
 export interface FormFieldDatetime<T extends string> extends FormFieldBase<T> {
-	min?: () => Date;
-	max?: () => Date;
 	required: boolean;
 }
 

@@ -1,9 +1,13 @@
-import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
-import { databaseTimestampToDate } from "~/utils/dates";
+import {
+	type FormattableTime,
+	isCalendarTime,
+	useDateTimeFormat,
+} from "~/hooks/intl/useDateTimeFormat";
+import { epochMilliseconds } from "~/utils/dates";
 
 interface LocaleTimeProps {
-	/** `Date`, database timestamp or a calendar date without a time (`2026-12-27`), the same day everywhere */
-	date: Date | number | string;
+	/** A `string` is a calendar date without a time (`2026-12-27`), the same day everywhere */
+	date: FormattableTime | string;
 	options: Intl.DateTimeFormatOptions;
 	class?: string;
 	inline?: boolean;
@@ -17,26 +21,19 @@ interface LocaleTimeProps {
  * the text is `invisible` but still reserves one line of height to avoid layout shift.
  */
 export function LocaleTime(props: LocaleTimeProps) {
-	const { formatter, isLoaded } = useDateTimeFormat(
-		() =>
-			typeof props.date === "string"
-				? { ...props.options, timeZone: "UTC" }
-				: props.options,
-		{ wallClock: () => props.wallClock },
-	);
+	const { formatter, isLoaded } = useDateTimeFormat(() => props.options, {
+		wallClock: () => props.wallClock,
+	});
 
-	const dateObject = () => {
-		if (typeof props.date === "number") {
-			return databaseTimestampToDate(props.date);
-		}
-
-		return typeof props.date === "string" ? new Date(props.date) : props.date;
-	};
+	const time = () =>
+		typeof props.date === "string"
+			? Temporal.PlainDate.from(props.date)
+			: props.date;
 
 	return (
 		<time
 			data-testid={props["data-testid"]}
-			datetime={dateObject().toISOString()}
+			datetime={machineReadable(time())}
 			class={[
 				props.inline ? null : "block",
 				isLoaded() ? null : "invisible",
@@ -45,7 +42,13 @@ export function LocaleTime(props: LocaleTimeProps) {
 				.filter(Boolean)
 				.join(" ")}
 		>
-			{formatter().format(dateObject())}
+			{formatter().format(time())}
 		</time>
 	);
+}
+
+function machineReadable(time: FormattableTime) {
+	return isCalendarTime(time)
+		? time.toString()
+		: new Date(epochMilliseconds(time)).toISOString();
 }

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type {
 	CalendarEvent as CalendarEventType,
 	CalendarFilters,
@@ -496,19 +496,18 @@ describe("CalendarEvent.compareByTeamCount", () => {
 
 describe("CalendarEvent.earliestDate", () => {
 	test("is the release of the first Splatoon", () => {
-		expect(CalendarEvent.earliestDate()).toEqual(
-			new Date(Date.UTC(2015, 4, 28)),
+		expect(CalendarEvent.earliestDate().toString()).toBe(
+			"2015-05-28T00:00:00Z",
 		);
 	});
 });
 
 describe("CalendarEvent.latestDate", () => {
 	test("is a year from now", () => {
-		const expected = new Date();
-		expected.setFullYear(expected.getFullYear() + 1);
+		vi.useFakeTimers({ now: new Date("2027-01-01T12:00:00Z") });
 
-		expect(
-			Math.abs(CalendarEvent.latestDate().getTime() - expected.getTime()),
-		).toBeLessThan(1000);
+		expect(CalendarEvent.latestDate().toString()).toBe("2028-01-01T12:00:00Z");
+
+		vi.useRealTimers();
 	});
 });

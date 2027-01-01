@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, test } from "vitest";
 import * as TeamEventFactory from "~/db/seed/factories/TeamEventFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import {
+	databaseTimestampToInstant,
+	dateToDatabaseTimestamp,
+} from "~/utils/dates";
 import {
 	assertResponseErrored,
 	callMutationAnswer,
@@ -31,7 +34,7 @@ describe("team schedule", () => {
 	const newEvent = (participantUserIds: string[] = []) => ({
 		customUrl,
 		name: "Practice",
-		startsAt: tomorrow(),
+		startsAt: databaseTimestampToInstant(dateToDatabaseTimestamp(tomorrow())),
 		duration: "60" as const,
 		participants:
 			participantUserIds.length > 0 ? ("SELECTED" as const) : ("ALL" as const),

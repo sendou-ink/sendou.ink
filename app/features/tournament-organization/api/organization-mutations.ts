@@ -2,6 +2,7 @@
 
 import { redirect, reload } from "@solidjs/web";
 import * as v from "valibot";
+import { instantToSeconds } from "~/db/database-time";
 import * as Badges from "~/features/badges/core/Badges.server";
 import * as calendarEventQueries from "~/features/calendar/api/calendar-event-queries";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
@@ -18,7 +19,6 @@ import {
 	requirePermission,
 	requireRole,
 } from "~/modules/permissions/guards.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import { id } from "~/utils/schema";
 import { mySlugify } from "~/utils/slugify";
@@ -186,9 +186,7 @@ export const banUser = defineFormMutation(
 			organizationId: organization.id,
 			userId: values.userId,
 			privateNote: values.privateNote,
-			expiresAt: values.expiresAt
-				? dateToDatabaseTimestamp(values.expiresAt)
-				: null,
+			expiresAt: values.expiresAt ? instantToSeconds(values.expiresAt) : null,
 		});
 
 		logger.info(

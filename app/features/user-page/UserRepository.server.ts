@@ -59,7 +59,11 @@ import {
 	withTrophyWidget,
 } from "./core/widgets/portfolio";
 import { WIDGET_LOADERS } from "./core/widgets/portfolio-loaders.server";
-import type { LoadedWidget } from "./core/widgets/types";
+import type {
+	LoadedWidget,
+	StoredWidget,
+	WidgetJson,
+} from "./core/widgets/types";
 import { SPL2_JOIN_ORDER_CUTOFF } from "./user-page-constants";
 
 export function findIdByIdentifier(identifier: string) {
@@ -267,10 +271,7 @@ export function findEditableProfileById(userId: number) {
 		.executeTakeFirst();
 }
 
-export async function upsertWidgets(
-	userId: number,
-	widgets: Array<Tables["UserWidget"]["widget"]>,
-) {
+export async function upsertWidgets(userId: number, widgets: StoredWidget[]) {
 	return db
 		.transaction()
 		.execute((trx) => replaceWidgets(trx, userId, widgets));
@@ -296,7 +297,7 @@ export async function addTrophyWidgetIfRoom(
 	for (const userRows of Object.values(R.groupBy(rows, (row) => row.userId))) {
 		const { userId, patronTier } = userRows[0];
 		const widgets = withTrophyWidget(
-			userRows.map((row) => row.widget),
+			userRows.map((row) => widgetFromJson(row.widget)),
 			isSupporter({ patronTier }),
 		);
 		if (!widgets) continue;
@@ -340,7 +341,7 @@ export async function replaceTrophyWidgetTrophyIds(
 
 export async function findStoredWidgetsByUserId(
 	userId: number,
-): Promise<Array<Tables["UserWidget"]["widget"]>> {
+): Promise<StoredWidget[]> {
 	const rows = await db
 		.selectFrom("UserWidget")
 		.innerJoin("User", "User.id", "UserWidget.userId")
@@ -352,7 +353,7 @@ export async function findStoredWidgetsByUserId(
 	if (rows.length === 0) return DEFAULT_WIDGETS;
 
 	return widgetsAvailableTo(
-		rows.map((row) => row.widget),
+		rows.map((row) => widgetFromJson(row.widget)),
 		isSupporter({ patronTier: rows[0]!.patronTier }),
 	);
 }
@@ -1668,7 +1669,7 @@ function userByIdQuery(id: number) {
 async function replaceWidgets(
 	trx: Transaction<DB>,
 	userId: number,
-	widgets: Array<Tables["UserWidget"]["widget"]>,
+	widgets: StoredWidget[],
 ) {
 	await trx.deleteFrom("UserWidget").where("userId", "=", userId).execute();
 
@@ -1678,8 +1679,32 @@ async function replaceWidgets(
 			widgets.map((widget, index) => ({
 				userId,
 				index,
-				widget,
+				widget: widgetToJson(widget),
 			})),
 		)
 		.execute();
+}
+
+function widgetFromJson(widget: WidgetJson): StoredWidget {
+	if (widget.id !== "countdown") return widget;
+
+	return {
+		...widget,
+		settings: {
+			...widget.settings,
+			date: Temporal.Instant.from(widget.settings.date),
+		},
+	};
+}
+
+function widgetToJson(widget: StoredWidget): WidgetJson {
+	if (widget.id !== "countdown") return widget;
+
+	return {
+		...widget,
+		settings: {
+			...widget.settings,
+			date: widget.settings.date.toString({ fractionalSecondDigits: 3 }),
+		},
+	};
 }

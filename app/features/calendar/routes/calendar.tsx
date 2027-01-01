@@ -33,7 +33,11 @@ import {
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
-import { localDateToDayMonthYear } from "~/utils/dates";
+import {
+	dayMonthYearToPlainDate,
+	localDateToDayMonthYear,
+	plainDateToDayMonthYear,
+} from "~/utils/dates";
 import { ogPageImage } from "~/utils/meta-tags";
 import type { DayMonthYear } from "~/utils/schema";
 import { CALENDAR_PAGE, LAN_MAP_PAGE, navIconUrl } from "~/utils/urls";
@@ -198,14 +202,8 @@ function CalendarDatePicker(props: { dayMonthYear: DayMonthYear }) {
 	const navigate = useNavigate();
 	const dayHref = useCalendarDayHref();
 
-	const onChange = (date: Date) => {
-		navigate(
-			dayHref({
-				day: date.getDate(),
-				month: date.getMonth(),
-				year: date.getFullYear(),
-			}),
-		);
+	const onChange = (date: Temporal.PlainDate) => {
+		navigate(dayHref(plainDateToDayMonthYear(date)));
 	};
 
 	return (
@@ -216,13 +214,7 @@ function CalendarDatePicker(props: { dayMonthYear: DayMonthYear }) {
 		>
 			<SendouCalendar
 				class={styles.calendar}
-				value={
-					new Date(
-						props.dayMonthYear.year,
-						props.dayMonthYear.month,
-						props.dayMonthYear.day,
-					)
-				}
+				value={dayMonthYearToPlainDate(props.dayMonthYear)}
 				onChange={onChange}
 				firstDayOfWeek="mon"
 				weekSelection

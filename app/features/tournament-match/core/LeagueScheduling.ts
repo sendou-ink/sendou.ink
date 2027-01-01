@@ -1,4 +1,6 @@
+import { instantToSeconds } from "~/db/database-time";
 import type { TimeRange } from "~/features/availability/availability-types";
+import { databaseTimestampToInstant } from "~/utils/dates";
 
 const HOUR_SECONDS = 60 * 60;
 const DAY_SECONDS = 24 * HOUR_SECONDS;
@@ -19,7 +21,7 @@ export const LEAGUE_SCHEDULING = {
 	/** The "starting soon" notification goes out this long before the agreed time. */
 	STARTING_SOON_SECONDS: HOUR_SECONDS,
 	/** A round's playable date starts in the earliest time zone (UTC+14), so it is playable wherever that date has begun. */
-	EARLIEST_UTC_OFFSET_SECONDS: 14 * HOUR_SECONDS,
+	EARLIEST_TIME_ZONE: "+14:00",
 	/** A team updating its candidates within this long of its last chat announcement, with nothing said since, is not announced again. */
 	PROPOSALS_ANNOUNCEMENT_COOLDOWN_SECONDS: HOUR_SECONDS,
 } as const;
@@ -115,25 +117,18 @@ export function opensAt(isPlayableAt: number | null) {
 	return isPlayableAt - LEAGUE_SCHEDULING.OPENS_BEFORE_PLAYABLE_SECONDS;
 }
 
-/** When a round picked to be playable on `date`'s calendar day (read in local time) opens: the start of that day in UTC+14. */
-export function playableAtFromDate(date: Date) {
-	return (
-		Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 1000 -
-		LEAGUE_SCHEDULING.EARLIEST_UTC_OFFSET_SECONDS
+/** When a round picked to be playable on `date` opens: the start of that day in UTC+14. */
+export function playableAtFromDate(date: Temporal.PlainDate) {
+	return instantToSeconds(
+		date.toZonedDateTime(LEAGUE_SCHEDULING.EARLIEST_TIME_ZONE).toInstant(),
 	);
 }
 
-/** The calendar day a round is playable from, as local midnight, so formatting it shows the organizer's picked date in any time zone. */
+/** The day a round is playable from, as the organizer picked it. */
 export function playableDate(isPlayableAt: number) {
-	const earliestZoneDate = new Date(
-		(isPlayableAt + LEAGUE_SCHEDULING.EARLIEST_UTC_OFFSET_SECONDS) * 1000,
-	);
-
-	return new Date(
-		earliestZoneDate.getUTCFullYear(),
-		earliestZoneDate.getUTCMonth(),
-		earliestZoneDate.getUTCDate(),
-	);
+	return databaseTimestampToInstant(isPlayableAt)
+		.toZonedDateTimeISO(LEAGUE_SCHEDULING.EARLIEST_TIME_ZONE)
+		.toPlainDate();
 }
 
 /** Whether no round becomes playable before an earlier round of its section; rounds in play order, those without a time skipped. */
