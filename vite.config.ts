@@ -95,7 +95,9 @@ export default defineConfig((config) => {
 								groups: [
 									{
 										name: "solid",
-										test: /[\\/]node_modules[\\/](@solidjs|solid-js)[\\/]/,
+										test: (id) =>
+											SOLID_PACKAGE_REGEX.test(id) &&
+											!id.endsWith(ARGUMENT_ENCODER),
 										priority: 1,
 									},
 									{ name: startupChunkName() },
@@ -127,6 +129,10 @@ export default defineConfig((config) => {
 		},
 	};
 });
+
+const SOLID_PACKAGE_REGEX = /[\\/]node_modules[\\/](@solidjs|solid-js)[\\/]/;
+/** Left a chunk of its own, loaded by the first server function call with arguments that are more than plain JSON. */
+const ARGUMENT_ENCODER = "/@solidjs/web/serialization/dist/serialization.js";
 
 const CLIENT_ENTRY = "virtual:solid-ssr-entry-client.tsx";
 /**

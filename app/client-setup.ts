@@ -1,8 +1,9 @@
 /**
- * Runs in the browser before hydration: request headers and retries for same-origin fetches, the
- * timezone cookie, the service worker, and the date-fns locale the server rendered with (translations are
- * compiled into the client, see `vite-i18n-plugin.ts`).
+ * Runs in the browser before hydration: request headers and retries for same-origin fetches, server function
+ * arguments that are more than plain JSON, the timezone cookie, the service worker, and the date-fns locale the
+ * server rendered with (translations are compiled into the client, see `vite-i18n-plugin.ts`).
  */
+import { enableRichArguments } from "@solidjs/web/server-functions/rich-args";
 import * as ConsoleCapture from "~/features/dev-tools/core/ConsoleCapture";
 import type { LanguageCode } from "~/modules/i18n/config";
 import { sendPagePathWithServerFunctionCalls } from "~/modules/server-functions/page-path";
@@ -24,6 +25,7 @@ if (import.meta.env.DEV) ConsoleCapture.install();
 void writeViewerTimezoneCookie();
 sendPagePathWithServerFunctionCalls();
 readServerFunctionsByBuild();
+enableRichArguments();
 
 const originalFetch = window.fetch;
 window.fetch = (input, init) => {

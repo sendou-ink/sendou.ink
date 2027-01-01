@@ -1,4 +1,5 @@
 import { logger } from "~/utils/logger";
+import { parseWithTemporal } from "~/utils/temporal-json";
 import { HEARTBEAT_INTERVAL_MS, type ServerEvent } from "./events-types";
 
 const SSE_URL = "/sse";
@@ -189,7 +190,7 @@ export function createEventsClient(deps: EventsClientDeps): EventsClient {
 
 		let event: WireEvent;
 		try {
-			event = JSON.parse(data);
+			event = parseWithTemporal(data) as WireEvent;
 		} catch {
 			return;
 		}

@@ -2,7 +2,8 @@
  * What queries answer with is kept plain JSON, which travels as such: to the browser as `application/json`, in the
  * document as one JSON literal. A single `undefined` anywhere in an answer would have Solid write all of it with its
  * own serializer instead, about twice the bytes and several times the CPU on both ends. A field that is `undefined`
- * is left out, which reads the same. An answer JSON can't hold (a `Date`, a `Map`, a promise) is left as it is.
+ * is left out, which reads the same. An answer JSON can't hold (a Temporal object, a `Map`, a promise) is left as
+ * it is.
  */
 
 const NOT_PLAIN = Symbol("not plain JSON");

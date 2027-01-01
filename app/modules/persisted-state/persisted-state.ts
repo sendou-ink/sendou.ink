@@ -1,6 +1,10 @@
 import * as v from "valibot";
 import { IS_DEV_BUILD } from "~/utils/dev-build";
 import type { AnySyncSchema } from "~/utils/schema";
+import {
+	parseWithTemporal,
+	stringifyWithTemporal,
+} from "~/utils/temporal-json";
 
 const readCaches = new WeakMap<
 	object,
@@ -286,13 +290,13 @@ function codec<S extends AnySyncSchema>(
 			const parsed = v.safeParse(schema, rawToJson(raw));
 			return parsed.success ? parsed.output : defaultValue;
 		},
-		encode: (value: v.InferOutput<S>) => JSON.stringify(value),
+		encode: (value: v.InferOutput<S>) => stringifyWithTemporal(value),
 	};
 }
 
 function rawToJson(raw: string): unknown {
 	try {
-		return JSON.parse(raw);
+		return parseWithTemporal(raw);
 	} catch {
 		// legacy values were stored as plain strings
 		return raw;
