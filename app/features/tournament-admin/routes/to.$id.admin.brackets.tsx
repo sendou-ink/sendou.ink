@@ -3,8 +3,8 @@ import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
 import { FormMessage } from "~/components/FormMessage";
 import { Input } from "~/components/Input";
-import { GripVertical } from "~/components/icons/lucide";
 import { Redirect } from "~/components/Redirect";
+import { SortableDragHandle } from "~/components/SortableDragHandle";
 import { createSortable } from "~/components/sortable";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "~/features/admin/core/dev-controls";
 import { useUser } from "~/features/auth/core/user";
@@ -165,15 +165,11 @@ function SortableBracket(props: {
 			]}
 			data-testid="bracket-order-item"
 		>
-			<button
-				type="button"
-				class={styles.dragHandle}
-				aria-label={`${props.name} (drag to reorder)`}
-				{...props.sortable.attributes(props.bracketIdx)}
-				{...props.sortable.handleProps(props.bracketIdx)}
-			>
-				<GripVertical aria-hidden="true" />
-			</button>
+			<SortableDragHandle
+				id={props.bracketIdx}
+				label={props.name}
+				sortable={props.sortable}
+			/>
 			<span class={styles.bracketName}>{props.name}</span>
 		</li>
 	);

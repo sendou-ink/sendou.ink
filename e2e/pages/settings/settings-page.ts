@@ -63,6 +63,12 @@ export class SettingsPage {
 			refreshWhileImpersonatingToast: page.getByText(
 				"Can't refresh from Discord while impersonating",
 			),
+			resetQuickAccessButton: page.getByRole("button", {
+				name: "Reset to default",
+			}),
+			removeAllQuickAccessButton: page.getByRole("button", {
+				name: "Remove all",
+			}),
 			logOutButton: page.getByRole("button", { name: "Log out" }),
 			stickersSection,
 			customStickers: page.getByTestId("custom-sticker"),
@@ -179,6 +185,47 @@ export class SettingsPage {
 				.getByRole("button", { name: "Delete" })
 				.click(),
 		);
+	}
+
+	async addQuickAccess(name: string) {
+		await waitForPOSTResponse(this.page, () =>
+			this.quickAccessEditor.getByRole("button", { name, exact: true }).click(),
+		);
+	}
+
+	async removeQuickAccess(name: string) {
+		await waitForPOSTResponse(this.page, () =>
+			this.quickAccessEditor
+				.getByRole("button", { name: `Remove ${name}`, exact: true })
+				.click(),
+		);
+	}
+
+	async removeAllQuickAccess() {
+		await waitForPOSTResponse(this.page, () =>
+			this.locators.removeAllQuickAccessButton.click(),
+		);
+	}
+
+	async resetQuickAccess() {
+		await waitForPOSTResponse(this.page, () =>
+			this.locators.resetQuickAccessButton.click(),
+		);
+	}
+
+	/** Moves the icon to the place of the one before it, by keyboard. */
+	async moveQuickAccessBack(name: string) {
+		await this.quickAccessEditor
+			.getByRole("button", { name: `${name} (drag to reorder)`, exact: true })
+			.press("Space");
+		await this.page.keyboard.press("ArrowLeft");
+		await waitForPOSTResponse(this.page, () =>
+			this.page.keyboard.press("Space"),
+		);
+	}
+
+	private get quickAccessEditor() {
+		return this.page.getByRole("region", { name: "Quick access icons" });
 	}
 
 	soundCheckbox(name: string) {

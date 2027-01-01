@@ -12,6 +12,7 @@ import { createRosters } from "./helpers/rosters";
 import { WeaponBuildsPage } from "./pages/builds/weapon-builds-page";
 import { CalendarPage } from "./pages/calendar/calendar-page";
 import { FaqPage } from "./pages/info/faq-page";
+import { TopNavMenus } from "./pages/layout/top-nav-menus";
 import { MatchProfilePage } from "./pages/settings/match-profile-page";
 import { SettingsPage } from "./pages/settings/settings-page";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
@@ -55,6 +56,42 @@ test.describe("Settings", () => {
 		await weaponBuilds.goto("luna-blaster");
 
 		await expect(firstAbility).toHaveAttribute("data-testid", "ISM-ability");
+	});
+
+	test("customizes the quick access icons of the top nav", async ({
+		page,
+		factories,
+	}) => {
+		await factories.TournamentOrganizationFactory.create({
+			name: "Kraken Org",
+			ownerId: ADMIN_ID,
+		});
+		await impersonate(page);
+		const settings = new SettingsPage(page);
+		const topNav = new TopNavMenus(page);
+		await settings.goto("preferences");
+		const defaultNames = await topNav.quickAccessNames();
+		expect(defaultNames.length).toBeGreaterThan(0);
+
+		await settings.removeAllQuickAccess();
+		await expect.poll(() => topNav.quickAccessNames()).toEqual([]);
+
+		await settings.addQuickAccess("Planner");
+		await settings.addQuickAccess("Builds");
+		await settings.addQuickAccess("Kraken Org");
+		await settings.moveQuickAccessBack("Kraken Org");
+		await settings.removeQuickAccess("Planner");
+
+		await settings.reload();
+		await expect
+			.poll(() => topNav.quickAccessNames())
+			.toEqual(["Kraken Org", "Builds"]);
+		await topNav.quickAccessLink("Kraken Org").click();
+		await expect(page).toHaveURL(/\/org\/kraken-org/);
+
+		await settings.goto("preferences");
+		await settings.resetQuickAccess();
+		await expect.poll(() => topNav.quickAccessNames()).toEqual(defaultNames);
 	});
 
 	test("updates clock format preference", async ({ page, factories }) => {

@@ -1,127 +1,27 @@
 import type { JSX } from "@solidjs/web";
 import {
+	createEffect,
+	createMemo,
 	createSignal,
 	createUniqueId,
 	For,
 	flush,
 	onFlush,
 	onSettled,
-	Show,
 } from "solid-js";
-import { Config } from "~/config";
 import { useUser } from "~/features/auth/core/user";
-import type { SidebarData } from "~/features/layout/api/root-queries";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { navIconUrl, userPage } from "~/utils/urls";
-import { Avatar } from "../Avatar";
 import { SendouPopover } from "../elements/Popover";
 import { Spinner } from "../elements/Spinner";
-import { Image } from "../Image";
 import { LayoutGrid } from "../icons/lucide";
-import { ADMIN_NAV_ITEM, showsStaffOnlyNavItems } from "./nav-items";
+import {
+	NavShortcutImage,
+	useNavGroupHeading,
+	useNavShortcutLabel,
+} from "./NavShortcutImage";
+import * as NavShortcuts from "./NavShortcuts";
 import styles from "./TopNavMenus.module.css";
 import { usePendingNavigation } from "./usePendingNavigation";
-
-const ICON_SIZE = 24;
-
-const PAGES = {
-	sendouq: { name: "sendouq", url: "q" },
-	calendar: { name: "calendar", url: "calendar" },
-	scrims: { name: "scrims", url: "scrims" },
-	lobbies: { name: "lobbies", url: "lobbies" },
-	lfg: { name: "lfg", url: "lfg" },
-	luti: { name: "luti", url: "luti" },
-	leaderboards: { name: "leaderboards", url: "leaderboards" },
-	xsearch: { name: "xsearch", url: "xsearch" },
-	trophies: { name: "trophies", url: "trophies" },
-	builds: { name: "builds", url: "builds" },
-	analyzer: { name: "analyzer", url: "analyzer" },
-	objectDamageCalculator: {
-		name: "object-damage-calculator",
-		url: "object-damage-calculator",
-	},
-	compAnalyzer: { name: "comp-analyzer", url: "comp-analyzer" },
-	plans: { name: "plans", url: "plans" },
-	scanner: { name: "scanner", url: "scanner" },
-	vods: { name: "vods", url: "vods" },
-	art: { name: "art", url: "art" },
-	tierListMaker: { name: "tier-list-maker", url: "tier-list-maker" },
-	plus: { name: "plus", url: "plus/suggestions" },
-	admin: { ...ADMIN_NAV_ITEM, staffOnly: true },
-} as const;
-
-/** `name` is its `common:pages` key, also the nav icon unless `icon` is given */
-type NavPage = (typeof PAGES)[keyof typeof PAGES];
-
-const LUTI_PAGES: NavPage[] = Config.showLutiNavItem ? [PAGES.luti] : [];
-
-/** The Menu's columns, grouped by what people come to do */
-const NAV_GROUPS: Array<{
-	name: "compete" | "learn" | "create" | "explore";
-	pages: NavPage[];
-}> = [
-	{
-		name: "compete",
-		pages: [
-			PAGES.sendouq,
-			PAGES.calendar,
-			PAGES.scrims,
-			PAGES.lobbies,
-			PAGES.lfg,
-			...LUTI_PAGES,
-		],
-	},
-	{
-		name: "learn",
-		pages: [
-			PAGES.builds,
-			PAGES.analyzer,
-			PAGES.objectDamageCalculator,
-			PAGES.compAnalyzer,
-			PAGES.vods,
-		],
-	},
-	{
-		name: "create",
-		pages: [PAGES.plans, PAGES.tierListMaker, PAGES.art, PAGES.scanner],
-	},
-	{
-		name: "explore",
-		pages: [
-			PAGES.leaderboards,
-			PAGES.xsearch,
-			PAGES.trophies,
-			PAGES.plus,
-			PAGES.admin,
-		],
-	},
-];
-
-/** Shown as icons next to the Menu, most visited first, as many as the header has room for */
-const QUICK_ACCESS_PAGES: NavPage[] = [
-	PAGES.sendouq,
-	PAGES.scrims,
-	PAGES.calendar,
-	PAGES.builds,
-	PAGES.plans,
-	PAGES.scanner,
-	PAGES.vods,
-	PAGES.analyzer,
-	PAGES.objectDamageCalculator,
-	PAGES.lobbies,
-	PAGES.lfg,
-	PAGES.leaderboards,
-	PAGES.xsearch,
-	PAGES.compAnalyzer,
-	PAGES.tierListMaker,
-	PAGES.art,
-	PAGES.trophies,
-	...LUTI_PAGES,
-	PAGES.plus,
-];
-
-/** A team or organization of the logged in user */
-type Membership = SidebarData["teams"][number];
 
 type ItemClickHandler = (
 	event: MouseEvent & { currentTarget: HTMLAnchorElement },
@@ -130,30 +30,45 @@ type ItemClickHandler = (
 
 export function TopNavMenus(props: {
 	/** the logged in user's teams and organizations, listed in the Menu's You group */
-	memberships?: Membership[];
+	memberships?: NavShortcuts.Membership[];
 	/** e.g. while the side nav drawer is open, whose backdrop would cover the preview (clicking still opens the Menu) */
 	hoverPreviewDisabled?: boolean;
 }) {
+	const user = useUser();
+	const groups = createMemo(() =>
+		NavShortcuts.groups({
+			user: user(),
+			memberships: props.memberships ?? [],
+		}),
+	);
+	const quickAccess = createMemo(() =>
+		NavShortcuts.quickAccess({
+			keys: user()?.preferences?.quickAccess,
+			groups: groups(),
+		}),
+	);
+
 	return (
 		<nav class={styles.container} data-testid="top-nav">
 			<NavMenu
-				memberships={props.memberships ?? []}
+				groups={groups()}
 				hoverPreviewDisabled={props.hoverPreviewDisabled ?? false}
 			/>
-			<QuickAccessIcons />
+			<QuickAccessIcons shortcuts={quickAccess()} />
 		</nav>
 	);
 }
 
 function NavMenu(props: {
-	memberships: Membership[];
+	groups: NavShortcuts.Group[];
 	hoverPreviewDisabled: boolean;
 }) {
-	const { t } = useTranslation(["common", "front"]);
+	const { t } = useTranslation(["front"]);
+	const labelOf = useNavShortcutLabel();
+	const headingOf = useNavGroupHeading();
 	const id = createUniqueId();
 	const [isOpen, setIsOpen] = createSignal(false);
 	const [isPreviewSuppressed, setIsPreviewSuppressed] = createSignal(false);
-	const user = useUser();
 	const pendingNavigation = usePendingNavigation({
 		onShown: () => {
 			setIsOpen(false);
@@ -171,11 +86,6 @@ function NavMenu(props: {
 		// Lands on its own, not held until the navigation is done
 		if (pendingNavigation.start(event, key)) onFlush(() => setIsOpen(true));
 	};
-
-	const showStaffOnly = () => showsStaffOnlyNavItems(user());
-	const visiblePages = (pages: NavPage[]) =>
-		pages.filter((page) => !("staffOnly" in page) || showStaffOnly());
-	const groupCount = () => NAV_GROUPS.length + (user() ? 1 : 0);
 
 	// closed by the browser (click outside, Escape) away from the pointer,
 	// the menu disappears at once instead of lingering as the hover preview.
@@ -221,69 +131,21 @@ function NavMenu(props: {
 				onOpenChange={handleOpenChange}
 				keepContentMounted
 			>
-				<div class={styles.menuContent} data-group-count={groupCount()}>
-					{NAV_GROUPS.map((group) => (
-						<MenuGroup
-							id={`${id}-${group.name}`}
-							heading={t(`front:nav.${group.name}`)}
-						>
-							<For each={visiblePages(group.pages)}>
-								{(page) => (
-									<MenuItem
-										itemKey={page.url}
-										href={`/${page.url}`}
-										label={t(`common:pages.${page.name}`)}
-										image={
-											<Image
-												path={navIconUrl(iconOf(page))}
-												alt=""
-												size={ICON_SIZE}
-												class={styles.menuItemImage}
-											/>
-										}
-										pendingKey={pendingNavigation.pendingKey()}
-										onClick={handleItemClick}
-									/>
-								)}
-							</For>
-						</MenuGroup>
-					))}
-					<Show when={user()}>
-						{(loggedInUser) => (
-							<MenuGroup id={`${id}-you`} heading={t("front:mobileNav.you")}>
-								<MenuItem
-									itemKey="user"
-									href={userPage(loggedInUser())}
-									label={loggedInUser().username}
-									hasTitle
-									image={
-										<Avatar
-											user={loggedInUser()}
-											size="xxs"
-											class={styles.menuItemImage}
-										/>
-									}
-									pendingKey={pendingNavigation.pendingKey()}
-									onClick={handleItemClick}
-								/>
+				<div class={styles.menuContent} data-group-count={props.groups.length}>
+					<For each={props.groups} keyed={(group) => group.name}>
+						{(group) => (
+							<MenuGroup
+								id={`${id}-${group().name}`}
+								heading={headingOf(group())}
+							>
 								<For
-									each={props.memberships}
-									keyed={(membership) => membership.url}
+									each={group().shortcuts}
+									keyed={(shortcut) => shortcut.key}
 								>
-									{(membership) => (
+									{(shortcut) => (
 										<MenuItem
-											itemKey={membership().url}
-											href={membership().url}
-											label={membership().name}
-											hasTitle
-											image={
-												<Avatar
-													url={membership().logoUrl}
-													identiconInput={membership().name}
-													size="xxs"
-													class={styles.menuItemImage}
-												/>
-											}
+											shortcut={shortcut()}
+											label={labelOf(shortcut())}
 											pendingKey={pendingNavigation.pendingKey()}
 											onClick={handleItemClick}
 										/>
@@ -291,7 +153,7 @@ function NavMenu(props: {
 								</For>
 							</MenuGroup>
 						)}
-					</Show>
+					</For>
 				</div>
 			</SendouPopover>
 		</div>
@@ -314,28 +176,30 @@ function MenuGroup(props: {
 }
 
 function MenuItem(props: {
-	/** identifies the item to `pendingKey` */
-	itemKey: string;
-	href: string;
+	shortcut: NavShortcuts.Shortcut;
 	label: string;
-	/** for a user made name, which can be cut off */
-	hasTitle?: boolean;
-	image: JSX.Element;
 	/** The item whose page is loading, it shows a spinner. */
 	pendingKey: string | null;
 	onClick: ItemClickHandler;
 }) {
-	const isPending = () => props.pendingKey === props.itemKey;
+	const isPending = () => props.pendingKey === props.shortcut.key;
 
 	return (
 		<a
-			href={props.href}
+			href={props.shortcut.href}
 			class={styles.menuItem}
 			aria-busy={isPending() ? "true" : undefined}
-			onClick={(event) => props.onClick(event, props.itemKey)}
+			onClick={(event) => props.onClick(event, props.shortcut.key)}
 		>
-			{props.image}
-			<span class="truncate" title={props.hasTitle ? props.label : undefined}>
+			<NavShortcutImage
+				shortcut={props.shortcut}
+				class={styles.menuItemImage}
+			/>
+			<span
+				class="truncate"
+				// a user made name can be cut off
+				title={props.shortcut.type === "page" ? undefined : props.label}
+			>
 				{props.label}
 			</span>
 			{isPending() ? <Spinner class={styles.pendingSpinner} /> : null}
@@ -344,24 +208,34 @@ function MenuItem(props: {
 }
 
 /** Icons that don't fit wrap onto a cut off second line, and are taken out of the tab order once measured. */
-function QuickAccessIcons() {
+function QuickAccessIcons(props: { shortcuts: NavShortcuts.Shortcut[] }) {
 	const [fittingCount, setFittingCount] = createSignal(
-		QUICK_ACCESS_PAGES.length,
+		Number.POSITIVE_INFINITY,
 	);
 	let row!: HTMLDivElement;
 
+	const measure = () => {
+		const icons = [...row.children] as HTMLElement[];
+		const firstLineTop = icons[0]?.offsetTop;
+		setFittingCount(
+			icons.filter((icon) => icon.offsetTop === firstLineTop).length,
+		);
+	};
+
 	onSettled(() => {
-		const observer = new ResizeObserver(() => {
-			const icons = [...row.children] as HTMLElement[];
-			const firstLineTop = icons[0]?.offsetTop;
-			setFittingCount(
-				icons.filter((icon) => icon.offsetTop === firstLineTop).length,
-			);
-		});
+		const observer = new ResizeObserver(measure);
 		observer.observe(row);
 
 		return () => observer.disconnect();
 	});
+
+	// the row keeps its size when the user customizes the icons
+	createEffect(
+		() => props.shortcuts.length,
+		(_, previousLength) => {
+			if (previousLength !== undefined) measure();
+		},
+	);
 
 	return (
 		<div
@@ -369,34 +243,38 @@ function QuickAccessIcons() {
 			data-testid="top-nav-quick-access"
 			ref={row}
 		>
-			{QUICK_ACCESS_PAGES.map((page, i) => (
-				<QuickAccessLink page={page} isCutOff={i >= fittingCount()} />
-			))}
+			<For each={props.shortcuts} keyed={(shortcut) => shortcut.key}>
+				{(shortcut, i) => (
+					<QuickAccessLink
+						shortcut={shortcut()}
+						isCutOff={i() >= fittingCount()}
+					/>
+				)}
+			</For>
 		</div>
 	);
 }
 
-function QuickAccessLink(props: { page: NavPage; isCutOff: boolean }) {
-	const { t } = useTranslation(["common"]);
-	const pageName = () => t(`common:pages.${props.page.name}`);
+function QuickAccessLink(props: {
+	shortcut: NavShortcuts.Shortcut;
+	isCutOff: boolean;
+}) {
+	const labelOf = useNavShortcutLabel();
+	const label = () => labelOf(props.shortcut);
 
 	return (
 		<>
 			{/* biome-ignore lint/a11y/useAnchorContent: hidden only while cut off from view */}
 			<a
-				href={`/${props.page.url}`}
+				href={props.shortcut.href}
 				class={styles.quickAccessLink}
-				title={pageName()}
-				aria-label={pageName()}
+				title={label()}
+				aria-label={label()}
 				tabindex={props.isCutOff ? -1 : undefined}
 				aria-hidden={props.isCutOff ? "true" : undefined}
 			>
-				<Image path={navIconUrl(iconOf(props.page))} alt="" size={ICON_SIZE} />
+				<NavShortcutImage shortcut={props.shortcut} />
 			</a>
 		</>
 	);
-}
-
-function iconOf(page: NavPage) {
-	return "icon" in page ? page.icon : page.name;
 }

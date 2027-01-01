@@ -24,38 +24,6 @@
 	}
 }
 
-.dragHandle {
-	display: grid;
-	place-items: center;
-	flex-shrink: 0;
-	align-self: stretch;
-	padding: 0 var(--s-1);
-	border: none;
-	border-radius: var(--radius-field);
-	background: none;
-	color: var(--color-text-high);
-	cursor: grab;
-	touch-action: none;
-	transition: color 0.2s;
-
-	&:hover {
-		color: var(--color-text);
-	}
-
-	& svg {
-		width: 18px;
-		height: 18px;
-	}
-
-	&:active {
-		cursor: grabbing;
-	}
-
-	&:focus-visible {
-		outline: var(--focus-ring);
-	}
-}
-
 .bracketName {
 	font-size: var(--font-sm);
 	font-weight: var(--weight-bold);

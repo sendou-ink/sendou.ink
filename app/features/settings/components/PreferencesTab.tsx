@@ -21,6 +21,7 @@ import {
 	spoilerFreeModeSchema,
 	voicePushToTalkSchema,
 } from "../settings-schemas";
+import { QuickAccessEditor } from "./QuickAccessEditor";
 
 export function PreferencesTab() {
 	const user = useUser();
@@ -81,6 +82,8 @@ export function PreferencesTab() {
 							{({ FormField }) => <FormField name="newValue" />}
 						</SendouForm>
 					</div>
+					<Divider class="my-2" />
+					<QuickAccessEditor user={loggedInUser()} />
 				</div>
 			)}
 		</Show>

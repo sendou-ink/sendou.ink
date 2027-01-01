@@ -4,7 +4,7 @@
  * and move by transforms, the order only changes once the item is dropped.
  */
 import type { JSX } from "@solidjs/web";
-import { createSignal, onSettled } from "solid-js";
+import { createSignal, onFlush, onSettled } from "solid-js";
 import {
 	type ActivationConstraint,
 	announcements,
@@ -204,7 +204,8 @@ export function createSortable<Id extends string | number>(args: {
 				? announcements.dragEnd(String(current.id), String(overId))
 				: announcements.dragCancel(String(current.id)),
 		);
-		if (shouldDrop) reorder(current.id, overId);
+		// once the drag has ended on screen: a mutation called here would hold the end back until it answers
+		if (shouldDrop) onFlush(() => reorder(current.id, overId));
 		if (args.withOverlay) animateDrop(current);
 		else restoreFocus(current);
 	};

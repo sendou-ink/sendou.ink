@@ -1,0 +1,119 @@
+.container {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-4);
+}
+
+.header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--s-1) var(--s-2);
+}
+
+.heading {
+	font-size: var(--font-xs);
+	font-weight: var(--weight-bold);
+}
+
+.headerActions {
+	display: flex;
+	gap: var(--s-4);
+}
+
+.empty {
+	padding: var(--s-6) var(--s-5);
+	border: var(--border-width) dashed var(--color-border);
+	border-radius: var(--radius-box);
+	color: var(--color-text-high);
+	font-size: var(--font-sm);
+	text-align: center;
+}
+
+/* columns of the same width, so a dragged item fits every place it can be moved to */
+.shortcuts {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+	gap: var(--s-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.shortcut {
+	display: flex;
+	align-items: center;
+	gap: var(--s-1-5);
+	min-width: 0;
+	height: var(--field-size);
+	padding-inline-end: var(--s-1);
+	border: var(--border-style);
+	border-radius: var(--radius-field);
+	background-color: var(--color-bg-high);
+	font-size: var(--font-xs);
+	font-weight: var(--weight-semi);
+
+	&.isDragging {
+		position: relative;
+		z-index: 1;
+		border-color: var(--color-fg-accent);
+		box-shadow: 0 12px 28px rgb(0 0 0 / 0.35);
+	}
+}
+
+.removeButton {
+	flex-shrink: 0;
+	margin-inline-start: auto;
+}
+
+.image {
+	flex-shrink: 0;
+}
+
+.addGroup {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-2);
+}
+
+.addGroupHeading {
+	color: var(--color-text-high);
+	font-size: var(--font-2xs);
+	font-weight: var(--weight-bold);
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.addButton {
+	display: flex;
+	align-items: center;
+	gap: var(--s-2);
+	min-width: 0;
+	height: var(--field-size);
+	padding: 0 var(--s-2);
+	border: var(--border-width) dashed var(--color-border);
+	border-radius: var(--radius-field);
+	background: none;
+	color: var(--color-text);
+	font-size: var(--font-xs);
+	font-weight: var(--weight-semi);
+	cursor: pointer;
+	transition: background-color 0.15s;
+
+	&:hover {
+		background-color: var(--color-bg-high);
+	}
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+	}
+}
+
+.addIcon {
+	flex-shrink: 0;
+	width: 16px;
+	height: 16px;
+	margin-inline-start: auto;
+	color: var(--color-fg-accent);
+}

@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import * as NavShortcuts from "~/components/layout/NavShortcuts";
 import {
 	CUSTOM_EMOTE_NAME_MAX_LENGTH,
 	CUSTOM_EMOTE_NAME_MIN_LENGTH,
@@ -14,6 +15,7 @@ import {
 	toggle,
 } from "~/form/fields";
 import { themeInputSchema } from "~/utils/schema";
+import { QUICK_ACCESS_MAX_COUNT } from "./settings-constants";
 
 export const customThemeSchema = v.nullable(themeInputSchema);
 
@@ -55,6 +57,15 @@ export const voicePushToTalkSchema = v.object({
 		bottomText: "bottomTexts.voicePushToTalk",
 	}),
 });
+
+/** `null` = back to the default icons */
+export const quickAccessSchema = v.nullable(
+	v.pipe(
+		v.array(v.custom<NavShortcuts.Key>(NavShortcuts.isKey)),
+		v.maxLength(QUICK_ACCESS_MAX_COUNT),
+		v.check((keys) => new Set(keys).size === keys.length),
+	),
+);
 
 const chatStickerName = () =>
 	textField({

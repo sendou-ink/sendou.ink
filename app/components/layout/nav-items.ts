@@ -1,16 +1,8 @@
-import { Config } from "~/config";
-
 export const navItems = [
 	{
 		name: "settings",
 		url: "settings",
 	},
-	Config.showLutiNavItem
-		? {
-				name: "luti",
-				url: "luti",
-			}
-		: null,
 	{
 		name: "sendouq",
 		url: "q",
@@ -83,7 +75,7 @@ export const navItems = [
 		name: "tier-list-maker",
 		url: "tier-list-maker",
 	},
-].filter((item) => item !== null);
+];
 
 /** Listed in the nav menus only when `showsStaffOnlyNavItems` */
 export const ADMIN_NAV_ITEM = {

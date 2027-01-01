@@ -63,6 +63,7 @@ type SidebarFriend = {
 
 /** A team or organization of the user, listed in the top nav's Menu */
 type SidebarMembership = {
+	key: `team-${number}` | `org-${number}`;
 	name: string;
 	url: string;
 	logoUrl: string | null;
@@ -127,6 +128,7 @@ async function ownTeams(userId: number): Promise<SidebarMembership[]> {
 	const teams = await TeamRepository.findAllByMemberUserId(userId);
 
 	return teams.map((team) => ({
+		key: `team-${team.id}`,
 		name: team.name,
 		url: teamPage(team.customUrl),
 		logoUrl: team.logoUrl,
@@ -138,6 +140,7 @@ async function ownOrganizations(userId: number): Promise<SidebarMembership[]> {
 		await TournamentOrganizationRepository.findByUserId(userId);
 
 	return organizations.map((organization) => ({
+		key: `org-${organization.id}`,
 		name: organization.name,
 		url: tournamentOrganizationPage({ organizationSlug: organization.slug }),
 		logoUrl: organization.logoUrl,

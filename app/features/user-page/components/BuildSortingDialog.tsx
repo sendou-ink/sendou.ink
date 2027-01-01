@@ -2,7 +2,8 @@ import { For, onFlush } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { InfoPopover } from "~/components/InfoPopover";
-import { GripVertical, Plus, RotateCcw, X } from "~/components/icons/lucide";
+import { Plus, RotateCcw, X } from "~/components/icons/lucide";
+import { SortableDragHandle } from "~/components/SortableDragHandle";
 import { SubmitButton } from "~/components/SubmitButton";
 import { createSortable } from "~/components/sortable";
 import { createSeededSignal } from "~/hooks/seeded-signal";
@@ -188,15 +189,11 @@ function SortableRule(props: {
 			]}
 			data-testid="sorting-rule"
 		>
-			<button
-				type="button"
-				class={styles.dragHandle}
-				aria-label={`${label()} (drag to reorder)`}
-				{...props.sortable.attributes(props.sort)}
-				{...props.sortable.handleProps(props.sort)}
-			>
-				<GripVertical aria-hidden="true" />
-			</button>
+			<SortableDragHandle
+				id={props.sort}
+				label={label()}
+				sortable={props.sortable}
+			/>
 			<span class={styles.position}>{props.position}</span>
 			<div class={styles.ruleText}>
 				<span class={styles.ruleLabel}>{label()}</span>

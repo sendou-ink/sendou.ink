@@ -1,6 +1,7 @@
-import { createSignal, For, flush } from "solid-js";
+import { createOptimistic, createSignal, For, flush } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { useMutation } from "~/hooks/useMutation";
 import { render } from "~/utils/test-render";
 import { createSortable } from "./sortable";
 
@@ -41,6 +42,22 @@ describe("createSortable", () => {
 			for (const id of shownIds()) {
 				expect(getComputedStyle(item(id)).transform).toBe("none");
 			}
+		});
+
+		test("the drop is shown in place while a save it starts is in flight", async () => {
+			const { promise: saved, resolve: finishSaving } =
+				Promise.withResolvers<void>();
+			const list = await renderSortable({ save: () => saved });
+
+			const drag = startDrag("a");
+			await drag.moveBy(0, STEP);
+			await drag.drop();
+
+			expect(shownIds()).toEqual(["b", "a", "c", "d"]);
+			expect(item("a").dataset.dragging).toBe("false");
+			expect(topOf("b")).toBe(list.startTopOf("a"));
+			expect(topOf("a")).toBe(list.startTopOf("b"));
+			finishSaving();
 		});
 
 		test("makes room by the dragged item's height when heights differ", async () => {
@@ -228,17 +245,31 @@ async function renderSortable(
 		disabled?: boolean;
 		heights?: Record<string, number>;
 		container?: "dialog";
+		/** Called by a mutation on the drop, the new order shown optimistically. */
+		save?: () => Promise<void>;
 	} = {},
 ) {
 	const onReorder = vi.fn();
 
 	function Harness() {
-		const [ids, setIds] = createSignal(["a", "b", "c", "d"]);
+		const [savedIds, setIds] = createSignal(["a", "b", "c", "d"]);
+		const [submittedIds, setSubmittedIds] = createOptimistic<string[] | null>(
+			null,
+		);
+		const ids = () => submittedIds() ?? savedIds();
+		const save = useMutation(async (newIds: string[]) => {
+			setSubmittedIds(newIds);
+			await options.save?.();
+		});
 		const sortable = createSortable({
 			ids,
 			onReorder: (newIds, activeId, overId) => {
 				onReorder(newIds, activeId, overId);
-				setIds(newIds);
+				if (options.save) {
+					void save(newIds);
+				} else {
+					setIds(newIds);
+				}
 			},
 			layout: options.layout,
 			withOverlay: options.withOverlay,
