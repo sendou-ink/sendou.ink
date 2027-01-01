@@ -2050,7 +2050,7 @@ function DamageTable(props: {
 				</tr>
 			</thead>
 			<tbody>
-				{/* rows are analyzed anew with fresh ids on every change, kept by position */}
+				{/* rows are analyzed anew on every change, kept by position */}
 				<For each={props.values as DamageRow[]} keyed={false}>
 					{(val, i) => (
 						<Show when={!val().type.startsWith("DIRECT_SECONDARY")}>
