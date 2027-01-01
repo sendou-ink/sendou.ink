@@ -12,12 +12,19 @@
 	"placementModeTrack": "Glisser-déposer",
 	"placementModeClick": "Cliquer pour déposer",
 	"editingTier": "Modifier un tier",
+	"tierName": "Nom du niveau",
 	"hideAltKits": "Masquer les kits alternatifs",
 	"hideAltSkins": "Masquer les skins alternatifs",
 	"resetConfirmation": "Êtes vous sûrs de vouloir réinitialiser la tier list ? Tous les items seront retirés et les tiers reprendront leur état par défaut. ",
+	"allowDuplicates": "Autoriser les doublons",
 	"showTierHeaders": "Montrer l'en-tête du tier",
 	"title": "Titre",
 	"showUsername": "Montrer le pseudo",
 	"by": "Créé par",
-	"custom": "Personnalisé"
+	"custom": "Personnalisé",
+	"pool": "Objets",
+	"itemType": "Type d'objet",
+	"placementMode": "Mode de placement",
+	"hidePool": "Cacher les objets",
+	"showPool": "Afficher les objets"
 }

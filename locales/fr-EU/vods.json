@@ -12,6 +12,10 @@
 	"forms.title.mode": "Mode",
 	"forms.title.stage": "Stage",
 	"forms.title.weapon": "Arme",
+	"forms.action.copyFromPrevious": "Copier à partir du jeu précédent",
+	"userVods.empty": "Aucune vidéo",
 	"noVods": "Aucune vidéo a été trouvé. Est-ce qu'il nous manque quelque chose ? Consultez la page FAQ pour savoir comment obtenir les autorisations de téléchargement VoD.",
+	"scannerBanner": "Tu as le fichier vidéo ? Laisse le <scannerLink>Scanneur</scannerLink> le remplir.",
+	"gainPerms": "Pour ajouter des vidéos, demande le rôle de Créateur de vidéos sur le <helpdeskLink>helpdesk</helpdeskLink>.",
 	"deleteConfirm": "Supprimer la vidéo '{{title}}'?"
 }
