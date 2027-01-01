@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { userPage } from "~/utils/urls";
+import { userEditWidgetsPage } from "~/utils/urls";
 import { navigate, selectWeapon, submit } from "../../helpers/playwright";
 
 export class UserEditWidgetsPage {
@@ -18,7 +18,7 @@ export class UserEditWidgetsPage {
 	async goto(userId: number) {
 		await navigate({
 			page: this.page,
-			url: `${userPage({ id: userId })}/edit-widgets`,
+			url: userEditWidgetsPage({ id: userId }),
 		});
 	}
 

@@ -32,10 +32,12 @@ import {
 	addModNoteSchema,
 	editHighlightsActionSchema,
 	userEditProfileBaseSchema,
+	widgetSettingsSchema,
 	widgetsEditSchema,
 } from "../user-page-schemas";
 import * as queries from "./user-page-queries";
 
+const WIDGET_KEYS = [queries.userWidgets.key, queries.widgetsForm.key];
 const MOD_NOTE_KEYS = [queries.userAdminInfo.key, adminQueries.modLog.key];
 
 /** Saves the profile edit form of the viewer and goes to their page (at its new custom URL if it changed). */
@@ -116,22 +118,37 @@ export const saveWidgets = defineMutation(
 			return fieldErrors({ widgets: "user:widgets.saveError" });
 		}
 
-		const widgets = (input.widgets as StoredWidget[]).map((widget) => {
-			if (widget.id === "trophies-owned") {
-				return withAllowedFavoriteTrophies(widget, userIsSupporter);
-			}
-			if (widget.id === "trophies-authored" && !userIsSupporter) {
-				return { ...widget, settings: { favoriteTrophyIds: [] } };
-			}
-
-			return widget;
-		});
+		const widgets = (input.widgets as StoredWidget[]).map((widget) =>
+			withAllowedSettings(widget, userIsSupporter),
+		);
 
 		await UserRepository.upsertWidgets(user.id, widgets);
 
-		return redirect(userPage(user), {
-			revalidate: [queries.userWidgets.key, queries.widgetsForm.key],
-		});
+		return redirect(userPage(user), { revalidate: WIDGET_KEYS });
+	},
+);
+
+/** Saves the settings of one widget shown on the viewer's profile, leaving the rest of their layout as it is. */
+export const saveWidgetSettings = defineMutation(
+	widgetSettingsSchema,
+	async (input, { user }) => {
+		const widget = withAllowedSettings(
+			input as StoredWidget,
+			isSupporter(user),
+		);
+
+		const shownWidgets = await UserRepository.findStoredWidgetsByUserId(
+			user.id,
+		);
+		errorToastIfFalsy(
+			shownWidgets.some((shown) => shown.id === widget.id),
+			"This widget is no longer on your profile",
+			{ revalidate: WIDGET_KEYS },
+		);
+
+		await UserRepository.updateWidget(user.id, widget);
+
+		return reload({ revalidate: WIDGET_KEYS });
 	},
 );
 
@@ -188,6 +205,20 @@ export const deleteModNote = defineMutation(id, async (noteId, { user }) => {
 
 	return reload({ revalidate: MOD_NOTE_KEYS });
 });
+
+function withAllowedSettings(
+	widget: StoredWidget,
+	userIsSupporter: boolean,
+): StoredWidget {
+	if (widget.id === "trophies-owned") {
+		return withAllowedFavoriteTrophies(widget, userIsSupporter);
+	}
+	if (widget.id === "trophies-authored" && !userIsSupporter) {
+		return { ...widget, settings: { favoriteTrophyIds: [] } };
+	}
+
+	return widget;
+}
 
 /** Favorite trophies are a supporter perk, and a hidden trophy can't be a favorite. */
 function withAllowedFavoriteTrophies(

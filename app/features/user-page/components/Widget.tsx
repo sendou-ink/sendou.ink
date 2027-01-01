@@ -1,5 +1,6 @@
 import type { JSX } from "@solidjs/web";
-import { For, Loading, lazy } from "solid-js";
+import * as R from "remeda";
+import { createMemo, createSignal, For, Loading, lazy } from "solid-js";
 import { BuildCard } from "~/components/BuildCard";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
@@ -18,6 +19,7 @@ import {
 	Check,
 	Clipboard,
 	Link2 as LinkIcon,
+	Pencil,
 	SquareArrowOutUpRight,
 } from "~/components/icons/lucide";
 import { TwitchIcon } from "~/components/icons/Twitch";
@@ -67,6 +69,7 @@ import {
 	userResultsPage,
 	userVodsPage,
 } from "~/utils/urls";
+import * as queries from "../api/user-page-queries";
 import * as Countdown from "../core/widgets/countdown";
 import type { LoadedWidget } from "../core/widgets/types";
 import styles from "./Widget.module.css";
@@ -80,14 +83,27 @@ const TrophyDisplay = lazy(
 	() => import("~/features/trophies/components/TrophyDisplay"),
 	{ export: "TrophyDisplay" },
 );
+// lazy so the form fields and widget schemas stay out of the profile for its visitors
+const EditWidgetDialog = lazy(() => import("./EditWidgetDialog"), {
+	export: "EditWidgetDialog",
+});
 
 export function Widget(props: {
 	widget: LoadedWidget;
 	user: Pick<Tables["User"], "id" | "customUrl">;
 	/** Keyed by badge id */
 	gameBadgeNames: Record<string, string>;
+	isOwnPage: boolean;
 }) {
-	const { t } = useTranslation(["user", "badges", "team", "org", "lfg"]);
+	const { t } = useTranslation([
+		"user",
+		"badges",
+		"team",
+		"org",
+		"lfg",
+		"common",
+	]);
+	const [isEditing, setIsEditing] = createSignal(false);
 	const { formatter: patronStartedAtFormatter } = useDateTimeFormat({
 		day: "numeric",
 		month: "numeric",
@@ -372,25 +388,60 @@ export function Widget(props: {
 		}
 	};
 
+	// saving one widget refetches them all, unchanged ones keep their state (e.g. pagination)
+	const changedWidget = createMemo(() => props.widget, {
+		equals: R.isDeepEqual,
+	});
+
+	const widgetName = () => t(`user:widget.${props.widget.id}`);
+
 	return (
 		<>
 			{isWidgetEmpty(props.widget) ? null : (
 				<div class={styles.widget} data-testid={`widget-${props.widget.id}`}>
 					<div class={styles.header}>
-						<h2 class={styles.headerText}>
-							{t(`user:widget.${props.widget.id}`)}
-						</h2>
-						{widgetLink() ? (
-							<a href={widgetLink()!} class={styles.headerLink}>
-								{t("user:widget.link.all")}
-							</a>
-						) : null}
+						<h2 class={styles.headerText}>{widgetName()}</h2>
+						<div class={styles.headerActions}>
+							{widgetLink() ? (
+								<a href={widgetLink()!} class={styles.headerLink}>
+									{t("user:widget.link.all")}
+								</a>
+							) : null}
+							{props.isOwnPage && props.widget.hasSettings ? (
+								<SendouButton
+									variant="minimal"
+									size="miniscule"
+									shape="circle"
+									class={styles.editButton}
+									icon={<Pencil />}
+									aria-label={`${t("common:actions.edit")} ${widgetName()}`}
+									onPointerEnter={preloadEditWidgetDialog}
+									onFocus={preloadEditWidgetDialog}
+									onClick={() => setIsEditing(true)}
+									testId={`edit-widget-${props.widget.id}`}
+								/>
+							) : null}
+						</div>
 					</div>
-					<div class={styles.content}>{content(props.widget)}</div>
+					<div class={styles.content}>{content(changedWidget())}</div>
 				</div>
 			)}
+			{/* outside of the widget so that emptying it doesn't unmount the dialog mid-save */}
+			{isEditing() ? (
+				<Loading>
+					<EditWidgetDialog
+						widgetId={props.widget.id}
+						onClose={() => setIsEditing(false)}
+					/>
+				</Loading>
+			) : null}
 		</>
 	);
+}
+
+function preloadEditWidgetDialog() {
+	void EditWidgetDialog.preload();
+	void queries.widgetsForm();
 }
 
 /** Whether the widget renders nothing (the whole widget is then left out). */

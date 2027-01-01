@@ -28,6 +28,17 @@
 	color: var(--color-text-high);
 }
 
+.headerActions {
+	display: flex;
+	align-items: center;
+	gap: var(--s-2);
+}
+
+/* no taller than the header's text, so the header is the same height with and without it */
+.editButton {
+	margin-block: calc(-1 * var(--s-1-5));
+}
+
 .headerLink {
 	font-size: var(--font-xs);
 	font-weight: var(--weight-semi);

@@ -14,6 +14,7 @@ import { useUserCards } from "~/features/user-card/user-card-hooks";
 import { useRomanizedName } from "~/hooks/useRomanizedName";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { countryCodeToTranslatedName } from "~/utils/i18n";
+import { userEditProfilePage, userEditWidgetsPage } from "~/utils/urls";
 import * as queries from "../api/user-page-queries";
 import { MutualFriends } from "../components/MutualFriends";
 import { UserPageIconNav } from "../components/UserPageIconNav";
@@ -42,8 +43,6 @@ export default function UserInfoPage(props: RouteProps<"/u/:identifier">) {
 
 	const isOwnPage = () => layoutData().user.id === user()?.id;
 	const romanizedUsername = useRomanizedName(() => layoutData().user.username);
-	const identifier = () =>
-		layoutData().user.customUrl ?? String(layoutData().user.id);
 
 	return (
 		<div class={styles.container}>
@@ -85,7 +84,7 @@ export default function UserInfoPage(props: RouteProps<"/u/:identifier">) {
 			{isOwnPage() ? (
 				<div class={styles.editButtons}>
 					<LinkButton
-						to={`/u/${identifier()}/edit-widgets`}
+						to={userEditWidgetsPage(layoutData().user)}
 						variant="outlined"
 						size="small"
 						icon={<PuzzleIcon />}
@@ -93,7 +92,7 @@ export default function UserInfoPage(props: RouteProps<"/u/:identifier">) {
 						{t("user:widgets.edit")}
 					</LinkButton>
 					<LinkButton
-						to={`/u/${identifier()}/edit`}
+						to={userEditProfilePage(layoutData().user)}
 						variant="outlined"
 						size="small"
 						icon={<EditIcon />}
@@ -115,6 +114,7 @@ export default function UserInfoPage(props: RouteProps<"/u/:identifier">) {
 								widget={widget()}
 								user={layoutData().user}
 								gameBadgeNames={data().gameBadgeNames}
+								isOwnPage={isOwnPage()}
 							/>
 						)}
 					</For>
@@ -126,6 +126,7 @@ export default function UserInfoPage(props: RouteProps<"/u/:identifier">) {
 								widget={widget()}
 								user={layoutData().user}
 								gameBadgeNames={data().gameBadgeNames}
+								isOwnPage={isOwnPage()}
 							/>
 						)}
 					</For>

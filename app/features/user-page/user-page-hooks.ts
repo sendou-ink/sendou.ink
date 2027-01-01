@@ -31,7 +31,7 @@ export const WidgetsFormContext = createContext<
 
 export function useWidgetsFormData(): Accessor<WidgetsFormData> {
 	const data = useContext(WidgetsFormContext);
-	invariant(data, "useWidgetsFormData used outside of the edit widgets page");
+	invariant(data, "useWidgetsFormData used outside of a WidgetsFormContext");
 
 	return data;
 }

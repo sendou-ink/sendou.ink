@@ -330,6 +330,41 @@ test.describe("User page", () => {
 		await expect(userPage.exactText("#1")).toBeVisible();
 	});
 
+	test("edits a widget from its edit button on the own profile", async ({
+		page,
+		factories,
+	}) => {
+		await factories.UserFactory.grant(ADMIN_ID, {
+			widgets: [
+				{ id: "bio", settings: { bio: "Splatling main" } },
+				{ id: "join-date" },
+			],
+		});
+
+		const userPage = new UserPage(page);
+		await impersonate(page, NZAP_TEST_ID);
+		await userPage.goto(ADMIN_ID);
+		await expect(userPage.text("Splatling main")).toBeVisible();
+		await isNotVisible(userPage.editWidgetButton("bio"));
+
+		await impersonate(page);
+		await userPage.goto(ADMIN_ID);
+		await expect(userPage.widget("join-date")).toBeVisible();
+		await isNotVisible(userPage.editWidgetButton("join-date"));
+
+		await userPage.editBio("Reformed Hydra main");
+		await expect(userPage.text("Reformed Hydra main")).toBeVisible();
+
+		const editWidgets = await userPage.openEditWidgetsFromWidget("bio");
+		await editWidgets.openWidgetSettings("bio");
+		await userPage.goto(ADMIN_ID);
+
+		// an empty widget is not shown
+		await userPage.editBio("");
+		await isNotVisible(userPage.widget("bio"));
+		await expect(userPage.widget("join-date")).toBeVisible();
+	});
+
 	test("lists the vods the user is the point of view of", async ({
 		page,
 		factories,

@@ -54,6 +54,7 @@ import { bskyUrl, twitchUrl, youtubeUrl } from "~/utils/urls";
 import {
 	DEFAULT_WIDGETS,
 	findWidgetById,
+	hasSettings,
 	trophySettingsWithReplacedIds,
 	widgetsAvailableTo,
 	withTrophyWidget,
@@ -276,6 +277,32 @@ export async function upsertWidgets(
 		.execute((trx) => replaceWidgets(trx, userId, widgets));
 }
 
+/** Replaces the widget with the same id in the user's layout. No-op when the layout has no such widget. */
+export async function updateWidget(
+	userId: number,
+	updatedWidget: Tables["UserWidget"]["widget"],
+) {
+	return db.transaction().execute(async (trx) => {
+		const rows = await trx
+			.selectFrom("UserWidget")
+			.select("UserWidget.widget")
+			.where("UserWidget.userId", "=", userId)
+			.orderBy("UserWidget.index", "asc")
+			.execute();
+		const widgets =
+			rows.length > 0 ? rows.map((row) => row.widget) : DEFAULT_WIDGETS;
+		if (!widgets.some((widget) => widget.id === updatedWidget.id)) return;
+
+		await replaceWidgets(
+			trx,
+			userId,
+			widgets.map((widget) =>
+				widget.id === updatedWidget.id ? updatedWidget : widget,
+			),
+		);
+	});
+}
+
 /**
  * Adds the trophy widget to the saved layouts of the given users where it fits (see {@link withTrophyWidget}).
  * Users on the default layout have nothing saved and are left alone, the default already has it.
@@ -379,7 +406,7 @@ export async function findWidgetsByUserId(
 			return {
 				id: widget.id,
 				data,
-				settings: widget.settings,
+				hasSettings: hasSettings(definition),
 				slot: definition.slot,
 			} as LoadedWidget;
 		}),

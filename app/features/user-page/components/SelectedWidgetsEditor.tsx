@@ -8,6 +8,7 @@ import { createSortable } from "~/components/sortable";
 import type { Tables } from "~/db/tables";
 import {
 	findWidgetById,
+	hasSettings,
 	type maxWidgetsPerSlot,
 	widgetNameKey,
 } from "~/features/user-page/core/widgets/portfolio";
@@ -273,8 +274,4 @@ function DraggedWidgetPreview(props: { widgetId: WidgetId }) {
 			</div>
 		</div>
 	);
-}
-
-function hasSettings(widgetDef: ReturnType<typeof findWidgetById>) {
-	return Boolean(widgetDef && "schema" in widgetDef);
 }

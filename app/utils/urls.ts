@@ -295,6 +295,8 @@ export const userPage = (user: UserLinkArgs) =>
 	`/u/${user.customUrl ?? user.id}`;
 export const userEditProfilePage = (user: UserLinkArgs) =>
 	`${userPage(user)}/edit`;
+export const userEditWidgetsPage = (user: UserLinkArgs) =>
+	`${userPage(user)}/edit-widgets`;
 export const userBuildsPage = (user: UserLinkArgs) =>
 	`${userPage(user)}/builds`;
 export const userResultsPage = (user: UserLinkArgs) =>
