@@ -47,6 +47,7 @@ import {
 	customThemeSchema,
 	disableBuildAbilitySortingSchema,
 	disallowScrimPickupsFromUntrustedSchema,
+	quickAccessSchema,
 	renameChatEmoteSchema,
 	renameChatStickerSchema,
 	spoilerFreeModeSchema,
@@ -111,6 +112,11 @@ export const updateVoicePushToTalk = defineFormMutation(
 export const updateClockFormat = defineFormMutation(
 	clockFormatSchema,
 	({ newValue }) => updatePreferences({ clockFormat: newValue }),
+);
+
+/** Saves the icons shown next to the top nav's Menu, or resets them to the default ones with `null`. */
+export const updateQuickAccess = defineMutation(quickAccessSchema, (keys) =>
+	updatePreferences({ quickAccess: keys ?? undefined }),
 );
 
 /** Saves whether a match page's weapon reporter starts open for the viewer, as they last left it. */

@@ -11,7 +11,7 @@ import {
 	type Node,
 	type SourceFile,
 	SyntaxKind,
-} from "typescript/unstable/ast";
+} from "typescript/ast";
 import {
 	isArrayLiteralExpression,
 	isBinaryExpression,
@@ -23,7 +23,7 @@ import {
 	isPropertyAccessExpression,
 	isStringLiteral,
 	isTypeOfExpression,
-} from "typescript/unstable/ast/is";
+} from "typescript/ast/is";
 import {
 	API,
 	type Checker,
@@ -32,7 +32,7 @@ import {
 	SymbolFlags,
 	type Type,
 	TypeFlags,
-} from "typescript/unstable/sync";
+} from "typescript/sync";
 
 /** Another directory is only given by the test of this script. */
 const ROOT_DIR = path.resolve(
@@ -129,7 +129,7 @@ function findProblems() {
 	const api = new API({ cwd: ROOT_DIR });
 	try {
 		const project = api
-			.updateSnapshot({ openProjects: [path.join(ROOT_DIR, "tsconfig.json")] })
+			.createSnapshot({ openProjects: [path.join(ROOT_DIR, "tsconfig.json")] })
 			.getProjects()[0];
 		const isWrong = candidateTester(project.checker);
 

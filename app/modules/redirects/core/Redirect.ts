@@ -1,8 +1,9 @@
 import { tournamentBracketsSearchParams } from "~/features/tournament-bracket/tournament-bracket-search-params";
 import * as SearchParams from "~/modules/search-params/search-params";
+import { matchPattern } from "~/utils/route-patterns";
 
 type RedirectRule = {
-	/** Path to redirect from. A trailing `/*` matches the path and anything below it. */
+	/** Path to redirect from, possibly with `:params`, or one ending with `/*`, matching the path and anything below it. */
 	from: string;
 	/** Ends with `/*` if `from` does (matched suffix appended). A query string here is merged with the original. */
 	to: string;
@@ -53,6 +54,9 @@ const REDIRECTS: RedirectRule[] = [
 	// pages that used to have a route of their own
 	{ from: "/play", to: "/q" },
 	{ from: "/q/settings", to: "/settings?tab=match-profile" },
+	{ from: "/u/:identifier/edit", to: "/settings?tab=profile" },
+	{ from: "/u/:identifier/edit-widgets", to: "/settings?tab=widgets" },
+	{ from: "/user-card/edit", to: "/settings?tab=user-card" },
 	{ from: "/plus", to: "/plus/suggestions" },
 	{ from: "/u", to: "/?search=open&type=users" },
 	{ from: "/t", to: "/?search=open&type=teams" },
@@ -110,7 +114,7 @@ function withSearch(target: string, search?: string) {
 
 function resolvedTarget(redirect: RedirectRule, pathname: string) {
 	if (!redirect.from.endsWith(WILDCARD_SUFFIX)) {
-		return redirect.from === pathname ? redirect.to : null;
+		return matchPattern(redirect.from, pathname) ? redirect.to : null;
 	}
 
 	const prefix = redirect.from.slice(0, -WILDCARD_SUFFIX.length);

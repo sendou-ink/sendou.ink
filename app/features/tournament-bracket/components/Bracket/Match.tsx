@@ -398,10 +398,8 @@ function MatchRow(props: MatchProps & { side: 1 | 2 }) {
 		return opponentScore ?? 0;
 	};
 
-	const isLoser = () =>
-		props.spoilerCensor || !props.match.winnerSide
-			? false
-			: props.match.winnerSide !== opponentKey();
+	const isWinner = () =>
+		!props.spoilerCensor && props.match.winnerSide === opponentKey();
 
 	const teamOfRow = createMemo(() => {
 		const opponentId = opponent()?.id;
@@ -434,7 +432,8 @@ function MatchRow(props: MatchProps & { side: 1 | 2 }) {
 
 	return (
 		<div
-			class={["stack horizontal", { "text-lighter": isLoser() }]}
+			class={styles.matchRow}
+			data-winner={isWinner() ? "true" : undefined}
 			data-participant-id={team()?.id}
 		>
 			<div
@@ -461,7 +460,7 @@ function MatchRow(props: MatchProps & { side: 1 | 2 }) {
 					styles.matchTeamName,
 					"truncate",
 					{
-						"text-theme-secondary": Boolean(
+						"text-theme": Boolean(
 							!simulated() &&
 								typeof props.ownTeamId === "number" &&
 								props.ownTeamId === team()?.id,

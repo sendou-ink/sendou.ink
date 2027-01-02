@@ -398,6 +398,33 @@ describe("PlanCanvas ink", () => {
 		expect(inkAt(editor.getDocument(), OUTSIDE_MAP)).toBe(2);
 	});
 
+	test("paints as wide as the brush size picked, also when changed mid-stroke", async () => {
+		const { editor, tools, fire } = setUp();
+		await mapLoaded();
+		tools.set({ tool: "ink", ink: 1, inkSize: "S" });
+		const besideStroke = ([x, y]: PlanDocument.Point): PlanDocument.Point => [
+			x,
+			y + 90,
+		];
+		const end: PlanDocument.Point = [1400, 540];
+		await nextFrame();
+
+		fire("pointerdown", INSIDE_MAP);
+		tools.set({ inkSize: "L" });
+		fire("pointermove", end);
+		fire("pointerup", end);
+
+		expect(inkAt(editor.getDocument(), besideStroke(end))).toBe(1);
+
+		editor.undo();
+		tools.set({ inkSize: "S" });
+		fire("pointerdown", INSIDE_MAP);
+		fire("pointerup", INSIDE_MAP);
+
+		expect(inkAt(editor.getDocument(), INSIDE_MAP)).toBe(1);
+		expect(inkAt(editor.getDocument(), besideStroke(INSIDE_MAP))).toBe(0);
+	});
+
 	test("neutral ink erases", async () => {
 		const { editor, tools, drag } = setUp();
 		await mapLoaded();

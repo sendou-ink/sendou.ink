@@ -962,6 +962,21 @@ describe("Single Elimination Bracket", () => {
 		expect(scores.length).toBeGreaterThan(0);
 	});
 
+	test("marks only the winner of each decided match", async () => {
+		const data = createSingleEliminationData();
+		const bracket = createMockBracket("single_elimination", data);
+
+		const screen = await renderWithRouter(() => (
+			<EliminationBracketSide bracket={bracket} type="single" isExpanded />
+		));
+
+		const winnerIds = Array.from(
+			screen.container.querySelectorAll<HTMLElement>("[data-winner]"),
+		).map((row) => Number(row.dataset.participantId));
+
+		expect(winnerIds).toEqual([1, 4, 6, 2, 1, 2]);
+	});
+
 	test("renders match identifiers with round and number", async () => {
 		const data = createSingleEliminationData();
 		const bracket = createMockBracket("single_elimination", data);

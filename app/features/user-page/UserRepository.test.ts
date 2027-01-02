@@ -670,6 +670,37 @@ describe("UserRepository", () => {
 		});
 	});
 
+	describe("UserRepository.findWidgetsByUserId", () => {
+		test("tells which widgets have settings without exposing them", async () => {
+			const { id } = await UserFactory.create(null, {
+				widgets: [
+					{
+						id: "trophies-owned",
+						settings: { favoriteTrophyIds: [], hiddenTrophyIds: [1] },
+					},
+					{ id: "join-date" },
+				],
+			});
+
+			const widgets = await UserRepository.findWidgetsByUserId(id);
+
+			expect(widgets).toEqual([
+				{
+					id: "trophies-owned",
+					data: [],
+					hasSettings: true,
+					slot: "main",
+				},
+				{
+					id: "join-date",
+					data: expect.anything(),
+					hasSettings: false,
+					slot: "side",
+				},
+			]);
+		});
+	});
+
 	describe("UserRepository.findAllPatronsForFooter", () => {
 		const patrons = UserFactory.pool();
 

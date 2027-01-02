@@ -330,15 +330,11 @@ function Leaderboard(props: {
 	);
 }
 
-const DISCOVER_EXCLUDED_ITEMS = new Set(["settings", "luti"]);
-
 function DiscoverFeatures() {
 	const { t } = useTranslation(["front", "common"]);
 	const weaponPool = createMemo(() => queries.ownWeaponPool());
 
-	const filteredNavItems = navItems.filter(
-		(item) => !DISCOVER_EXCLUDED_ITEMS.has(item.name),
-	);
+	const filteredNavItems = navItems.filter((item) => item.name !== "settings");
 
 	return (
 		<div class="stack md">

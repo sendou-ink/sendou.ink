@@ -35,13 +35,13 @@ beforeEach(async () => {
 });
 
 describe("updateUserCard", () => {
-	test("saves the card and goes to the user's page", async () => {
-		const response = (await callMutationAnswer(
+	test("saves the card and stays on the page", async () => {
+		const answer = await callMutationAnswer(
 			() => mutations.updateUserCard(cardValues() as never),
 			{ user: viewerId() },
-		)) as Response;
+		);
 
-		expect(response.headers.get("Location")).toMatch(/^\/u\//);
+		expect(answer).toMatchObject({ toast: { variant: "success" } });
 		expect((await cardOf(viewerId()))?.shortBio).toBe("Hello there");
 	});
 
@@ -49,14 +49,12 @@ describe("updateUserCard", () => {
 		const response = (await callMutationAnswer(
 			() =>
 				mutations.updateUserCard(
-					cardValues({ returnTo: "/settings?tab=match-profile" }) as never,
+					cardValues({ returnTo: "/q/looking" }) as never,
 				),
 			{ user: viewerId() },
 		)) as Response;
 
-		expect(response.headers.get("Location")).toBe(
-			"/settings?tab=match-profile",
-		);
+		expect(response.headers.get("Location")).toBe("/q/looking");
 	});
 
 	test("rejects a self-reported peak XP without a verified one", async () => {

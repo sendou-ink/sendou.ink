@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { SENDOUQ } from "~/features/sendouq/q-constants";
+import { returnToSchema } from "~/features/settings/settings-search-params";
 import {
 	customField,
 	hidden,
@@ -16,7 +17,6 @@ import {
 import { preferenceEmojiUrl } from "~/utils/urls";
 import { PRESET_COLORS } from "../tier-list-maker/tier-list-maker-constants";
 import { USER_CARD } from "./user-card-constants";
-import { returnToSchema } from "./user-card-search-params";
 
 export const updateUserCardSchema = v.object({
 	shortBio: textAreaOptional({

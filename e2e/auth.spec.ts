@@ -140,13 +140,14 @@ test.describe("Auth", () => {
 		await impersonate(page);
 
 		const settings = new SettingsPage(page);
-		await settings.goto();
+		await settings.goto("profile");
 		await settings.locators.refreshFromDiscordButton.click();
 
 		// toasts render hidden in e2e runs
 		await expect(
 			settings.locators.refreshWhileImpersonatingToast,
 		).toBeAttached();
+		await expect(page).toHaveURL("/settings?tab=profile");
 		const cookieNames = (await page.context().cookies()).map(
 			(cookie) => cookie.name,
 		);

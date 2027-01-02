@@ -1,10 +1,10 @@
 /**
  * Points a rendered page at the client compiled for its language
  * (`vite-i18n-plugin.ts`): the default language's chunks live in `assets/`, every other language's copies of
- * the translated chunks in `assets/<language>/`. The in-game name modules the page's routes use (in the game
- * language) are preloaded so the client doesn't wait for them before hydrating. In development the page carries
- * its languages' catalog instead. The font is preloaded here too, as only here its place in the finished head can
- * be picked.
+ * the translated chunks in `assets/<language>/`. An import map points the client's imports of in-game names at the
+ * ones of the game language. The ones the page's routes use are preloaded so the client doesn't wait for them
+ * before hydrating. In development the page carries its languages' catalog instead. The font is preloaded here
+ * too, as only here its place in the finished head can be picked.
  */
 
 import { buildInfo } from "virtual:i18n-build";
@@ -16,13 +16,14 @@ import {
 	GAME_NAMESPACES,
 	type GameLanguageCode,
 	type GameNamespace,
+	gameNamesSpecifier,
 	isGameNamespace,
 	languageChain,
 } from "./config";
 import { resources } from "./resources.server";
 
 const FONT_PRELOAD = `<link rel="preload" href="${lexendLatinUrl}" as="font" type="font/woff2" crossorigin="anonymous">`;
-const FIRST_MODULE_PRELOAD = '<link rel="modulepreload"';
+const FIRST_MODULE = /<link rel="modulepreload"|<script type="module"/;
 
 const HEAD_END = "</head>";
 const HEAD_END_BYTES = new TextEncoder().encode(HEAD_END);
@@ -56,8 +57,9 @@ export const compiledTranslationsMiddleware: StartMiddleware = async (
 			? modulePreloads(gameLanguage, event.locals.preloadedGameNamespaces ?? [])
 			: devTranslationsScript(language, gameLanguage);
 		// at the end of the head, where the server render adds the client entry: hydration walks the nodes before it
-		const withTags = withFontPreload(
+		const withTags = insertBeforeModules(
 			`${head.slice(0, -HEAD_END.length)}${tags}${HEAD_END}`,
+			`${FONT_PRELOAD}${buildInfo.compiled ? gameNamesImportMap(gameLanguage) : ""}`,
 		);
 
 		return buildInfo.compiled && language !== DEFAULT_LANGUAGE
@@ -82,15 +84,34 @@ export const compiledTranslationsMiddleware: StartMiddleware = async (
 	});
 };
 
-/** The font goes after the stylesheets, which block the first paint, and ahead of the JavaScript, which doesn't. */
-function withFontPreload(head: string) {
-	const firstModulePreload = head.indexOf(FIRST_MODULE_PRELOAD);
-	const at =
-		firstModulePreload === -1
-			? head.length - HEAD_END.length
-			: firstModulePreload;
+/**
+ * The font goes after the stylesheets, which block the first paint, and ahead of the JavaScript, which doesn't.
+ * Safari before 18.4 ignores an import map after the first module script or preload.
+ */
+function insertBeforeModules(head: string, tags: string) {
+	const firstModule = head.search(FIRST_MODULE);
+	const at = firstModule === -1 ? head.length - HEAD_END.length : firstModule;
 
-	return `${head.slice(0, at)}${FONT_PRELOAD}${head.slice(at)}`;
+	return `${head.slice(0, at)}${tags}${head.slice(at)}`;
+}
+
+function gameNamesImportMap(gameLanguage: GameLanguageCode) {
+	const urls = gameModuleUrlsOf(gameLanguage);
+	const imports = Object.fromEntries(
+		GAME_NAMESPACES.map((namespace) => [
+			gameNamesSpecifier(namespace),
+			urls[namespace],
+		]),
+	);
+
+	return `<script type="importmap">${JSON.stringify({ imports })}</script>`;
+}
+
+function gameModuleUrlsOf(gameLanguage: GameLanguageCode) {
+	return (
+		buildInfo.gameModuleUrls[gameLanguage] ??
+		buildInfo.gameModuleUrls[DEFAULT_LANGUAGE]
+	);
 }
 
 /**
@@ -193,9 +214,7 @@ function modulePreloads(
 	gameLanguage: GameLanguageCode,
 	gameNamespaces: GameNamespace[],
 ) {
-	const gameModuleUrls =
-		buildInfo.gameModuleUrls[gameLanguage] ??
-		buildInfo.gameModuleUrls[DEFAULT_LANGUAGE];
+	const gameModuleUrls = gameModuleUrlsOf(gameLanguage);
 
 	return gameNamespaces
 		.map((namespace) => gameModuleUrls[namespace])

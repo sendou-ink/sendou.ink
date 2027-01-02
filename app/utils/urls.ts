@@ -165,6 +165,8 @@ export const LEADERBOARDS_PAGE = "/leaderboards";
 export const SENDOUQ_PAGE = "/q";
 export const SENDOUQ_RULES_PAGE = "/q/rules";
 export const SENDOUQ_INFO_PAGE = "/q/info";
+export const EDIT_PROFILE_PAGE = "/settings?tab=profile";
+export const EDIT_WIDGETS_PAGE = "/settings?tab=widgets";
 export const MATCH_PROFILE_PAGE = "/settings?tab=match-profile";
 export const SENDOUQ_PREPARING_PAGE = "/q/preparing";
 export const SENDOUQ_LOOKING_PAGE = "/q/looking";
@@ -293,8 +295,6 @@ export const sourceFileUrl = (filePath: string) =>
 
 export const userPage = (user: UserLinkArgs) =>
 	`/u/${user.customUrl ?? user.id}`;
-export const userEditProfilePage = (user: UserLinkArgs) =>
-	`${userPage(user)}/edit`;
 export const userBuildsPage = (user: UserLinkArgs) =>
 	`${userPage(user)}/builds`;
 export const userResultsPage = (user: UserLinkArgs) =>

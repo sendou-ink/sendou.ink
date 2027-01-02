@@ -470,10 +470,7 @@ function DamageReceiversGrid(props: {
 					</div>
 					<div>{props.children}</div>
 				</div>
-				<For
-					each={props.damagesToReceivers[0]?.damages ?? []}
-					keyed={(damage) => damage.id}
-				>
+				<For each={props.damagesToReceivers[0]?.damages ?? []} keyed={false}>
 					{(damage) => (
 						<div class={styles.tableHeader}>
 							{t(`weapons:${props.weapon.type}_${props.weapon.id}` as any)}
@@ -535,10 +532,7 @@ function DamageReceiversGrid(props: {
 									{t("analyzer:suffix.hp")}
 								</div>
 							</div>
-							<For
-								each={damageToReceiver().damages}
-								keyed={(damage) => damage.id}
-							>
+							<For each={damageToReceiver().damages} keyed={false}>
 								{(damage) => (
 									<div class={styles.tableCard}>
 										<div class={styles.tableCardResults}>

@@ -39,6 +39,16 @@ describe("Redirect.resolve", () => {
 			expected: "/?search=open&type=teams",
 		},
 		{
+			why: "path with a param",
+			pathname: "/u/sendou/edit-widgets",
+			expected: "/settings?tab=widgets",
+		},
+		{
+			why: "more than one segment in place of a param",
+			pathname: "/u/sendou/builds/edit",
+			expected: null,
+		},
+		{
 			why: "no matching redirect",
 			pathname: "/to/3192/teams/58397",
 			expected: null,

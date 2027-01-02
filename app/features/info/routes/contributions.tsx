@@ -45,6 +45,7 @@ const TRANSLATORS: Array<{
 			"IKEI",
 			"mewpower",
 			"Babagass",
+			"Aris!",
 		],
 		language: "fr-EU",
 	},

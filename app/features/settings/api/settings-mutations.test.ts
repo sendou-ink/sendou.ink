@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type * as NavShortcuts from "~/components/layout/NavShortcuts";
 import * as ChatCustomImageFactory from "~/db/seed/factories/ChatCustomImageFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
 import * as SQGroupLikeFactory from "~/db/seed/factories/SQGroupLikeFactory";
@@ -14,6 +15,7 @@ import {
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
 import * as ThemePalette from "~/features/theme/core/ThemePalette";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
+import * as UserRepository from "~/features/user-page/UserRepository.server";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
 import { callMutationAnswer, withNoUser } from "~/utils/Test";
@@ -47,6 +49,53 @@ const ownWeaponsInQueue = () =>
 	SendouQ.findOwnGroup(actorId())
 		?.members.find((member) => member.id === actorId())
 		?.weapons?.map((weapon) => weapon.weaponSplId);
+
+describe("updateQuickAccess", () => {
+	const savedPreferences = async () =>
+		(await UserRepository.findLeanById(actorId()))?.preferences;
+
+	const updateQuickAccess = (
+		keys: Parameters<typeof mutations.updateQuickAccess>[0],
+	) =>
+		callMutationAnswer(() => mutations.updateQuickAccess(keys), {
+			user: actorId(),
+		});
+
+	beforeEach(async () => {
+		await users.create(1);
+	});
+
+	test("saves the order, and no icons at all as its own choice", async () => {
+		await updateQuickAccess(["org-3", "plans", "profile"]);
+		const picked = await savedPreferences();
+		await updateQuickAccess([]);
+
+		expect(picked?.quickAccess).toEqual(["org-3", "plans", "profile"]);
+		expect((await savedPreferences())?.quickAccess).toEqual([]);
+	});
+
+	test("resetting forgets the choice and keeps the other preferences", async () => {
+		await callMutationAnswer(
+			() => mutations.updateSpoilerFreeMode({ newValue: true }),
+			{ user: actorId() },
+		);
+		await updateQuickAccess(["plans"]);
+
+		await updateQuickAccess(null);
+
+		expect(await savedPreferences()).toEqual({ spoilerFreeMode: true });
+	});
+
+	test.each([
+		{ why: "an unknown key", keys: ["not-a-page"] },
+		{ why: "a duplicate", keys: ["plans", "plans"] },
+	])("refuses $why", async ({ keys }) => {
+		const answer = await updateQuickAccess(keys as NavShortcuts.Key[]);
+
+		expect(answer).toMatchObject({ status: 400 });
+		expect((await savedPreferences())?.quickAccess).toBeUndefined();
+	});
+});
 
 describe("updateCustomTheme", () => {
 	const cardTheme = async () => {

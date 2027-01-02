@@ -77,7 +77,7 @@ test.describe("User page", () => {
 		await impersonate(page, NZAP_TEST_ID);
 
 		const editWidgets = new UserEditWidgetsPage(page);
-		await editWidgets.goto(NZAP_TEST_ID);
+		await editWidgets.goto();
 
 		await editWidgets.openWidgetSettings("badges-owned");
 		await editWidgets.selectFavoriteBadge(firstBadge.id);
@@ -108,7 +108,7 @@ test.describe("User page", () => {
 		await impersonate(page);
 
 		const editWidgets = new UserEditWidgetsPage(page);
-		await editWidgets.goto(ADMIN_ID);
+		await editWidgets.goto();
 
 		await editWidgets.openWidgetSettings("badges-owned");
 		await editWidgets.selectFavoriteBadge(badges[0].id);
@@ -143,6 +143,7 @@ test.describe("User page", () => {
 		await editProfile.selectCountry("Sweden");
 		await editProfile.save();
 
+		await userPage.goto(ADMIN_ID);
 		await expect(userPage.flag("SE")).toBeVisible();
 		await expect(userPage.text("Lean#1234")).toBeVisible();
 	});
@@ -151,7 +152,7 @@ test.describe("User page", () => {
 		await impersonate(page, NZAP_TEST_ID);
 
 		const editProfile = new UserEditProfilePage(page);
-		await editProfile.goto(NZAP_TEST_ID);
+		await editProfile.goto();
 		await editProfile.setFriendCode("0123-4567-8901");
 
 		await expect(editProfile.friendCodeButton("0123-4567-8901")).toBeVisible();
@@ -227,7 +228,7 @@ test.describe("User page", () => {
 		await impersonate(page);
 
 		const editWidgetsPage = new UserEditWidgetsPage(page);
-		await editWidgetsPage.goto(ADMIN_ID);
+		await editWidgetsPage.goto();
 		await editWidgetsPage.openWidgetSettings("weapon-pool");
 		await editWidgetsPage.selectWeaponPoolWeapon("Luna Blaster");
 		await editWidgetsPage.selectWeaponPoolWeapon("Splattershot");
@@ -322,11 +323,47 @@ test.describe("User page", () => {
 		await editWidgets.fillBio("Reformed Hydra main");
 		await editWidgets.save();
 
+		await userPage.goto(ADMIN_ID);
 		await expect(userPage.widgetHeading("Bio")).toBeVisible();
 		await expect(userPage.text("Reformed Hydra main")).toBeVisible();
 		await expect(userPage.widgetHeading("Member #")).toBeVisible();
 		// admin is the first user created, so their join order is 1
 		await expect(userPage.exactText("#1")).toBeVisible();
+	});
+
+	test("edits a widget from its edit button on the own profile", async ({
+		page,
+		factories,
+	}) => {
+		await factories.UserFactory.grant(ADMIN_ID, {
+			widgets: [
+				{ id: "bio", settings: { bio: "Splatling main" } },
+				{ id: "join-date" },
+			],
+		});
+
+		const userPage = new UserPage(page);
+		await impersonate(page, NZAP_TEST_ID);
+		await userPage.goto(ADMIN_ID);
+		await expect(userPage.text("Splatling main")).toBeVisible();
+		await isNotVisible(userPage.editWidgetButton("bio"));
+
+		await impersonate(page);
+		await userPage.goto(ADMIN_ID);
+		await expect(userPage.widget("join-date")).toBeVisible();
+		await isNotVisible(userPage.editWidgetButton("join-date"));
+
+		await userPage.editBio("Reformed Hydra main");
+		await expect(userPage.text("Reformed Hydra main")).toBeVisible();
+
+		const editWidgets = await userPage.openEditWidgetsFromWidget("bio");
+		await editWidgets.openWidgetSettings("bio");
+		await userPage.goto(ADMIN_ID);
+
+		// an empty widget is not shown
+		await userPage.editBio("");
+		await isNotVisible(userPage.widget("bio"));
+		await expect(userPage.widget("join-date")).toBeVisible();
 	});
 
 	test("lists the vods the user is the point of view of", async ({
@@ -403,13 +440,13 @@ test.describe("User page", () => {
 		await impersonate(page);
 
 		const editWidgets = new UserEditWidgetsPage(page);
-		await editWidgets.goto(ADMIN_ID);
+		await editWidgets.goto();
 
 		await expect(editWidgets.supporterOnlyLabel("bio-md")).toBeVisible();
 		await isNotVisible(editWidgets.addWidgetButton("bio-md"));
 
 		await factories.UserFactory.grant(ADMIN_ID, { patronTier: 2 });
-		await editWidgets.goto(ADMIN_ID);
+		await editWidgets.goto();
 
 		await isNotVisible(editWidgets.supporterOnlyLabel("bio-md"));
 		await editWidgets.removeWidget("bio");
@@ -418,6 +455,7 @@ test.describe("User page", () => {
 		await editWidgets.save();
 
 		const userPage = new UserPage(page);
+		await userPage.goto(ADMIN_ID);
 		await expect(userPage.widgetBoldText("bio-md")).toHaveText("Reformed");
 	});
 

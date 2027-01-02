@@ -23,7 +23,6 @@ import { logger } from "~/utils/logger";
 import { paginate } from "~/utils/pagination.server";
 import type { NoArgsQueryData } from "~/utils/types";
 import {
-	userPage,
 	userResultsEditHighlightsPage,
 	userResultsPage,
 	userVodsPage,
@@ -43,7 +42,7 @@ export type UserPageLayoutData = Awaited<ReturnType<typeof userPageLayout>>;
 
 export type UserResultsData = Awaited<ReturnType<typeof userResults>>;
 
-export type WidgetsFormData = NoArgsQueryData<typeof widgetsForm>;
+export type WidgetsFormData = NonNullable<NoArgsQueryData<typeof widgetsForm>>;
 
 const REPORT_GRAPH_MONTHS = 12;
 
@@ -219,14 +218,12 @@ export const userResultHighlights = query(
 	"userResultHighlights",
 );
 
-export const userProfileForm = query(async (identifier: string) => {
+/** What the viewer's profile form starts from and the avatar accessories they can pick. `null` when logged out. */
+export const userProfileForm = query(async () => {
 	"use server";
 
-	const user = requireUser();
-	const userToBeEdited = await pageUserOf(identifier);
-	if (user.id !== userToBeEdited.id) {
-		throw redirect(userPage(userToBeEdited));
-	}
+	const user = getUser();
+	if (!user) return null;
 
 	const userProfile = (await UserRepository.findEditableProfileById(user.id))!;
 
@@ -246,11 +243,12 @@ export const userProfileForm = query(async (identifier: string) => {
 	};
 }, "userProfileForm");
 
-/** The viewer's widgets and the badges and trophies their settings pick from, for the widget editor. */
+/** The viewer's widgets and the badges and trophies their settings pick from, for the widget editor. `null` when logged out. */
 export const widgetsForm = query(async () => {
 	"use server";
 
-	const user = requireUser();
+	const user = getUser();
+	if (!user) return null;
 
 	const currentWidgets = await UserRepository.findStoredWidgetsByUserId(
 		user.id,

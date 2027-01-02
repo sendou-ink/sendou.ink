@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import * as BadgeFactory from "~/db/seed/factories/BadgeFactory";
+import * as CalendarEventFactory from "~/db/seed/factories/CalendarEventFactory";
+import * as ImageFactory from "~/db/seed/factories/ImageFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as TournamentStaffFactory from "~/db/seed/factories/TournamentStaffFactory";
@@ -110,10 +112,78 @@ describe("eventForm", () => {
 			expect(Object.keys(formTournament?.ctx ?? {})).toEqual([
 				"settings",
 				"startsAt",
-				"logoUrl",
 			]);
 		},
 	);
+});
+
+describe("eventForm: logo", () => {
+	beforeEach(async () => {
+		await users.create(3);
+		await UserFactory.grant(outsiderId(), { patronTier: 2 });
+	});
+
+	const createLogo = (isValidated: boolean) =>
+		ImageFactory.create({ submitterUserId: orgOwnerId() }, { isValidated });
+
+	const formData = (
+		params: { eventId: number } | { copyEventId: number },
+		userId: number,
+	) =>
+		readQuery(
+			() =>
+				queries.eventForm({
+					...calendarNewSearchParams.parse(new URLSearchParams()),
+					...params,
+				}),
+			{ user: userId },
+		);
+
+	test("awaiting approval is loaded for the author editing the event", async () => {
+		const logo = await createLogo(false);
+		const event = await CalendarEventFactory.create({
+			authorId: orgOwnerId(),
+			avatarImgId: logo.id,
+		});
+
+		const data = await formData({ eventId: event.id }, orgOwnerId());
+
+		expect(data.eventToEdit?.logoUrl).toContain(logo.url);
+	});
+
+	test("of a calendar event is not copied", async () => {
+		const logo = await createLogo(true);
+		const event = await CalendarEventFactory.create({
+			authorId: orgOwnerId(),
+			avatarImgId: logo.id,
+		});
+
+		const data = await formData({ copyEventId: event.id }, outsiderId());
+
+		expect(data.eventToCopy).toBeDefined();
+		expect(data.eventToCopy?.logoUrl).toBeNull();
+	});
+
+	test.each([
+		{ why: "approved is copied", isValidated: true },
+		{ why: "awaiting approval is not copied", isValidated: false },
+	])("of a tournament $why", async ({ isValidated }) => {
+		const logo = await createLogo(isValidated);
+		const tournament = await TournamentFactory.create({
+			authorId: orgOwnerId(),
+			avatarImgId: logo.id,
+		});
+
+		const data = await formData(
+			{ copyEventId: tournament.eventId },
+			outsiderId(),
+		);
+
+		expect(data.eventToCopy).toBeDefined();
+		expect(data.eventToCopy?.logoUrl).toEqual(
+			isValidated ? expect.stringContaining(logo.url) : null,
+		);
+	});
 });
 
 describe("eventForm: editing an event of someone else", () => {

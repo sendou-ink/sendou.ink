@@ -1,4 +1,3 @@
-import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, createSignal, For, flush, Show } from "solid-js";
 import * as v from "valibot";
 import { SendouButton } from "~/components/elements/Button";
@@ -8,6 +7,11 @@ import { Search as SearchIcon } from "~/components/icons/lucide";
 import { MainSlotIcon } from "~/components/icons/MainSlot";
 import { SideSlotIcon } from "~/components/icons/SideSlot";
 import { Placeholder } from "~/components/Placeholder";
+import * as mutations from "~/features/user-page/api/user-page-mutations";
+import type { WidgetsFormData } from "~/features/user-page/api/user-page-queries";
+import * as queries from "~/features/user-page/api/user-page-queries";
+import { SelectedWidgetsEditor } from "~/features/user-page/components/SelectedWidgetsEditor";
+import { WidgetNavIcon } from "~/features/user-page/components/WidgetNavIcon";
 import {
 	ALL_WIDGETS,
 	defaultStoredWidget,
@@ -18,6 +22,7 @@ import {
 import type { StoredWidget } from "~/features/user-page/core/widgets/types";
 import { getWidgetFormSchema } from "~/features/user-page/core/widgets/widget-form-schemas";
 import { USER } from "~/features/user-page/user-page-constants";
+import { WidgetsFormContext } from "~/features/user-page/user-page-hooks";
 import { useUnsavedChangesChecker } from "~/form/UnsavedChangesGuard";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useHydrated } from "~/hooks/useHydrated";
@@ -28,41 +33,47 @@ import { arrayMove } from "~/utils/arrays";
 import { isDeepEqual } from "~/utils/deep-equal";
 import { SUPPORT_PAGE } from "~/utils/urls";
 import { withoutUndefined } from "~/utils/without-undefined";
-import * as mutations from "../api/user-page-mutations";
-import * as queries from "../api/user-page-queries";
-import { SelectedWidgetsEditor } from "../components/SelectedWidgetsEditor";
-import { SubPageHeader } from "../components/SubPageHeader";
-import { WidgetNavIcon } from "../components/WidgetNavIcon";
-import { useUserPageLayoutData, WidgetsFormContext } from "../user-page-hooks";
-import styles from "./u.$identifier.edit-widgets.module.css";
-
-export const route = defineFileRoute("/u/:identifier/edit-widgets", {
-	preload: () => {
-		void queries.widgetsForm();
-	},
-	info: { preloadGameNames: ["game-badges"] },
-});
+import { ViewProfileButton } from "./ViewProfileButton";
+import styles from "./WidgetsTab.module.css";
 
 type MaxWidgets = ReturnType<typeof maxWidgetsPerSlot>;
 
-export default function EditWidgetsPage() {
-	const { t } = useTranslation(["user", "common"]);
+export function WidgetsTab() {
 	const data = createMemo(() => queries.widgetsForm());
 	const isHydrated = useHydrated();
+
+	return (
+		<Show when={data()}>
+			{(widgetsData) => (
+				<WidgetsFormContext value={widgetsData}>
+					{isHydrated() ? (
+						<WidgetsEditor storedWidgets={widgetsData().currentWidgets} />
+					) : (
+						<Placeholder />
+					)}
+				</WidgetsFormContext>
+			)}
+		</Show>
+	);
+}
+
+function WidgetsEditor(props: {
+	storedWidgets: WidgetsFormData["currentWidgets"];
+}) {
+	const { t } = useTranslation(["user", "common"]);
 	const [saveRejected, setSaveRejected] = createSignal(false);
 	const saveWidgets = useMutation(mutations.saveWidgets, {
-		// null when the save went through, redirecting to the profile
-		onResult: (result) =>
-			setSaveRejected(Boolean(result && "fieldErrors" in result)),
+		onResult: (result) => setSaveRejected("fieldErrors" in result),
 	});
-
-	const layoutData = useUserPageLayoutData();
 
 	const isSupporter = useHasRole("SUPPORTER");
 	const maxWidgets = () => maxWidgetsPerSlot(isSupporter());
 
-	const currentWidgets = () => data().currentWidgets;
+	const currentWidgets = () => props.storedWidgets;
 	const [selectedWidgets, setSelectedWidgets] = createSeededSignal(() =>
+		currentWidgets(),
+	);
+	const [savedWidgets, setSavedWidgets] = createSeededSignal(() =>
 		currentWidgets(),
 	);
 	const [expandedWidgetId, setExpandedWidgetId] = createSignal<string | null>(
@@ -72,8 +83,7 @@ export default function EditWidgetsPage() {
 
 	useUnsavedChangesChecker(
 		() =>
-			!saveWidgets.pending() &&
-			!isDeepEqual(selectedWidgets(), currentWidgets()),
+			!saveWidgets.pending() && !isDeepEqual(selectedWidgets(), savedWidgets()),
 	);
 
 	const mainWidgets = createMemo(() =>
@@ -124,7 +134,7 @@ export default function EditWidgetsPage() {
 		setExpandedWidgetId((prev) => (prev === widgetId ? null : prev));
 	};
 
-	const handleSubmit = () => {
+	const handleSubmit = async () => {
 		setSaveAttempted(true);
 		const widgets = selectedWidgets();
 		if (widgets.length === 0) return;
@@ -143,7 +153,11 @@ export default function EditWidgetsPage() {
 		}
 
 		setSaveRejected(false);
-		void saveWidgets({ widgets: withoutUndefined(widgets) });
+		const result = await saveWidgets({ widgets: withoutUndefined(widgets) });
+		if (!result || "fieldErrors" in result) return;
+
+		setSavedWidgets(widgets);
+		setSaveAttempted(false);
 	};
 
 	const handleSettingsChange = (widgetId: string, settings: any) => {
@@ -159,73 +173,56 @@ export default function EditWidgetsPage() {
 	};
 
 	return (
-		<WidgetsFormContext value={data}>
-			<Show
-				when={data() && isHydrated()}
-				fallback={
-					<div class={styles.container}>
-						<SubPageHeader
-							user={layoutData().user}
-							title={t("user:widgets.editTitle")}
-						/>
-						<Placeholder />
-					</div>
-				}
-			>
-				<div class={styles.container}>
-					<SubPageHeader
-						user={layoutData().user}
-						title={t("user:widgets.editTitle")}
-					>
-						<div class={styles.actions}>
-							<SendouButton onClick={handleSubmit}>
-								{t("common:actions.save")}
-							</SendouButton>
-							{saveAttempted() && selectedWidgets().length === 0 ? (
-								<FormMessage type="error" spaced={false}>
-									{t("user:widgets.emptyError")}
-								</FormMessage>
-							) : !saveWidgets.pending() && saveRejected() ? (
-								<FormMessage type="error" spaced={false}>
-									{t("user:widgets.saveError")}
-								</FormMessage>
-							) : null}
-						</div>
-					</SubPageHeader>
+		<div class={styles.container}>
+			<div class={styles.actions}>
+				<ViewProfileButton />
+				<SendouButton
+					size="small"
+					onClick={handleSubmit}
+					isPending={saveWidgets.pending()}
+				>
+					{t("common:actions.save")}
+				</SendouButton>
+			</div>
+			{saveAttempted() && selectedWidgets().length === 0 ? (
+				<FormMessage type="error" spaced={false}>
+					{t("user:widgets.emptyError")}
+				</FormMessage>
+			) : !saveWidgets.pending() && saveRejected() ? (
+				<FormMessage type="error" spaced={false}>
+					{t("user:widgets.saveError")}
+				</FormMessage>
+			) : null}
 
-					<div class={styles.content}>
-						<div class={styles.grid}>
-							<section class={styles.selected}>
-								<SelectedWidgetsEditor
-									mainWidgets={mainWidgets()}
-									sideWidgets={sideWidgets()}
-									maxWidgets={maxWidgets()}
-									onMoveWidget={moveWidget}
-									onDragStart={() => setExpandedWidgetId(null)}
-									onRemoveWidget={removeWidget}
-									onSettingsChange={handleSettingsChange}
-									expandedWidgetId={expandedWidgetId()}
-									onToggleExpanded={toggleExpanded}
-									saveAttempted={saveAttempted()}
-								/>
-							</section>
+			<div class={styles.grid}>
+				<section class={styles.selected}>
+					<SelectedWidgetsEditor
+						mainWidgets={mainWidgets()}
+						sideWidgets={sideWidgets()}
+						maxWidgets={maxWidgets()}
+						onMoveWidget={moveWidget}
+						onDragStart={() => setExpandedWidgetId(null)}
+						onRemoveWidget={removeWidget}
+						onSettingsChange={handleSettingsChange}
+						expandedWidgetId={expandedWidgetId()}
+						onToggleExpanded={toggleExpanded}
+						saveAttempted={saveAttempted()}
+					/>
+				</section>
 
-							<section class={styles.available}>
-								<h2>{t("user:widgets.available")}</h2>
-								<AvailableWidgetsList
-									selectedWidgets={selectedWidgets()}
-									mainWidgets={mainWidgets()}
-									sideWidgets={sideWidgets()}
-									maxWidgets={maxWidgets()}
-									isSupporter={isSupporter()}
-									onAddWidget={addWidget}
-								/>
-							</section>
-						</div>
-					</div>
-				</div>
-			</Show>
-		</WidgetsFormContext>
+				<section class={styles.available}>
+					<h2>{t("user:widgets.available")}</h2>
+					<AvailableWidgetsList
+						selectedWidgets={selectedWidgets()}
+						mainWidgets={mainWidgets()}
+						sideWidgets={sideWidgets()}
+						maxWidgets={maxWidgets()}
+						isSupporter={isSupporter()}
+						onAddWidget={addWidget}
+					/>
+				</section>
+			</div>
+		</div>
 	);
 }
 

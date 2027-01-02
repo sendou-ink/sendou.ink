@@ -1,9 +1,10 @@
 import type { Page } from "@playwright/test";
 import { userEditProfileBaseSchema } from "~/features/user-page/user-page-schemas";
-import { userEditProfilePage } from "~/utils/urls";
+import { EDIT_PROFILE_PAGE } from "~/utils/urls";
 import { expect, navigate, submit } from "../../helpers/playwright";
 import { createFormHelpers } from "../../helpers/playwright-form";
 
+/** The profile tab of `/settings` */
 export class UserEditProfilePage {
 	private readonly page: Page;
 	readonly form;
@@ -13,10 +14,10 @@ export class UserEditProfilePage {
 		this.form = createFormHelpers(page, userEditProfileBaseSchema);
 	}
 
-	async goto(userId: number) {
+	async goto() {
 		await navigate({
 			page: this.page,
-			url: userEditProfilePage({ id: userId }),
+			url: EDIT_PROFILE_PAGE,
 		});
 	}
 

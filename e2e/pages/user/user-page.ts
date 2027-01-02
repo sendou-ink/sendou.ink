@@ -1,6 +1,6 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { userPage } from "~/utils/urls";
-import { navigate } from "../../helpers/playwright";
+import { navigate, submit } from "../../helpers/playwright";
 import { TeamPage } from "../team/team-page";
 import { TopSearchPlayerPage } from "../top-search/top-search-player-page";
 import { TrophyDialog } from "../trophies/trophy-dialog";
@@ -19,8 +19,7 @@ export class UserPage {
 		this.locators = {
 			badgeDisplay: page.getByTestId("badge-display"),
 			badgePaginationButtons: page.getByTestId("badge-pagination-button"),
-			editProfileButton: page.getByRole("link", { name: "Edit Profile" }),
-			editWidgetsButton: page.getByRole("link", { name: "Edit Widgets" }),
+			editProfileButton: page.getByRole("link", { name: "Edit profile" }),
 			// the icon nav has a desktop and a mobile copy, only one of them shown
 			seasonsTab: page.locator('[data-testid="user-seasons-tab"]:visible'),
 			vodsTab: page.locator('[data-testid="user-vods-tab"]:visible'),
@@ -93,6 +92,29 @@ export class UserPage {
 		return this.page.getByTestId(`widget-${widgetId}`);
 	}
 
+	/** Opens the widget's settings dialog, only on the viewer's own page. */
+	editWidgetButton(widgetId: string) {
+		return this.page.getByTestId(`edit-widget-${widgetId}`);
+	}
+
+	async editBio(text: string) {
+		await this.editWidgetButton("bio").click();
+		const dialog = this.page.getByRole("dialog");
+		await dialog.getByRole("textbox", { name: "Bio" }).fill(text);
+		await submit(
+			this.page,
+			dialog.getByRole("button", { name: "Save", exact: true }),
+		);
+		await expect(dialog).toBeHidden();
+	}
+
+	/** Goes to the widget editor from the dialog of one widget. */
+	async openEditWidgetsFromWidget(widgetId: string) {
+		await this.editWidgetButton(widgetId).click();
+		await this.page.getByRole("link", { name: "Edit all widgets" }).click();
+		return new UserEditWidgetsPage(this.page);
+	}
+
 	widgetBoldText(widgetId: string) {
 		return this.widget(widgetId).locator("strong");
 	}
@@ -148,7 +170,8 @@ export class UserPage {
 	}
 
 	async openEditWidgets() {
-		await this.locators.editWidgetsButton.click();
+		await this.openEditProfile();
+		await this.page.getByRole("tab", { name: "Widgets" }).click();
 		return new UserEditWidgetsPage(this.page);
 	}
 }

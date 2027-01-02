@@ -292,6 +292,37 @@ test.describe("Calendar events", () => {
 		await expect(calendar.tournamentCard(EVENT_NAME)).toBeVisible();
 	});
 
+	test("adds an event with a logo, which is kept when the event is edited", async ({
+		page,
+		factories,
+	}) => {
+		// a supporter, so the logo doesn't wait for a moderator
+		const supporter = await factories.UserFactory.create(null, {
+			patronTier: 2,
+		});
+		await impersonate(page, supporter.id);
+
+		const newEvent = new CalendarNewEventPage(page);
+		await newEvent.goto();
+		await newEvent.form.fill("name", EVENT_NAME);
+		const startTime = upcomingTime({ inDays: 30, hour: 17 });
+		await newEvent.setFirstDate(startTime);
+		await newEvent.form.fill("bracketUrl", "https://sendou.ink/test-bracket");
+		await newEvent.form.setImage("avatarImgId", TEST_IMAGE_PATH);
+		await newEvent.form.submit();
+
+		const calendarEvent = new CalendarEventPage(page);
+		await expect(page).toHaveURL(/\/calendar\/\d+/);
+		await expectUploadedImage(calendarEvent.locators.logo, "full");
+
+		const editEvent = await calendarEvent.openEdit();
+		await editEvent.form.fill("name", "Renamed Calendar Event");
+		await editEvent.save();
+
+		await expect(calendarEvent.heading("Renamed Calendar Event")).toBeVisible();
+		await expectUploadedImage(calendarEvent.locators.logo, "full");
+	});
+
 	test("a user whose Discord account is newer than three months can't add events", async ({
 		page,
 		factories,

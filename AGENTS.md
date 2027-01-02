@@ -16,7 +16,7 @@
 
 - `pnpm run checks` ([scripts/checks.ts](./scripts/checks.ts)) first runs the steps that write files (biome:fix without the GritQL plugins, translation json format), then in parallel: unit tests, typecheck (app and scripts, started already next to the writing steps), knip, the Biome GritQL plugins (only over the files that changed since they last passed, [scripts/check-biome-plugins.ts](./scripts/check-biome-plugins.ts)), the translation checks (plural collapse, sync with English, unused keys), the CSS checks (custom properties, [scripts/check-css-rules.ts](./scripts/check-css-rules.ts), class names missing from the global stylesheets). `pnpm run checks:push` runs the slow ones it leaves out, the full Biome lint (which also reports suppression comments without an effect), the browser tests, the docs site build (with its internal link check) and type check and [scripts/check-falsy-zero-ids.ts](./scripts/check-falsy-zero-ids.ts) (weapon and stage ids can be 0, so no truthiness tests of them) and [scripts/check-temporal-comparisons.ts](./scripts/check-temporal-comparisons.ts) (`<`, `===`, sorts and `Map`/`Set` keys that don't go by the time of a Temporal value), and writes no tracked file; `pnpm run checks:all` runs both sets, which is what CI covers. Only a failing check's output is printed — knip means unused exports fail checks, so remove exports nothing imports. It also runs in production mode (`knip --production`, test code left out): an export only tests use is reported too, so delete it if production code doesn't need it, or tag it `@internal` in its JSDoc if it is a helper exported for testing (on a line of its own: `/** @internal */`, or ` * @internal` as the last line of a multi-line block)
 - `pnpm run dev:docs` serves the docs site (`docs/site/`, Astro Starlight, live at https://docs.sendou.ink): the MDX docs of `docs/site/src/content/docs/` plus the living docs generated from the core modules, e2e specs and routes; `pnpm run docs:capture` refreshes its route coverage and screenshots from an e2e run, see [living-docs.mdx](./docs/site/src/content/docs/dev/living-docs.mdx)
-- `pnpm run typecheck` runs TypeScript type checking
+- `pnpm run typecheck` runs TypeScript type checking, `*.module.css` files included (`css-modules-content-mapper` in `tsconfig.json`)
 - `pnpm run biome:fix` runs Biome code formatter and linter
 - `pnpm run test:unit:browser` runs all unit tests and browser tests, `pnpm run test:unit` and `pnpm run test:browser` one of the two (a file path after either runs just that file)
 - `pnpm run test:heavy` runs what is too slow for `checks` and CI and is only run by hand: the scanner's fixture suite and every `*.heavy.test.ts` file
@@ -100,7 +100,7 @@
 
 ## Styling
 
-- use CSS modules
+- use CSS modules. Their classes are typed: one that is not in the file fails the type check, one without a use fails knip. Look a class up by a computed name only when its type is a union of existing classes (`styles[props.tone]`), otherwise list them (`[styles.series0, styles.series1]`)
 - one file containing JSX should have a matching CSS module file e.g. `Component.tsx` should have a file with the same root name i.e. `Component.module.css`
 - prefer using [CSS variables](./app/styles/vars.css) for theming
 - for any CSS variable used, make sure it is defined either locally or in the `vars.css` file

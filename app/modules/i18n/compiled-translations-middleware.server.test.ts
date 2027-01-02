@@ -2,11 +2,21 @@ import type { StartMiddleware } from "@solidjs/vite-plugin";
 import { describe, expect, test, vi } from "vitest";
 import { compiledTranslationsMiddleware } from "./compiled-translations-middleware.server";
 
+const gameModuleUrls = vi.hoisted(() => (language: string) => ({
+	"game-badges": `/assets/i18n/game-badges-${language}.js`,
+	"game-misc": `/assets/i18n/game-misc-${language}.js`,
+	gear: `/assets/i18n/gear-${language}.js`,
+	weapons: `/assets/i18n/weapons-${language}.js`,
+}));
+
 vi.mock("virtual:i18n-build", () => ({
 	buildInfo: {
 		compiled: true,
 		localizedChunks: ["page.js"],
-		gameModuleUrls: { en: {} },
+		gameModuleUrls: {
+			en: gameModuleUrls("en"),
+			ja: gameModuleUrls("ja"),
+		},
 	},
 }));
 
@@ -44,9 +54,34 @@ describe("compiledTranslationsMiddleware", () => {
 
 			expect(html).toMatch(
 				new RegExp(
-					`${STYLESHEET}<link rel="preload" [^>]*as="font"[^>]*>${scripts}</head>`,
+					`${STYLESHEET}<link rel="preload" [^>]*as="font"[^>]*><script type="importmap">[^<]*</script>${scripts}</head>`,
 				),
 			);
+		},
+	);
+
+	test.each([
+		{ gameLanguage: "ja", why: "its own names", expected: "ja" },
+		{ gameLanguage: "xx", why: "the default ones", expected: "en" },
+	])(
+		"maps the imports of in-game names for $gameLanguage to $why",
+		async ({ gameLanguage, expected }) => {
+			const html = await rewritten(
+				`<html lang="en" data-game-language="${gameLanguage}"><head><script type="module" src="/assets/entry.js" async></script></head><body></body></html>`,
+			);
+
+			const [beforeEntry] = html.split('<script type="module"');
+			const importMap = beforeEntry.match(
+				/<script type="importmap">(.*?)<\/script>/,
+			)?.[1];
+			expect(JSON.parse(importMap!)).toEqual({
+				imports: {
+					"i18n-game/game-badges": `/assets/i18n/game-badges-${expected}.js`,
+					"i18n-game/game-misc": `/assets/i18n/game-misc-${expected}.js`,
+					"i18n-game/gear": `/assets/i18n/gear-${expected}.js`,
+					"i18n-game/weapons": `/assets/i18n/weapons-${expected}.js`,
+				},
+			});
 		},
 	);
 

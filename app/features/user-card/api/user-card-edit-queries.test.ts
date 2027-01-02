@@ -11,10 +11,8 @@ describe("userCardEditForm", () => {
 		await users.create(1);
 	});
 
-	test("needs a logged in user", async () => {
-		await expect(
-			readQuery(() => queries.userCardEditForm()),
-		).rejects.toMatchObject({ status: 401 });
+	test("is null for a logged out visitor", async () => {
+		expect(await readQuery(() => queries.userCardEditForm())).toBeNull();
 	});
 
 	test("is the viewer's own card", async () => {
@@ -22,8 +20,8 @@ describe("userCardEditForm", () => {
 			user: viewerId(),
 		});
 
-		expect(data.card.id).toBe(viewerId());
-		expect(data.hasLinkedPlayer).toBe(false);
-		expect(data.verifiedPeakXp).toBeNull();
+		expect(data?.card.id).toBe(viewerId());
+		expect(data?.hasLinkedPlayer).toBe(false);
+		expect(data?.verifiedPeakXp).toBeNull();
 	});
 });

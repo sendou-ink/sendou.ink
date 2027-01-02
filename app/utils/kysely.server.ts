@@ -335,23 +335,21 @@ export function commonUserMembersAgg<
 		.$castTo<Array<CommonUser & ExtractedExpressionTypes<E>>>();
 }
 
-/** Full URL of the tournament's custom logo (via `avatarImgId`), or null when it has none. */
+/** Full URL of the event's own logo (via `avatarImgId`), or null when it has none or it awaits approval. */
 export function tournamentLogoOrNull(
 	eb: ExpressionBuilder<Tables, "CalendarEvent">,
 ) {
-	return submittedImageUrl(eb.ref("CalendarEvent.avatarImgId"), {
-		includeUnvalidated: true,
-	});
+	return submittedImageUrl(eb.ref("CalendarEvent.avatarImgId"));
 }
 
-/** Full URL of the tournament's custom logo (via `avatarImgId`), falling back to the default logo. */
+/** {@link tournamentLogoOrNull}, falling back to the default logo. */
 export function tournamentLogoWithDefault(
 	eb: ExpressionBuilder<Tables, "CalendarEvent">,
 ) {
 	return concatUserSubmittedImagePrefix(
 		eb.fn.coalesce(
 			submittedImageFileName(eb.ref("CalendarEvent.avatarImgId"), {
-				includeUnvalidated: true,
+				includeUnvalidated: false,
 			}),
 			sql.lit(Config.tournamentDefaultLogo),
 		),

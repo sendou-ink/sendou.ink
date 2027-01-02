@@ -423,7 +423,8 @@ export const editTeamSchema = v.object({
 (1000x500) presets or explicit `{ width, height }` numbers. A picked file opens a crop dialog and the
 crop is drawn at exactly those dimensions.
 
-`autoValidate: true` skips the moderator queue for the uploaded image (e.g. trusted org logos).
+`autoValidate: true` skips the moderator queue for the uploaded image (e.g. trusted org logos). When
+only some submissions of a form may skip it, pass `autoValidate` to `resolveImageFields` instead.
 
 ### Value model
 

@@ -1,0 +1,16 @@
+{
+	"tab.params": "Parameter",
+	"tab.patches": "Patch-Verlauf",
+	"noPatches": "Noch keine erfassten Balance-Änderungen für diese Waffe.",
+	"patches.showSubSpecial": "Änderungen an Sekundär- & Spezialwaffe anzeigen",
+	"header.parameter": "Parameter",
+	"legend.title": "Anmerkungen",
+	"legend.damage": "Schadenswerte sind ×10 gespeichert, ein Wert von 450 entspricht also 45,0 Schaden.",
+	"legend.frames": "Zeiten werden in Frames gemessen, wobei 60 Frames = 1 Sekunde entsprechen.",
+	"legend.powerUp": "Niedrig, Mittel und Hoch zeigen denselben Wert ohne, mit einer mittleren Menge und mit der maximalen Menge des jeweiligen Ausrüstungseffekts (Spezial-Stärke für Spezialwaffen, Sekundär-Stärke für Sekundärwaffen).",
+	"legend.default": "die Daten der Waffe legen diesen Wert nicht fest, daher verwendet das Spiel seinen integrierten Standardwert.",
+	"defaultValue": "Spiel-Standard",
+	"compare.action": "Waffenübergreifend vergleichen",
+	"compare.heading": "{{parameter}} im Waffenvergleich",
+	"dataCredit.lean": "Datenquelle: Lean"
+}

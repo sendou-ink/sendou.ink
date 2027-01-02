@@ -53,7 +53,7 @@ export function WidgetSettingsForm(props: {
 	);
 }
 
-function WidgetFormFields(props: { widgetId: string }) {
+export function WidgetFormFields(props: { widgetId: string }) {
 	return (
 		<Switch>
 			<Match when={props.widgetId === "bio" || props.widgetId === "bio-md"}>

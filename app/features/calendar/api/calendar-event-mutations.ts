@@ -135,9 +135,13 @@ export const saveEvent = defineFormMutation(
 			await requireVisibleTournament(values.tournamentToCopyId);
 		}
 
+		const isTournament = eventToEdit
+			? eventToEdit.tournamentId !== null
+			: isAddingTournament;
 		const data = await resolveImageFields({
 			schema: calendarNewSchema,
 			data: values,
+			autoValidate: isTournament,
 			isCurrentImgId: async (imgId) =>
 				(
 					await CalendarRepository.findAvatarImgIds({

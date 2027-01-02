@@ -29,6 +29,13 @@ export class TopNavMenus {
 		return this.locators.openMenu.getByRole("link", { name, exact: true });
 	}
 
+	/** Names of the quick access icons in order, those cut off for lack of room included. */
+	quickAccessNames() {
+		return this.locators.quickAccess
+			.locator("a")
+			.evaluateAll((links) => links.map((link) => link.getAttribute("title")));
+	}
+
 	quickAccessLink(name: string) {
 		return this.locators.quickAccess.getByRole("link", { name, exact: true });
 	}

@@ -327,7 +327,6 @@ export function calculateDamage({
 						hitsToDestroy: hitsToDestroy(damageReceiverHp, damagePerHit),
 						multipliers: [R.round(multiplier, 2)],
 						type: damage.type,
-						id: `${damage.id}-${String(damage.objectShredder)}`,
 						distance: damage.distance,
 						objectShredder: damage.objectShredder,
 					};
@@ -352,7 +351,6 @@ interface ReceiverDamages {
 		/** the rate of every hit that deals damage (one, or direct + explosion for "Combined"), Object Shredder included */
 		multipliers: Array<number>;
 		type: CalculatorDamageType;
-		id: string;
 		distance: Damage["distance"];
 		objectShredder: boolean;
 	}>;
@@ -413,7 +411,6 @@ function calculateCombinedDamage({
 					hitsToDestroy: hitsToDestroy(hitPoints[receiver], damagePerHit),
 					multipliers: multipliers.map((multiplier) => R.round(multiplier, 2)),
 					type: COMBINED_DAMAGE_TYPE,
-					id: `${directHit.damage.id}-${COMBINED_DAMAGE_TYPE}-${String(objectShredder)}`,
 					distance: directHit.damage.distance,
 					objectShredder,
 				};

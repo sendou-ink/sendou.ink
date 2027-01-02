@@ -6,8 +6,8 @@ import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament
 import { userSeasonsPage } from "~/features/user-page/user-page-urls";
 import { assertUnreachable } from "~/utils/types";
 import {
-	ART_PAGE,
 	badgePage,
+	EDIT_PROFILE_PAGE,
 	EVENTS_PAGE,
 	FRIENDS_PAGE,
 	lobbyPage,
@@ -26,7 +26,6 @@ import {
 	tournamentTeamPage,
 	trophyPage,
 	type UserLinkArgs,
-	userEditProfilePage,
 } from "~/utils/urls";
 import type { Notification } from "./notifications-types";
 
@@ -182,7 +181,7 @@ export const notificationLink = (
 			return scrimPage(notification.meta.id);
 		}
 		case "COMMISSIONS_CLOSED": {
-			return recipient ? userEditProfilePage(recipient) : ART_PAGE;
+			return EDIT_PROFILE_PAGE;
 		}
 		case "FRIEND_REQUEST_RECEIVED": {
 			return FRIENDS_PAGE;

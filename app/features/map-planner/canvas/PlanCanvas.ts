@@ -486,11 +486,12 @@ export function create({
 	/** The brush follows a mouse or pen hovering the map while the ink tool is in hand. */
 	let lastHover: { point: Point } | null = null;
 	const showBrushAtHover = () => {
-		const isShown =
-			lastHover && tools.get().tool === "ink" && !pointerInput.isPanning();
+		const { tool, ink: value, inkSize: size } = tools.get();
+		const isShown = lastHover && tool === "ink" && !pointerInput.isPanning();
 		ink.showBrush(
-			isShown ? PlanCamera.toMap(camera, lastHover!.point) : null,
-			tools.get().ink,
+			isShown
+				? { center: PlanCamera.toMap(camera, lastHover!.point), value, size }
+				: null,
 		);
 	};
 	const onHover = (event: PointerEvent) => {

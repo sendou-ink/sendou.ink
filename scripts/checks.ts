@@ -27,7 +27,7 @@ const UNIT_TESTS: Check = {
 	command: "pnpm run test:unit",
 };
 
-const TYPECHECK: Check = { name: "typecheck", command: "tsc --noEmit" };
+const TYPECHECK: Check = { name: "typecheck", command: "pnpm run typecheck" };
 
 /** Run in parallel, none of them writes a file another one reads. */
 const CHECKS: Check[] = [

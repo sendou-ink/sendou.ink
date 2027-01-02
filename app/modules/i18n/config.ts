@@ -165,6 +165,11 @@ export const GAME_NAMESPACES = [
 	"weapons",
 ] as const;
 
+/** What the client imports a namespace's in-game names by, pointed at the ones of the page's game language by its import map */
+export function gameNamesSpecifier(namespace: GameNamespace) {
+	return `i18n-game/${namespace}`;
+}
+
 /** In-game names used all over the site, preloaded on every page */
 export const ALWAYS_PRELOADED_GAME_NAMESPACES = [
 	"game-misc",

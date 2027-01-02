@@ -41,6 +41,7 @@ export type LoadedWidget = {
 		data: K extends keyof typeof WIDGET_LOADERS
 			? InferLoaderReturn<NonNullable<(typeof WIDGET_LOADERS)[K]>>
 			: ExtractWidgetSettings<K>;
+		hasSettings: boolean;
 		slot: Extract<WidgetUnion, { id: K }>["slot"];
 	};
 }[WidgetId];

@@ -1,5 +1,5 @@
 import { query } from "@solidjs/router";
-import { createMemo, type ParentProps } from "solid-js";
+import { createMemo, createSignal, type ParentProps } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LoggedInUser } from "~/features/auth/core/user";
@@ -8,6 +8,7 @@ import {
 	page as pageRoute,
 } from "~/modules/page-routes/page";
 import { render, renderRoutes } from "~/utils/test-render";
+import type * as NavShortcuts from "./NavShortcuts";
 import { TopNavMenus } from "./TopNavMenus";
 
 const TEST_USER = {
@@ -18,6 +19,20 @@ const TEST_USER = {
 	discordAvatar: null,
 	roles: [],
 } as unknown as LoggedInUser;
+
+const TEAM = {
+	key: "team-1",
+	name: "Team Olive",
+	url: "/t/team-olive",
+	logoUrl: null,
+} as const;
+
+const ORGANIZATION = {
+	key: "org-1",
+	name: "Kraken Org",
+	url: "/org/kraken-org",
+	logoUrl: null,
+} as const;
 
 const viewportBefore = { width: window.innerWidth, height: window.innerHeight };
 let routeCount = 0;
@@ -92,6 +107,10 @@ function menuLink(href: string) {
 	);
 }
 
+function userWithQuickAccess(quickAccess: NavShortcuts.Key[]): LoggedInUser {
+	return { ...TEST_USER, preferences: { quickAccess } };
+}
+
 function quickAccessLinks() {
 	return [
 		...document.querySelectorAll<HTMLAnchorElement>(
@@ -116,14 +135,7 @@ describe("TopNavMenus", () => {
 
 	test("logged in, the Menu ends with a You group of the user's profile, teams and organizations", async () => {
 		const screen = await render(
-			() => (
-				<TopNavMenus
-					memberships={[
-						{ name: "Team Olive", url: "/t/team-olive", logoUrl: null },
-						{ name: "Kraken Org", url: "/org/kraken-org", logoUrl: null },
-					]}
-				/>
-			),
+			() => <TopNavMenus memberships={[TEAM, ORGANIZATION]} />,
 			{ user: TEST_USER },
 		);
 
@@ -299,6 +311,31 @@ describe("TopNavMenus", () => {
 		});
 	});
 
+	test("the quick access icons are the ones the user picked, in their order", async () => {
+		await render(() => <TopNavMenus memberships={[TEAM, ORGANIZATION]} />, {
+			user: userWithQuickAccess(["org-1", "plans", "profile", "team-2"]),
+		});
+
+		expect(
+			quickAccessLinks().map((link) => [link.pathname, link.title]),
+		).toEqual([
+			["/org/kraken-org", "Kraken Org"],
+			["/plans", "Planner"],
+			["/u/1", "Tester"],
+		]);
+	});
+
+	test("with every quick access icon removed, only the Menu is left", async () => {
+		const screen = await render(() => <TopNavMenus />, {
+			user: userWithQuickAccess([]),
+		});
+
+		await expect
+			.element(screen.getByRole("button", { name: "Menu" }))
+			.toBeVisible();
+		expect(quickAccessLinks()).toHaveLength(0);
+	});
+
 	test("quick access icons that don't fit are taken out of the tab order", async () => {
 		await render(() => (
 			<div style={{ display: "flex", width: "300px" }}>
@@ -317,4 +354,46 @@ describe("TopNavMenus", () => {
 			}
 		});
 	});
+
+	test("the icons that don't fit are measured again when more are added", async () => {
+		const teams = Array.from({ length: 15 }, (_, i) => ({
+			...TEAM,
+			key: `team-${i + 1}` as const,
+			url: `/t/team-${i + 1}`,
+		}));
+		const [memberships, setMemberships] = createSignal(teams.slice(0, 2));
+		await render(
+			() => (
+				<div style={{ display: "flex", width: "300px" }}>
+					<TopNavMenus memberships={memberships()} />
+				</div>
+			),
+			{ user: userWithQuickAccess(teams.map((team) => team.key)) },
+		);
+		const isOnFirstLine = (link: HTMLAnchorElement) =>
+			link.offsetTop === quickAccessLinks()[0].offsetTop;
+		await nextFrame();
+		await nextFrame();
+		expect(quickAccessLinks().map((link) => link.tabIndex)).toEqual([0, 0]);
+
+		setMemberships(teams);
+
+		await vi.waitFor(() => {
+			const links = quickAccessLinks();
+			expect(links).toHaveLength(teams.length);
+			const fittingCount = links.filter(isOnFirstLine).length;
+			expect(fittingCount).toBeGreaterThan(2);
+			expect(fittingCount).toBeLessThan(links.length);
+			for (const link of links) {
+				expect(link.tabIndex).toBe(isOnFirstLine(link) ? 0 : -1);
+				expect(link.getAttribute("aria-hidden")).toBe(
+					isOnFirstLine(link) ? null : "true",
+				);
+			}
+		});
+	});
 });
+
+function nextFrame() {
+	return new Promise((resolve) => requestAnimationFrame(resolve));
+}

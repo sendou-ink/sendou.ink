@@ -53,6 +53,12 @@ export const tournamentTagsField = checkboxGroup({
 	),
 });
 
+/** The `avatarImgId` field as rendered for tournaments, whose organizers are trusted to add a logo without approval. */
+export const tournamentLogoField = image({
+	label: "labels.logo",
+	autoValidate: true,
+});
+
 /** Single date row of the {@link calendarNewBaseSchema} `date` array (calendar events). */
 const calendarEventDateField = datetime({
 	label: "labels.date",
@@ -161,11 +167,7 @@ export const calendarNewBaseSchema = v.object({
 	}),
 	badges: badges({ label: "labels.badges", maxCount: 50 }),
 	trophyId: customField({ initialValue: null }, v.nullish(id)),
-	avatarImgId: image({
-		label: "labels.logo",
-		bottomText: "bottomTexts.avatarValidation",
-		autoValidate: true,
-	}),
+	avatarImgId: image({ label: "labels.logo", autoValidate: false }),
 	regClosesAt: datetimeOptional({
 		label: "labels.regClosesAt",
 		bottomText: "bottomTexts.regClosesAtDate",

@@ -266,7 +266,7 @@ test.describe("Ban", () => {
 			await test.step("N-ZAP is banned for the friend code", async () => {
 				await impersonate(page, NZAP_TEST_ID);
 				const editProfile = new UserEditProfilePage(page);
-				await editProfile.goto(NZAP_TEST_ID);
+				await editProfile.goto();
 				await editProfile.setFriendCode(FRIEND_CODE);
 
 				const suspended = new SuspendedPage(page);

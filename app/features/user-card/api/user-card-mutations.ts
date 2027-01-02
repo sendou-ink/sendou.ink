@@ -11,7 +11,7 @@ import {
 } from "~/form/mutation.server";
 import { resolveImageFields } from "~/form/parse.server";
 import { id } from "~/utils/schema";
-import { userPage } from "~/utils/urls";
+import { successToast } from "~/utils/toasts.server";
 import * as UserCardRepository from "../UserCardRepository.server";
 import {
 	updateUserCardSchema,
@@ -23,7 +23,7 @@ import { isValidUnverifiedXp } from "../user-card-utils";
 // pages return note sentiments and order groups by them, the card itself is refreshed by the tab's `UserCardsProvider`
 const EVERY_QUERY = "*";
 
-/** Saves the viewer's card edit form and goes back where they came from, by default their user page. */
+/** Saves the viewer's card edit form and goes back to where they opened it from, if anywhere. */
 export const updateUserCard = defineFormMutation(
 	updateUserCardSchema,
 	async (values, { user }) => {
@@ -67,9 +67,9 @@ export const updateUserCard = defineFormMutation(
 			hiddenCardStats: resolveHiddenStats(data),
 		});
 
-		return redirect(values.returnTo ?? userPage(user), {
-			revalidate: EVERY_QUERY,
-		});
+		return values.returnTo
+			? redirect(values.returnTo, { revalidate: EVERY_QUERY })
+			: successToast("User card saved", { revalidate: EVERY_QUERY });
 	},
 );
 

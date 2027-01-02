@@ -44,6 +44,7 @@ export default defineConfig((config) => {
 			cssModulesLayer(),
 			serverFileBoundary(),
 			eagerlyCompileSharedChunks(),
+			noTopLevelAwaitInImportedChunks(),
 			compiledTranslations(),
 			temporalPolyfill(),
 			featureFileRoutes({ devRoutes: !isBuild }),
@@ -147,7 +148,10 @@ function startupChunkName(): Rolldown.CodeSplittingNameFunction {
 	return (id, ctx) => {
 		startupModules ??= staticImportsOf(CLIENT_ENTRY, ctx);
 
-		return startupModules.has(id) && !id.includes("/node_modules/")
+		// with the entry in it the chunk would be the entry's file
+		return startupModules.has(id) &&
+			id !== CLIENT_ENTRY &&
+			!id.includes("/node_modules/")
 			? "startup"
 			: null;
 	};
@@ -217,6 +221,57 @@ function eagerlyCompileSharedChunks(): Plugin {
 			},
 		},
 	};
+}
+
+/**
+ * Fails when a chunk other chunks import has a top-level `await`. Safari (up to 26.4 at least, 27.2 is fine) resolves
+ * the second of two simultaneous `import()`s of a module waiting for one before the module has run, leaving its
+ * `const`s `undefined`.
+ * The same goes for every module importing it, so one in a shared chunk breaks pages at random.
+ */
+function noTopLevelAwaitInImportedChunks(): Plugin {
+	return {
+		name: "no-top-level-await-in-imported-chunks",
+		apply: "build",
+		applyToEnvironment(environment) {
+			return environment.config.consumer === "client";
+		},
+		generateBundle(_options, bundle) {
+			const chunks = Object.values(bundle).filter(
+				(output) => output.type === "chunk",
+			);
+			const importedFileNames = new Set(
+				chunks.flatMap((chunk) => [...chunk.imports, ...chunk.dynamicImports]),
+			);
+
+			for (const chunk of chunks) {
+				if (
+					importedFileNames.has(chunk.fileName) &&
+					chunk.code.includes("await") &&
+					hasTopLevelAwait(this.parse(chunk.code))
+				) {
+					this.error(
+						`Top-level await in ${chunk.fileName}, which other chunks import (modules: ${chunk.moduleIds.join(", ")})`,
+					);
+				}
+			}
+		},
+	};
+}
+
+function hasTopLevelAwait(node: unknown): boolean {
+	if (Array.isArray(node)) return node.some(hasTopLevelAwait);
+	if (typeof node !== "object" || node === null) return false;
+
+	const { type, await: isAwaiting } = node as {
+		type?: string;
+		await?: boolean;
+	};
+	if (type === "AwaitExpression") return true;
+	if (type === "ForOfStatement" && isAwaiting) return true;
+	if (type?.includes("Function")) return false;
+
+	return Object.values(node).some(hasTopLevelAwait);
 }
 
 /** Modules rendering the `<html>` element, which a hot update can't re-render (it re-hydrates a live document). */

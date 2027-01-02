@@ -1,47 +1,74 @@
 import { defineFileRoute } from "@solidjs/router/fs";
-import { createMemo } from "solid-js";
-import { SendouButton } from "~/components/elements/Button";
+import type { JSX } from "@solidjs/web";
+import { createMemo, For } from "solid-js";
+import { BackLink } from "~/components/BackLink";
 import {
 	SendouTab,
+	SendouTabHeading,
 	SendouTabList,
 	SendouTabPanel,
 	SendouTabs,
 } from "~/components/elements/Tabs";
-import {
-	Globe,
-	Map as MapIcon,
-	MessageSquare,
-	Palette,
-	RefreshCcw,
-	SlidersHorizontal,
-	Volume2,
-} from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
+import { PageHeader } from "~/components/PageHeader";
 import { LogOutButton } from "~/features/auth/components/LogOutButton";
 import { useUser } from "~/features/auth/core/user";
+import * as userCardEditQueries from "~/features/user-card/api/user-card-edit-queries";
+import * as userPageQueries from "~/features/user-page/api/user-page-queries";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { ogPageImage } from "~/utils/meta-tags";
-import { DISCORD_REFRESH_URL, navIconUrl, SETTINGS_PAGE } from "~/utils/urls";
+import { navIconUrl, SETTINGS_PAGE } from "~/utils/urls";
 import * as queries from "../api/settings-queries";
 import { ChatTab } from "../components/ChatTab";
 import { LocaleTab } from "../components/LocaleTab";
 import { MatchProfileTab } from "../components/MatchProfileTab";
 import { PreferencesTab } from "../components/PreferencesTab";
+import { ProfileTab } from "../components/ProfileTab";
+import { SettingsMenu } from "../components/SettingsMenu";
 import { SoundsTab } from "../components/SoundsTab";
 import { ThemeTab } from "../components/ThemeTab";
+import { UserCardTab } from "../components/UserCardTab";
+import { WidgetsTab } from "../components/WidgetsTab";
 import type { SettingsTabSlug } from "../settings-constants";
 import { settingsSearchParams } from "../settings-search-params";
-import { defaultTab, resolveActiveTab } from "../settings-utils";
+import {
+	resolveActiveTab,
+	SETTINGS_TABS,
+	settingsTabGroups,
+} from "../settings-tabs";
+import styles from "./settings.module.css";
+
+const TAB_CONTENTS: Record<SettingsTabSlug, () => JSX.Element> = {
+	profile: ProfileTab,
+	widgets: WidgetsTab,
+	"user-card": UserCardTab,
+	"match-profile": MatchProfileTab,
+	preferences: PreferencesTab,
+	locale: LocaleTab,
+	theme: ThemeTab,
+	sounds: SoundsTab,
+	chat: ChatTab,
+};
+
+const TAB_QUERIES = [
+	() => userPageQueries.userProfileForm(),
+	() => userPageQueries.widgetsForm(),
+	() => userCardEditQueries.userCardEditForm(),
+	() => queries.matchProfile(),
+	() => queries.ownChatImages(),
+	() => queries.translationProgress(),
+];
 
 export const route = defineFileRoute("/settings", {
 	preload: () => {
-		void queries.matchProfile();
-		void queries.ownChatImages();
-		void queries.translationProgress();
+		for (const query of TAB_QUERIES) {
+			void query();
+		}
 	},
+	info: { preloadGameNames: ["game-badges"] },
 });
 
 export const breadcrumb: RouteBreadcrumb = () => ({
@@ -61,101 +88,92 @@ export default function SettingsPage() {
 	}));
 
 	// the router drops a query nothing reads after 5 seconds, so these keep the closed tabs' ones ready
-	createMemo(() => queries.matchProfile());
-	createMemo(() => queries.ownChatImages());
-	createMemo(() => queries.translationProgress());
+	for (const query of TAB_QUERIES) {
+		createMemo<unknown>(query);
+	}
 
 	const isLoggedIn = () => Boolean(user());
+	const groups = () => settingsTabGroups(isLoggedIn());
 	const activeTab = () => resolveActiveTab(tab(), isLoggedIn());
 
-	const handleSelectionChange = (key: string) => {
-		const slug = key as SettingsTabSlug;
-		setTab(slug === defaultTab(isLoggedIn()) ? null : slug);
-	};
-
 	return (
-		<Main>
-			<div class="stack md">
-				<div class="stack horizontal justify-between items-center">
-					<h2 class="text-lg whitespace-nowrap">
-						{t("common:pages.settings")}
-					</h2>
-					{user() ? (
-						<div class="stack horizontal sm flex-wrap justify-end">
-							<form method="post" action={DISCORD_REFRESH_URL}>
-								<SendouButton
-									size="small"
-									variant="outlined"
-									icon={<RefreshCcw />}
-									type="submit"
-								>
-									{t("settings:refreshFromDiscord")}
-								</SendouButton>
-							</form>
-							<LogOutButton />
-						</div>
-					) : null}
+		<Main bigger>
+			<div
+				class={["stack md", tab() === null ? styles.menuOpen : styles.tabOpen]}
+			>
+				<div class={styles.header}>
+					<PageHeader title={t("common:pages.settings")} />
 				</div>
-				<SendouTabs
-					orientation="vertical"
-					selectedKey={activeTab()}
-					onSelectionChange={handleSelectionChange}
-				>
-					<SendouTabList aria-label={t("common:pages.settings")}>
-						{user() ? (
-							<SendouTab id="match-profile" icon={<MapIcon />}>
-								{t("settings:tabs.matchProfile")}
-							</SendouTab>
-						) : null}
-						{user() ? (
-							<SendouTab id="preferences" icon={<SlidersHorizontal />}>
-								{t("settings:tabs.preferences")}
-							</SendouTab>
-						) : null}
-						<SendouTab id="locale" icon={<Globe />}>
-							{t("settings:tabs.locale")}
-						</SendouTab>
-						<SendouTab id="theme" icon={<Palette />}>
-							{t("settings:tabs.theme")}
-						</SendouTab>
-						{user() ? (
-							<SendouTab id="sounds" icon={<Volume2 />}>
-								{t("settings:tabs.sounds")}
-							</SendouTab>
-						) : null}
-						{user() ? (
-							<SendouTab id="chat" icon={<MessageSquare />}>
-								{t("settings:tabs.chat")}
-							</SendouTab>
-						) : null}
-					</SendouTabList>
-					{user() ? (
-						<SendouTabPanel id="preferences">
-							<PreferencesTab />
-						</SendouTabPanel>
-					) : null}
-					{user() ? (
-						<SendouTabPanel id="match-profile">
-							<MatchProfileTab />
-						</SendouTabPanel>
-					) : null}
-					<SendouTabPanel id="locale">
-						<LocaleTab />
-					</SendouTabPanel>
-					<SendouTabPanel id="theme">
-						<ThemeTab />
-					</SendouTabPanel>
-					{user() ? (
-						<SendouTabPanel id="sounds">
-							<SoundsTab />
-						</SendouTabPanel>
-					) : null}
-					{user() ? (
-						<SendouTabPanel id="chat">
-							<ChatTab />
-						</SendouTabPanel>
-					) : null}
-				</SendouTabs>
+				<div class={styles.tabHeader}>
+					<PageHeader
+						title={t(SETTINGS_TABS[activeTab()].label)}
+						back={
+							<BackLink to={SETTINGS_PAGE}>
+								{t("common:pages.settings")}
+							</BackLink>
+						}
+					/>
+				</div>
+				<div class={styles.menu}>
+					<SettingsMenu groups={groups()} withLogOut={isLoggedIn()} />
+				</div>
+				<div class={styles.tabs}>
+					<SendouTabs
+						orientation="vertical"
+						selectedKey={activeTab()}
+						onSelectionChange={(key) => {
+							// opening the open tab again would count as leaving its form
+							if (key === activeTab()) return;
+
+							setTab(key as SettingsTabSlug, { preventScrollReset: false });
+						}}
+					>
+						<SendouTabList
+							aria-label={t("common:pages.settings")}
+							class={styles.tabList}
+							footer={
+								isLoggedIn() ? (
+									<LogOutButton variant="minimal-destructive" />
+								) : null
+							}
+						>
+							<For each={groups()}>
+								{(group) => (
+									<>
+										{isLoggedIn() ? (
+											<SendouTabHeading>{t(group.label)}</SendouTabHeading>
+										) : null}
+										<For each={group.tabs}>
+											{(slug) => {
+												const { icon: Icon, label } = SETTINGS_TABS[slug];
+
+												return (
+													<SendouTab id={slug} icon={<Icon />}>
+														{t(label)}
+													</SendouTab>
+												);
+											}}
+										</For>
+									</>
+								)}
+							</For>
+						</SendouTabList>
+						<For each={groups().flatMap((group) => group.tabs)}>
+							{(slug) => {
+								const Content = TAB_CONTENTS[slug];
+
+								return (
+									<SendouTabPanel
+										id={slug}
+										class={slug === "widgets" ? undefined : styles.narrowPanel}
+									>
+										<Content />
+									</SendouTabPanel>
+								);
+							}}
+						</For>
+					</SendouTabs>
+				</div>
 			</div>
 		</Main>
 	);

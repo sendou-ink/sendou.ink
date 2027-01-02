@@ -152,7 +152,7 @@ const widgetSettingsSchemas = allWidgetsFlat().map((widget) => {
 	});
 });
 
-const widgetSettingsSchema = v.union(widgetSettingsSchemas);
+export const widgetSettingsSchema = v.union(widgetSettingsSchemas);
 
 export const widgetsEditSchema = (isSupporter: boolean) => {
 	const max = maxWidgetsPerSlot(isSupporter);

@@ -1,7 +1,9 @@
 import * as R from "remeda";
 import { beforeEach, describe, expect, test } from "vitest";
+import { Config } from "~/config";
 import * as CalendarEventFactory from "~/db/seed/factories/CalendarEventFactory";
 import * as CalendarEventResultFactory from "~/db/seed/factories/CalendarEventResultFactory";
+import * as ImageFactory from "~/db/seed/factories/ImageFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
@@ -126,6 +128,61 @@ describe("findEventsByMonth", () => {
 		});
 
 		expect(events).toHaveLength(1);
+	});
+});
+
+describe("findEventsByMonth: logoUrl", () => {
+	beforeEach(async () => {
+		await users.create(1);
+	});
+
+	test.each([
+		{ why: "approved", isValidated: true, expected: expect.any(String) },
+		{ why: "awaiting approval", isValidated: false, expected: null },
+	])(
+		"of a calendar event with a logo $why is $expected",
+		async ({ isValidated, expected }) => {
+			const org = await TournamentOrganizationFactory.create({
+				ownerId: users.id(1),
+			});
+			const logo = await ImageFactory.create(
+				{ submitterUserId: users.id(1) },
+				{ isValidated },
+			);
+			await CalendarEventFactory.create({
+				authorId: users.id(1),
+				organizationId: org.id,
+				avatarImgId: logo.id,
+				startTimes: [Temporal.Instant.from("2025-01-15T12:00:00Z")],
+			});
+
+			const [event] = await TournamentOrganizationRepository.findEventsByMonth({
+				month: 0,
+				year: 2025,
+				organizationId: org.id,
+			});
+
+			expect(event.logoUrl).toEqual(expected);
+		},
+	);
+
+	test("of a tournament without a logo is the default one", async () => {
+		const org = await TournamentOrganizationFactory.create({
+			ownerId: users.id(1),
+		});
+		await TournamentFactory.create({
+			authorId: users.id(1),
+			organizationId: org.id,
+			startTimes: [Temporal.Instant.from("2025-01-15T12:00:00Z")],
+		});
+
+		const [event] = await TournamentOrganizationRepository.findEventsByMonth({
+			month: 0,
+			year: 2025,
+			organizationId: org.id,
+		});
+
+		expect(event.logoUrl).toContain(Config.tournamentDefaultLogo);
 	});
 });
 

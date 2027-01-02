@@ -32,7 +32,7 @@ import { useUserCards } from "~/features/user-card/user-card-hooks";
 import { SendouForm } from "~/form/SendouForm";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
-import { userEditProfilePage } from "~/utils/urls";
+import { EDIT_PROFILE_PAGE } from "~/utils/urls";
 import * as mutations from "../api/tournament-lfg-mutations";
 import type {
 	SubEntry,
@@ -438,22 +438,18 @@ function JoinQueueForm() {
 				</Alert>
 			</Match>
 			<Match
-				when={
-					data().joinQueueIneligibleReason === "NO_IN_GAME_NAME" ? user() : null
-				}
+				when={user() && data().joinQueueIneligibleReason === "NO_IN_GAME_NAME"}
 			>
-				{(loggedInUser) => (
-					<Alert
-						variation="WARNING"
-						action={
-							<LinkButton to={userEditProfilePage(loggedInUser())} size="small">
-								{t("tournament:ign.editProfile")}
-							</LinkButton>
-						}
-					>
-						{t("tournament:ign.required")}
-					</Alert>
-				)}
+				<Alert
+					variation="WARNING"
+					action={
+						<LinkButton to={EDIT_PROFILE_PAGE} size="small">
+							{t("tournament:ign.editProfile")}
+						</LinkButton>
+					}
+				>
+					{t("tournament:ign.required")}
+				</Alert>
 			</Match>
 		</Switch>
 	);

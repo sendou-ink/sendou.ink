@@ -5,7 +5,9 @@
  * written out per site language (`assets/<language>/…` next to the default language's `assets/…`, only the
  * chunks with texts or importing such chunks); the server points the page at its language's copies
  * (`compiled-translations-middleware.server.ts`). In-game names follow the game language, which is not the
- * site's, so they stay data: one module per game language and namespace, picked when the page loads.
+ * site's, so they stay data: one module per game language and namespace, picked by the import map the server
+ * puts in the page (a top-level `await import()` would pick it too, but breaks pages on Safari, see
+ * `noTopLevelAwaitInImportedChunks` in `vite.config.ts`).
  *
  * Only production client builds are compiled. The server renders with i18next and the development client
  * looks texts up from a catalog the server puts in the page.
@@ -21,7 +23,9 @@ import {
 	DEFAULT_LANGUAGE,
 	GAME_NAMESPACES,
 	type GameLanguageCode,
+	type GameNamespace,
 	gameLanguages,
+	gameNamesSpecifier,
 	isGameNamespace,
 	languageChain,
 	languages,
@@ -32,6 +36,9 @@ const LOCALES_DIR = path.resolve("locales");
 const RUNTIME_PATH = path.resolve("app/modules/i18n/compiled.ts");
 const USE_TRANSLATION_SOURCE = /(^|\/)useTranslation(\.tsx)?$/;
 const GAME_MODULE_PREFIX = "virtual:i18n-game/";
+const GAME_NAMES_SPECIFIERS = new Set<string>(
+	GAME_NAMESPACES.map(gameNamesSpecifier),
+);
 const BUILD_INFO_ID = "virtual:i18n-build";
 /** Where the client build leaves what the server build needs to know of it, next to Vite's manifest. */
 const BUILD_INFO_FILE = ".vite/i18n-build.json";
@@ -150,6 +157,9 @@ export function compiledTranslations(): Plugin {
 		resolveId(source) {
 			if (source === BUILD_INFO_ID) return `\0${BUILD_INFO_ID}`;
 			if (source.startsWith(GAME_MODULE_PREFIX)) return `\0${source}`;
+			if (GAME_NAMES_SPECIFIERS.has(source)) {
+				return { id: source, external: true };
+			}
 			return null;
 		},
 		load(id) {
@@ -179,17 +189,10 @@ export function compiledTranslations(): Plugin {
 			}
 			if (id.startsWith(`\0${GAME_MODULE_PREFIX}`)) {
 				const namespace = id.slice(`\0${GAME_MODULE_PREFIX}`.length);
-				const urls = Object.fromEntries(
-					Object.entries(gameAssets).map(([language, namespaces]) => [
-						language,
-						`/${namespaces[namespace].fileName}`,
-					]),
-				);
 				return [
 					`import { registerGameNamespace } from ${JSON.stringify(RUNTIME_PATH)};`,
-					`const urls = ${JSON.stringify(urls)};`,
-					"const language = document.documentElement.dataset.gameLanguage;",
-					`registerGameNamespace(${JSON.stringify(namespace)}, (await import(/* @vite-ignore */ urls[language] ?? urls[${JSON.stringify(DEFAULT_LANGUAGE)}])).default);`,
+					`import names from ${JSON.stringify(gameNamesSpecifier(namespace as GameNamespace))};`,
+					`registerGameNamespace(${JSON.stringify(namespace)}, names);`,
 				].join("\n");
 			}
 			return null;

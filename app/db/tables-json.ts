@@ -1,5 +1,6 @@
 /** JSON column payload shapes with no natural feature home; feature-owned ones (e.g. `WidgetJson`) live with their feature. */
 
+import type * as NavShortcuts from "~/components/layout/NavShortcuts";
 import type { DBBoolean } from "~/db/tables";
 import type { CalendarFilters } from "~/features/calendar/calendar-types";
 import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
@@ -60,6 +61,8 @@ export interface UserPreferences {
 	spoilerFreeMode?: boolean;
 	weaponReportDefaultOpen?: boolean;
 	voicePushToTalk?: boolean;
+	/** The icons next to the top nav's Menu, in order. Missing = the default ones, empty = none. */
+	quickAccess?: NavShortcuts.Key[];
 	/** Start of the week the schedule sidebar nudge was last dismissed for, so it stays gone until the horizon rolls over. */
 	scheduleNudgeDismissedWeekStartsAt?: Temporal.Instant;
 	/** Who may see the user's schedule. Missing = everyone. Once set it is an allow-list, so a team joined later stays hidden until added. */

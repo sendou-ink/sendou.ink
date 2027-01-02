@@ -4,16 +4,14 @@ import { createMemo, For } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton } from "~/components/elements/Button";
 import { Flag } from "~/components/Flag";
-import {
-	Pencil as EditIcon,
-	Puzzle as PuzzleIcon,
-} from "~/components/icons/lucide";
+import { Pencil as EditIcon } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import { UserCard } from "~/features/user-card/components/UserCard";
 import { useUserCards } from "~/features/user-card/user-card-hooks";
 import { useRomanizedName } from "~/hooks/useRomanizedName";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { countryCodeToTranslatedName } from "~/utils/i18n";
+import { EDIT_PROFILE_PAGE } from "~/utils/urls";
 import * as queries from "../api/user-page-queries";
 import { MutualFriends } from "../components/MutualFriends";
 import { UserPageIconNav } from "../components/UserPageIconNav";
@@ -42,8 +40,6 @@ export default function UserInfoPage(props: RouteProps<"/u/:identifier">) {
 
 	const isOwnPage = () => layoutData().user.id === user()?.id;
 	const romanizedUsername = useRomanizedName(() => layoutData().user.username);
-	const identifier = () =>
-		layoutData().user.customUrl ?? String(layoutData().user.id);
 
 	return (
 		<div class={styles.container}>
@@ -83,24 +79,15 @@ export default function UserInfoPage(props: RouteProps<"/u/:identifier">) {
 				<MutualFriends mutualFriends={layoutData().mutualFriends} />
 			</div>
 			{isOwnPage() ? (
-				<div class={styles.editButtons}>
-					<LinkButton
-						to={`/u/${identifier()}/edit-widgets`}
-						variant="outlined"
-						size="small"
-						icon={<PuzzleIcon />}
-					>
-						{t("user:widgets.edit")}
-					</LinkButton>
-					<LinkButton
-						to={`/u/${identifier()}/edit`}
-						variant="outlined"
-						size="small"
-						icon={<EditIcon />}
-					>
-						{t("user:widgets.editProfile")}
-					</LinkButton>
-				</div>
+				<LinkButton
+					to={EDIT_PROFILE_PAGE}
+					variant="outlined"
+					size="small"
+					icon={<EditIcon />}
+					class={styles.editButton}
+				>
+					{t("user:widgets.editProfile")}
+				</LinkButton>
 			) : null}
 
 			<div class={styles.mobileIconNav}>
@@ -115,6 +102,7 @@ export default function UserInfoPage(props: RouteProps<"/u/:identifier">) {
 								widget={widget()}
 								user={layoutData().user}
 								gameBadgeNames={data().gameBadgeNames}
+								isOwnPage={isOwnPage()}
 							/>
 						)}
 					</For>
@@ -126,6 +114,7 @@ export default function UserInfoPage(props: RouteProps<"/u/:identifier">) {
 								widget={widget()}
 								user={layoutData().user}
 								gameBadgeNames={data().gameBadgeNames}
+								isOwnPage={isOwnPage()}
 							/>
 						)}
 					</For>

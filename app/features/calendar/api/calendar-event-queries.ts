@@ -93,7 +93,10 @@ export const eventForm = query(
 		const user = requireUser();
 		requireRole("CALENDAR_EVENT_ADDER");
 
-		const eventToEdit = await eventWithTournament(eventId);
+		const eventToEdit = await eventWithTournament(eventId, {
+			// only its editors get the event below, they can preview a logo pending moderation
+			includeUnvalidatedLogo: true,
+		});
 		const canEditEvent = (() => {
 			if (!eventToEdit) return false;
 			if (eventToEdit.tournament) {
@@ -163,6 +166,8 @@ export const eventForm = query(
 						validOrganizationIds.includes(eventToCopyRaw.organization.id)
 							? eventToCopyRaw.organization
 							: null,
+					// saving accepts only the logo of a copied tournament, see `findAvatarImgIds`
+					logoUrl: eventToCopyRaw.tournament ? eventToCopyRaw.logoUrl : null,
 					badgePrizes: eventToCopyRaw.badgePrizes?.filter((badge) =>
 						badgeOptions.some((option) => option.id === badge.id),
 					),
@@ -196,7 +201,10 @@ export const eventForm = query(
 	"eventForm",
 );
 
-async function eventWithTournament(eventId: number | null) {
+async function eventWithTournament(
+	eventId: number | null,
+	{ includeUnvalidatedLogo = false } = {},
+) {
 	const event =
 		eventId === null
 			? undefined
@@ -204,6 +212,7 @@ async function eventWithTournament(eventId: number | null) {
 					includeMapPool: true,
 					includeBadgePrizes: true,
 					includeTrophy: true,
+					includeUnvalidatedLogo,
 				});
 
 	if (!event) return;
@@ -236,11 +245,7 @@ function withFormTournament(
 		...event,
 		tournament: event.tournament
 			? {
-					ctx: R.pick(event.tournament.ctx, [
-						"settings",
-						"startsAt",
-						"logoUrl",
-					]),
+					ctx: R.pick(event.tournament.ctx, ["settings", "startsAt"]),
 				}
 			: null,
 	};

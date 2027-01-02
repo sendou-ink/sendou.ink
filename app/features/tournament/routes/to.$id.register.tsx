@@ -68,7 +68,7 @@ import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { SENDOU_INK_BASE_URL, userEditProfilePage } from "~/utils/urls";
+import { EDIT_PROFILE_PAGE, SENDOU_INK_BASE_URL } from "~/utils/urls";
 import * as mutations from "../api/tournament-mutations";
 import type { TournamentRegistrationData } from "../api/tournament-queries";
 import * as queries from "../api/tournament-queries";
@@ -177,24 +177,19 @@ export default function TournamentRegisterPage(
 					<Match when={registrationClosedForNonParticipant()}>
 						<Alert>{t("tournament:pre.registrationClosed")}</Alert>
 					</Match>
-					<Match when={showAddIGNAlert() ? user() : undefined}>
-						{(loggedInUser) => (
-							<div>
-								<Alert
-									variation="WARNING"
-									action={
-										<LinkButton
-											to={userEditProfilePage(loggedInUser())}
-											size="small"
-										>
-											{t("tournament:ign.editProfile")}
-										</LinkButton>
-									}
-								>
-									{t("tournament:ign.required")}
-								</Alert>
-							</div>
-						)}
+					<Match when={showAddIGNAlert()}>
+						<div>
+							<Alert
+								variation="WARNING"
+								action={
+									<LinkButton to={EDIT_PROFILE_PAGE} size="small">
+										{t("tournament:ign.editProfile")}
+									</LinkButton>
+								}
+							>
+								{t("tournament:ign.required")}
+							</Alert>
+						</div>
 					</Match>
 				</Switch>
 			</div>

@@ -12,6 +12,7 @@ import { createRosters } from "./helpers/rosters";
 import { WeaponBuildsPage } from "./pages/builds/weapon-builds-page";
 import { CalendarPage } from "./pages/calendar/calendar-page";
 import { FaqPage } from "./pages/info/faq-page";
+import { TopNavMenus } from "./pages/layout/top-nav-menus";
 import { MatchProfilePage } from "./pages/settings/match-profile-page";
 import { SettingsPage } from "./pages/settings/settings-page";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
@@ -55,6 +56,73 @@ test.describe("Settings", () => {
 		await weaponBuilds.goto("luna-blaster");
 
 		await expect(firstAbility).toHaveAttribute("data-testid", "ISM-ability");
+	});
+
+	test("customizes the quick access icons of the top nav", async ({
+		page,
+		factories,
+	}) => {
+		await factories.TournamentOrganizationFactory.create({
+			name: "Kraken Org",
+			ownerId: ADMIN_ID,
+		});
+		await impersonate(page);
+		const settings = new SettingsPage(page);
+		const topNav = new TopNavMenus(page);
+		await settings.goto("preferences");
+		const defaultNames = await topNav.quickAccessNames();
+		expect(defaultNames.length).toBeGreaterThan(0);
+
+		await settings.removeAllQuickAccess();
+		await expect.poll(() => topNav.quickAccessNames()).toEqual([]);
+
+		await settings.addQuickAccess("Planner");
+		await settings.addQuickAccess("Builds");
+		await settings.addQuickAccess("Kraken Org");
+		await settings.moveQuickAccessBack("Kraken Org");
+		await settings.removeQuickAccess("Planner");
+
+		await settings.reload();
+		await expect
+			.poll(() => topNav.quickAccessNames())
+			.toEqual(["Kraken Org", "Builds"]);
+		await topNav.quickAccessLink("Kraken Org").click();
+		await expect(page).toHaveURL(/\/org\/kraken-org/);
+
+		await settings.goto("preferences");
+		await settings.resetQuickAccess();
+		await expect.poll(() => topNav.quickAccessNames()).toEqual(defaultNames);
+	});
+
+	test("starts from the top of the page when the tab is changed", async ({
+		page,
+	}) => {
+		await impersonate(page);
+
+		const settings = new SettingsPage(page);
+		await settings.goto("profile");
+		await page.mouse.wheel(0, 400);
+		await expect.poll(() => settings.scrollY()).toBeGreaterThan(0);
+
+		await settings.selectTab("Theme");
+
+		await expect(settings.locators.themeSelect).toBeVisible();
+		await expect.poll(() => settings.scrollY()).toBe(0);
+	});
+
+	test("keeps unsaved edits when the open tab is clicked", async ({ page }) => {
+		await impersonate(page);
+
+		const settings = new SettingsPage(page);
+		await settings.goto();
+		await settings.locators.customNameInput.fill("Edited");
+
+		await settings.selectTab("Profile");
+		await isNotVisible(settings.locators.unsavedChangesWarning);
+		await expect(settings.locators.customNameInput).toHaveValue("Edited");
+
+		await settings.selectTab("Theme");
+		await expect(settings.locators.unsavedChangesWarning).toBeVisible();
 	});
 
 	test("updates clock format preference", async ({ page, factories }) => {

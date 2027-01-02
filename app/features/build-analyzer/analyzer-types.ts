@@ -397,10 +397,10 @@ export interface AnalyzedBuild {
 		subWeaponInkConsumptionPercentage: Stat;
 		/** Seconds a full ink tank lasts rolling at full speed (rollers and brushes) */
 		mainWeaponRollSeconds?: Stat;
-		fullInkTankOptions: Array<FullInkTankOption & { id: string }>;
-		damages: Array<Damage & { id: string }>;
-		specialWeaponDamages: Array<Damage & { id: string }>;
-		subWeaponDefenseDamages: Array<SubWeaponDamage & { id: string }>;
+		fullInkTankOptions: Array<FullInkTankOption>;
+		damages: Array<Damage>;
+		specialWeaponDamages: Array<Damage>;
+		subWeaponDefenseDamages: Array<SubWeaponDamage>;
 		squidFormInkRecoverySeconds: Stat;
 		humanoidFormInkRecoverySeconds: Stat;
 		runSpeed: Stat;

@@ -39,13 +39,13 @@ describe("editProfile", () => {
 		await UserFactory.createRegular();
 	});
 
-	test("saves the profile and goes to the user's page", async () => {
-		const response = await callMutationAnswer(
+	test("saves the profile and stays on the page", async () => {
+		const answer = await callMutationAnswer(
 			() => mutations.editProfile({ ...DEFAULT_PROFILE_FIELDS, country: "FI" }),
 			{ user: "regular" },
 		);
 
-		expect((response as Response).status).toBe(302);
+		expect(answer).toMatchObject({ toast: { variant: "success" } });
 		expect(
 			(await UserRepository.findEditableProfileById(REGULAR_USER_TEST_ID))
 				?.country,
@@ -216,6 +216,95 @@ describe("saveWidgets", () => {
 
 		expect(result).toMatchObject({
 			fieldErrors: { widgets: expect.any(String) },
+		});
+	});
+});
+
+describe("saveWidgetSettings", () => {
+	beforeEach(async () => {
+		await UserFactory.createRegular();
+	});
+
+	const saveBio = (bio: string) =>
+		callMutationAnswer(
+			() => mutations.saveWidgetSettings({ id: "bio", settings: { bio } }),
+			{ user: "regular" },
+		);
+
+	const storedWidgets = () =>
+		UserRepository.findStoredWidgetsByUserId(REGULAR_USER_TEST_ID);
+
+	test("changes only the given widget of the layout", async () => {
+		await UserFactory.grant(REGULAR_USER_TEST_ID, {
+			widgets: [
+				{ id: "teams" },
+				{ id: "bio", settings: { bio: "Old" } },
+				{ id: "join-date" },
+			],
+		});
+
+		await saveBio("New");
+
+		expect(await storedWidgets()).toEqual([
+			{ id: "teams" },
+			{ id: "bio", settings: { bio: "New" } },
+			{ id: "join-date" },
+		]);
+	});
+
+	test("keeps the rest of the default layout of a user who never saved one", async () => {
+		const widgetsBefore = await storedWidgets();
+
+		await saveBio("New");
+
+		expect(await storedWidgets()).toEqual(
+			widgetsBefore.map((widget) =>
+				widget.id === "bio" ? { id: "bio", settings: { bio: "New" } } : widget,
+			),
+		);
+	});
+
+	test("keeps the widgets hidden while the user is no supporter", async () => {
+		await UserFactory.grant(REGULAR_USER_TEST_ID, {
+			widgets: [
+				{ id: "patron-since" },
+				{ id: "bio", settings: { bio: "Old" } },
+			],
+		});
+
+		await saveBio("New");
+		await UserFactory.grant(REGULAR_USER_TEST_ID, {
+			patronTier: SUPPORTER_MIN_PATRON_TIER,
+		});
+
+		expect((await storedWidgets()).map((widget) => widget.id)).toEqual([
+			"patron-since",
+			"bio",
+		]);
+	});
+
+	test("refuses a widget not on the profile", async () => {
+		await UserFactory.grant(REGULAR_USER_TEST_ID, {
+			widgets: [{ id: "teams" }],
+		});
+
+		assertResponseErrored(await saveBio("New"));
+		expect(await storedWidgets()).toEqual([{ id: "teams" }]);
+	});
+
+	test("drops a non-supporter's favorite trophies", async () => {
+		await callMutationAnswer(
+			() =>
+				mutations.saveWidgetSettings({
+					id: "trophies-owned",
+					settings: { favoriteTrophyIds: [1], hiddenTrophyIds: [2] },
+				}),
+			{ user: "regular" },
+		);
+
+		expect(await storedWidgets()).toContainEqual({
+			id: "trophies-owned",
+			settings: { favoriteTrophyIds: [], hiddenTrophyIds: [2] },
 		});
 	});
 });

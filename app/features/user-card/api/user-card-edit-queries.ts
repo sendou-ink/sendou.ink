@@ -1,14 +1,15 @@
 import { query } from "@solidjs/router";
-import { requireUser } from "~/features/auth/core/user.server";
+import { getUser } from "~/features/auth/core/user.server";
 import * as XRankPlacementRepository from "~/features/top-search/XRankPlacementRepository.server";
 import { invariant } from "~/utils/invariant";
 import * as UserCardRepository from "../UserCardRepository.server";
 
-/** What the viewer's card edit form starts from: their card with its hidden stats and the extras only the form shows. */
+/** What the viewer's card edit form starts from: their card with its hidden stats and the extras only the form shows. `null` when logged out. */
 export const userCardEditForm = query(async () => {
 	"use server";
 
-	const user = requireUser();
+	const user = getUser();
+	if (!user) return null;
 
 	const { userCards } = await UserCardRepository.findAllByUserIds({
 		userIds: [user.id],

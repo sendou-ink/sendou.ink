@@ -290,7 +290,6 @@
 	"labels.draft": "草稿",
 	"labels.mapPickingStyle": "场地选择方式",
 	"bottomTexts.maxTeamSize": "每支队伍允许报名的最大选手人数。此限制不适用于赛事主办方。默认值为 6 人。",
-	"bottomTexts.avatarValidation": "请注意，非赞助者上传头像后需要经过审核才会显示。",
 	"bottomTexts.ranked": "排位赛事会影响 SP。未开放自由报名（有水平限制）的赛事或“娱乐赛”必须以非排位赛事形式举办。此外，在非赛季期间举办的任何赛事均视为非排位赛事。",
 	"bottomTexts.lfgTab": "允许参赛者通过“组队”功能寻找更多队员，并在报名截止后注册为替补选手。",
 	"bottomTexts.autonomousSubs": "开启后，队伍可以在赛事进行期间自主添加替补。关闭后，该操作必须由赛事主办方完成。",

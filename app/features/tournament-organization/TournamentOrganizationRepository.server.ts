@@ -1,8 +1,8 @@
-import { type NotNull, sql } from "kysely";
+import { type ExpressionBuilder, type NotNull, sql } from "kysely";
 import * as R from "remeda";
 import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
-import type { Tables, TablesInsertable } from "~/db/tables";
+import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
 import {
 	calendarEventNameMatchesSeries,
@@ -10,6 +10,7 @@ import {
 	containsIgnoringCase,
 	jsonArrayFrom,
 	submittedImageUrl,
+	tournamentLogoOrNull,
 	tournamentLogoWithDefault,
 	tournamentRegisteredTeamCount,
 	tournamentStatus,
@@ -266,7 +267,7 @@ export async function findEventsByMonth({
 		timeZone: "UTC",
 	});
 
-	const events = await eventsWithWinnersQuery(organizationId)
+	return eventsWithWinnersQuery(organizationId)
 		.where(
 			"CalendarEventDate.startsAt",
 			">=",
@@ -280,8 +281,6 @@ export async function findEventsByMonth({
 		)
 		.orderBy("CalendarEventDate.startsAt", "asc")
 		.execute();
-
-	return events.map(mapEvent);
 }
 
 export function findAllSeries() {
@@ -365,12 +364,10 @@ export async function findPaginatedEventsBySeries({
 		.limit(TOURNAMENT_SERIES_EVENTS_PER_PAGE)
 		.offset((page - 1) * TOURNAMENT_SERIES_EVENTS_PER_PAGE);
 
-	const events = await eventsWithWinnersQuery(organizationId)
+	return eventsWithWinnersQuery(organizationId)
 		.where("CalendarEvent.id", "in", pageEventIds)
 		.orderBy("CalendarEventDate.startsAt", "desc")
 		.execute();
-
-	return events.map(mapEvent);
 }
 
 /**
@@ -384,19 +381,17 @@ export async function findAllEventsBySeries({
 	organizationId: number;
 	eventNameFilter: Series.EventNameFilter;
 }) {
-	const events = await organizationEventsQuery(organizationId)
+	return organizationEventsQuery(organizationId)
 		.select(({ eb }) => [
 			"CalendarEvent.id as eventId",
 			"CalendarEvent.tournamentId",
 			tournamentStatus(eb).as("tournamentStatus"),
 			eb.fn.min("CalendarEventDate.startsAt").as("startsAt"),
-			tournamentLogoWithDefault(eb).as("logoUrl"),
+			eventLogo(eb).as("logoUrl"),
 		])
 		.where(calendarEventNameMatchesSeries(eventNameFilter))
 		.orderBy("CalendarEventDate.startsAt", "desc")
 		.execute();
-
-	return events.map(mapEvent);
 }
 
 export async function findAllSeriesByOrganizationIds(
@@ -815,7 +810,7 @@ function eventsWithWinnersQuery(organizationId: number) {
 		"CalendarEvent.tournamentId",
 		tournamentStatus(eb).as("tournamentStatus"),
 		eb.fn.min("CalendarEventDate.startsAt").as("startsAt"),
-		tournamentLogoWithDefault(eb).as("logoUrl"),
+		eventLogo(eb).as("logoUrl"),
 		jsonArrayFrom(
 			eb
 				.selectFrom("TournamentResult")
@@ -884,14 +879,12 @@ function eventsWithWinnersQuery(organizationId: number) {
 	]);
 }
 
-function mapEvent<
-	T extends {
-		tournamentId: number | null;
-		logoUrl: string;
-	},
->(event: T) {
-	return {
-		...event,
-		logoUrl: !event.tournamentId ? null : event.logoUrl,
-	};
+/** An event's own logo. Without one a tournament has the default logo, a calendar event `null`. */
+function eventLogo(eb: ExpressionBuilder<DB, "CalendarEvent">) {
+	return eb
+		.case()
+		.when("CalendarEvent.tournamentId", "is not", null)
+		.then(tournamentLogoWithDefault(eb))
+		.else(tournamentLogoOrNull(eb))
+		.end();
 }

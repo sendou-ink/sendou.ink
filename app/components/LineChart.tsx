@@ -24,8 +24,8 @@ const Y_TICKS_TARGET_COUNT = 3;
 const Y_TICK_MIN_GAP_FROM_BASELINE = 14;
 /** From a y tick's grid line to its label's baseline, the label sits on top of the line */
 const Y_LABEL_OFFSET = -4;
-const SERIES_COLORS_COUNT = 3;
-const HIGHLIGHT_COLORS_COUNT = 2;
+const SERIES_CLASSES = [styles.series0, styles.series1, styles.series2];
+const HIGHLIGHT_CLASSES = [styles.highlight0, styles.highlight1];
 
 export interface LineChartSeries {
 	/** Shown in the tooltip when the chart has more than one series */
@@ -326,7 +326,7 @@ export function LineChart(props: {
 							<circle
 								class={[
 									styles.highlight,
-									styles[`highlight${index % HIGHLIGHT_COLORS_COUNT}`],
+									HIGHLIGHT_CLASSES[index % HIGHLIGHT_CLASSES.length],
 								]}
 								cx={`${xPercent(point().x)}%`}
 								cy={`${yPercent(point().y)}%`}
@@ -462,7 +462,7 @@ function xToDay(x: number) {
 }
 
 function seriesColorClass(seriesIndex: number) {
-	return styles[`series${seriesIndex % SERIES_COLORS_COUNT}`];
+	return SERIES_CLASSES[seriesIndex % SERIES_CLASSES.length];
 }
 
 function middleDates({

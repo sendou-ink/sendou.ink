@@ -10,17 +10,33 @@ describe("settingsSearchParams", () => {
 		assertRoundTrips(settingsSearchParams, {
 			tab: [
 				null,
-				"preferences",
+				"profile",
+				"widgets",
+				"user-card",
 				"match-profile",
+				"preferences",
 				"locale",
 				"theme",
 				"sounds",
 				"chat",
 			],
+			returnTo: ["/u/sendou", "/plans?weapon=1"],
 		});
 	});
 
 	test("malformed values decode to defaults", () => {
 		assertDecodesToDefault(settingsSearchParams, "tab", [["garbage"]]);
+	});
+
+	test("unsafe redirect targets decode to default", () => {
+		assertDecodesToDefault(settingsSearchParams, "returnTo", [
+			["https://evil.example"],
+			["//evil.example"],
+			["/\\evil.example"],
+			["/\t/evil.example"],
+			["/\r/evil.example"],
+			["/\n/evil.example"],
+			["evil"],
+		]);
 	});
 });

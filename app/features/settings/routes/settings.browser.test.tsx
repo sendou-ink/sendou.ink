@@ -19,6 +19,14 @@ vi.mock("../api/settings-queries", () => ({
 	translationProgress: query(async () => [], "translationProgress"),
 }));
 
+vi.mock("~/features/user-page/api/user-page-queries", () => ({
+	userProfileForm: query(async () => null, "userProfileForm"),
+	widgetsForm: query(async () => null, "widgetsForm"),
+}));
+vi.mock("~/features/user-card/api/user-card-edit-queries", () => ({
+	userCardEditForm: query(async () => null, "userCardEditForm"),
+}));
+
 const SUPPORTER = {
 	id: 1,
 	roles: ["SUPPORTER"],
@@ -34,11 +42,17 @@ describe("SettingsPage", () => {
 	});
 
 	test("a tab first opened long after the page loaded has its data ready", async () => {
+		await page.viewport(1280, 800);
 		await renderRoutes(
 			[
 				{
 					path: "/*rest",
-					component: SettingsPage,
+					// wide enough for the tab list
+					component: () => (
+						<div style={{ width: "1200px" }}>
+							<SettingsPage />
+						</div>
+					),
 					preload: () => void queries.ownChatImages(),
 				},
 			],

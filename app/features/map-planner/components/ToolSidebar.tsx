@@ -64,7 +64,7 @@ const INK_CHOICES = [
 
 /**
  * The drawing tools on the left of the map: the tool in hand, the colour, size and line style of
- * what it draws (with the ink tool, which team's ink), deleting the selection, undo and redo.
+ * what it draws (with the ink tool, which team's ink and the size of the brush), deleting the selection, undo and redo.
  * With drawings selected the colour, size and line style show and restyle theirs (none pressed
  * when they differ). On narrow screens the tools and styles fold away behind a button showing
  * the tool in hand.
@@ -168,6 +168,20 @@ export function ToolSidebar(props: {
 								aria-pressed={toolState().ink === value ? "true" : "false"}
 								onClick={() => tools.set({ ink: value })}
 								data-testid={`plan-ink-${name}`}
+							/>
+						))}
+					</div>
+					<div class={`${styles.group} ${styles.sizes}`}>
+						{DRAWING_SIZES.map((size) => (
+							<button
+								type="button"
+								class={styles.size}
+								data-size={size}
+								aria-label={t(`plans:size.${size}`)}
+								title={t(`plans:size.${size}`)}
+								aria-pressed={toolState().inkSize === size ? "true" : "false"}
+								onClick={() => tools.set({ inkSize: size })}
+								data-testid={`plan-ink-size-${size}`}
 							/>
 						))}
 					</div>

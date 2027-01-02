@@ -51,6 +51,7 @@ import { bskyUrl, twitchUrl, youtubeUrl } from "~/utils/urls";
 import {
 	DEFAULT_WIDGETS,
 	findWidgetById,
+	hasSettings,
 	trophySettingsWithReplacedIds,
 	widgetsAvailableTo,
 	withTrophyWidget,
@@ -261,7 +262,10 @@ export function findEditableProfileById(userId: number) {
 			"User.country",
 			"User.inGameName",
 			"User.customName",
+			"User.customUrl",
 			"User.pronouns",
+			"User.commissionsOpen",
+			"User.commissionText",
 			"User.customAvatarImgId",
 			submittedImageUrl(eb.ref("User.customAvatarImgId")).as("customAvatarUrl"),
 		])
@@ -272,6 +276,34 @@ export async function upsertWidgets(userId: number, widgets: StoredWidget[]) {
 	return db
 		.transaction()
 		.execute((trx) => replaceWidgets(trx, userId, widgets));
+}
+
+/** Replaces the widget with the same id in the user's layout. No-op when the layout has no such widget. */
+export async function updateWidget(
+	userId: number,
+	updatedWidget: StoredWidget,
+) {
+	return db.transaction().execute(async (trx) => {
+		const rows = await trx
+			.selectFrom("UserWidget")
+			.select("UserWidget.widget")
+			.where("UserWidget.userId", "=", userId)
+			.orderBy("UserWidget.index", "asc")
+			.execute();
+		const widgets =
+			rows.length > 0
+				? rows.map((row) => widgetFromJson(row.widget))
+				: DEFAULT_WIDGETS;
+		if (!widgets.some((widget) => widget.id === updatedWidget.id)) return;
+
+		await replaceWidgets(
+			trx,
+			userId,
+			widgets.map((widget) =>
+				widget.id === updatedWidget.id ? updatedWidget : widget,
+			),
+		);
+	});
 }
 
 /**
@@ -377,7 +409,7 @@ export async function findWidgetsByUserId(
 			return {
 				id: widget.id,
 				data,
-				settings: widget.settings,
+				hasSettings: hasSettings(definition),
 				slot: definition.slot,
 			} as LoadedWidget;
 		}),

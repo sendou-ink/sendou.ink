@@ -309,6 +309,10 @@ export function findWidgetById(widgetId: string) {
 	return allWidgetsFlat().find((w) => w.id === widgetId);
 }
 
+export function hasSettings(definition: ReturnType<typeof findWidgetById>) {
+	return Boolean(definition && "schema" in definition);
+}
+
 export function maxWidgetsPerSlot(isSupporter: boolean) {
 	return isSupporter
 		? {

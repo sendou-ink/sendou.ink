@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
+import { Config } from "~/config";
 import * as CalendarEventFactory from "~/db/seed/factories/CalendarEventFactory";
 import * as CalendarEventResultFactory from "~/db/seed/factories/CalendarEventResultFactory";
 import * as CalendarEventVenueFactory from "~/db/seed/factories/CalendarEventVenueFactory";
@@ -374,6 +375,42 @@ describe("findAllBetweenTwoTimestamps", () => {
 			countryCode: "US",
 		});
 		expect(eventOf("Online")?.venue).toBeNull();
+	});
+});
+
+describe("logoUrl of the listings", () => {
+	const startsAt = timeFromNow({ days: 1 });
+
+	beforeEach(async () => {
+		await users.create(1);
+	});
+
+	test.each([
+		{ why: "approved", isValidated: true },
+		{ why: "awaiting approval", isValidated: false },
+	])("is public only once approved, a logo $why", async ({ isValidated }) => {
+		const logo = await ImageFactory.create(
+			{ submitterUserId: users.id(1) },
+			{ isValidated },
+		);
+		const event = await CalendarEventFactory.create({
+			authorId: users.id(1),
+			avatarImgId: logo.id,
+			startTimes: [startsAt],
+		});
+		await CalendarEventVenueFactory.create({ eventId: event.id });
+
+		const [day] = await CalendarRepository.findAllBetweenTwoTimestamps({
+			startTime: startsAt.subtract({ hours: 1 }),
+			endTime: startsAt.add({ hours: 1 }),
+		});
+		const [lan] = await CalendarRepository.findAllUpcomingWithVenue();
+
+		const expected = expect.stringContaining(
+			isValidated ? logo.url : Config.tournamentDefaultLogo,
+		);
+		expect(day.events[0].logoUrl).toEqual(expected);
+		expect(lan.logoUrl).toEqual(expected);
 	});
 });
 

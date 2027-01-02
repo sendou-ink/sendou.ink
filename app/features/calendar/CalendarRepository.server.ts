@@ -417,6 +417,7 @@ export async function findAllUpcomingWithVenue() {
  * The event with its start times (soonest first), venue and organization, `null` if there is none. Its
  * `permissions`: the author can always edit it, delete it only before it starts and report its winners only once
  * every day has started. A tournament's event is checked against the tournament's permissions instead.
+ * `logoUrl` is `null` without a logo of its own, one awaiting approval included only with `includeUnvalidatedLogo`.
  */
 export async function findById(
 	id: number,
@@ -424,10 +425,12 @@ export async function findById(
 		includeMapPool = false,
 		includeBadgePrizes = false,
 		includeTrophy = false,
+		includeUnvalidatedLogo = false,
 	}: {
 		includeMapPool?: boolean;
 		includeBadgePrizes?: boolean;
 		includeTrophy?: boolean;
+		includeUnvalidatedLogo?: boolean;
 	} = {},
 ) {
 	const [firstRow, ...rest] = await db
@@ -455,6 +458,9 @@ export async function findById(
 			tournamentStatus(eb).as("tournamentStatus"),
 			"CalendarEvent.participantCount",
 			"CalendarEvent.avatarImgId",
+			submittedImageUrl(eb.ref("CalendarEvent.avatarImgId"), {
+				includeUnvalidated: includeUnvalidatedLogo,
+			}).as("logoUrl"),
 			"Tournament.mapPickingStyle",
 			"CalendarEventDate.startsAt",
 			"CalendarEventDate.eventId",

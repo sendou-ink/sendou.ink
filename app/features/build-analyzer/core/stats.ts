@@ -1,4 +1,3 @@
-import { nanoid } from "nanoid";
 import * as R from "remeda";
 import type {
 	Ability,
@@ -374,7 +373,6 @@ export function fullInkTankOptions(
 			if (typeof mainWeaponInkConsume !== "number") continue;
 
 			result.push({
-				id: nanoid(),
 				subsUsed: subsFromFullInkTank,
 				type,
 				value: cutToNDecimalPlaces(
@@ -613,7 +611,6 @@ function damages(args: StatFunctionInput): AnalyzedBuild["stats"]["damages"] {
 						type,
 						value: subValue.Damage / 10,
 						distance: subValue.Distance,
-						id: nanoid(),
 						multiShots: weaponIdToMultiShotCount(args.weaponSplId),
 					});
 				}
@@ -630,7 +627,6 @@ function damages(args: StatFunctionInput): AnalyzedBuild["stats"]["damages"] {
 			});
 
 			result.push({
-				id: nanoid(),
 				type,
 				value: value / 10,
 				shotsToSplat: hitsToSplat,
@@ -705,7 +701,6 @@ function specialWeaponDamages(
 						type,
 						value: subValue.Damage / 10,
 						distance: R.round(subValue.Distance * distanceRate, 2),
-						id: nanoid(),
 						multiShots: weaponIdToMultiShotCount(args.weaponSplId),
 					});
 				}
@@ -716,7 +711,6 @@ function specialWeaponDamages(
 			if (typeof value !== "number") continue;
 
 			result.push({
-				id: nanoid(),
 				type,
 				value: value / 10,
 				shotsToSplat: shotsToSplat({
@@ -731,7 +725,6 @@ function specialWeaponDamages(
 
 	if (args.mainWeaponParams.specialWeaponId === ZIPCASTER_ID) {
 		result.unshift({
-			id: nanoid(),
 			distance: 0,
 			value: R.sum(result.map((v) => v.value)),
 			type: result[0].type,
@@ -744,7 +737,6 @@ function specialWeaponDamages(
 		);
 
 		result.splice(firstCannonDamageIdx, 0, {
-			id: nanoid(),
 			distance: 0,
 			value: R.sum(cannonDamages.map((v) => v.value)),
 			type: "COMBO",
@@ -803,7 +795,6 @@ function subWeaponDefenseDamages(
 								params: args.subWeaponParams,
 							}),
 							distance: subValue.Distance,
-							id: nanoid(),
 							subWeaponId: id,
 						});
 					}
@@ -818,7 +809,6 @@ function subWeaponDefenseDamages(
 						invariant(closestBlast, "Burst Bomb has no blast damage");
 
 						arrayValues.unshift({
-							id: nanoid(),
 							subWeaponId: id,
 							distance: 0,
 							baseValue: contactBaseValue + closestBlast.baseValue,
@@ -849,7 +839,6 @@ function subWeaponDefenseDamages(
 
 						arrayValues = [
 							{
-								id: nanoid(),
 								subWeaponId: id,
 								distance: [
 									Math.min(
@@ -868,7 +857,6 @@ function subWeaponDefenseDamages(
 								type,
 							},
 							{
-								id: nanoid(),
 								subWeaponId: id,
 								distance: [
 									Math.min(
@@ -899,7 +887,6 @@ function subWeaponDefenseDamages(
 				if (id === BURST_BOMB_ID && key === "DirectDamage") continue;
 
 				result.push({
-					id: nanoid(),
 					type,
 					baseValue: value / 10,
 					value: subWeaponDamageValue({

@@ -1,8 +1,9 @@
-import { userCardEditSearchParams } from "./user-card-search-params";
+import { settingsSearchParams } from "~/features/settings/settings-search-params";
+import { SETTINGS_PAGE } from "~/utils/urls";
 
-const USER_CARD_EDIT_PAGE = "/user-card/edit";
-
+/** `returnTo` is where saving goes, without it the editor stays open. */
 export const userCardEditPage = (args?: { returnTo?: string }) =>
-	userCardEditSearchParams.href(USER_CARD_EDIT_PAGE, {
+	settingsSearchParams.href(SETTINGS_PAGE, {
+		tab: "user-card",
 		returnTo: args?.returnTo ?? null,
 	});
