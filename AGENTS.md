@@ -34,7 +34,7 @@
 
 - always use named exports
 - Remeda is the utility library of choice, except for `isDeepEqual`, which comes from `~/utils/deep-equal` (Remeda's says any two Temporal objects are equal; enforced by the `no-remeda-is-deep-equal` Biome plugin)
-- dates and times are Temporal objects (`Temporal.Instant` for a point in time, `Temporal.PlainDate` for a calendar date), never `Date`. Common calculations are in `~/utils/dates`
+- dates and times are Temporal objects (`Temporal.Instant` for a point in time, `Temporal.PlainDate` for a calendar date), never `Date` (enforced by the `no-date` Biome plugin; a library or browser API that needs one is suppressed with the reason). Common calculations are in `~/utils/dates`
 - Temporal objects are compared with `Temporal.Instant.compare(a, b)` and `a.equals(b)`, never `<`, `===` or as a `Map`/`Set` key, which all type check. `Instant.add` takes hours at most: for days and months `timeAgo`/`timeFromNow`, or a `ZonedDateTime` with an explicit zone
 - elapsed time is measured with `performance.now()`, not with points in time (except a wait in the browser that can span the device sleeping)
 - do not use `forEach`, prefer `for...of`

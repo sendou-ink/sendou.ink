@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-const NOW = new Date("2027-01-15T23:30:00Z");
+const NOW = Temporal.Instant.from("2027-01-15T23:30:00Z").epochMilliseconds;
 
 describe("readTemporalNowFromDate", () => {
 	afterEach(() => {
@@ -17,7 +17,7 @@ describe("readTemporalNowFromDate", () => {
 	test("the instant follows vi.setSystemTime without fake timers", () => {
 		vi.setSystemTime(NOW);
 
-		expect(Temporal.Now.instant().epochMilliseconds).toBe(NOW.getTime());
+		expect(Temporal.Now.instant().epochMilliseconds).toBe(NOW);
 	});
 
 	test.each([
@@ -36,6 +36,7 @@ describe("readTemporalNowFromDate", () => {
 		vi.useRealTimers();
 
 		expect(
+			// biome-ignore lint/plugin: what Vitest's fake timers replace
 			Math.abs(Temporal.Now.instant().epochMilliseconds - Date.now()),
 		).toBeLessThan(1000);
 	});

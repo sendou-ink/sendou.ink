@@ -1,0 +1,12 @@
+language js
+
+// Dates and times are Temporal objects, everywhere from the database to the page.
+// A `Date` from a library is converted where it comes in: `date.toTemporalInstant()`.
+or {
+	JsReferenceIdentifier() as $use where { $use <: r"Date" },
+	`globalThis.Date` as $use,
+	`window.Date` as $use,
+	`v.date()` as $use
+} where {
+	register_diagnostic(span=$use, message="Do not use `Date`. A point in time is a `Temporal.Instant` (`Temporal.Now.instant()` for now, `v.instance(Temporal.Instant)` in a schema), a calendar date a `Temporal.PlainDate`, and elapsed time is measured with `performance.now()`. If a library or browser API takes or returns a `Date`, suppress with `// biome-ignore lint/plugin: <which one>`.", severity="error")
+}

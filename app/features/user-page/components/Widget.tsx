@@ -1221,7 +1221,6 @@ function LiveStreamWidget(props: {
 const COUNTDOWN_UNITS_FAR = ["days", "hours", "minutes"] as const;
 const COUNTDOWN_UNITS_NEAR = ["hours", "minutes", "seconds"] as const;
 
-/** Comes out of the JSON column as an ISO string even though the settings type says `Date`. */
 function CountdownWidget(props: { title: string; date: Temporal.Instant }) {
 	const { t } = useTranslation(["user"]);
 	const now = useAutoRerender("second");

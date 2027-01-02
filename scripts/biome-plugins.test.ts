@@ -118,6 +118,32 @@ const SNIPPETS: Record<string, { flagged: string[]; allowed: string[] }> = {
 			`import { isShallowEqual, omit } from "remeda";`,
 		],
 	},
+	"no-date": {
+		flagged: [
+			"const now = new Date();",
+			"const now = Date.now();",
+			"const noon = Date.UTC(2027, 0, 1, 12);",
+			"const now = globalThis.Date.now();",
+			"const isDate = value instanceof Date;",
+			`vi.spyOn(Date, "now");`,
+			"const schema = v.object({ at: v.nullable(v.date()) });",
+			"const schema = v.instance(Date);",
+			"let startsAt: Date | null;",
+			"function days(from: Temporal.Instant): Array<Date> {}",
+			"type DateConstructor = typeof Date;",
+		],
+		allowed: [
+			"const now = Temporal.Now.instant();",
+			`const day = Temporal.PlainDate.from("2027-01-01");`,
+			"let day: Temporal.PlainDate;",
+			`import { DatePicker } from "./DatePicker";`,
+			"<DatePicker date={event.date} />;",
+			"const day = row.date();",
+			"const schema = v.isoDate();",
+			"const labels = { Date: 1, date: 2 };",
+			`vi.useFakeTimers({ toFake: ["Date"] });`,
+		],
+	},
 	"no-unasserted-locator-state": {
 		flagged: [
 			"await page.locators.save.isVisible();",

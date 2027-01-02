@@ -66,7 +66,7 @@ afterEach(() => {
 	server.friendshipCalls = 0;
 	server.userCardCalls = [];
 	server.cards = {};
-	vi.restoreAllMocks();
+	vi.useRealTimers();
 });
 
 describe("UserCard", () => {
@@ -194,8 +194,10 @@ describe("AnchoredUserCard", () => {
 });
 
 function passMinutes(minutes: number) {
-	const now = Temporal.Now.instant().epochMilliseconds;
-	vi.spyOn(Date, "now").mockReturnValue(now + minutes * 60 * 1000);
+	vi.useFakeTimers({
+		toFake: ["Date"],
+		now: Temporal.Now.instant().add({ minutes }).epochMilliseconds,
+	});
 }
 
 function renderCard() {
