@@ -46,8 +46,8 @@ const DOUBLE_ELIMINATION: TournamentSettings["bracketProgression"] = [
 ];
 
 const TEAM_COUNT = 4;
-const MATCH_START_SECONDS = 1700000000;
-const SECOND_MATCH_START_SECONDS = MATCH_START_SECONDS + 1800;
+const MATCH_STARTED_AT = Temporal.Instant.from("2023-11-14T22:13:20Z");
+const SECOND_MATCH_STARTED_AT = MATCH_STARTED_AT.add({ minutes: 30 });
 
 const users = UserFactory.pool();
 
@@ -107,9 +107,9 @@ describe("syncTournamentVods", () => {
 
 			const [vod] = await findAllVods();
 			expect(vod.checkAfter).toEqual(
-				Temporal.Instant.fromEpochMilliseconds(
-					(MATCH_START_SECONDS - 600 + retentionDays * 24 * 60 * 60) * 1000,
-				),
+				MATCH_STARTED_AT.subtract({ minutes: 10 }).add({
+					hours: retentionDays * 24,
+				}),
 			);
 		},
 	);
@@ -178,7 +178,7 @@ describe("syncTournamentVods", () => {
 		// video ends well before match started
 		mockGetArchiveVideos.mockResolvedValue([
 			twitchVideo({
-				createdAt: isoString(MATCH_START_SECONDS - 50000),
+				createdAt: isoString(MATCH_STARTED_AT.subtract({ hours: 14 })),
 				duration: "1h0m0s",
 			}),
 		]);
@@ -421,7 +421,7 @@ describe("vodTimestampOffsetSeconds", () => {
 
 function twitchVideo({
 	id = "video1",
-	createdAt = isoString(MATCH_START_SECONDS - 600),
+	createdAt = isoString(MATCH_STARTED_AT.subtract({ minutes: 10 })),
 	duration = "2h0m0s",
 	viewCount = 100,
 } = {}) {
@@ -435,12 +435,8 @@ function twitchVideo({
 
 function youtubeStream({
 	videoId = "yt-video1",
-	startedAt = Temporal.Instant.fromEpochMilliseconds(
-		(MATCH_START_SECONDS - 600) * 1000,
-	),
-	endedAt = Temporal.Instant.fromEpochMilliseconds(
-		(MATCH_START_SECONDS + 2 * 60 * 60) * 1000,
-	) as Temporal.Instant | null,
+	startedAt = MATCH_STARTED_AT.subtract({ minutes: 10 }),
+	endedAt = MATCH_STARTED_AT.add({ hours: 2 }) as Temporal.Instant | null,
 	viewCount = 50,
 } = {}) {
 	return { videoId, startedAt, endedAt, viewCount };
@@ -472,14 +468,10 @@ async function seedTournamentWithMatches({
 	[firstMatch, secondMatch] = tournament.matches;
 
 	await backdate("TournamentMatch", firstMatch.id, {
-		startedAt: Temporal.Instant.fromEpochMilliseconds(
-			MATCH_START_SECONDS * 1000,
-		),
+		startedAt: MATCH_STARTED_AT,
 	});
 	await backdate("TournamentMatch", secondMatch.id, {
-		startedAt: Temporal.Instant.fromEpochMilliseconds(
-			SECOND_MATCH_START_SECONDS * 1000,
-		),
+		startedAt: SECOND_MATCH_STARTED_AT,
 	});
 
 	if (castedOn) {

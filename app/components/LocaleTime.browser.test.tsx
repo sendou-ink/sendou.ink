@@ -18,12 +18,9 @@ const TIME_OPTIONS: Intl.DateTimeFormatOptions = {
 const IN_TOKYO = { timeZone: "Asia/Tokyo" };
 
 describe("LocaleTime", () => {
-	test.each([
-		["an Instant", INSTANT],
-		["a database timestamp", INSTANT.epochMilliseconds / 1000],
-	])("shows %s in the zone of the options", async (_type, date) => {
+	test("shows an Instant in the zone of the options", async () => {
 		const screen = await render(() => (
-			<LocaleTime date={date} options={{ ...TIME_OPTIONS, ...IN_TOKYO }} />
+			<LocaleTime date={INSTANT} options={{ ...TIME_OPTIONS, ...IN_TOKYO }} />
 		));
 
 		const time = screen.container.querySelector("time")!;
@@ -35,13 +32,6 @@ describe("LocaleTime", () => {
 		{
 			type: "PlainDate",
 			date: Temporal.PlainDate.from("2027-01-15"),
-			options: DATE_OPTIONS,
-			text: "January 15, 2027",
-			dateTime: "2027-01-15",
-		},
-		{
-			type: "date string",
-			date: "2027-01-15",
 			options: DATE_OPTIONS,
 			text: "January 15, 2027",
 			dateTime: "2027-01-15",

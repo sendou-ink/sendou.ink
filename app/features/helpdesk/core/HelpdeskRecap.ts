@@ -6,7 +6,7 @@
  */
 import * as R from "remeda";
 import { escapeMarkdown } from "~/modules/discord-webhook.server";
-import { formatDistanceToNow, type PointInTime } from "~/utils/dates";
+import { formatDistanceToNow } from "~/utils/dates";
 import { SENDOU_INK_BASE_URL, sendouQMatchPage } from "~/utils/urls";
 import type { HelpdeskCategory } from "../helpdesk-constants";
 import { helpdeskPostPage } from "../helpdesk-urls";
@@ -67,7 +67,7 @@ export function build({
 			: [],
 	);
 
-	const ageOf = (time: PointInTime) =>
+	const ageOf = (time: Temporal.Instant) =>
 		formatDistanceToNow(time, { language: "en" });
 	const postLink = (post: RecapPost) =>
 		`[${categoryName(post.category)} #${post.id}](${SENDOU_INK_BASE_URL}${helpdeskPostPage(post.id)})`;

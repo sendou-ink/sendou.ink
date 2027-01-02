@@ -35,15 +35,12 @@ const PLUGINS_WITHOUT_SNIPPETS = [
 const SNIPPETS: Record<string, { flagged: string[]; allowed: string[] }> = {
 	"no-raw-date-formatting": {
 		flagged: [
-			"<LocaleTime date={new Date(article.date)} />;",
-			"<LocaleTime date={new Date(patchDate)} />;",
 			`date.toLocaleDateString("en-US", { month: "short" });`,
 			"vod.viewCount.toLocaleString();",
 			"new Intl.DateTimeFormat(i18n.language).format(date);",
 		],
 		allowed: [
 			"<LocaleTime date={article.date} />;",
-			"<LocaleTime date={new Date(map.timestamp)} />;",
 			"formatter.format(date);",
 			"new Intl.NumberFormat(i18n.language).format(count);",
 		],

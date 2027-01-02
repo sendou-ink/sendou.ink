@@ -1,9 +1,6 @@
 import type { LanguageCode } from "~/modules/i18n/config";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import {
-	formatDistanceToNow as formatDistanceToNowUtil,
-	type PointInTime,
-} from "~/utils/dates";
+import { formatDistanceToNow as formatDistanceToNowUtil } from "~/utils/dates";
 
 /**
  * `formatDistanceToNow` bound to the site language. Unlike `useDateTimeFormat` it ignores the "always use browser
@@ -13,7 +10,7 @@ import {
 export function useFormatDistanceToNow() {
 	const { i18n } = useTranslation();
 
-	return (time: PointInTime, options: { addSuffix?: boolean } = {}) =>
+	return (time: Temporal.Instant, options: { addSuffix?: boolean } = {}) =>
 		formatDistanceToNowUtil(time, {
 			...options,
 			language: i18n.language as LanguageCode,

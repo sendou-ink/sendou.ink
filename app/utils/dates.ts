@@ -7,18 +7,9 @@ const DAY_MS = 24 * HOUR_MS;
 const AVERAGE_MONTH_DAYS = 30.44;
 const AVERAGE_YEAR_DAYS = 365.25;
 
-/** A point in time. A `number` is a database timestamp. */
-export type PointInTime = number | Temporal.Instant;
-
-export function epochMilliseconds(time: PointInTime) {
-	return typeof time === "number" ? time * 1000 : time.epochMilliseconds;
-}
-
 /** For the `datetime` attribute, e.g. "2027-01-15T12:30:00.000Z". */
-export function isoString(time: PointInTime) {
-	return Temporal.Instant.fromEpochMilliseconds(
-		epochMilliseconds(time),
-	).toString({ smallestUnit: "millisecond" });
+export function isoString(time: Temporal.Instant) {
+	return time.toString({ smallestUnit: "millisecond" });
 }
 
 const relativeTimeFormats = new Map<LanguageCode, Intl.RelativeTimeFormat>();
@@ -28,14 +19,14 @@ const relativeTimeFormats = new Map<LanguageCode, Intl.RelativeTimeFormat>();
  * The first half a minute is "now" with the suffix, "1 minute" without.
  */
 export function formatDistanceToNow(
-	time: PointInTime,
+	time: Temporal.Instant,
 	{
 		language,
 		addSuffix = false,
 	}: { language: LanguageCode; addSuffix?: boolean },
 ) {
 	const msFromNow =
-		epochMilliseconds(time) - Temporal.Now.instant().epochMilliseconds;
+		time.epochMilliseconds - Temporal.Now.instant().epochMilliseconds;
 	const { amount, unit } = distanceInUnit(Math.abs(msFromNow));
 
 	if (!addSuffix) {
@@ -211,8 +202,8 @@ export function weekNumberToDateRange({
 }
 
 export interface UtcOffsetPeriod {
-	/** Unix timestamp (seconds) the offset takes effect at */
-	startsAt: number;
+	/** When the offset takes effect */
+	startsAt: Temporal.Instant;
 	offsetSeconds: number;
 }
 
@@ -230,7 +221,7 @@ export function utcOffsetPeriods(
 		periodStart.epochMilliseconds <= ends.epochMilliseconds
 	) {
 		periods.push({
-			startsAt: Math.floor(periodStart.epochMilliseconds / 1000),
+			startsAt: periodStart.toInstant(),
 			offsetSeconds: periodStart.offsetNanoseconds / 1_000_000_000,
 		});
 		periodStart = periodStart.getTimeZoneTransition("next");

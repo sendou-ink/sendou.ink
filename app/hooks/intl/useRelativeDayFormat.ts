@@ -1,10 +1,6 @@
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import {
-	calendarDaysFrom,
-	epochMilliseconds,
-	type PointInTime,
-} from "~/utils/dates";
+import { calendarDaysFrom } from "~/utils/dates";
 
 /**
  * Formats dates relative to the viewer's current day ("Today", "Tomorrow") in the site language,
@@ -29,10 +25,10 @@ export function useRelativeDayFormat() {
 	});
 
 	/** "Today" / "Tomorrow", null for any other day */
-	const relativeDayLabel = (time: PointInTime) => {
+	const relativeDayLabel = (time: Temporal.Instant) => {
 		const daysFromToday = calendarDaysFrom(
 			Temporal.Now.instant(),
-			Temporal.Instant.fromEpochMilliseconds(epochMilliseconds(time)),
+			time,
 			timeZone(),
 		);
 		if (daysFromToday !== 0 && daysFromToday !== 1) return null;
@@ -43,7 +39,7 @@ export function useRelativeDayFormat() {
 	};
 
 	/** "Today, 18:00" or a short date time */
-	const formatRelativeDate = (time: PointInTime) => {
+	const formatRelativeDate = (time: Temporal.Instant) => {
 		const dayLabel = relativeDayLabel(time);
 
 		if (dayLabel) {

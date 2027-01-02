@@ -8,7 +8,6 @@ import {
 	test,
 	vi,
 } from "vitest";
-import { instantToSeconds } from "~/db/database-time";
 import {
 	calendarDaysFrom,
 	formatDistanceToNow,
@@ -123,10 +122,9 @@ describe("formatDistanceToNow", () => {
 		expect(formatDistanceToNow(time, { language: "en" })).toBe(without);
 	});
 
-	test.each([
-		["an Instant", NOW.subtract({ hours: 2 })],
-		["a database timestamp", NOW.epochMilliseconds / 1000 - 2 * 60 * 60],
-	])("takes %s", (_type, time) => {
+	test("follows the language", () => {
+		const time = NOW.subtract({ hours: 2 });
+
 		expect(formatDistanceToNow(time, { language: "de", addSuffix: true })).toBe(
 			"vor 2 Stunden",
 		);
@@ -290,7 +288,6 @@ describe("isoString", () => {
 	test.each([
 		["a whole second", Temporal.Instant.from("2027-01-15T12:30:00Z")],
 		["nanoseconds", Temporal.Instant.from("2027-01-15T12:30:00.000999Z")],
-		["a database timestamp", 1_800_016_200],
 	])("writes %s with milliseconds", (_type, time) => {
 		expect(isoString(time)).toBe("2027-01-15T12:30:00.000Z");
 	});
@@ -345,7 +342,7 @@ describe("utcOffsetPeriods", () => {
 	])("$why", ({ timeZone, expected }) => {
 		expect(utcOffsetPeriods(timeZone, range)).toEqual(
 			expected.map(({ startsAt, offsetHours }) => ({
-				startsAt: instantToSeconds(startsAt),
+				startsAt,
 				offsetSeconds: offsetHours * 60 * 60,
 			})),
 		);

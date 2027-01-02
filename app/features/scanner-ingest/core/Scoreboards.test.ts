@@ -65,7 +65,7 @@ function testMatch({
 	objective = null,
 	playerStatus = null,
 }: {
-	/** database timestamp (seconds) like the games' `playedAt`; null for a read without a wall clock (VoD) */
+	/** epoch seconds, null for a read without a wall clock (VoD) */
 	playedAt?: number | null;
 	mode?: ModeShort | null;
 	stage?: StageId | null;
@@ -1129,7 +1129,7 @@ describe("resolveContext", () => {
 
 describe("Scoreboards.consoleClockOffset", () => {
 	const HOUR_SECONDS = 60 * 60;
-	/** database timestamp the battle log was browsed at, long after the games */
+	/** epoch seconds the battle log was browsed at, long after the games */
 	const BROWSED_AT = 50_000;
 
 	/** A battle log entry browsed at `BROWSED_AT` showing its game's recording time on the console clock. */

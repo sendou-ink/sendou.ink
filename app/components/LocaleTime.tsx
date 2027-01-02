@@ -1,13 +1,11 @@
 import {
 	type FormattableTime,
-	isCalendarTime,
 	useDateTimeFormat,
 } from "~/hooks/intl/useDateTimeFormat";
 import { isoString } from "~/utils/dates";
 
 interface LocaleTimeProps {
-	/** A `string` is a calendar date without a time (`2026-12-27`), the same day everywhere */
-	date: FormattableTime | string;
+	date: FormattableTime;
 	options: Intl.DateTimeFormatOptions;
 	class?: string;
 	inline?: boolean;
@@ -21,15 +19,10 @@ interface LocaleTimeProps {
 export function LocaleTime(props: LocaleTimeProps) {
 	const { formatter, isLoaded } = useDateTimeFormat(() => props.options);
 
-	const time = () =>
-		typeof props.date === "string"
-			? Temporal.PlainDate.from(props.date)
-			: props.date;
-
 	return (
 		<time
 			data-testid={props["data-testid"]}
-			datetime={machineReadable(time())}
+			datetime={machineReadable(props.date)}
 			class={[
 				props.inline ? null : "block",
 				isLoaded() ? null : "invisible",
@@ -38,11 +31,11 @@ export function LocaleTime(props: LocaleTimeProps) {
 				.filter(Boolean)
 				.join(" ")}
 		>
-			{formatter().format(time())}
+			{formatter().format(props.date)}
 		</time>
 	);
 }
 
 function machineReadable(time: FormattableTime) {
-	return isCalendarTime(time) ? time.toString() : isoString(time);
+	return time instanceof Temporal.Instant ? isoString(time) : time.toString();
 }

@@ -168,7 +168,7 @@ function DayHeader(props: { summary: SeasonResultsDay["summary"] }) {
 	return (
 		<div class={styles.dayHeader}>
 			<LocaleTime
-				date={props.summary.date}
+				date={Temporal.PlainDate.from(props.summary.date)}
 				options={{
 					weekday: "long",
 					month: "short",

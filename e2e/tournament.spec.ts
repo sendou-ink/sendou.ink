@@ -1,4 +1,3 @@
-import { instantToSeconds } from "~/db/database-time";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import * as Availability from "~/features/availability/core/Availability";
 import { isoString } from "~/utils/dates";
@@ -100,7 +99,12 @@ test.describe("Tournament", () => {
 		// a lone single elimination bracket is the estimator's two hour case
 		await expect(tournamentPage.locators.estimatedEnd).toHaveAttribute(
 			"datetime",
-			isoString(instantToSeconds(startsAt.add({ hours: 2 }))),
+			isoString(
+				startsAt.add({ hours: 2 }).round({
+					smallestUnit: "second",
+					roundingMode: "floor",
+				}),
+			),
 		);
 	});
 

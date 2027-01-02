@@ -35,6 +35,8 @@
 - always use named exports
 - Remeda is the utility library of choice, except for `isDeepEqual`, which comes from `~/utils/deep-equal` (Remeda's says any two Temporal objects are equal; enforced by the `no-remeda-is-deep-equal` Biome plugin)
 - dates and times are Temporal objects (`Temporal.Instant` for a point in time, `Temporal.PlainDate` for a calendar date), never `Date`. Common calculations are in `~/utils/dates`
+- Temporal objects are compared with `Temporal.Instant.compare(a, b)` and `a.equals(b)`, never `<`, `===` or as a `Map`/`Set` key, which all type check. `Instant.add` takes hours at most: for days and months `timeAgo`/`timeFromNow`, or a `ZonedDateTime` with an explicit zone
+- elapsed time is measured with `performance.now()`, not with points in time (except a wait in the browser that can span the device sleeping)
 - do not use `forEach`, prefer `for...of`
 
 ## Solid
@@ -57,7 +59,7 @@
 - links are plain `<a href>` with an absolute path from a URL builder; `rel="external"` forces a document load
 - all texts should be provided translations via the `t` function of `useTranslation` (`~/modules/i18n/useTranslation`), called in JSX or a memo
 - instead of `&&` operator for conditional rendering, use the ternary operator; enforced by the `no-and-conditional-rendering` Biome plugin
-- for localized user-readable time strings use `<LocaleTime />`, `<LocaleTimeRange>` or `useFormatDistanceToNow`. If needed use `useDateTimeFormat` directly. NEVER use e.g. `toLocaleString` directly as it does not include users' language selection.
+- for localized user-readable time strings use `<LocaleTime />`, `<LocaleTimeRange>` or `useFormatDistanceToNow`, which take Temporal objects only. If needed use `useDateTimeFormat` directly. NEVER use e.g. `toLocaleString` directly as it does not include users' language selection.
 
 ## Showing a user
 
@@ -93,7 +95,7 @@
 
 ## Web storage
 
-- all `localStorage` / `sessionStorage` access goes through `app/modules/persisted-state/`: declare the value once with `PersistedState.define` (or `defineMap` for a keyed family), typically in a `<feature>-persisted.ts` file, and use `usePersistedState` / `PersistedState.read` / `write`. Enforced by the `no-raw-web-storage` Biome plugin
+- all `localStorage` / `sessionStorage` access goes through `app/modules/persisted-state/`: declare the value once with `PersistedState.define` (or `defineMap` for a keyed family), typically in a `<feature>-persisted.ts` file (a time in its schema is `v.instance(Temporal.Instant)`), and use `usePersistedState` / `PersistedState.read` / `write`. Enforced by the `no-raw-web-storage` Biome plugin
 - every definition gets a round-trip test via `assertRoundTrips` from `persisted-state-test-utils.ts`
 
 ## Styling

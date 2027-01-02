@@ -1,6 +1,6 @@
 import { createMemo, Show } from "solid-js";
 import { useVenueTimeFormat } from "~/hooks/intl/useVenueTimeFormat";
-import { isoString, type PointInTime } from "~/utils/dates";
+import { isoString } from "~/utils/dates";
 import { LocaleTime } from "./LocaleTime";
 import { LocaleTimeRange } from "./LocaleTimeRange";
 import styles from "./VenueLocaleTime.module.css";
@@ -11,9 +11,9 @@ import styles from "./VenueLocaleTime.module.css";
  * event (no `venueTimezone`) renders a plain `LocaleTime` / `LocaleTimeRange`.
  */
 export function VenueLocaleTime(props: {
-	date: PointInTime;
+	date: Temporal.Instant;
 	/** End of the range */
-	to?: PointInTime;
+	to?: Temporal.Instant;
 	options: Intl.DateTimeFormatOptions;
 	venueTimezone: string | null | undefined;
 	class?: string;

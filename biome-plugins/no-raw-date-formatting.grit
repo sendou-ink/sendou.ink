@@ -11,10 +11,6 @@ or {
 		},
 		register_diagnostic(span=$call, message="Do not format with `toLocale*String`, it ignores the user's language selection and differs between server and browser. Dates: `<LocaleTime />`, `<LocaleTimeRange />` or `useDateTimeFormat`. Numbers: `new Intl.NumberFormat(i18n.language)`.", severity="error")
 	},
-	JsxAttribute() as $attribute where {
-		$attribute <: r"date=\{new Date\((?:[\s\S]*\.)?(?:\w*D|d)ate[!?]*\)\}",
-		register_diagnostic(span=$attribute, message="A calendar date (`2026-12-27`) made into a `Date` shows a day early west of UTC. Give the string itself: `<LocaleTime date={article.date} />`. Has to be the string, a number is read as a database timestamp (seconds).", severity="error")
-	},
 	`new Intl.$format($...)` as $formatter where {
 		$format <: or {
 			`DateTimeFormat`,

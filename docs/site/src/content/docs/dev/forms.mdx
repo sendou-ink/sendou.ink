@@ -804,7 +804,7 @@ test("fills and submits form", async ({ page }) => {
   await form.fill("bio", "Test bio text");
   await form.check("isPublic");
   await form.select("type", "PAID");
-  await form.setDateTime("date", new Date(2024, 5, 15, 14, 30));
+  await form.setDateTime("date", Temporal.Now.instant().add({ hours: 2 }));
   await form.submit();
 });
 ```
@@ -820,8 +820,8 @@ test("fills and submits form", async ({ page }) => {
 | `checkItems(name, values)` | Check specific checkbox group items |
 | `selectUser(name, userName)` | Search and select user |
 | `selectWeapons(name, weaponNames)` | Select weapons in weapon pool |
-| `setDateTime(name, date)` | Set datetime picker |
-| `setDate(name, date)` | Set date picker (`plainDate`) |
+| `setDateTime(name, date)` | Set datetime picker, `date` is a `Temporal.Instant` |
+| `setDate(name, date)` | Set date picker (`plainDate`), `date` is a `Temporal.PlainDate` |
 | `setImage(name, filePath)` | Upload a file into an image field and apply the crop dialog |
 | `submit()` | Click submit button |
 | `getLabel(name)` | Get translated label for field |

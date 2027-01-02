@@ -42,9 +42,9 @@ import { USER_SUBMITTED_IMAGE_ROOT } from "./urls";
 const NON_ASCII_CASED_LETTER_REGEX = /(?=\P{ASCII})\p{Cased}/u;
 const NON_ASCII_REGEX = /\P{ASCII}/u;
 
-/** The `yyyy-MM-dd` date a database timestamp falls on in `timeZone`, exact for timestamps `during` the given range. */
+/** The `yyyy-MM-dd` date a time falls on in `timeZone`, exact for times `during` the given range. */
 export function dateInTimeZoneSql(
-	timestamp: Expression<Temporal.Instant | number | null>,
+	timestamp: Expression<Temporal.Instant | null>,
 	{
 		timeZone,
 		during,

@@ -1,6 +1,5 @@
 import type { Accessor } from "solid-js";
 import { LRUCache } from "~/modules/cache";
-import { epochMilliseconds, type PointInTime } from "~/utils/dates";
 import { useUserIntlPreference } from "./useUserIntlPreference";
 
 /** Rendered (via `invisible`) while the viewer's time zone is unknown to reserve one text line without an empty box's baseline quirks. */
@@ -20,7 +19,7 @@ type CalendarTime =
 	| Temporal.PlainDateTime
 	| Temporal.PlainYearMonth;
 
-export type FormattableTime = PointInTime | CalendarTime;
+export type FormattableTime = Temporal.Instant | CalendarTime;
 
 interface DateTimeFormatter {
 	format: (time: FormattableTime) => string;
@@ -35,7 +34,7 @@ const SSR_FORMATTER: DateTimeFormatter = {
 /**
  * SSR-safe `Intl.DateTimeFormat` using `useUserIntlPreference`: the server renders the viewer's time zone and
  * language already, only on a device's very first visit the methods return a zero-width space placeholder until
- * hydration. Takes a database timestamp (`number`) or any Temporal type but `ZonedDateTime`.
+ * hydration. Takes any Temporal type but `ZonedDateTime`.
  *
  * `timeZone` is the zone instants are formatted in, for deciding e.g. whether two of them fall on the same day the same way
  * on the server: `time.toZonedDateTimeISO(timeZone())`.
@@ -58,7 +57,10 @@ export function useDateTimeFormat(
 	const formatterFor = (time: FormattableTime) =>
 		cachedDateTimeFormat(language(), {
 			...resolvedOptions(),
-			timeZone: isCalendarTime(time) ? CALENDAR_TIME_ZONE : formatTimeZone(),
+			timeZone:
+				time instanceof Temporal.Instant
+					? formatTimeZone()
+					: CALENDAR_TIME_ZONE,
 			...(resolvedOptions().hour && hourCycle()
 				? { hourCycle: hourCycle() }
 				: {}),
@@ -83,17 +85,9 @@ export function useDateTimeFormat(
 	};
 }
 
-export function isCalendarTime(time: FormattableTime): time is CalendarTime {
-	return (
-		time instanceof Temporal.PlainDateTime ||
-		time instanceof Temporal.PlainDate ||
-		time instanceof Temporal.PlainYearMonth
-	);
-}
-
 // not handed to `Intl` as they are: with the polyfill it doesn't know them, and it refuses a `PlainYearMonth`
 function toEpochMilliseconds(time: FormattableTime) {
-	if (!isCalendarTime(time)) return epochMilliseconds(time);
+	if (time instanceof Temporal.Instant) return time.epochMilliseconds;
 
 	const dateOrDateTime =
 		time instanceof Temporal.PlainYearMonth

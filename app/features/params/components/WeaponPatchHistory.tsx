@@ -246,7 +246,7 @@ function PatchColumnHeader(props: { version: string; date: string | null }) {
 			<div class={styles.version}>{props.version}</div>
 			{props.date ? (
 				<LocaleTime
-					date={props.date}
+					date={Temporal.PlainDate.from(props.date)}
 					options={PATCH_DATE_OPTIONS}
 					class={styles.date}
 				/>
