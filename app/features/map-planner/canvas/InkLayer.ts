@@ -5,7 +5,12 @@
  * from one tab's to the other's. Plain Konva, no Solid.
  */
 
-import type { InkCell, PlanDocument, Point } from "../core/PlanDocument";
+import type {
+	DrawingSize,
+	InkCell,
+	PlanDocument,
+	Point,
+} from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import type * as PlanGeometry from "../core/PlanGeometry";
 import * as PlanInk from "../core/PlanInk";
@@ -36,7 +41,9 @@ export interface InkLayer {
 	) => void;
 	/** Where ink can be painted, `null` until the map's outline is set. */
 	mask: () => PlanInk.InkMask | null;
-	showBrush: (center: Point | null, value?: InkCell) => void;
+	showBrush: (
+		brush: { center: Point; value: InkCell; size: DrawingSize } | null,
+	) => void;
 	destroy: () => void;
 }
 
@@ -164,7 +171,6 @@ export function create({
 	const brush = new Konva.Circle({
 		listening: false,
 		visible: false,
-		radius: PlanInk.BRUSH_RADIUS,
 		stroke: "#ffffff",
 		strokeWidth: BRUSH_STROKE_WIDTH,
 		strokeScaleEnabled: false,
@@ -195,17 +201,19 @@ export function create({
 			parent.batchDraw();
 		},
 		mask: () => mask,
-		showBrush: (center, value = 0) => {
-			if (!center) {
+		showBrush: (shown) => {
+			if (!shown) {
 				brush.visible(false);
 				return;
 			}
 
+			const { center, value, size } = shown;
 			const color =
 				value === 0 ? null : editor.getDocument().teams[value - 1].color;
 			brush.setAttrs({
 				x: center[0],
 				y: center[1],
+				radius: PlanInk.BRUSH_RADIUSES[size],
 				visible: true,
 				fill: color ? Color.withAlpha(color, BRUSH_FILL_ALPHA) : undefined,
 				dash: color ? undefined : [6, 4],

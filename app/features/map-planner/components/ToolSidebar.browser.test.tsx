@@ -56,6 +56,21 @@ describe("ToolSidebar", () => {
 		expect(tools.get().ink).toBe(0);
 	});
 
+	test("with the ink tool, picks the brush's size and leaves the drawings' as it was", async () => {
+		const { screen, tools } = await renderSidebar();
+
+		await screen.getByTestId("plan-tool-ink").click();
+		await expect
+			.element(screen.getByTestId("plan-ink-size-M"))
+			.toHaveAttribute("aria-pressed", "true");
+		await screen.getByTestId("plan-ink-size-L").click();
+
+		expect(tools.get()).toMatchObject({ inkSize: "L", size: "M" });
+		await expect
+			.element(screen.getByTestId("plan-ink-size-L"))
+			.toHaveAttribute("aria-pressed", "true");
+	});
+
 	test("keeps its size when switching to and from the ink tool", async () => {
 		const { screen } = await renderSidebar();
 		const sidebar = screen.getByTestId("plan-tool-ink").element().parentElement!

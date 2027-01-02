@@ -278,9 +278,9 @@ function eraserGesture(context: ToolContext, start: Point): Gesture {
 }
 
 /**
- * Paints the ink in hand along the drag, the whole stroke one undo step, a Splat Zone painted
- * over going to the ink's team with it. A stroke cancelled (Escape, a second finger starting a
- * pinch) is taken back.
+ * Paints the ink in hand along the drag (a hotkey can change it or the brush's size on the way),
+ * the whole stroke one undo step, a Splat Zone painted over going to the ink's team with it. A
+ * stroke cancelled (Escape, a second finger starting a pinch) is taken back.
  */
 function inkGesture(
 	context: ToolContext,
@@ -288,12 +288,12 @@ function inkGesture(
 	pointerType: string,
 ): Gesture {
 	const { editor, ink } = context;
-	const value = context.tools.get().ink;
 	const { ink: inkBefore, objective: objectiveBefore } = editor.getDocument();
 	let last = context.toMap(start);
 
 	const paintTo = (point: Point) => {
-		ink.showBrush(point, value);
+		const { ink: value, inkSize: size } = context.tools.get();
+		ink.showBrush({ center: point, value, size });
 		const mask = ink.mask();
 		if (mask) {
 			editor.apply(
@@ -301,6 +301,7 @@ function inkGesture(
 					from: last,
 					to: point,
 					value,
+					size,
 					mask,
 				}),
 			);

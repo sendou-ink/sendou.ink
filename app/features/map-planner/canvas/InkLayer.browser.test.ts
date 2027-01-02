@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEditor from "../core/PlanEditor";
+import * as PlanInk from "../core/PlanInk";
 import * as BoardView from "./BoardView";
 import * as InkLayer from "./InkLayer";
 import * as Konva from "./Konva";
@@ -52,7 +53,9 @@ function setUp() {
 			.data[3];
 	};
 
-	return { layer, alphaAt };
+	const brush = overlay.getChildren()[0] as Konva.Circle;
+
+	return { layer, brush, alphaAt };
 }
 
 /** A mask of the map at half its size: ink sticks to its left half only. */
@@ -96,5 +99,19 @@ describe("InkLayer.create", () => {
 		layer.setInkable(null);
 
 		expect(alphaAt(UNINKABLE_SIDE)).toBeGreaterThan(0);
+	});
+
+	test("shows the brush as big as its size", () => {
+		const { layer, brush } = setUp();
+
+		const radiuses = (["S", "L"] as const).map((size) => {
+			layer.showBrush({ center: INKABLE_SIDE, value: 1, size });
+			return brush.radius();
+		});
+
+		expect(radiuses).toEqual([
+			PlanInk.BRUSH_RADIUSES.S,
+			PlanInk.BRUSH_RADIUSES.L,
+		]);
 	});
 });

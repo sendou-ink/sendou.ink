@@ -46,6 +46,7 @@ interface ToolState {
 	lineStyle: LineStyle;
 	/** What the ink brush paints, `0` being neutral, i.e. erasing ink. */
 	ink: InkCell;
+	inkSize: DrawingSize;
 }
 
 /** See {@link create}. */
@@ -62,6 +63,7 @@ export function create(): PlanTools {
 		size: "M",
 		lineStyle: "solid",
 		ink: 1,
+		inkSize: "M",
 	};
 	const listeners = new Set<() => void>();
 
@@ -74,7 +76,8 @@ export function create(): PlanTools {
 				next.color === state.color &&
 				next.size === state.size &&
 				next.lineStyle === state.lineStyle &&
-				next.ink === state.ink
+				next.ink === state.ink &&
+				next.inkSize === state.inkSize
 			) {
 				return;
 			}

@@ -1,6 +1,6 @@
 /**
  * Map control ink: the plan's coarse grid of cells (see {@link INK_GRID}), each neutral or
- * owned by a team, painted with one big round brush and only where the map's outline is.
+ * owned by a team, painted with a big round brush and only where the map's outline is.
  * Also turns the grid into smooth outlines, so it is drawn as ink rather than as squares, and
  * gives the grids between two, so a change of the ink is shown crawling over the map.
  * Framework-free.
@@ -8,6 +8,7 @@
 
 import * as R from "remeda";
 import {
+	type DrawingSize,
 	INK_CELL_SIZE,
 	INK_GRID,
 	type InkCell,
@@ -17,8 +18,12 @@ import {
 import * as PlanGeometry from "./PlanGeometry";
 import type { PlanOperation } from "./PlanOperation";
 
-/** Radius of the ink brush in map coordinates. */
-export const BRUSH_RADIUS = 70;
+/** In map coordinates. Ink only a cell or two wide would fade in the blur of {@link outlinesOf}. */
+export const BRUSH_RADIUSES: Record<DrawingSize, number> = {
+	S: 45,
+	M: 70,
+	L: 110,
+};
 
 /** Rows of the outline checked per row of cells, so slivers of the map count too. */
 const MASK_SUBROWS = 4;
@@ -84,11 +89,18 @@ export function paint(
 		from,
 		to,
 		value,
+		size,
 		mask,
-	}: { from: Point; to: Point; value: InkCell; mask: InkMask },
+	}: {
+		from: Point;
+		to: Point;
+		value: InkCell;
+		size: DrawingSize;
+		mask: InkMask;
+	},
 ): PlanOperation[] {
 	const cells: Array<[number, InkCell]> = [];
-	for (const index of cellsAlong(from, to)) {
+	for (const index of cellsAlong(from, to, BRUSH_RADIUSES[size])) {
 		if (mask[index] === 1 && document.ink[index] !== value) {
 			cells.push([index, value]);
 		}
@@ -259,7 +271,7 @@ export function crawl(
 }
 
 /** Indexes of the cells whose centre the brush passes over, swept along the line. */
-function cellsAlong(from: Point, to: Point): Set<number> {
+function cellsAlong(from: Point, to: Point, radius: number): Set<number> {
 	const cells = new Set<number>();
 	const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
 	const steps = Math.max(1, Math.ceil(length / (INK_CELL_SIZE / 2)));
@@ -267,7 +279,7 @@ function cellsAlong(from: Point, to: Point): Set<number> {
 	for (let step = 0; step <= steps; step++) {
 		const x = from[0] + ((to[0] - from[0]) * step) / steps;
 		const y = from[1] + ((to[1] - from[1]) * step) / steps;
-		const reach = Math.ceil(BRUSH_RADIUS / INK_CELL_SIZE);
+		const reach = Math.ceil(radius / INK_CELL_SIZE);
 		const centerColumn = Math.floor(x / INK_CELL_SIZE);
 		const centerRow = Math.floor(y / INK_CELL_SIZE);
 
@@ -281,7 +293,7 @@ function cellsAlong(from: Point, to: Point): Set<number> {
 				if (column < 0 || column >= INK_GRID.columns) continue;
 				const cellX = (column + 0.5) * INK_CELL_SIZE;
 				const cellY = (row + 0.5) * INK_CELL_SIZE;
-				if (Math.hypot(cellX - x, cellY - y) <= BRUSH_RADIUS) {
+				if (Math.hypot(cellX - x, cellY - y) <= radius) {
 					cells.add(row * INK_GRID.columns + column);
 				}
 			}

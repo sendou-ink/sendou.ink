@@ -380,6 +380,16 @@ describe("PlanHotkeys.runOnPlan", () => {
 		expect(tools.get().size).toBe(PlanDocument.DRAWING_SIZES.at(-1));
 	});
 
+	test("with the ink tool in hand, sizes are the brush's", () => {
+		const { tools, run } = setUp();
+		tools.set({ tool: "ink" });
+
+		run({ type: "smaller" });
+		run({ type: "smaller" });
+
+		expect(tools.get()).toMatchObject({ inkSize: "S", size: "M" });
+	});
+
 	test("adds a tab as a copy of the one shown and shows it", () => {
 		const { editor, run } = setUp();
 		const firstTabId = editor.getActiveTabId();

@@ -111,6 +111,7 @@ describe("PlanInk.paint", () => {
 			from: cellCenter(5, 5),
 			to: cellCenter(5, 5),
 			value: 1,
+			size: "M",
 		});
 
 		expect(plan.ink[cellIndex(5, 5)]).toBe(1);
@@ -120,11 +121,44 @@ describe("PlanInk.paint", () => {
 		expect(plan.ink.filter((cell) => cell === 1)).toHaveLength(37);
 	});
 
+	test.each([
+		{ size: "S", cells: 21 },
+		{ size: "M", cells: 37 },
+		{ size: "L", cells: 97 },
+	] as const)("a dab of size $size covers $cells cells", ({ size, cells }) => {
+		const plan = painted(PlanDocument.empty({ stageId: 0, mode: "SZ" }), {
+			from: cellCenter(8, 8),
+			to: cellCenter(8, 8),
+			value: 1,
+			size,
+		});
+
+		expect(plan.ink.filter((cell) => cell === 1)).toHaveLength(cells);
+	});
+
+	test("the smallest brush's line is drawn about as wide as the brush", () => {
+		const { ink } = painted(PlanDocument.empty({ stageId: 0, mode: "SZ" }), {
+			from: cellCenter(4, 10),
+			to: cellCenter(15, 10),
+			value: 1,
+			size: "S",
+		});
+
+		const [outlines] = PlanInk.outlinesOf(ink, null);
+
+		expect(outlines).toHaveLength(1);
+		const ys = outlines[0].map(([, y]) => y);
+		expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(
+			PlanInk.BRUSH_RADIUSES.S * 2 * 0.9,
+		);
+	});
+
 	test("paints along the line between two points", () => {
 		const plan = painted(PlanDocument.empty({ stageId: 0, mode: "SZ" }), {
 			from: cellCenter(4, 4),
 			to: cellCenter(14, 4),
 			value: 2,
+			size: "M",
 		});
 
 		for (let column = 4; column <= 14; column++) {
@@ -137,6 +171,7 @@ describe("PlanInk.paint", () => {
 			from: cellCenter(19, 19),
 			to: cellCenter(19, 19),
 			value: 1,
+			size: "M",
 		});
 
 		expect(plan.ink[cellIndex(19, 19)]).toBe(1);
@@ -149,12 +184,14 @@ describe("PlanInk.paint", () => {
 			from: cellCenter(5, 5),
 			to: cellCenter(5, 5),
 			value: 1,
+			size: "M",
 		});
 
 		const operations = PlanInk.paint(plan, {
 			from: cellCenter(3, 5),
 			to: cellCenter(3, 5),
 			value: 0,
+			size: "M",
 			mask,
 		});
 
@@ -168,6 +205,7 @@ describe("PlanInk.paint", () => {
 				from: cellCenter(5, 5),
 				to: cellCenter(5, 5),
 				value: 1,
+				size: "M",
 				mask,
 			}),
 		).toEqual([]);

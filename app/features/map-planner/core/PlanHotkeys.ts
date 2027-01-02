@@ -497,15 +497,20 @@ export function runOnPlan(
 		}
 		case "smaller":
 		case "bigger": {
-			const current = shownStyle().size ?? tools.get().size;
+			const isInkTool = tools.get().tool === "ink";
+			const current = isInkTool
+				? tools.get().inkSize
+				: (shownStyle().size ?? tools.get().size);
 			const index = R.clamp(
 				DRAWING_SIZES.indexOf(current) + (command.type === "bigger" ? 1 : -1),
 				{ min: 0, max: DRAWING_SIZES.length - 1 },
 			);
-			PlanTools.applyStyle(
-				{ tools, editor, selection },
-				{ size: DRAWING_SIZES[index] as DrawingSize },
-			);
+			const size = DRAWING_SIZES[index] as DrawingSize;
+			if (isInkTool) {
+				tools.set({ inkSize: size });
+			} else {
+				PlanTools.applyStyle({ tools, editor, selection }, { size });
+			}
 			return true;
 		}
 		case "nextLineStyle": {
