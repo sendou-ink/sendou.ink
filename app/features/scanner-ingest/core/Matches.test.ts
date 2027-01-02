@@ -347,7 +347,9 @@ describe("Matches.normalizeSiteInGameName", () => {
 });
 
 describe("Matches.gameStartedAt", () => {
-	const PLAYED_AT = Date.UTC(2026, 7, 1, 18, 0, 0);
+	const PLAYED_AT = Temporal.Instant.from(
+		"2026-08-01T18:00:00Z",
+	).epochMilliseconds;
 
 	test.each([
 		{

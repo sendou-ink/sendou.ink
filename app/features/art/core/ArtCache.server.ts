@@ -3,11 +3,10 @@
  * hours. The lists are cached whole and sliced per request, so pages and filters share one entry.
  */
 import cachified from "@epic-web/cachified";
-import { hoursToMilliseconds } from "date-fns";
 import { cache, ttl } from "~/utils/cache.server";
 import * as ArtRepository from "../ArtRepository.server";
 
-const CACHE_TTL = ttl(hoursToMilliseconds(2));
+const CACHE_TTL = ttl(2 * 60 * 60 * 1000);
 
 /** One art per artist, see `ArtRepository.findShowcaseArts`. */
 export function showcaseArts() {

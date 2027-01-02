@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { localTimeZone } from "~/utils/dates";
 import type { DetectedEvent } from "../core/events";
 import { deleteEvents, listEvents, loadEventFrame, saveEvent } from "./events";
 import { trimFrames } from "./frames";
@@ -10,7 +11,9 @@ import {
 	saveVod,
 } from "./vods";
 
-const START = new Date(2030, 0, 1, 20, 0).getTime();
+const START = Temporal.PlainDateTime.from("2030-01-01T20:00").toZonedDateTime(
+	localTimeZone(),
+).epochMilliseconds;
 const HOUR = 60 * 60 * 1000;
 
 const mapStart: DetectedEvent = {
@@ -77,7 +80,7 @@ describe("trimFrames", () => {
 		await saveVod(
 			{
 				name: "game.mp4",
-				savedAt: Date.now(),
+				savedAt: Temporal.Now.instant().epochMilliseconds,
 			},
 			[{ ...mapStart, frame: frameOf(80) }],
 		);

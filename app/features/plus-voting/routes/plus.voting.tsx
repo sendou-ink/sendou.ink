@@ -80,7 +80,7 @@ function VotingTimingInfo(props: { data: TimeInfoData }) {
 				{props.data.timeInfo.timing === "starts"
 					? "Next voting starts"
 					: "Voting is currently happening. Ends"}{" "}
-				<RelativeTime timestamp={props.data.timeInfo.timestamp}>
+				<RelativeTime time={props.data.timeInfo.time}>
 					{props.data.timeInfo.relativeTime}
 				</RelativeTime>
 			</div>
@@ -117,7 +117,7 @@ function Voting(props: {
 				<div class="stack xs">
 					<div class="text-sm text-center">
 						Voting ends{" "}
-						<RelativeTime timestamp={props.data.votingEnds.timestamp}>
+						<RelativeTime time={props.data.votingEnds.time}>
 							{props.data.votingEnds.relativeTime}
 						</RelativeTime>
 					</div>

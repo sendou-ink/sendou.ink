@@ -34,8 +34,7 @@ const OTHER_CHANNEL = {
 const rules = CAST_PRODUCER_RULES;
 
 describe("isBroadcastOngoing", () => {
-	const startsAt = new Date("2026-11-20T18:00:00Z");
-	const HOUR_MS = 60 * 60 * 1000;
+	const startsAt = Temporal.Instant.from("2026-11-20T18:00:00Z");
 
 	test.each([
 		{ why: "two days before the start", hours: -48, expected: false },
@@ -57,7 +56,7 @@ describe("isBroadcastOngoing", () => {
 	])(
 		"$why",
 		({ hours, isFinalized = 0 as const, isLeague = false, expected }) => {
-			const now = new Date(startsAt.getTime() + hours * HOUR_MS);
+			const now = startsAt.add({ hours });
 
 			expect(
 				isBroadcastOngoing({ ctx: { startsAt, isFinalized }, isLeague }, now),

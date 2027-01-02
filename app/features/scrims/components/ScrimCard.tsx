@@ -1,5 +1,4 @@
 import type { JSX } from "@solidjs/web";
-import { formatDistance } from "date-fns";
 import {
 	createEffect,
 	createMemo,
@@ -35,11 +34,11 @@ import {
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
+import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import { databaseTimestampToDate } from "~/utils/dates";
 import { scrimPage, tournamentRegisterPage } from "~/utils/urls";
 import * as mutations from "../api/scrim-post-mutations";
 import { scrimsSearchParams } from "../scrims-search-params";
@@ -126,8 +125,8 @@ export function ScrimPostCard(props: ScrimPostCardProps) {
 				<ScrimInfoItem label="Start">
 					<ScrimStartTimeDisplay
 						isScheduledForFuture={props.post.isScheduledForFuture}
-						startTimestamp={props.post.startsAt}
-						createdAtTimestamp={props.post.createdAt}
+						startsAt={props.post.startsAt}
+						createdAt={props.post.createdAt}
 						canceled={props.post.canceled}
 					/>
 				</ScrimInfoItem>
@@ -360,26 +359,21 @@ function ScrimTournamentPopover(props: {
 
 function ScrimStartTimeDisplay(props: {
 	isScheduledForFuture: boolean;
-	startTimestamp: number;
-	createdAtTimestamp: number;
+	startsAt: Temporal.Instant;
+	createdAt: Temporal.Instant;
 	canceled: ScrimPost["canceled"];
 }) {
 	const { t } = useTranslation(["scrims"]);
+	const formatDistanceToNow = useFormatDistanceToNow();
 
 	const timePopoverFooterText = () =>
 		t("scrims:postModal.footer", {
-			time: formatDistance(
-				databaseTimestampToDate(props.createdAtTimestamp),
-				new Date(),
-				{
-					addSuffix: true,
-				},
-			),
+			time: formatDistanceToNow(props.createdAt, { addSuffix: true }),
 		});
 
 	const timeDisplay = () => (
 		<TimePopover
-			date={databaseTimestampToDate(props.startTimestamp)}
+			date={props.startsAt}
 			options={{
 				hour: "numeric",
 				minute: "numeric",
@@ -552,7 +546,7 @@ function ScrimActionButtons(props: {
 
 interface ScrimRequestCardProps {
 	request: ScrimPostRequest;
-	postStartTime: number;
+	postStartTime: Temporal.Instant;
 	canAccept: boolean;
 	showFooter?: boolean;
 }
@@ -573,11 +567,8 @@ export function ScrimRequestCard(props: ScrimRequestCardProps) {
 	const confirmForText = () =>
 		t("scrims:acceptModal.confirmFor", {
 			time:
-				timeFormatter().format(
-					databaseTimestampToDate(
-						props.request.startsAt ?? props.postStartTime,
-					),
-				) ?? "",
+				timeFormatter().format(props.request.startsAt ?? props.postStartTime) ??
+				"",
 		});
 
 	return (

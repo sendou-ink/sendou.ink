@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import type * as v from "valibot";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import type { calendarNewSchema } from "../calendar-new-schemas";
@@ -21,7 +20,7 @@ export function calendarNewFormValues(
 		venueName: "",
 		venueTimezone: null,
 		date: [],
-		startTime: addDays(new Date(), 7).toISOString() as never,
+		startTime: Temporal.Now.instant().add({ hours: 7 * 24 }),
 		bracketUrl: "",
 		discordInviteCode: "",
 		tags: [],

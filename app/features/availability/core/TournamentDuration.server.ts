@@ -53,7 +53,7 @@ export const MAX_ESTIMATE_SECONDS = LARGE_FOUR_VS_FOUR_HOURS * HOUR_SECONDS;
 interface EstimatedTournament {
 	name: string;
 	organizationId: number | null;
-	startsAt: number;
+	startsAt: Temporal.Instant;
 	minMembersPerTeam: number;
 	bracketTypes: Array<Tables["TournamentStage"]["type"]>;
 	/** Teams registered so far. */
@@ -73,14 +73,13 @@ export function estimatedEndsAtWith(
 	tournament: EstimatedTournament,
 	expectedTeamCount: (tournament: EstimatedTournament) => number,
 ) {
-	return (
-		tournament.startsAt +
-		estimateSeconds({
+	return tournament.startsAt.add({
+		seconds: estimateSeconds({
 			minMembersPerTeam: tournament.minMembersPerTeam,
 			bracketTypes: tournament.bracketTypes,
 			teamCount: expectedTeamCount(tournament),
-		})
-	);
+		}),
+	});
 }
 
 /** Estimated length in seconds, see the table at the top. */

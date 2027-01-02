@@ -23,10 +23,6 @@ import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueu
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import { hasPermission } from "~/modules/permissions/utils";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
 import { assertUnreachable } from "~/utils/types";
@@ -49,7 +45,7 @@ export type OptionalIdObject = { id: number } | undefined;
 export type BracketDerivedMeta = {
 	/** Stage id of a started bracket, placeholder id of a bracket that has not been started. */
 	id: number;
-	createdAt: number | null;
+	createdAt: Temporal.Instant | null;
 	preview: boolean;
 	everyMatchOver: boolean;
 	participantTournamentTeamIds: number[];
@@ -65,7 +61,7 @@ export type BracketMeta = BracketDerivedMeta & {
 	sources: Progression.ParsedBracket["sources"];
 	settings: TournamentStageSettings | null;
 	requiresCheckIn: boolean;
-	startTime: Date | null;
+	startTime: Temporal.Instant | null;
 	isUnderground: boolean;
 	isStartingBracket: boolean;
 	enoughTeams: boolean;
@@ -81,12 +77,12 @@ export type SerializedBracket = {
 	participantsReady?: boolean;
 	name: string;
 	teamsPendingCheckIn?: number[];
-	createdAt: number | null;
+	createdAt: Temporal.Instant | null;
 	sources?: { bracketIdx: number; placements: number[] }[];
 	previewSeeding?: number[];
 	settings: TournamentStageSettings | null;
 	requiresCheckIn: boolean;
-	startTime: number | null;
+	startTime: Temporal.Instant | null;
 };
 
 /** One live stream of the tournament: a participant's stream or an official cast stream. */
@@ -178,7 +174,6 @@ export class Tournament {
 				? // after the start the teams who did not check-in are irrelevant
 					teamsInSeedOrder.filter((team) => team.checkIns.length > 0)
 				: teamsInSeedOrder,
-			startsAt: databaseTimestampToDate(ctx.startsAt),
 		};
 		this.teamsById = new Map(this.ctx.teams.map((team) => [team.id, team]));
 		this.seedByTeamId = seedsByStartingBracket(this.ctx.teams);
@@ -187,9 +182,7 @@ export class Tournament {
 			this._brackets[bracket.idx] = createBracket({
 				...bracket,
 				tournament: this,
-				startTime: bracket.startTime
-					? databaseTimestampToDate(bracket.startTime)
-					: null,
+				startTime: bracket.startTime,
 			});
 		}
 	}
@@ -234,9 +227,7 @@ export class Tournament {
 			sources: bracket.sources,
 			settings: bracket.settings ?? null,
 			requiresCheckIn: bracket.requiresCheckIn ?? false,
-			startTime: bracket.startTime
-				? databaseTimestampToDate(bracket.startTime)
-				: null,
+			startTime: bracket.startTime ?? null,
 			isUnderground: Progression.isUnderground(idx, progression),
 			isStartingBracket: !bracket.sources || bracket.sources.length === 0,
 			enoughTeams:
@@ -428,7 +419,7 @@ export class Tournament {
 				sources,
 				createdAt: inProgressStage.createdAt,
 				requiresCheckIn,
-				startTime: startTime ? databaseTimestampToDate(startTime) : null,
+				startTime,
 				settings: settings ?? null,
 				data: {
 					...data,
@@ -476,7 +467,7 @@ export class Tournament {
 			preview: true,
 			name,
 			requiresCheckIn,
-			startTime: startTime ? databaseTimestampToDate(startTime) : null,
+			startTime,
 			settings: settings ?? null,
 			type,
 			sources,
@@ -770,6 +761,8 @@ export class Tournament {
 			this.ctx.settings.bracketProgression,
 		);
 
+		const regularCheckInHasStarted = this.regularCheckInStartInThePast;
+
 		return teams.reduce<{
 			checkedInTeams: number[];
 			notCheckedInTeams: number[];
@@ -779,7 +772,7 @@ export class Tournament {
 				invariant(team, "Team not found");
 
 				if (usesRegularCheckIn) {
-					if (team.checkIns.length > 0 || !this.regularCheckInStartInThePast) {
+					if (team.checkIns.length > 0 || !regularCheckInHasStarted) {
 						acc.checkedInTeams.push(cur);
 					} else {
 						acc.notCheckedInTeams.push(cur);
@@ -1114,7 +1107,7 @@ export class Tournament {
 		const team = this.teamById(tournamentTeamId);
 		invariant(team, "Team not found");
 
-		if (!this.regularCheckInIsOpen && !this.regularCheckInHasEnded) {
+		if (!this.regularCheckInStartInThePast) {
 			return { isFulfilled: false, reason: "Check in has not yet started" };
 		}
 
@@ -1153,8 +1146,7 @@ export class Tournament {
 
 		return (
 			!this.ctx.settings.regClosesAt ||
-			this.ctx.settings.regClosesAt ===
-				dateToDatabaseTimestamp(this.ctx.startsAt) ||
+			this.ctx.settings.regClosesAt.equals(this.ctx.startsAt) ||
 			this.registrationOpen
 		);
 	}
@@ -1179,26 +1171,33 @@ export class Tournament {
 
 	/** Regular check-in = check-in for the whole tournament. */
 	get regularCheckInIsOpen() {
+		const now = Temporal.Now.instant();
+
 		return (
-			this.regularCheckInStartsAt < new Date() &&
-			this.regularCheckInEndsAt > new Date()
+			Temporal.Instant.compare(this.regularCheckInStartsAt, now) < 0 &&
+			Temporal.Instant.compare(this.regularCheckInEndsAt, now) > 0
 		);
 	}
 
 	get regularCheckInHasEnded() {
-		return this.ctx.startsAt < new Date();
+		return (
+			Temporal.Instant.compare(this.ctx.startsAt, Temporal.Now.instant()) < 0
+		);
 	}
 
 	/** Also true once check-in has ended. */
 	get regularCheckInStartInThePast() {
-		return this.regularCheckInStartsAt < new Date();
+		return (
+			Temporal.Instant.compare(
+				this.regularCheckInStartsAt,
+				Temporal.Now.instant(),
+			) < 0
+		);
 	}
 
 	get regularCheckInStartsAt() {
 		// elapsed time math so the window stays one hour long across a DST transition
-		return new Date(
-			this.ctx.startsAt.getTime() - TOURNAMENT.REGULAR_CHECK_IN_WINDOW_MS,
-		);
+		return this.ctx.startsAt.subtract(TOURNAMENT.REGULAR_CHECK_IN_WINDOW);
 	}
 
 	get regularCheckInEndsAt() {
@@ -1207,15 +1206,18 @@ export class Tournament {
 
 	/** Set by the organizer, defaults to the start time. */
 	get registrationClosesAt() {
-		return this.ctx.settings.regClosesAt
-			? databaseTimestampToDate(this.ctx.settings.regClosesAt)
-			: this.ctx.startsAt;
+		return this.ctx.settings.regClosesAt ?? this.ctx.startsAt;
 	}
 
 	get registrationOpen() {
 		if (this.isInvitational) return false;
 
-		return this.registrationClosesAt > new Date();
+		return (
+			Temporal.Instant.compare(
+				this.registrationClosesAt,
+				Temporal.Now.instant(),
+			) > 0
+		);
 	}
 
 	/** Always open while running; once finalized only while the start time is inside the current season plus adjacent off-season. */
@@ -1276,12 +1278,8 @@ export class Tournament {
 	bracketCheckInStartsAt(bracketIdx: number) {
 		const startTime =
 			this.ctx.settings.bracketProgression[bracketIdx]?.startTime;
-		if (!startTime) return null;
 
-		return new Date(
-			databaseTimestampToDate(startTime).getTime() -
-				TOURNAMENT.BRACKET_CHECK_IN_WINDOW_MS,
-		);
+		return startTime?.subtract(TOURNAMENT.BRACKET_CHECK_IN_WINDOW) ?? null;
 	}
 
 	/** Until then the bracket previews every team headed to it, like the starting bracket does before the regular check-in. */
@@ -1291,7 +1289,10 @@ export class Tournament {
 
 		const checkInStartsAt = this.bracketCheckInStartsAt(bracketIdx);
 
-		return Boolean(checkInStartsAt && checkInStartsAt > new Date());
+		return Boolean(
+			checkInStartsAt &&
+				Temporal.Instant.compare(checkInStartsAt, Temporal.Now.instant()) > 0,
+		);
 	}
 
 	/**
@@ -1304,16 +1305,15 @@ export class Tournament {
 		if (!bracket || bracket.isStartingBracket) return false;
 		if (!bracket.startTime) return true;
 
-		const startedAts = this.bracketsMeta.flatMap((meta) =>
-			!meta.preview && meta.createdAt ? [meta.createdAt] : [],
+		const sameDayStartsAt = bracket.startTime.subtract(
+			TOURNAMENT.SAME_DAY_FOLLOW_UP_BRACKET_MAX_GAP,
 		);
-		if (startedAts.length === 0) return false;
 
-		const latestStartedAt = databaseTimestampToDate(Math.max(...startedAts));
-
-		return (
-			bracket.startTime.getTime() - latestStartedAt.getTime() <=
-			TOURNAMENT.SAME_DAY_FOLLOW_UP_BRACKET_MAX_GAP_MS
+		return this.bracketsMeta.some(
+			(meta) =>
+				!meta.preview &&
+				meta.createdAt &&
+				Temporal.Instant.compare(meta.createdAt, sameDayStartsAt) >= 0,
 		);
 	}
 
@@ -1323,10 +1323,12 @@ export class Tournament {
 		if (!bracket?.sources || !bracket.teamsPendingCheckIn) return false;
 
 		if (bracket.startTime) {
-			const now = new Date();
+			const now = Temporal.Now.instant();
 			const checkInOpen =
-				this.bracketCheckInStartsAt(bracketIdx)! < now &&
-				bracket.startTime > now;
+				Temporal.Instant.compare(
+					this.bracketCheckInStartsAt(bracketIdx)!,
+					now,
+				) < 0 && Temporal.Instant.compare(bracket.startTime, now) > 0;
 
 			if (!checkInOpen) return false;
 		}

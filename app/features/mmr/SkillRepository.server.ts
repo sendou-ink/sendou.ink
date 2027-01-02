@@ -252,7 +252,7 @@ function seasonSkillsByDayQuery({
 		)
 		.select(
 			dateInTimeZoneSql(
-				sql<number>`coalesce("Skill"."createdAt", "GroupMatch"."createdAt", "CalendarEventDate"."startsAt")`,
+				sql<Temporal.Instant>`coalesce("Skill"."createdAt", "GroupMatch"."createdAt", "CalendarEventDate"."startsAt")`,
 				{ timeZone, during: Seasons.nthToReportingDateRange(season) },
 			).as("date"),
 		)

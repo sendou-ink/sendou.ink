@@ -1,9 +1,8 @@
-import { addDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TeamEventFactory from "~/db/seed/factories/TeamEventFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeFromNow } from "~/utils/dates";
 import {
 	assertResponseErrored,
 	callMutationAnswer,
@@ -26,12 +25,15 @@ describe("team schedule", () => {
 	let customUrl: string;
 	let teamId: number;
 
-	const tomorrow = () => addDays(new Date(), 1);
+	const tomorrow = () => timeFromNow({ days: 1 });
 
 	const newEvent = (participantUserIds: string[] = []) => ({
 		customUrl,
 		name: "Practice",
-		startsAt: tomorrow(),
+		startsAt: tomorrow().round({
+			smallestUnit: "second",
+			roundingMode: "floor",
+		}),
 		duration: "60" as const,
 		participants:
 			participantUserIds.length > 0 ? ("SELECTED" as const) : ("ALL" as const),
@@ -41,8 +43,8 @@ describe("team schedule", () => {
 	const eventsOfTeam = (id = teamId) =>
 		AvailabilityRepository.findTeamEventsByTeamId({
 			teamId: id,
-			startsAt: 0,
-			endsAt: dateToDatabaseTimestamp(addDays(new Date(), 30)),
+			startsAt: Temporal.Instant.fromEpochMilliseconds(0),
+			endsAt: Temporal.Now.instant().add({ hours: 24 * 30 }),
 		});
 
 	beforeEach(async () => {
@@ -102,8 +104,8 @@ describe("team schedule", () => {
 		const { id: eventId } = await TeamEventFactory.create({
 			authorId: outsiderId(),
 			teamId: otherTeam.id,
-			startsAt: dateToDatabaseTimestamp(tomorrow()),
-			endsAt: dateToDatabaseTimestamp(tomorrow()) + 3600,
+			startsAt: tomorrow(),
+			endsAt: tomorrow().add({ hours: 1 }),
 		});
 
 		const response = await as(ownerId(), () =>

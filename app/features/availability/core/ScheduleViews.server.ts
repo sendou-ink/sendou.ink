@@ -3,14 +3,10 @@
  * weeks, friends' weeks on the friends page, a roster's fit to a tournament on its registration
  * page, and the scrim pages' roster schedules and window fits.
  */
-import { addWeeks } from "date-fns";
 import * as R from "remeda";
 import type { Tables } from "~/db/tables";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
+import { earliest, latest, timeFromNow } from "~/utils/dates";
 import type { SerializeFrom } from "~/utils/types";
 import * as AvailabilityRepository from "../AvailabilityRepository.server";
 import { AVAILABILITY } from "../availability-constants";
@@ -26,8 +22,6 @@ import * as Schedules from "./Schedules.server";
 import * as ScheduleWeek from "./ScheduleWeek";
 import * as TournamentDuration from "./TournamentDuration.server";
 
-const DAY_SECONDS = 24 * 60 * 60;
-
 export type MyScheduleData = SerializeFrom<
 	Awaited<ReturnType<typeof myScheduleData>>
 >;
@@ -38,7 +32,7 @@ export type MyScheduleData = SerializeFrom<
  */
 export async function myScheduleData(userId: number) {
 	const timezone = getViewerTimezone() ?? "UTC";
-	const now = new Date();
+	const now = Temporal.Now.instant();
 
 	const lastWeekRange = Availability.weekRange(now, timezone, -1);
 	const horizonEndsAt = Availability.weekRange(
@@ -101,7 +95,7 @@ export async function friendWeeks({
 	timezone: string;
 	viewerId: number;
 }): Promise<Map<number, Array<ScheduleWeekView>>> {
-	const now = new Date();
+	const now = Temporal.Now.instant();
 
 	const ranges = R.range(0, AVAILABILITY.WEEK_HORIZON).map((weekOffset) =>
 		Availability.weekRange(now, timezone, weekOffset),
@@ -174,7 +168,7 @@ export async function registrationAvailability({
 		id: number;
 		name: string;
 		organizationId: number | null;
-		startsAt: number;
+		startsAt: Temporal.Instant;
 		minMembersPerTeam: number;
 		bracketTypes: Array<Tables["TournamentStage"]["type"]>;
 		teamCount: number;
@@ -183,17 +177,15 @@ export async function registrationAvailability({
 	timezone: string;
 	viewerId: number;
 }) {
-	const startDate = databaseTimestampToDate(tournament.startsAt);
-
 	const horizon = Availability.weekRange(
-		new Date(),
+		Temporal.Now.instant(),
 		timezone,
 		AVAILABILITY.WEEK_HORIZON - 1,
 	);
-	if (tournament.startsAt >= horizon.endsAt) {
+	if (Temporal.Instant.compare(tournament.startsAt, horizon.endsAt) >= 0) {
 		return {
 			beyondHorizon: {
-				opensAt: Availability.weekStartsAt(startDate, timezone, -1),
+				opensAt: Availability.weekStartsAt(tournament.startsAt, timezone, -1),
 			},
 			window: null,
 			entries: null,
@@ -215,7 +207,10 @@ export async function registrationAvailability({
 
 	const windowDates = [
 		Availability.dateInTimezone(window.startsAt, timezone),
-		Availability.dateInTimezone(window.endsAt - 1, timezone),
+		Availability.dateInTimezone(
+			window.endsAt.subtract({ seconds: 1 }),
+			timezone,
+		),
 	];
 
 	const entries = userIds.map((userId) => {
@@ -224,10 +219,10 @@ export async function registrationAvailability({
 		return {
 			userId,
 			availability: Availability.availabilityInWindow({
-				reported: userWeeks.some(
-					(week) =>
-						Availability.weekStartsAt(startDate, week.timezone) ===
+				reported: userWeeks.some((week) =>
+					Availability.weekStartsAt(tournament.startsAt, week.timezone).equals(
 						week.weekStartsAt,
+					),
 				),
 				slots: userWeeks.flatMap((week) => week.slots),
 				busy: busyByUserId.get(userId) ?? [],
@@ -271,7 +266,7 @@ export async function rosterScheduleData({
 	timezone: string;
 	viewerId: number;
 }) {
-	const now = new Date();
+	const now = Temporal.Now.instant();
 	const horizon = {
 		startsAt: Availability.weekRange(now, timezone).startsAt,
 		endsAt: Availability.weekRange(now, timezone, AVAILABILITY.WEEK_HORIZON - 1)
@@ -293,7 +288,7 @@ export async function rosterScheduleData({
 
 	return {
 		/** Server clock, so that the picker's cutoff of past windows renders the same before and after hydration. */
-		now: dateToDatabaseTimestamp(now),
+		now,
 		weeks,
 		members: userIds.map((userId) => {
 			const memberWeeks = reportedWeeks.filter(
@@ -338,20 +333,22 @@ export async function windowSchedules({
 	viewerId: number | null;
 }) {
 	// the horizon's last week starts at the current week's start at the latest, so nothing inside it reaches this far
-	const horizonEndsAt = dateToDatabaseTimestamp(
-		addWeeks(new Date(), AVAILABILITY.WEEK_HORIZON),
-	);
+	const horizonEndsAt = timeFromNow({ weeks: AVAILABILITY.WEEK_HORIZON });
 	const withinHorizon = windows.filter(
-		(window) => window.startsAt < horizonEndsAt,
+		(window) => Temporal.Instant.compare(window.startsAt, horizonEndsAt) < 0,
 	);
 
-	if (withinHorizon.length === 0 || userIds.length === 0 || viewerId === null) {
+	if (
+		!R.hasAtLeast(withinHorizon, 1) ||
+		userIds.length === 0 ||
+		viewerId === null
+	) {
 		return [];
 	}
 
 	const range = {
-		startsAt: Math.min(...withinHorizon.map((window) => window.startsAt)),
-		endsAt: Math.max(...withinHorizon.map((window) => window.endsAt)),
+		startsAt: earliest(...R.map(withinHorizon, (window) => window.startsAt)),
+		endsAt: latest(...R.map(withinHorizon, (window) => window.endsAt)),
 	};
 
 	const { reportedWeeks, busyByUserId } = await Schedules.findVisibleByUserIds({
@@ -360,31 +357,34 @@ export async function windowSchedules({
 		...range,
 	});
 
+	const members = userIds.map((userId) => {
+		const memberWeeks = reportedWeeks.filter((week) => week.userId === userId);
+
+		return {
+			userId,
+			// which week a window falls in goes by the member's own clock, the one they filled the week in on
+			reportedRanges: memberWeeks.map((week) =>
+				Availability.weekRange(week.weekStartsAt, week.timezone),
+			),
+			slots: Availability.normalize(memberWeeks.flatMap((week) => week.slots)),
+			busy: busyByUserId.get(userId) ?? [],
+		};
+	});
+
 	return withinHorizon.map((window) => ({
 		id: window.id,
-		members: userIds.map((userId): WindowSchedule => {
-			const memberWeeks = reportedWeeks.filter(
-				(week) => week.userId === userId,
-			);
-			const busy = (busyByUserId.get(userId) ?? []).filter((block) =>
-				Availability.overlaps(block, window),
-			);
+		members: members.map((member): WindowSchedule => {
+			const overlapping = <T extends TimeRange>(ranges: Array<T>) =>
+				ranges.filter((other) => Availability.overlaps(other, window));
+			const busy = overlapping(member.busy);
 
 			return {
-				userId,
-				// which week a window falls in goes by the member's own clock, the one they filled the week in on
-				reported: memberWeeks.some(
-					(week) =>
-						Availability.weekStartsAt(
-							databaseTimestampToDate(window.startsAt),
-							week.timezone,
-						) === week.weekStartsAt,
+				userId: member.userId,
+				reported: member.reportedRanges.some((week) =>
+					Availability.includes(week, window.startsAt),
 				),
 				ranges: Availability.clip(
-					Availability.subtract(
-						memberWeeks.flatMap((week) => week.slots),
-						busy,
-					),
+					Availability.subtract(overlapping(member.slots), busy),
 					window,
 				),
 				busy,
@@ -437,14 +437,14 @@ function slotToDayRange(slot: TimeRange, timezone: string): DayTimeRange {
 	const date = Availability.dateInTimezone(slot.startsAt, timezone);
 
 	return {
-		start: DayTrack.timestampToDayMinutes({
+		start: DayTrack.instantToDayMinutes({
 			date,
-			timestamp: slot.startsAt,
+			time: slot.startsAt,
 			timezone,
 		}),
-		end: DayTrack.timestampToDayMinutes({
+		end: DayTrack.instantToDayMinutes({
 			date,
-			timestamp: slot.endsAt,
+			time: slot.endsAt,
 			timezone,
 		}),
 	};
@@ -464,28 +464,19 @@ function noteOfDay(week: ReportedWeek, date: string, timezone: string) {
 }
 
 function weekView({ range, timezone }: { range: TimeRange; timezone: string }) {
-	const dates = ScheduleWeek.days(range, timezone);
-	const dayStartsAt = (dayIndex: number) =>
-		dayIndex === 7
-			? range.endsAt
-			: Availability.localToTimestamp({
-					date: dates[dayIndex].date,
-					time: "00:00",
-					timezone,
-				});
+	const days = ScheduleWeek.days(range, timezone);
+	const dayStartsAt = days.map(({ date }) =>
+		Availability.localToInstant({ date, time: "00:00", timezone }),
+	);
 
 	return {
 		startsAt: range.startsAt,
 		endsAt: range.endsAt,
 		weekNumber: ScheduleWeek.weekNumber(range, timezone),
-		days: R.range(0, 7).map((dayIndex) => {
-			const startsAt = dayStartsAt(dayIndex);
-
-			return {
-				startsAt,
-				endsAt: dayStartsAt(dayIndex + 1),
-				noonAt: startsAt + DAY_SECONDS / 2,
-			};
-		}),
+		days: days.map(({ noonAt }, dayIndex) => ({
+			startsAt: dayStartsAt[dayIndex],
+			endsAt: dayStartsAt[dayIndex + 1] ?? range.endsAt,
+			noonAt,
+		})),
 	};
 }

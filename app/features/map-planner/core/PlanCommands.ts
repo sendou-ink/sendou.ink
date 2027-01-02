@@ -8,6 +8,7 @@ import type {
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
+import { isDeepEqual } from "~/utils/deep-equal";
 import * as PlanArrows from "./PlanArrows";
 import {
 	type ArrowDrawing,
@@ -153,7 +154,7 @@ export function clearBoard(document: PlanDocument): PlanOperation[] {
 				: [],
 		),
 		...clearedInk(document),
-		...(R.isDeepEqual(document.objective, objective)
+		...(isDeepEqual(document.objective, objective)
 			? []
 			: [{ type: "setObjective", objective } satisfies PlanOperation]),
 	];
@@ -799,7 +800,7 @@ export function takeInkedZones(
 			zones[String(index)] = team;
 		}
 	}
-	if (R.isDeepEqual(zones, document.objective.zones)) return [];
+	if (isDeepEqual(zones, document.objective.zones)) return [];
 
 	return [{ type: "updateObjective", patch: { mode: "SZ", zones } }];
 }
@@ -963,7 +964,7 @@ export function moveRainmaker(
 	const rainmaker = position
 		? { position: clampedToMap(document, position) }
 		: null;
-	if (R.isDeepEqual(document.objective.rainmaker, rainmaker)) return [];
+	if (isDeepEqual(document.objective.rainmaker, rainmaker)) return [];
 
 	return [{ type: "updateObjective", patch: { mode: "RM", rainmaker } }];
 }

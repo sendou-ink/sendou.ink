@@ -1,10 +1,10 @@
-import { sub } from "date-fns";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as GroupMatchContinueVoteFactory from "~/db/seed/factories/GroupMatchContinueVoteFactory";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
+import { timeAgo } from "~/utils/dates";
 import { CloseExpiredContinueVotesRoutine } from "./closeExpiredContinueVotes";
 
 const users = UserFactory.pool();
@@ -18,8 +18,8 @@ const setupMatch = async ({
 	createdAt,
 }: {
 	isMatchmade: boolean;
-	confirmedAt: Date;
-	createdAt?: Date;
+	confirmedAt: Temporal.Instant;
+	createdAt?: Temporal.Instant;
 }) => {
 	const match = await SQMatchFactory.create(
 		{ alphaUserIds: alphaUserIds(), bravoUserIds: bravoUserIds(), isMatchmade },
@@ -38,8 +38,8 @@ const setupCanceledMatch = async ({
 	createdAt,
 	canceledAt,
 }: {
-	createdAt: Date;
-	canceledAt?: Date;
+	createdAt: Temporal.Instant;
+	canceledAt?: Temporal.Instant;
 }) => {
 	const match = await SQMatchFactory.create(
 		{
@@ -73,7 +73,7 @@ const fetchVotes = (groupId: number) =>
 describe("CloseExpiredContinueVotesRoutine", () => {
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		vi.setSystemTime(new Date("2026-01-15T12:00:00Z"));
+		vi.setSystemTime("2026-01-15T12:00:00Z");
 
 		await users.create(FULL_GROUP_SIZE * 2);
 	});
@@ -85,7 +85,7 @@ describe("CloseExpiredContinueVotesRoutine", () => {
 	test("flips all non-NO members to NO for matchmade groups whose match confirmed over 1h ago", async () => {
 		const { alphaGroupId, bravoGroupId } = await setupMatch({
 			isMatchmade: true,
-			confirmedAt: sub(new Date(), { hours: 2 }),
+			confirmedAt: timeAgo({ hours: 2 }),
 		});
 		await castContinueVote(alphaGroupId, users.id(1));
 		await castContinueVote(alphaGroupId, users.id(2));
@@ -108,8 +108,8 @@ describe("CloseExpiredContinueVotesRoutine", () => {
 	test("closes the continue votes of a match made 6 days ago", async () => {
 		const { alphaGroupId, bravoGroupId } = await setupMatch({
 			isMatchmade: true,
-			createdAt: sub(new Date(), { days: 6 }),
-			confirmedAt: sub(new Date(), { days: 6 }),
+			createdAt: timeAgo({ days: 6 }),
+			confirmedAt: timeAgo({ days: 6 }),
 		});
 
 		await CloseExpiredContinueVotesRoutine.run();
@@ -121,8 +121,8 @@ describe("CloseExpiredContinueVotesRoutine", () => {
 	test("closes the continue votes of a match made 8 days ago but confirmed 2 hours ago", async () => {
 		const { alphaGroupId, bravoGroupId } = await setupMatch({
 			isMatchmade: true,
-			createdAt: sub(new Date(), { days: 8 }),
-			confirmedAt: sub(new Date(), { hours: 2 }),
+			createdAt: timeAgo({ days: 8 }),
+			confirmedAt: timeAgo({ hours: 2 }),
 		});
 
 		await CloseExpiredContinueVotesRoutine.run();
@@ -134,8 +134,8 @@ describe("CloseExpiredContinueVotesRoutine", () => {
 	test("ignores matches confirmed over 7 days ago", async () => {
 		const { alphaGroupId, bravoGroupId } = await setupMatch({
 			isMatchmade: true,
-			createdAt: sub(new Date(), { days: 8 }),
-			confirmedAt: sub(new Date(), { days: 8 }),
+			createdAt: timeAgo({ days: 8 }),
+			confirmedAt: timeAgo({ days: 8 }),
 		});
 		await castContinueVote(alphaGroupId, users.id(1));
 
@@ -150,7 +150,7 @@ describe("CloseExpiredContinueVotesRoutine", () => {
 	test("leaves matches confirmed under 1h ago untouched", async () => {
 		const { alphaGroupId, bravoGroupId } = await setupMatch({
 			isMatchmade: true,
-			confirmedAt: sub(new Date(), { minutes: 30 }),
+			confirmedAt: timeAgo({ minutes: 30 }),
 		});
 		await castContinueVote(alphaGroupId, users.id(1));
 
@@ -165,7 +165,7 @@ describe("CloseExpiredContinueVotesRoutine", () => {
 	test("does not touch non-matchmade groups even if match confirmed long ago", async () => {
 		const { alphaGroupId, bravoGroupId } = await setupMatch({
 			isMatchmade: false,
-			confirmedAt: sub(new Date(), { hours: 2 }),
+			confirmedAt: timeAgo({ hours: 2 }),
 		});
 
 		await CloseExpiredContinueVotesRoutine.run();
@@ -177,7 +177,7 @@ describe("CloseExpiredContinueVotesRoutine", () => {
 	test("skips groups whose cascade is fully resolved (every member already has a vote row)", async () => {
 		const { alphaGroupId } = await setupMatch({
 			isMatchmade: true,
-			confirmedAt: sub(new Date(), { hours: 2 }),
+			confirmedAt: timeAgo({ hours: 2 }),
 		});
 		for (const userId of alphaUserIds()) {
 			await castContinueVote(alphaGroupId, userId);
@@ -191,7 +191,7 @@ describe("CloseExpiredContinueVotesRoutine", () => {
 
 	test("closes the continue votes of matchmade groups whose match was canceled over 1h ago", async () => {
 		const { alphaGroupId, bravoGroupId } = await setupCanceledMatch({
-			createdAt: sub(new Date(), { hours: 5 }),
+			createdAt: timeAgo({ hours: 5 }),
 		});
 		// three want to keep playing, the fourth (who disconnected) never votes
 		for (const userId of alphaUserIds().slice(0, 3)) {
@@ -208,8 +208,8 @@ describe("CloseExpiredContinueVotesRoutine", () => {
 
 	test("leaves matches canceled under 1h ago untouched even if they were made long ago", async () => {
 		const { alphaGroupId, bravoGroupId } = await setupCanceledMatch({
-			createdAt: sub(new Date(), { hours: 2 }),
-			canceledAt: sub(new Date(), { minutes: 30 }),
+			createdAt: timeAgo({ hours: 2 }),
+			canceledAt: timeAgo({ minutes: 30 }),
 		});
 		await castContinueVote(alphaGroupId, users.id(1));
 

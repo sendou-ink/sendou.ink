@@ -1,4 +1,3 @@
-import { subDays } from "date-fns";
 import { describe, expect, test } from "vitest";
 import type {
 	ScannerMatch,
@@ -13,7 +12,6 @@ import type {
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as Scoreboards from "./Scoreboards";
 import { NAMES, sideSwapped } from "./tests/fixtures";
 
@@ -37,7 +35,7 @@ function testGame(
 		winnerUserIds: [SENDER_ID],
 		loserUserIds: [],
 		inGameNameByUserId: new Map(),
-		playedAt: 1000,
+		playedAt: Temporal.Instant.fromEpochMilliseconds(1000 * 1000),
 		linkedPlayerNames: null,
 		...rest,
 	};
@@ -67,7 +65,7 @@ function testMatch({
 	objective = null,
 	playerStatus = null,
 }: {
-	/** database timestamp (seconds) like the games' `playedAt`; null for a read without a wall clock (VoD) */
+	/** epoch seconds, null for a read without a wall clock (VoD) */
 	playedAt?: number | null;
 	mode?: ModeShort | null;
 	stage?: StageId | null;
@@ -218,7 +216,10 @@ describe("matchedGames", () => {
 					matchGameResultId: 11,
 					linkedPlayerNames: ["a", "b", "c", "d", "e", "f", "g", "h"],
 				}),
-				testGame({ matchGameResultId: 12, playedAt: 2000 }),
+				testGame({
+					matchGameResultId: 12,
+					playedAt: Temporal.Instant.fromEpochMilliseconds(2000 * 1000),
+				}),
 			],
 		});
 
@@ -233,7 +234,10 @@ describe("matchedGames", () => {
 					matchGameResultId: 11,
 					linkedPlayerNames: ["w1", "w2", "w3", "wA", "l1", "l2", "l3", "lB"],
 				}),
-				testGame({ matchGameResultId: 12, playedAt: 2000 }),
+				testGame({
+					matchGameResultId: 12,
+					playedAt: Temporal.Instant.fromEpochMilliseconds(2000 * 1000),
+				}),
 			],
 		});
 
@@ -248,7 +252,10 @@ describe("matchedGames", () => {
 					matchGameResultId: 11,
 					linkedPlayerNames: ["", "", "w3", "w4", "l1", "l2", "l3", "l4"],
 				}),
-				testGame({ matchGameResultId: 12, playedAt: 2000 }),
+				testGame({
+					matchGameResultId: 12,
+					playedAt: Temporal.Instant.fromEpochMilliseconds(2000 * 1000),
+				}),
 			],
 		});
 
@@ -280,8 +287,14 @@ describe("matchedGames", () => {
 				}),
 			],
 			games: [
-				testGame({ tournamentMatchId: 1, playedAt: 1000 }),
-				testGame({ tournamentMatchId: 2, playedAt: 2000 }),
+				testGame({
+					tournamentMatchId: 1,
+					playedAt: Temporal.Instant.fromEpochMilliseconds(1000 * 1000),
+				}),
+				testGame({
+					tournamentMatchId: 2,
+					playedAt: Temporal.Instant.fromEpochMilliseconds(2000 * 1000),
+				}),
 			],
 		});
 
@@ -295,8 +308,14 @@ describe("matchedGames", () => {
 		const matched = matchedGames({
 			matches: [testMatch(), testMatch({ playedAt: 1005 })],
 			games: [
-				testGame({ tournamentMatchId: 1, playedAt: 1000 }),
-				testGame({ tournamentMatchId: 2, playedAt: 2000 }),
+				testGame({
+					tournamentMatchId: 1,
+					playedAt: Temporal.Instant.fromEpochMilliseconds(1000 * 1000),
+				}),
+				testGame({
+					tournamentMatchId: 2,
+					playedAt: Temporal.Instant.fromEpochMilliseconds(2000 * 1000),
+				}),
 			],
 		});
 
@@ -314,8 +333,14 @@ describe("matchedGames", () => {
 				}),
 			],
 			games: [
-				testGame({ tournamentMatchId: 1, playedAt: 1000 }),
-				testGame({ tournamentMatchId: 2, playedAt: 2000 }),
+				testGame({
+					tournamentMatchId: 1,
+					playedAt: Temporal.Instant.fromEpochMilliseconds(1000 * 1000),
+				}),
+				testGame({
+					tournamentMatchId: 2,
+					playedAt: Temporal.Instant.fromEpochMilliseconds(2000 * 1000),
+				}),
 			],
 		});
 
@@ -427,13 +452,13 @@ describe("matchedGames", () => {
 					tournamentMatchId: 1,
 					mode: "SZ",
 					stageId: 0 as StageId,
-					playedAt: 1000,
+					playedAt: Temporal.Instant.fromEpochMilliseconds(1000 * 1000),
 				}),
 				testGame({
 					tournamentMatchId: 2,
 					mode: "RM" as ModeShort,
 					stageId: 1 as StageId,
-					playedAt: 2000,
+					playedAt: Temporal.Instant.fromEpochMilliseconds(2000 * 1000),
 				}),
 			],
 		});
@@ -454,8 +479,14 @@ describe("matchedGames", () => {
 		const matched = matchedGames({
 			matches: [testMatch({ playedAt: 3900 })],
 			games: [
-				testGame({ tournamentMatchId: 1, playedAt: 2600 }),
-				testGame({ tournamentMatchId: 2, playedAt: 4000 }),
+				testGame({
+					tournamentMatchId: 1,
+					playedAt: Temporal.Instant.fromEpochMilliseconds(2600 * 1000),
+				}),
+				testGame({
+					tournamentMatchId: 2,
+					playedAt: Temporal.Instant.fromEpochMilliseconds(4000 * 1000),
+				}),
 			],
 		});
 
@@ -465,7 +496,11 @@ describe("matchedGames", () => {
 	test("leaves a read unlinked when no game was reported within 30 minutes of it", () => {
 		const matched = matchedGames({
 			matches: [testMatch({ playedAt: 1000 + 31 * 60 })],
-			games: [testGame({ playedAt: 1000 })],
+			games: [
+				testGame({
+					playedAt: Temporal.Instant.fromEpochMilliseconds(1000 * 1000),
+				}),
+			],
 		});
 
 		expect(matched).toHaveLength(0);
@@ -473,14 +508,14 @@ describe("matchedGames", () => {
 });
 
 describe("deriveScoreboardData", () => {
-	const NOW = new Date("2026-11-25T12:00:00Z");
-	const UPLOADED_DAY_AGO = dateToDatabaseTimestamp(subDays(NOW, 1));
+	const NOW = Temporal.Instant.from("2026-11-25T12:00:00Z");
+	const UPLOADED_DAY_AGO = NOW.subtract({ hours: 24 });
 
 	function derive(
 		linked: Array<{
 			data: ScannerMatch;
 			povUserId: number | null;
-			createdAt?: number;
+			createdAt?: Temporal.Instant;
 		}>,
 	) {
 		return Scoreboards.deriveScoreboardData({
@@ -806,7 +841,7 @@ describe("deriveScoreboardData", () => {
 			{
 				data: withReplayCode(testMatch(), "RABC-DEFG-HIJK-LMNO"),
 				povUserId: null,
-				createdAt: dateToDatabaseTimestamp(subDays(NOW, 30)),
+				createdAt: NOW.subtract({ hours: 24 * 30 }),
 			},
 		]);
 
@@ -960,7 +995,9 @@ describe("resolveContext", () => {
 				mapIndex: i,
 				mode,
 				stageId: stageId as StageId,
-				playedAt: 1000 + i * 600,
+				playedAt: Temporal.Instant.fromEpochMilliseconds(
+					(1000 + i * 600) * 1000,
+				),
 				...partial,
 			}),
 			context: { type: "tournament", tournamentId },
@@ -977,7 +1014,9 @@ describe("resolveContext", () => {
 				mapIndex: i,
 				mode,
 				stageId: stageId as StageId,
-				playedAt: 1000 + i * 600,
+				playedAt: Temporal.Instant.fromEpochMilliseconds(
+					(1000 + i * 600) * 1000,
+				),
 			}),
 			target: {
 				type: "sendouq",
@@ -1090,7 +1129,7 @@ describe("resolveContext", () => {
 
 describe("Scoreboards.consoleClockOffset", () => {
 	const HOUR_SECONDS = 60 * 60;
-	/** database timestamp the battle log was browsed at, long after the games */
+	/** epoch seconds the battle log was browsed at, long after the games */
 	const BROWSED_AT = 50_000;
 
 	/** A battle log entry browsed at `BROWSED_AT` showing its game's recording time on the console clock. */
@@ -1112,13 +1151,13 @@ describe("Scoreboards.consoleClockOffset", () => {
 			matchGameResultId: 1,
 			mode: "TC",
 			stageId: 19 as StageId,
-			playedAt: 10_000,
+			playedAt: Temporal.Instant.fromEpochMilliseconds(10_000 * 1000),
 		}),
 		testGame({
 			matchGameResultId: 2,
 			mode: "SZ",
 			stageId: 0 as StageId,
-			playedAt: 10_600,
+			playedAt: Temporal.Instant.fromEpochMilliseconds(10_600 * 1000),
 		}),
 	];
 

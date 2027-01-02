@@ -4,6 +4,7 @@
  * for undo. `apply` is the only way a plan changes.
  */
 import * as R from "remeda";
+import { isDeepEqual } from "~/utils/deep-equal";
 import type {
 	InkCell,
 	PlanDocument,
@@ -341,7 +342,7 @@ function unchanged(document: PlanDocument) {
 
 function changes<T extends object>(current: T, patch: Partial<T>) {
 	return (Object.keys(patch) as Array<keyof T>).some(
-		(key) => !R.isDeepEqual(current[key], patch[key]),
+		(key) => !isDeepEqual(current[key], patch[key]),
 	);
 }
 

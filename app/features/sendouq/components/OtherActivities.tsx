@@ -24,14 +24,14 @@ type OtherActivitiesData = SendouQLookingData["otherActivities"];
 /** Compact links to lobbies, scrims and tournament LFGs the player could join instead of (or while) queueing. */
 export function OtherActivities(props: {
 	activities: OtherActivitiesData;
-	/** Database timestamp the activities were loaded at, deciding which have started. */
-	now: number;
+	/** When the activities were loaded, deciding which have started. */
+	now: Temporal.Instant;
 	onDismiss: () => void;
 }) {
 	const { t } = useTranslation(["q", "common"]);
 
-	const startTime = (startsAt: number) =>
-		startsAt <= props.now ? (
+	const startTime = (startsAt: Temporal.Instant) =>
+		Temporal.Instant.compare(startsAt, props.now) <= 0 ? (
 			<span class={`${styles.time} ${styles.now}`}>
 				{t("q:looking.otherActivities.now")}
 			</span>

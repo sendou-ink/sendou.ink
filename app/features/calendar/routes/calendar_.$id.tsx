@@ -99,7 +99,10 @@ export default function CalendarEventPage(props: RouteProps<"/calendar/:id">) {
 					</Show>
 					<div class={["stack sm", styles.title]}>
 						<div class={styles.times}>
-							<For each={data().event.startTimes}>
+							<For
+								each={data().event.startTimes}
+								keyed={(startTime) => startTime.epochMilliseconds}
+							>
 								{(startTime, i) => (
 									<>
 										<span
@@ -115,7 +118,7 @@ export default function CalendarEventPage(props: RouteProps<"/calendar/:id">) {
 											})}
 										</span>
 										<VenueLocaleTime
-											date={startTime}
+											date={startTime()}
 											venueTimezone={data().event.venue?.timezone}
 											options={{
 												hour: "numeric",

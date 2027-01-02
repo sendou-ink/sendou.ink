@@ -38,7 +38,6 @@ import {
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { TournamentMaplistSource } from "~/modules/tournament-map-list-generator/types";
-import { databaseTimestampToDate } from "~/utils/dates";
 import {
 	SENDOU_INK_BASE_URL,
 	teamPage,
@@ -538,23 +537,15 @@ function seriesWinsForGraphic({
 	currentWin,
 }: {
 	placement?: number;
-	previousWins?: Array<{ name: string; startTime: number }> | null;
+	previousWins?: TournamentRunGraphicSeriesWin[] | null;
 	currentWin: TournamentRunGraphicSeriesWin;
 }) {
 	if (placement !== 1 || !previousWins) return;
 
-	const previousWinsWithDates = previousWins.map((win) => ({
-		name: win.name,
-		startTime: databaseTimestampToDate(win.startTime),
-	}));
-
 	return {
-		totalCount: previousWinsWithDates.length + 1,
-		first: previousWinsWithDates[0] ?? currentWin,
-		latest:
-			previousWinsWithDates.length > 1
-				? previousWinsWithDates.at(-1)
-				: undefined,
+		totalCount: previousWins.length + 1,
+		first: previousWins[0] ?? currentWin,
+		latest: previousWins.length > 1 ? previousWins.at(-1) : undefined,
 	};
 }
 

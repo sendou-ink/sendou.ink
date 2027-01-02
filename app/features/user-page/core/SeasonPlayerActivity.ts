@@ -1,11 +1,11 @@
-import { addWeeks, startOfWeek } from "date-fns";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { earliest, latest } from "~/utils/dates";
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface SetParticipant {
 	otherUserId: number;
 	type: "MATE" | "ENEMY";
-	/** Database timestamp of the set */
-	playedAt: number;
+	playedAt: Temporal.Instant;
 }
 
 /** `[week index, sets played]` for each week with at least one set, ascending. The index points to `weeks` of `summarize`. */
@@ -13,7 +13,8 @@ type SetsPerWeek = Array<[number, number]>;
 
 /**
  * Buckets the user's sets per week and per player they played with or against.
- * The weeks span from the week of the user's first set to the week of their last.
+ * The weeks span from the week of the user's first set to the week of their last, each given as the epoch milliseconds
+ * its Monday starts at in UTC.
  */
 export function summarize(participants: SetParticipant[]) {
 	const weeks = weekStartsBetween(participants.map((p) => p.playedAt));
@@ -23,7 +24,9 @@ export function summarize(participants: SetParticipant[]) {
 	};
 
 	for (const participant of participants) {
-		const weekIndex = weeks.indexOf(weekStart(participant.playedAt));
+		const weekIndex = Math.floor(
+			(participant.playedAt.epochMilliseconds - weeks[0]) / WEEK_MS,
+		);
 		const setsPerWeek =
 			players[participant.type].get(participant.otherUserId) ?? [];
 
@@ -63,22 +66,23 @@ export function weeklyPoints({
 	}));
 }
 
-function weekStartsBetween(playedAts: number[]) {
-	if (playedAts.length === 0) return [];
+function weekStartsBetween([first, ...rest]: Temporal.Instant[]) {
+	if (!first) return [];
 
-	const first = weekStart(Math.min(...playedAts));
-	const last = weekStart(Math.max(...playedAts));
+	const firstDay = earliest(first, ...rest)
+		.toZonedDateTimeISO("UTC")
+		.startOfDay();
+	const firstWeek = firstDay.subtract({ days: firstDay.dayOfWeek - 1 });
+	const lastPlayedAt = latest(first, ...rest).epochMilliseconds;
 
 	const result: number[] = [];
-	for (let week = first; week <= last; week = addWeeks(week, 1).getTime()) {
+	for (
+		let week = firstWeek.epochMilliseconds;
+		week <= lastPlayedAt;
+		week += WEEK_MS
+	) {
 		result.push(week);
 	}
 
 	return result;
-}
-
-function weekStart(playedAt: number) {
-	return startOfWeek(databaseTimestampToDate(playedAt), {
-		weekStartsOn: 1,
-	}).getTime();
 }

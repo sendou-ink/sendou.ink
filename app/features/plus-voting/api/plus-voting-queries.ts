@@ -1,15 +1,15 @@
 import { query } from "@solidjs/router";
-import { formatDistance } from "date-fns";
 import * as R from "remeda";
 import { getUser } from "~/features/auth/core/user.server";
 import { isSupporter } from "~/modules/permissions/utils";
+import { formatDistanceToNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import type { UserWithPlusTier } from "~/utils/kysely.server";
 import type { NoArgsQueryData } from "~/utils/types";
 import {
-	lastCompletedVoting,
+	lastCompletedVotingMonth,
 	nextNonCompletedVoting,
-	rangeToMonthYear,
+	votingMonthOf,
 } from "../core";
 import { isVotingOpen } from "../core/voting-time";
 import * as PlusVotingRepository from "../PlusVotingRepository.server";
@@ -24,7 +24,7 @@ export type PlusVotingData =
 			type: "timeInfo";
 			voted?: boolean;
 			timeInfo: {
-				timestamp: number;
+				time: Temporal.Instant;
 				timing: "starts" | "ends";
 				relativeTime: string;
 			};
@@ -34,7 +34,7 @@ export type PlusVotingData =
 			type: "voting";
 			usersForVoting: PlusVotingRepository.UsersForVoting;
 			votingEnds: {
-				timestamp: number;
+				time: Temporal.Instant;
 				relativeTime: string;
 			};
 	  };
@@ -47,8 +47,7 @@ export const plusVotingStatus = query(async (): Promise<PlusVotingData> => {
 
 	const user = getUser();
 
-	const now = new Date();
-	const nextVotingRange = nextNonCompletedVoting(now);
+	const nextVotingRange = nextNonCompletedVoting();
 
 	if (!nextVotingRange) {
 		return { type: "noTimeDefinedInfo" };
@@ -58,10 +57,8 @@ export const plusVotingStatus = query(async (): Promise<PlusVotingData> => {
 		return {
 			type: "timeInfo",
 			timeInfo: {
-				relativeTime: formatDistance(nextVotingRange.startDate, now, {
-					addSuffix: true,
-				}),
-				timestamp: nextVotingRange.startDate.getTime(),
+				relativeTime: relativeTime(nextVotingRange.startsAt),
+				time: nextVotingRange.startsAt,
 				timing: "starts",
 			},
 		};
@@ -76,7 +73,7 @@ export const plusVotingStatus = query(async (): Promise<PlusVotingData> => {
 	const hasVoted = user
 		? await PlusVotingRepository.hasVoted({
 				authorId: user.id,
-				...rangeToMonthYear(nextVotingRange),
+				votingMonth: votingMonthOf(nextVotingRange),
 			})
 		: false;
 
@@ -85,10 +82,8 @@ export const plusVotingStatus = query(async (): Promise<PlusVotingData> => {
 			type: "timeInfo",
 			voted: hasVoted,
 			timeInfo: {
-				relativeTime: formatDistance(nextVotingRange.endDate, now, {
-					addSuffix: true,
-				}),
-				timestamp: nextVotingRange.endDate.getTime(),
+				relativeTime: relativeTime(nextVotingRange.endsAt),
+				time: nextVotingRange.endsAt,
 				timing: "ends",
 			},
 		};
@@ -98,10 +93,8 @@ export const plusVotingStatus = query(async (): Promise<PlusVotingData> => {
 		type: "voting",
 		usersForVoting,
 		votingEnds: {
-			timestamp: nextVotingRange.endDate.getTime(),
-			relativeTime: formatDistance(nextVotingRange.endDate, now, {
-				addSuffix: true,
-			}),
+			time: nextVotingRange.endsAt,
+			relativeTime: relativeTime(nextVotingRange.endsAt),
 		},
 	};
 }, "plusVotingStatus");
@@ -111,20 +104,24 @@ export const plusVotingResults = query(async () => {
 	"use server";
 
 	const user = getUser();
-	const votingMonthYear = lastCompletedVoting(new Date());
-	const results =
-		await PlusVotingRepository.findResultsByMonthYear(votingMonthYear);
+	const votingMonth = lastCompletedVotingMonth();
+	const results = await PlusVotingRepository.findResultsByMonth(votingMonth);
 
 	return {
 		results: shownResults(results),
 		ownScores: ownScores({ results, user }),
-		lastCompletedVoting: votingMonthYear,
+		votingMonth,
 	};
 }, "plusVotingResults");
 
-function shownResults(results: PlusVotingRepository.ResultsByMonthYearItem[]) {
+// the page's own texts are in English only
+function relativeTime(time: Temporal.Instant) {
+	return formatDistanceToNow(time, { language: "en", addSuffix: true });
+}
+
+function shownResults(results: PlusVotingRepository.ResultsByMonthItem[]) {
 	const shownFields = (
-		result: PlusVotingRepository.ResultsByMonthYearItem["passed"][number],
+		result: PlusVotingRepository.ResultsByMonthItem["passed"][number],
 	) => R.pick(result, ["id", "username", "customUrl", "wasSuggested"]);
 
 	return results.map((tier) => ({
@@ -138,7 +135,7 @@ function ownScores({
 	results,
 	user,
 }: {
-	results: PlusVotingRepository.ResultsByMonthYearItem[];
+	results: PlusVotingRepository.ResultsByMonthItem[];
 	user?: Pick<UserWithPlusTier, "id" | "patronTier">;
 }) {
 	return results

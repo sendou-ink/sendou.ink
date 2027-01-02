@@ -1,5 +1,4 @@
 import { query } from "@solidjs/router";
-import { isSameMonth, startOfMonth, subMonths } from "date-fns";
 import * as R from "remeda";
 import * as ArtRepository from "~/features/art/ArtRepository.server";
 import * as ArtListing from "~/features/art/core/ArtListing";
@@ -18,7 +17,6 @@ import { getServerTFunction } from "~/modules/i18n/i18next.server";
 import type { GameBadgeId } from "~/modules/in-game-lists/game-badge-ids";
 import { requireRole } from "~/modules/permissions/guards.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
-import { databaseTimestampToDate } from "~/utils/dates";
 import { redirect } from "~/utils/http";
 import { notFoundIfNullish } from "~/utils/http-errors.server";
 import { logger } from "~/utils/logger";
@@ -29,7 +27,7 @@ import {
 	userResultsPage,
 	userVodsPage,
 } from "~/utils/urls";
-import { convertSnowflakeToDate } from "~/utils/users";
+import { snowflakeToInstant } from "~/utils/users";
 import type { LoadedWidget } from "../core/widgets/types";
 import * as UserRepository from "../UserRepository.server";
 import {
@@ -229,7 +227,9 @@ export const userProfileForm = query(async () => {
 
 	const userProfile = (await UserRepository.findEditableProfileById(user.id))!;
 
-	const availableAccessories = AvatarAccessory.availableAt(new Date());
+	const availableAccessories = AvatarAccessory.availableAt(
+		Temporal.Now.instant(),
+	);
 
 	return {
 		user: userProfile,
@@ -298,7 +298,7 @@ export const userAdminInfo = query(async (identifier: string) => {
 	return {
 		...userData,
 		discordAccountCreatedAt: userData.discordId
-			? convertSnowflakeToDate(userData.discordId).getTime()
+			? snowflakeToInstant(userData.discordId)
 			: null,
 		friendCodes,
 		reports,
@@ -402,16 +402,20 @@ function reportsMonthlyCounts(
 		ReturnType<typeof UserReportRepository.findAllByReportedUserId>
 	>,
 ) {
-	const now = new Date();
+	const countByMonth = R.countBy(reports, (report) =>
+		utcMonth(report.createdAt).toString(),
+	);
+	const currentMonth = utcMonth(Temporal.Now.instant());
 
 	return Array.from({ length: REPORT_GRAPH_MONTHS }, (_, i) => {
-		const month = startOfMonth(subMonths(now, REPORT_GRAPH_MONTHS - 1 - i));
+		const month = currentMonth.subtract({
+			months: REPORT_GRAPH_MONTHS - 1 - i,
+		});
 
-		return {
-			month: month.getTime(),
-			count: reports.filter((report) =>
-				isSameMonth(databaseTimestampToDate(report.createdAt), month),
-			).length,
-		};
+		return { month, count: countByMonth[month.toString()] ?? 0 };
 	});
+}
+
+function utcMonth(time: Temporal.Instant) {
+	return time.toZonedDateTimeISO("UTC").toPlainDate().toPlainYearMonth();
 }

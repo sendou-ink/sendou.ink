@@ -262,7 +262,6 @@ function stripReviewerInfo(
 		approvals: item.approvals.map(() => ({
 			userId: null as number | null,
 			username: null as string | null,
-			createdAt: 0,
 		})),
 		declinedByUserId: null,
 		declinedByUsername: null,

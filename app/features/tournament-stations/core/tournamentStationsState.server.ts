@@ -52,7 +52,7 @@ export async function tournamentStationsState(
 	if (!tournament.isLan || tournament.ctx.isFinalized) return null;
 
 	const tournamentId = tournament.ctx.id;
-	const now = Date.now();
+	const now = Temporal.Now.instant().epochMilliseconds;
 	const generation = generationByTournamentId.get(tournamentId) ?? 0;
 	const cached = cache.get(tournament);
 	if (

@@ -1,4 +1,3 @@
-import { sub } from "date-fns";
 import {
 	type Insertable,
 	type Kysely,
@@ -30,7 +29,7 @@ import type * as StreamQueue from "~/features/tournament-stream-queue/core/Strea
 import * as TournamentStreamQueueRepository from "~/features/tournament-stream-queue/TournamentStreamQueueRepository.server";
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import { isSupporter } from "~/modules/permissions/utils";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	calendarEventStartTime,
@@ -302,7 +301,7 @@ export async function findById(id: number) {
 			memberUserIds: R.sortBy(
 				members,
 				(member) => (member.role === "OWNER" ? 0 : 1),
-				(member) => member.createdAt,
+				(member) => member.createdAt.epochMilliseconds,
 			).map((member) => member.userId),
 			ownerUserId:
 				members.find((member) => member.role === "OWNER")?.userId ?? null,
@@ -379,12 +378,12 @@ function permissionsOf(tournament: {
 function latestTeamIdByDuplicatedUserId(
 	teams: Array<{
 		id: number;
-		members: Array<{ userId: number; createdAt: number }>;
+		members: Array<{ userId: number; createdAt: Temporal.Instant }>;
 	}>,
 ) {
 	const latestByUserId = new Map<
 		number,
-		{ teamId: number; joinedAt: number }
+		{ teamId: number; joinedAt: Temporal.Instant }
 	>();
 	const duplicatedUserIds = new Set<number>();
 
@@ -394,7 +393,10 @@ function latestTeamIdByDuplicatedUserId(
 			if (existing) {
 				duplicatedUserIds.add(member.userId);
 			}
-			if (!existing || member.createdAt > existing.joinedAt) {
+			if (
+				!existing ||
+				Temporal.Instant.compare(member.createdAt, existing.joinedAt) > 0
+			) {
 				latestByUserId.set(member.userId, {
 					teamId: team.id,
 					joinedAt: member.createdAt,
@@ -615,7 +617,7 @@ export async function findTeamsFullByTournamentId(tournamentId: number) {
 			const teamMembers = R.sortBy(
 				membersByTeamId[team.id] ?? [],
 				(member) => (member.role === "OWNER" ? 0 : 1),
-				(member) => member.createdAt,
+				(member) => member.createdAt.epochMilliseconds,
 			);
 
 			return {
@@ -907,11 +909,7 @@ export function findAllForShowcase() {
 				.select(({ fn }) => [fn.countAll<number>().as("count")])
 				.as("vodCount"),
 		])
-		.where(
-			"CalendarEventDate.startsAt",
-			">",
-			dateToDatabaseTimestamp(sub(new Date(), { days: 7 })),
-		)
+		.where("CalendarEventDate.startsAt", ">", timeAgo({ days: 7 }))
 		.orderBy("CalendarEventDate.startsAt", "asc")
 		.$narrowType<{ teamsCount: NotNull; membersCount: NotNull }>()
 		.execute();
@@ -934,8 +932,8 @@ export function findAllBetweenTwoTimestamps({
 	startTime,
 	endTime,
 }: {
-	startTime: Date;
-	endTime: Date;
+	startTime: Temporal.Instant;
+	endTime: Temporal.Instant;
 }) {
 	return db
 		.selectFrom("CalendarEvent")
@@ -946,12 +944,8 @@ export function findAllBetweenTwoTimestamps({
 		)
 		.innerJoin("Tournament", "CalendarEvent.tournamentId", "Tournament.id")
 		.select(["Tournament.id as tournamentId"])
-		.where(
-			"CalendarEventDate.startsAt",
-			">",
-			dateToDatabaseTimestamp(startTime),
-		)
-		.where("CalendarEventDate.startsAt", "<=", dateToDatabaseTimestamp(endTime))
+		.where("CalendarEventDate.startsAt", ">", startTime)
+		.where("CalendarEventDate.startsAt", "<=", endTime)
 		.where("CalendarEvent.hidden", "=", 0)
 		.execute();
 }
@@ -964,8 +958,8 @@ export function findPendingCheckInsStartingBetween({
 	startsAfter,
 	startsBefore,
 }: {
-	startsAfter: Date;
-	startsBefore: Date;
+	startsAfter: Temporal.Instant;
+	startsBefore: Temporal.Instant;
 }) {
 	return (
 		db
@@ -993,16 +987,8 @@ export function findPendingCheckInsStartingBetween({
 			.where("CalendarEventDate.startsAt", "=", (eb) =>
 				calendarEventStartTime(eb),
 			)
-			.where(
-				"CalendarEventDate.startsAt",
-				">",
-				dateToDatabaseTimestamp(startsAfter),
-			)
-			.where(
-				"CalendarEventDate.startsAt",
-				"<=",
-				dateToDatabaseTimestamp(startsBefore),
-			)
+			.where("CalendarEventDate.startsAt", ">", startsAfter)
+			.where("CalendarEventDate.startsAt", "<=", startsBefore)
 			.where("CalendarEvent.hidden", "=", 0)
 			.where("Tournament.isFinalized", "=", 0)
 			.where("TournamentTeam.droppedOut", "=", 0)
@@ -1195,13 +1181,11 @@ export function updateProgression({
 		await trx
 			.updateTable("Tournament")
 			.set({
-				settings: JSON.stringify(newSettings),
+				settings: newSettings,
 				preparedMaps:
 					preparedMaps && changedFormatBracketIdxs.length > 0
-						? JSON.stringify(
-								preparedMaps.map((maps, bracketIdx) =>
-									changedFormatBracketIdxs.includes(bracketIdx) ? null : maps,
-								),
+						? preparedMaps.map((maps, bracketIdx) =>
+								changedFormatBracketIdxs.includes(bracketIdx) ? null : maps,
 							)
 						: undefined,
 			})
@@ -1227,7 +1211,7 @@ export function updateBracketOrder({
 
 		await trx
 			.updateTable("Tournament")
-			.set({ settings: JSON.stringify({ ...settings, bracketOrder }) })
+			.set({ settings: { ...settings, bracketOrder } })
 			.where("id", "=", tournamentId)
 			.execute();
 	});
@@ -1291,7 +1275,7 @@ export function setStaff({
 					role: staffer.role,
 					createdAt: createdAtByUserId.has(staffer.userId)
 						? (createdAtByUserId.get(staffer.userId) ?? null)
-						: databaseTimestampNow(),
+						: Temporal.Now.instant(),
 				})),
 			)
 			.execute();
@@ -1323,12 +1307,12 @@ export function upsertPreparedMaps({
 		preparedMaps[bracketIdx] = {
 			...maps,
 			authorId: actorId(),
-			createdAt: databaseTimestampNow(),
+			createdAt: Temporal.Now.instant(),
 		};
 
 		await trx
 			.updateTable("Tournament")
-			.set({ preparedMaps: JSON.stringify(preparedMaps) })
+			.set({ preparedMaps })
 			.where("Tournament.id", "=", tournamentId)
 			.execute();
 	});
@@ -1344,7 +1328,7 @@ export function updateCastAccounts({
 	return db.transaction().execute(async (trx) => {
 		await trx
 			.updateTable("Tournament")
-			.set({ castAccounts: JSON.stringify(castAccounts) })
+			.set({ castAccounts })
 			.where("id", "=", tournamentId)
 			.execute();
 		await TournamentStreamQueueRepository.removeOtherChannels(
@@ -1436,7 +1420,7 @@ export function finalize({
 				skills: summary.skills,
 				season: seasonValue,
 			});
-			const createdAt = databaseTimestampNow();
+			const createdAt = Temporal.Now.instant();
 
 			for (const chunk of R.chunk(summary.skills, SUMMARY_INSERT_CHUNK_SIZE)) {
 				await trx
@@ -1517,7 +1501,7 @@ export function finalize({
 			return {
 				...result,
 				tournamentId,
-				setResults: JSON.stringify(setResults ?? []),
+				setResults: setResults ?? [],
 			};
 		});
 
@@ -1620,10 +1604,10 @@ export async function searchByName({
 }: {
 	query: string;
 	limit: number;
-	minStartTime?: Date;
-	maxStartTime?: Date;
+	minStartTime?: Temporal.Instant;
+	maxStartTime?: Temporal.Instant;
 }) {
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
 	const distanceFromNow = sql<number>`abs("CalendarEventDate"."startsAt" - ${now})`;
 	// window function: next up is the next of all matches, not only of those within the limit
 	const nextUpStartsAt = sql<number>`min(case when "CalendarEventDate"."startsAt" - ${now} >= ${TOURNAMENT_ONGOING_WINDOW_IN_SECONDS} then "CalendarEventDate"."startsAt" end) over ()`;
@@ -1650,19 +1634,11 @@ export async function searchByName({
 		.limit(limit);
 
 	if (minStartTime) {
-		sqlQuery = sqlQuery.where(
-			"CalendarEventDate.startsAt",
-			">=",
-			dateToDatabaseTimestamp(minStartTime),
-		);
+		sqlQuery = sqlQuery.where("CalendarEventDate.startsAt", ">=", minStartTime);
 	}
 
 	if (maxStartTime) {
-		sqlQuery = sqlQuery.where(
-			"CalendarEventDate.startsAt",
-			"<=",
-			dateToDatabaseTimestamp(maxStartTime),
-		);
+		sqlQuery = sqlQuery.where("CalendarEventDate.startsAt", "<=", maxStartTime);
 	}
 
 	return sqlQuery.execute();
@@ -1702,15 +1678,15 @@ export function updateTeamSeeds({
 			.execute();
 
 		const membersByTeamId = R.groupByProp(memberRows, "tournamentTeamId");
-		const snapshot = JSON.stringify({
-			savedAt: databaseTimestampNow(),
+		const snapshot = {
+			savedAt: Temporal.Now.instant(),
 			teams: teamIds.map((teamId) => ({
 				teamId,
 				members: (membersByTeamId[teamId] ?? []).map(
 					({ userId, username }) => ({ userId, username }),
 				),
 			})),
-		});
+		};
 		await trx
 			.updateTable("Tournament")
 			.set({ seedingSnapshot: snapshot })
@@ -1771,14 +1747,11 @@ export async function upsertDivisionTier({
 }
 
 export async function findRunningTournamentIds() {
-	const now = new Date();
-	const cutoff = sub(now, { days: 2 });
-
 	const rows = await tournamentWithEventQuery()
 		.select("Tournament.id")
 		.where("Tournament.isFinalized", "=", 0)
-		.where("CalendarEventDate.startsAt", "<", dateToDatabaseTimestamp(now))
-		.where("CalendarEventDate.startsAt", ">", dateToDatabaseTimestamp(cutoff))
+		.where("CalendarEventDate.startsAt", "<", Temporal.Now.instant())
+		.where("CalendarEventDate.startsAt", ">", timeAgo({ days: 2 }))
 		.where(tournamentHasStarted)
 		.where(settingsFlag("isTest"), "is not", 1)
 		.execute();

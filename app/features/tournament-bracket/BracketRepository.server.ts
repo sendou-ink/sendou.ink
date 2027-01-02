@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import {
 	sql as kyselySql,
 	type NotNull,
@@ -10,7 +9,7 @@ import type { DB, DBBoolean } from "~/db/tables";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import * as TournamentStreamQueueRepository from "~/features/tournament-stream-queue/TournamentStreamQueueRepository.server";
-import { databaseTimestampNow } from "~/utils/dates";
+import { timeFromNow } from "~/utils/dates";
 import {
 	avoidsScreen,
 	opponentOneId,
@@ -198,7 +197,7 @@ export function insertBracket(args: {
 				tournamentId: args.tournamentId,
 				name: args.name,
 				type: stageInput.type,
-				settings: JSON.stringify(stageInput.settings),
+				settings: stageInput.settings,
 				number: kyselySql<number>`(select coalesce(max("number"), 0) + 1 from "TournamentStage" where "tournamentId" = ${args.tournamentId})`,
 			})
 			.returning(["id"])
@@ -232,21 +231,21 @@ export function insertBracket(args: {
 
 		const groupIdMapping = zipInsertedIds(args.bracket.group, insertedGroups);
 
-		if (args.bracket.round.some((round) => !round.maps)) {
-			throw new Error("Round is missing maps");
-		}
-
 		const insertedRounds = await trx
 			.insertInto("TournamentRound")
 			.values(
-				args.bracket.round.map((round) => ({
-					stageId: stage.id,
-					groupId: groupIdMapping.get(round.groupId)!,
-					section: round.section,
-					number: round.number,
-					maps: JSON.stringify(round.maps),
-					isPlayableAt: round.isPlayableAt ?? null,
-				})),
+				args.bracket.round.map((round) => {
+					if (!round.maps) throw new Error("Round is missing maps");
+
+					return {
+						stageId: stage.id,
+						groupId: groupIdMapping.get(round.groupId)!,
+						section: round.section,
+						number: round.number,
+						maps: round.maps,
+						isPlayableAt: round.isPlayableAt ?? null,
+					};
+				}),
 			)
 			.returning(["id"])
 			.execute();
@@ -294,8 +293,8 @@ export async function applyMatchChanges(
 		await trx
 			.updateTable("TournamentMatch")
 			.set({
-				opponentOne: serializeOpponent(match.opponent1),
-				opponentTwo: serializeOpponent(match.opponent2),
+				opponentOne: storedOpponent(match.opponent1),
+				opponentTwo: storedOpponent(match.opponent2),
 				winnerSide: match.winnerSide,
 			})
 			.where("id", "=", match.id)
@@ -346,7 +345,7 @@ async function syncStartedAt(
 	if (startedMatchIds.length > 0) {
 		await trx
 			.updateTable("TournamentMatch")
-			.set({ startedAt: databaseTimestampNow() })
+			.set({ startedAt: Temporal.Now.instant() })
 			.where("id", "in", startedMatchIds)
 			.execute();
 
@@ -437,12 +436,12 @@ async function syncChatRoomInactive(
 
 		await ChatRepository.updateRoomsExpiresAt(
 			await matchChatRoomIds(completedMatchIds.filter(hasScheduling), trx),
-			addDays(new Date(), CHAT_ROOM_LIFESPAN_DAYS),
+			timeFromNow({ days: CHAT_ROOM_LIFESPAN_DAYS }),
 			trx,
 		);
 		await ChatRepository.updateRoomsExpiresAt(
 			await matchChatRoomIds(reopenedMatchIds.filter(hasScheduling), trx),
-			addDays(new Date(), LEAGUE_CHAT_ROOM_LIFESPAN_DAYS),
+			timeFromNow({ days: LEAGUE_CHAT_ROOM_LIFESPAN_DAYS }),
 			trx,
 		);
 	}
@@ -682,11 +681,11 @@ async function insertMatches(
 				groupId: match.groupId,
 				roundId: match.roundId,
 				number: match.number,
-				opponentOne: serializeOpponent(match.opponent1),
-				opponentTwo: serializeOpponent(match.opponent2),
+				opponentOne: storedOpponent(match.opponent1),
+				opponentTwo: storedOpponent(match.opponent2),
 				winnerSide: match.winnerSide,
 				chatRoomId: match.isStarted ? chatRoomIds.shift()! : null,
-				startedAt: match.isStarted ? databaseTimestampNow() : null,
+				startedAt: match.isStarted ? Temporal.Now.instant() : null,
 			})),
 		)
 		.returning(["id", "startedAt"])
@@ -707,12 +706,14 @@ function hasSameOpponents(a: MatchData, b: MatchData) {
 	);
 }
 
-/** Opponents are stored as JSON with the SQL-aggregated fields stripped (NULL for BYEs). */
-function serializeOpponent(opponent: ParticipantResult | null): string | null {
+/** Opponents are stored with the SQL-aggregated fields stripped (NULL for BYEs). */
+function storedOpponent(
+	opponent: ParticipantResult | null,
+): ParticipantResult | null {
 	if (!opponent) return null;
 
 	const { totalKos, ...persisted } = opponent;
-	return JSON.stringify(persisted);
+	return persisted;
 }
 
 function insertMatchChatRooms(
@@ -722,12 +723,11 @@ function insertMatchChatRooms(
 	return ChatRepository.insertRooms(
 		{
 			type: "TOURNAMENT_MATCH",
-			expiresAt: addDays(
-				new Date(),
-				args.hasScheduling
+			expiresAt: timeFromNow({
+				days: args.hasScheduling
 					? LEAGUE_CHAT_ROOM_LIFESPAN_DAYS
 					: CHAT_ROOM_LIFESPAN_DAYS,
-			),
+			}),
 			count: args.count,
 		},
 		trx,

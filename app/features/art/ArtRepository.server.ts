@@ -14,11 +14,11 @@ import { db } from "~/db/sql";
 import type { DB, Tables } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
-import { dateToYYYYMMDD } from "~/utils/dates";
 import {
 	commonUserSelect,
 	concatUserSubmittedImagePrefix,
 	jsonArrayFrom,
+	notTimestamp,
 } from "~/utils/kysely.server";
 import { seededRandom } from "~/utils/random";
 import { toDBBoolean } from "~/utils/sql";
@@ -46,7 +46,11 @@ export async function findShowcaseArts(): Promise<ListedArt[]> {
 		.select(({ fn }) => [
 			"Art.id as artId",
 			fn
-				.max(sql<number>`"Art"."isShowcase" * 10000000000 + "Art"."createdAt"`)
+				.max(
+					notTimestamp(
+						sql<number>`"Art"."isShowcase" * 10000000000 + "Art"."createdAt"`,
+					),
+				)
 				.as("packedShowcaseCreatedAt"),
 		])
 		.groupBy("Art.authorId")
@@ -59,7 +63,9 @@ export async function findShowcaseArts(): Promise<ListedArt[]> {
 		.orderBy("User.id", "asc")
 		.execute();
 
-	const { seededShuffle } = seededRandom(dateToYYYYMMDD(new Date()));
+	const { seededShuffle } = seededRandom(
+		Temporal.Now.plainDateISO("UTC").toString(),
+	);
 	return seededShuffle(arts.map(mapListedArt));
 }
 
@@ -154,7 +160,7 @@ export async function findArtsByUserId(
 				author: row.userId === userId ? undefined : listedArt.author,
 			};
 		})
-		.sort((a, b) => b.createdAt - a.createdAt);
+		.sort((a, b) => Temporal.Instant.compare(b.createdAt, a.createdAt));
 }
 
 /** Deletes the art, its image staying in storage. */

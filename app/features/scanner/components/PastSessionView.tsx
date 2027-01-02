@@ -1,5 +1,4 @@
 /** A past live session: date, range and numbers over the shared SessionView, with Delete session. */
-import { millisecondsInDay } from "date-fns/constants";
 import { Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
@@ -23,6 +22,7 @@ import {
 	sessionClips,
 	useFeed,
 } from "./events-feed";
+import { utcDay } from "./format";
 import { NotFound } from "./NotFound";
 import styles from "./PastSessionView.module.css";
 import { SessionHeader } from "./SessionHeader";
@@ -65,7 +65,7 @@ export function PastSessionView() {
 				feed().loaded ? (
 					<NotFound>
 						This session is gone — sessions are kept for{" "}
-						{SESSION_MAX_AGE_MS / millisecondsInDay} days.
+						{SESSION_MAX_AGE_MS / (24 * 60 * 60 * 1000)} days.
 					</NotFound>
 				) : null
 			}
@@ -102,7 +102,7 @@ export function PastSessionView() {
 											originT: session().originT,
 										}}
 										clipsByMatch={info.clipsByMatch}
-										fileBase={`scanner-${new Date(session().startedAt).toISOString().slice(0, 10)}`}
+										fileBase={`scanner-${utcDay(session().startedAt)}`}
 									/>
 									<FormWithConfirm
 										dialogHeading="Delete this session?"
@@ -122,8 +122,10 @@ export function PastSessionView() {
 						>
 							<div class={styles.title}>
 								<LocaleTimeRange
-									from={new Date(session().startedAt)}
-									to={new Date(session().endedAt)}
+									from={Temporal.Instant.fromEpochMilliseconds(
+										session().startedAt,
+									)}
+									to={Temporal.Instant.fromEpochMilliseconds(session().endedAt)}
 									options={{ dateStyle: "medium", timeStyle: "short" }}
 									inline
 								/>

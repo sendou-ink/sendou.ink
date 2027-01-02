@@ -1,7 +1,6 @@
 import { type ExpressionBuilder, sql, type Transaction } from "kysely";
 import { db } from "~/db/sql";
 import type { DB, TablesInsertable } from "~/db/tables";
-import { databaseTimestampNow } from "~/utils/dates";
 import {
 	commonUserSelect,
 	concatUserSubmittedImagePrefix,
@@ -121,7 +120,7 @@ export async function countUnvalidatedBySubmitterUserId(userId: number) {
 export function validateById(id: number) {
 	return db
 		.updateTable("UnvalidatedUserSubmittedImage")
-		.set({ validatedAt: databaseTimestampNow() })
+		.set({ validatedAt: Temporal.Now.instant() })
 		.where("id", "=", id)
 		.execute();
 }

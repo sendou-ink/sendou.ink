@@ -32,7 +32,9 @@ beforeEach(() => {
 
 describe("TakeButton", () => {
 	test("takes once while Enter is held on it", async () => {
-		await renderButton(stateOf({ takenAt: Date.now() - 60_000 }));
+		await renderButton(
+			stateOf({ takenAt: Temporal.Now.instant().epochMilliseconds - 60_000 }),
+		);
 		takeButton().element().focus();
 
 		await userEvent.keyboard("{Enter>8}");
@@ -45,7 +47,11 @@ describe("TakeButton", () => {
 
 	test("ignores a press right after Next went on air by itself", async () => {
 		await renderButton(
-			stateOf({ takenAt: Date.now(), takenBy: "timer", takeId: 4 }),
+			stateOf({
+				takenAt: Temporal.Now.instant().epochMilliseconds,
+				takenBy: "timer",
+				takeId: 4,
+			}),
 		);
 
 		await takeButton().click();
@@ -56,7 +62,11 @@ describe("TakeButton", () => {
 
 	test("takes once the moment after Next went on air by itself has passed", async () => {
 		await renderButton(
-			stateOf({ takenAt: Date.now() - 2_000, takenBy: "timer", takeId: 4 }),
+			stateOf({
+				takenAt: Temporal.Now.instant().epochMilliseconds - 2_000,
+				takenBy: "timer",
+				takeId: 4,
+			}),
 		);
 
 		await takeButton().click();
@@ -73,9 +83,18 @@ describe("TakeButton as Takes arrive", () => {
 	] as const)(
 		"ignores a press right after Next went on air $why",
 		async ({ takenBy }) => {
-			await renderButton(stateOf({ takenAt: Date.now() - 60_000, takeId: 4 }));
+			await renderButton(
+				stateOf({
+					takenAt: Temporal.Now.instant().epochMilliseconds - 60_000,
+					takeId: 4,
+				}),
+			);
 
-			pushState({ takeId: 5, takenAt: Date.now(), takenBy });
+			pushState({
+				takeId: 5,
+				takenAt: Temporal.Now.instant().epochMilliseconds,
+				takenBy,
+			});
 			await takeButton().click();
 
 			await settle();
@@ -84,11 +103,20 @@ describe("TakeButton as Takes arrive", () => {
 	);
 
 	test("takes again right after its own Take arrived", async () => {
-		await renderButton(stateOf({ takenAt: Date.now() - 60_000, takeId: 4 }));
+		await renderButton(
+			stateOf({
+				takenAt: Temporal.Now.instant().epochMilliseconds - 60_000,
+				takeId: 4,
+			}),
+		);
 		await takeButton().click();
 		await vi.waitFor(() => expect(takes).toHaveLength(1));
 
-		pushState({ takeId: 5, takenAt: Date.now(), takenBy: "producer" });
+		pushState({
+			takeId: 5,
+			takenAt: Temporal.Now.instant().epochMilliseconds,
+			takenBy: "producer",
+		});
 		await takeButton().click();
 
 		await vi.waitFor(() => expect(takes).toHaveLength(2));
@@ -96,11 +124,20 @@ describe("TakeButton as Takes arrive", () => {
 	});
 
 	test("ignores a press right after Next went on air by itself as its own press was refused", async () => {
-		await renderButton(stateOf({ takenAt: Date.now() - 60_000, takeId: 4 }));
+		await renderButton(
+			stateOf({
+				takenAt: Temporal.Now.instant().epochMilliseconds - 60_000,
+				takeId: 4,
+			}),
+		);
 		await takeButton().click();
 		await vi.waitFor(() => expect(takes).toHaveLength(1));
 
-		pushState({ takeId: 5, takenAt: Date.now(), takenBy: "timer" });
+		pushState({
+			takeId: 5,
+			takenAt: Temporal.Now.instant().epochMilliseconds,
+			takenBy: "timer",
+		});
 		await takeButton().click();
 
 		await settle();
@@ -140,7 +177,7 @@ function stateOf(patch: StatePatch = {}): CastBroadcastState {
 			organizationName: "Sendou.ink",
 		},
 		settings: DEFAULT_CAST_BROADCAST_SETTINGS,
-		takenAt: Date.now(),
+		takenAt: Temporal.Now.instant().epochMilliseconds,
 	});
 
 	return { ...state, takenBy: "producer", ...patch };

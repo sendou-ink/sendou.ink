@@ -8,10 +8,6 @@ import type { CustomFieldRenderProps } from "~/form/FormField";
 import { SendouForm, useFormValue } from "~/form/SendouForm";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
 import * as mutations from "../api/scrim-post-mutations";
 import * as Scrim from "../core/Scrim";
 import { SCRIM } from "../scrims-constants";
@@ -41,11 +37,9 @@ export function ScrimRequestModal(props: {
 		props.post.rangeEndsAt
 			? requestStarts({ post: props.post, now: data().availability.now }).map(
 					(startsAt) => {
-						const date = databaseTimestampToDate(startsAt);
-
 						return {
-							value: String(date.getTime()),
-							label: timeFormatter().format(date) ?? "",
+							value: startsAt.toString(),
+							label: timeFormatter().format(startsAt),
 						};
 					},
 				)
@@ -125,7 +119,7 @@ function ScrimRequestAvailability(props: { post: ScrimPost }) {
 		teamId,
 		at: () => {
 			const value = at();
-			return value ? dateToDatabaseTimestamp(new Date(Number(value))) : null;
+			return value ? Temporal.Instant.from(value) : null;
 		},
 	});
 

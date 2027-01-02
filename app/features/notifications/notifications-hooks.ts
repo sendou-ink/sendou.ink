@@ -43,10 +43,10 @@ const UNSEEN_DOT_GRACE_MS = 10_000;
  */
 export function useShowUnseenDot(
 	notifications: Accessor<
-		Array<{ createdAt: number; seen: number }> | undefined
+		Array<{ createdAt: Temporal.Instant; seen: number }> | undefined
 	>,
 ): Accessor<boolean> {
-	const mountedAt = Date.now();
+	const mountedAt = Temporal.Now.instant().epochMilliseconds;
 	const [now, setNow] = createSignal(mountedAt);
 
 	const dotShowTimes = createMemo(
@@ -54,7 +54,7 @@ export function useShowUnseenDot(
 			notifications()
 				?.filter((notification) => !notification.seen)
 				.map((notification) => {
-					const createdAtMs = notification.createdAt * 1000;
+					const createdAtMs = notification.createdAt.epochMilliseconds;
 
 					return createdAtMs <= mountedAt
 						? mountedAt
@@ -75,8 +75,8 @@ export function useShowUnseenDot(
 		if (showTime === null) return;
 
 		const timeout = setTimeout(
-			() => setNow(Date.now()),
-			Math.max(0, showTime - Date.now()) + 100,
+			() => setNow(Temporal.Now.instant().epochMilliseconds),
+			Math.max(0, showTime - Temporal.Now.instant().epochMilliseconds) + 100,
 		);
 		return () => clearTimeout(timeout);
 	});

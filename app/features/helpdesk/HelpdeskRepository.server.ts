@@ -1,4 +1,3 @@
-import { subHours } from "date-fns";
 import { type ExpressionBuilder, sql, type Transaction } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
@@ -9,7 +8,6 @@ import * as Bans from "~/features/ban/core/Bans.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import { LimitReachedError } from "~/utils/errors";
 import {
 	commonUserJsonObject,
@@ -215,7 +213,11 @@ export async function findResolvedPageOf({
 	post,
 	category,
 }: {
-	post: { id: number; tournamentId: number | null; resolvedAt: number };
+	post: {
+		id: number;
+		tournamentId: number | null;
+		resolvedAt: Temporal.Instant;
+	};
 	category: HelpdeskCategoryName | null;
 }) {
 	const { listedBefore } = await inboxPosts({
@@ -366,7 +368,7 @@ export async function countRecentByAuthorId(
 		.where(
 			"HelpdeskPost.createdAt",
 			">",
-			dateToDatabaseTimestamp(subHours(new Date(), 24)),
+			Temporal.Now.instant().subtract({ hours: 24 }),
 		)
 		.executeTakeFirstOrThrow();
 
@@ -449,7 +451,7 @@ export async function insert({
 			.insertInto("HelpdeskPost")
 			.values({
 				...args,
-				fields: JSON.stringify(args.fields),
+				fields: args.fields,
 				chatRoomId: room.id,
 			})
 			.returning(["id", "chatRoomId"])
@@ -540,7 +542,7 @@ export async function resolve({
 	const result = await db
 		.updateTable("HelpdeskPost")
 		.set({
-			resolvedAt: databaseTimestampNow(),
+			resolvedAt: Temporal.Now.instant(),
 			resolvedByUserId: actorId(),
 			outcome,
 		})
@@ -555,7 +557,7 @@ export function resolveAllByTournamentId(tournamentId: number) {
 	return db
 		.updateTable("HelpdeskPost")
 		.set({
-			resolvedAt: databaseTimestampNow(),
+			resolvedAt: Temporal.Now.instant(),
 			resolvedByUserId: actorId(),
 			outcome: "RESOLVED",
 		})
@@ -697,7 +699,7 @@ export async function unlinkUser(userId: number, trx?: Transaction<DB>) {
 
 	await executor
 		.updateTable("HelpdeskPost")
-		.set({ category: "OTHER", fields: JSON.stringify({}) })
+		.set({ category: "OTHER", fields: {} })
 		.where("HelpdeskPost.id", "in", postIds)
 		.execute();
 

@@ -3,7 +3,6 @@ import { MatchRosterTab } from "~/components/match-page/MatchRosterTab";
 import { MatchTabs, TAB_KEYS } from "~/components/match-page/MatchTabs";
 import type { TimelineMap } from "~/components/match-page/MatchTimeline";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
 import { teamPage } from "~/utils/urls";
 import type { ScrimMapByMapData } from "../api/scrim-match-queries";
 import * as Scrim from "../core/Scrim";
@@ -112,7 +111,7 @@ function resolveTimelineMaps(
 		.map((map) => ({
 			stageId: map.stageId,
 			mode: map.mode,
-			timestamp: databaseTimestampToJavascriptTimestamp(map.reportedAt!),
+			timestamp: map.reportedAt!,
 			winner: map.winnerSide === "ALPHA" ? "ALPHA" : "BRAVO",
 			rosters,
 		}));

@@ -1,15 +1,17 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type {
 	CalendarEvent as CalendarEventType,
 	CalendarFilters,
 } from "../calendar-types";
 import * as CalendarEvent from "./CalendarEvent";
 
+const AT = Temporal.Instant.from("2026-10-24T16:00Z");
+
 function makeEvent(
 	overrides: Partial<CalendarEventType> = {},
 ): CalendarEventType {
 	return {
-		at: Date.now(),
+		at: Temporal.Now.instant(),
 		id: 1,
 		isRanked: null,
 		tier: null,
@@ -38,7 +40,7 @@ describe("CalendarEvent.applyFilters", () => {
 	test("returns all events as shown with default filters", () => {
 		const events = [
 			{
-				at: 123,
+				at: AT,
 				events: [makeEvent({ id: 1 }), makeEvent({ id: 2 })],
 			},
 		];
@@ -53,7 +55,7 @@ describe("CalendarEvent.applyFilters", () => {
 	test("filters by isRanked", () => {
 		const events = [
 			{
-				at: 123,
+				at: AT,
 				events: [
 					makeEvent({ id: 1, isRanked: true }),
 					makeEvent({ id: 2, isRanked: false }),
@@ -74,7 +76,7 @@ describe("CalendarEvent.applyFilters", () => {
 	test("filters by hasTrophy", () => {
 		const events = [
 			{
-				at: 123,
+				at: AT,
 				events: [
 					makeEvent({ id: 1, trophyId: 5 }),
 					makeEvent({ id: 2, trophyId: null }),
@@ -98,7 +100,7 @@ describe("CalendarEvent.applyFilters", () => {
 		({ key, shown, hidden }) => {
 			const events = [
 				{
-					at: 123,
+					at: AT,
 					events: [
 						makeEvent({
 							id: 1,
@@ -124,7 +126,7 @@ describe("CalendarEvent.applyFilters", () => {
 	test("filters by tagsIncluded", () => {
 		const events = [
 			{
-				at: 123,
+				at: AT,
 				events: [
 					makeEvent({ id: 1, tags: ["MONEY", "ART"] }),
 					makeEvent({ id: 2, tags: ["LOW"] }),
@@ -143,7 +145,7 @@ describe("CalendarEvent.applyFilters", () => {
 	test("filters by tagsExcluded", () => {
 		const events = [
 			{
-				at: 123,
+				at: AT,
 				events: [
 					makeEvent({ id: 1, tags: ["MONEY"] }),
 					makeEvent({ id: 2, tags: ["ART"] }),
@@ -162,7 +164,7 @@ describe("CalendarEvent.applyFilters", () => {
 	test("filters by games", () => {
 		const events = [
 			{
-				at: 123,
+				at: AT,
 				events: [
 					makeEvent({ id: 1, tags: ["S1"] }),
 					makeEvent({ id: 2, tags: ["S2"] }),
@@ -182,7 +184,7 @@ describe("CalendarEvent.applyFilters", () => {
 	test("filters by preferredVersus", () => {
 		const events = [
 			{
-				at: 123,
+				at: AT,
 				events: [
 					makeEvent({ id: 1, tags: ["ONES"] }),
 					makeEvent({ id: 2, tags: ["DUOS"] }),
@@ -202,7 +204,7 @@ describe("CalendarEvent.applyFilters", () => {
 	test("filters by preferredVersus using a tournament's team size when it has no versus tag", () => {
 		const events = [
 			{
-				at: 123,
+				at: AT,
 				events: [
 					makeEvent({ id: 1, tags: [], minMembersPerTeam: 2 }),
 					makeEvent({ id: 2, tags: [], minMembersPerTeam: 4 }),
@@ -220,7 +222,7 @@ describe("CalendarEvent.applyFilters", () => {
 	test("filters by modes (not exact)", () => {
 		const events = [
 			{
-				at: 123,
+				at: AT,
 				events: [
 					makeEvent({ id: 1, modes: ["SZ"] }),
 					makeEvent({ id: 2, modes: ["TC"] }),
@@ -238,7 +240,7 @@ describe("CalendarEvent.applyFilters", () => {
 	test("filters by modes (exact)", () => {
 		const events = [
 			{
-				at: 123,
+				at: AT,
 				events: [
 					makeEvent({ id: 1, modes: ["SZ", "TC"] }),
 					makeEvent({ id: 2, modes: ["SZ"] }),
@@ -257,7 +259,7 @@ describe("CalendarEvent.applyFilters", () => {
 	test("filters by minTeamCount", () => {
 		const events = [
 			{
-				at: 123,
+				at: AT,
 				events: [
 					makeEvent({ id: 1, teamsCount: 2 }),
 					makeEvent({ id: 2, teamsCount: 4 }),
@@ -275,7 +277,7 @@ describe("CalendarEvent.applyFilters", () => {
 	test("filters by tier range, taking the tentative tier into account", () => {
 		const events = [
 			{
-				at: 123,
+				at: AT,
 				events: [
 					makeEvent({ id: 1, tier: 1 }),
 					makeEvent({ id: 2, tier: 3 }),
@@ -298,7 +300,7 @@ describe("CalendarEvent.applyFilters", () => {
 	test("shows untiered events when the tier range is at its default", () => {
 		const events = [
 			{
-				at: 123,
+				at: AT,
 				events: [makeEvent({ id: 1 }), makeEvent({ id: 2, tier: 5 })],
 			},
 		];
@@ -312,7 +314,7 @@ describe("CalendarEvent.applyFilters", () => {
 	test("filters by orgsIncluded", () => {
 		const events = [
 			{
-				at: 123,
+				at: AT,
 				events: [
 					makeEvent({ id: 1, organization: { name: "OrgA" } as any }),
 					makeEvent({ id: 2, organization: { name: "OrgB" } as any }),
@@ -331,7 +333,7 @@ describe("CalendarEvent.applyFilters", () => {
 	test("filters by orgsExcluded", () => {
 		const events = [
 			{
-				at: 123,
+				at: AT,
 				events: [
 					makeEvent({ id: 1, organization: { name: "OrgA" } as any }),
 					makeEvent({ id: 2, organization: { name: "OrgB" } as any }),
@@ -350,7 +352,7 @@ describe("CalendarEvent.applyFilters", () => {
 	test("filters by authorIdsExcluded", () => {
 		const events = [
 			{
-				at: 123,
+				at: AT,
 				events: [
 					makeEvent({ id: 1, authorId: 1 }),
 					makeEvent({ id: 2, authorId: 2 }),
@@ -368,7 +370,7 @@ describe("CalendarEvent.applyFilters", () => {
 	test("filters by combining two different filters", () => {
 		const events = [
 			{
-				at: 123,
+				at: AT,
 				events: [
 					makeEvent({ id: 1, tags: ["MONEY"], isRanked: true }),
 					makeEvent({ id: 2, tags: ["LOW"], isRanked: false }),
@@ -444,7 +446,7 @@ describe("CalendarEvent.defaultFilters", () => {
 		const event = makeEvent({ tags: ["SPECIAL"], isRanked: null });
 
 		const [{ events }] = CalendarEvent.applyFilters(
-			[{ at: 123, events: [event] }],
+			[{ at: AT, events: [event] }],
 			CalendarEvent.defaultFilters(),
 		);
 
@@ -496,19 +498,20 @@ describe("CalendarEvent.compareByTeamCount", () => {
 
 describe("CalendarEvent.earliestDate", () => {
 	test("is the release of the first Splatoon", () => {
-		expect(CalendarEvent.earliestDate()).toEqual(
-			new Date(Date.UTC(2015, 4, 28)),
+		expect(CalendarEvent.earliestDate().toString()).toBe(
+			"2015-05-28T00:00:00Z",
 		);
 	});
 });
 
 describe("CalendarEvent.latestDate", () => {
 	test("is a year from now", () => {
-		const expected = new Date();
-		expected.setFullYear(expected.getFullYear() + 1);
+		vi.useFakeTimers({
+			now: Temporal.Instant.from("2027-01-01T12:00:00Z").epochMilliseconds,
+		});
 
-		expect(
-			Math.abs(CalendarEvent.latestDate().getTime() - expected.getTime()),
-		).toBeLessThan(1000);
+		expect(CalendarEvent.latestDate().toString()).toBe("2028-01-01T12:00:00Z");
+
+		vi.useRealTimers();
 	});
 });

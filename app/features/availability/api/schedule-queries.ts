@@ -60,7 +60,7 @@ export const teamSchedule = query(async (customUrl: string) => {
 
 	const members = team.members;
 	const timezone = getViewerTimezone() ?? "UTC";
-	const now = new Date();
+	const now = Temporal.Now.instant();
 
 	const horizon = {
 		startsAt: Availability.weekRange(now, timezone).startsAt,
@@ -140,7 +140,7 @@ function weekView({
 	const days = ScheduleWeek.days(range, timezone).map((day) => ({
 		...day,
 		/** Local midnight starting the day. */
-		startsAt: Availability.localToTimestamp({
+		startsAt: Availability.localToInstant({
 			date: day.date,
 			time: "00:00",
 			timezone,
@@ -172,9 +172,8 @@ function weekView({
 		members,
 		windows: windows.map((window) => R.omit(window, ["userIds"])),
 		minPlayers,
-		teamEvents: teamEvents.filter(
-			(event) =>
-				event.startsAt >= range.startsAt && event.startsAt < range.endsAt,
+		teamEvents: teamEvents.filter((event) =>
+			Availability.includes(range, event.startsAt),
 		),
 	};
 }

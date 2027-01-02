@@ -8,7 +8,7 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import * as LFGRepository from "~/features/lfg/LFGRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
-import { databaseTimestampNow } from "~/utils/dates";
+import { latest } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { withUserId } from "~/utils/Test";
 import * as TeamRepository from "./TeamRepository.server";
@@ -67,7 +67,10 @@ describe("findResultsById", () => {
 		// biome-ignore lint/plugin: a membership spanning a past event start only arises with the passage of time; `backdate` can't address AllTeamMember as it has no id column
 		await db
 			.updateTable("AllTeamMember")
-			.set({ createdAt: startsAt - 1000, leftAt: startsAt + 1000 })
+			.set({
+				createdAt: startsAt.subtract({ seconds: 1000 }),
+				leftAt: startsAt.add({ seconds: 1000 }),
+			})
 			.where("teamId", "=", team.id)
 			.where("userId", "=", formerMember.id)
 			.execute();
@@ -89,11 +92,17 @@ describe("findResultsById", () => {
 			.where("eventId", "=", tournament.eventId)
 			.executeTakeFirstOrThrow();
 
-		const setMembershipSpan = (createdAt: number, leftAt: number) =>
+		const setMembershipSpan = (
+			createdAt: Temporal.Instant,
+			leftAt: Temporal.Instant,
+		) =>
 			// biome-ignore lint/plugin: membership spans around a past event start only arise with the passage of time; `backdate` can't address AllTeamMember as it has no id column
 			db
 				.updateTable("AllTeamMember")
-				.set({ createdAt, leftAt })
+				.set({
+					createdAt,
+					leftAt,
+				})
 				.where("teamId", "=", team.id)
 				.where("userId", "=", formerMember.id)
 				.execute();
@@ -102,7 +111,10 @@ describe("findResultsById", () => {
 			userId: formerMember.id,
 			teamId: team.id,
 		});
-		await setMembershipSpan(startsAt - 1000, startsAt + 1000);
+		await setMembershipSpan(
+			startsAt.subtract({ seconds: 1000 }),
+			startsAt.add({ seconds: 1000 }),
+		);
 
 		await actAs(formerMember.id, () =>
 			TeamRepository.insertOwnMembership({
@@ -114,11 +126,14 @@ describe("findResultsById", () => {
 			userId: formerMember.id,
 			teamId: team.id,
 		});
-		const secondStintJoinedAt = Math.max(
-			databaseTimestampNow(),
-			startsAt + 2000,
+		const secondStintJoinedAt = latest(
+			Temporal.Now.instant(),
+			startsAt.add({ seconds: 2000 }),
 		);
-		await setMembershipSpan(secondStintJoinedAt, secondStintJoinedAt + 1000);
+		await setMembershipSpan(
+			secondStintJoinedAt,
+			secondStintJoinedAt.add({ seconds: 1000 }),
+		);
 
 		const results = await TeamRepository.findResultsById(team.id);
 
@@ -182,7 +197,7 @@ describe("insertOwnMembership", () => {
 		const team = await TeamFactory.create({
 			memberUserIds: [ownerId(), rejoinerId()],
 		});
-		const firstJoinedAt = databaseTimestampNow() - 60 * 60 * 24 * 30;
+		const firstJoinedAt = Temporal.Now.instant().subtract({ hours: 24 * 30 });
 		// biome-ignore lint/plugin: a membership from a month ago only arises with the passage of time; `backdate` can't address AllTeamMember as it has no id column
 		await db
 			.updateTable("AllTeamMember")
@@ -200,7 +215,9 @@ describe("insertOwnMembership", () => {
 			.where("userId", "=", rejoinerId())
 			.executeTakeFirstOrThrow();
 		expect(membership.leftAt).toBeNull();
-		expect(membership.createdAt).toBeGreaterThan(databaseTimestampNow() - 60);
+		expect(membership.createdAt.epochMilliseconds).toBeGreaterThan(
+			firstJoinedAt.epochMilliseconds + 1000,
+		);
 	});
 });
 

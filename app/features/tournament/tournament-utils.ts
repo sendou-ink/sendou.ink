@@ -42,7 +42,7 @@ export function tournamentIsRanked({
 	isTest,
 }: {
 	isSetAsRanked?: boolean;
-	startsAt: Date;
+	startsAt: Temporal.Instant;
 	minMembersPerTeam: number;
 	isTest: boolean;
 }) {
@@ -63,10 +63,10 @@ export function tournamentIsRanked({
  */
 export function tournamentInWeaponReportingWindow({
 	tournamentStartTime,
-	now = new Date(),
+	now = Temporal.Now.instant(),
 }: {
-	tournamentStartTime: Date;
-	now?: Date;
+	tournamentStartTime: Temporal.Instant;
+	now?: Temporal.Instant;
 }) {
 	const previousSeason = Seasons.previous(now);
 	if (!previousSeason) return true;
@@ -76,10 +76,10 @@ export function tournamentInWeaponReportingWindow({
 		? previousSeason.ends
 		: previousSeason.starts;
 
-	return tournamentStartTime > windowStart;
+	return Temporal.Instant.compare(tournamentStartTime, windowStart) > 0;
 }
 
-/** Time the league round's sets are playable from, or null when the round has no such time (or the tournament is no league). */
+/** Day the league round's sets are playable from, or null when the round has no such time (or the tournament is no league). */
 export function leagueRoundPlayableAt(
 	tournament: TournamentClass,
 	bracket: BracketClass | undefined,
@@ -141,7 +141,7 @@ export type TeamForOrdering = {
 	seed: number | null;
 	memberUserIds: { length: number };
 	avgSeedingSkillOrdinal: number | null;
-	createdAt: number;
+	createdAt: Temporal.Instant;
 	startingBracketIdx: number | null;
 };
 
@@ -189,7 +189,7 @@ export function compareTeamsForOrdering(
 		return b.avgSeedingSkillOrdinal - a.avgSeedingSkillOrdinal;
 	}
 
-	return a.createdAt !== b.createdAt ? a.createdAt - b.createdAt : a.id - b.id;
+	return Temporal.Instant.compare(a.createdAt, b.createdAt) || a.id - b.id;
 }
 
 /**

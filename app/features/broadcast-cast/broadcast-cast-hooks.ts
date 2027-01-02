@@ -16,6 +16,7 @@ import * as ObsWebSocket from "~/features/broadcast/core/ObsWebSocket";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type * as StreamDeck from "~/modules/stream-deck/stream-deck";
+import { withoutUndefined } from "~/utils/without-undefined";
 import { BROADCAST_VOLUME_SAVE_INTERVAL_MS } from "./broadcast-cast-constants";
 import { ADVANCE_ICONS, SCENE_ICONS } from "./broadcast-cast-icons";
 import type * as CastStreamDeck from "./core/CastStreamDeck";
@@ -136,7 +137,7 @@ export function useVolumeFader(options: {
 		volume: number;
 		isReleased: boolean;
 	} | null>(null);
-	let lastSaveAt = 0;
+	let lastSaveAt = Number.NEGATIVE_INFINITY;
 	let pendingSave: ReturnType<typeof setTimeout> | null = null;
 	const volume = () => {
 		const current = draft();
@@ -150,7 +151,7 @@ export function useVolumeFader(options: {
 	const saveNow = (newVolume: number) => {
 		if (pendingSave) clearTimeout(pendingSave);
 		pendingSave = null;
-		lastSaveAt = Date.now();
+		lastSaveAt = performance.now();
 		options.save(newVolume);
 	};
 
@@ -158,7 +159,7 @@ export function useVolumeFader(options: {
 		// shown now, not once the save has landed
 		onFlush(() => setDraft({ volume: newVolume, isReleased: false }));
 
-		const sinceLastSave = Date.now() - lastSaveAt;
+		const sinceLastSave = performance.now() - lastSaveAt;
 		if (sinceLastSave >= BROADCAST_VOLUME_SAVE_INTERVAL_MS) {
 			saveNow(newVolume);
 		} else {
@@ -256,13 +257,6 @@ function keyFace(
 				isDisabled: key.isDisabled,
 			};
 	}
-}
-
-// server function arguments can't hold `undefined`, an optional argument is left out instead
-function withoutUndefined<T extends object>(input: T) {
-	return Object.fromEntries(
-		Object.entries(input).filter(([, value]) => value !== undefined),
-	) as T;
 }
 
 /** An answer such as not logged in anymore, rather than the server out of reach. */

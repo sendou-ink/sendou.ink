@@ -1,7 +1,7 @@
-import { addDays, max, subDays } from "date-fns";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
+import { latest } from "~/utils/dates";
 import { notFound } from "~/utils/http-errors.server";
 import * as BroadcastRepository from "./BroadcastRepository.server";
 import {
@@ -123,15 +123,21 @@ export function isBroadcastOngoing(
 		ctx: Pick<Tournament["ctx"], "isFinalized" | "startsAt">;
 		isLeague: boolean;
 	},
-	now = new Date(),
+	now = Temporal.Now.instant(),
 ) {
 	if (tournament.ctx.isFinalized) return false;
 
 	const { startsAt } = tournament.ctx;
 
 	return (
-		now >= subDays(startsAt, BROADCAST_ONGOING_LEAD_DAYS) &&
-		now < addDays(startsAt, lifespanDays(tournament))
+		Temporal.Instant.compare(
+			now,
+			startsAt.subtract({ hours: 24 * BROADCAST_ONGOING_LEAD_DAYS }),
+		) >= 0 &&
+		Temporal.Instant.compare(
+			now,
+			startsAt.add({ hours: 24 * lifespanDays(tournament) }),
+		) < 0
 	);
 }
 
@@ -153,10 +159,9 @@ export async function ensureChatRoom({
 			tournamentId: tournament.ctx.id,
 			channel,
 			rules,
-			expiresAt: addDays(
-				max([tournament.ctx.startsAt, new Date()]),
-				lifespanDays(tournament),
-			),
+			expiresAt: latest(tournament.ctx.startsAt, Temporal.Now.instant()).add({
+				hours: 24 * lifespanDays(tournament),
+			}),
 		});
 
 	if (isCreated) {

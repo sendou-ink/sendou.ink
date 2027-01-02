@@ -3,7 +3,6 @@ import * as CalendarEventFactory from "~/db/seed/factories/CalendarEventFactory"
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as TrophyFactory from "~/db/seed/factories/TrophyFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { readQuery } from "~/utils/Test";
 import { seedOrgEventWithParticipants } from "../test-utils";
 import { ESTABLISHED_ORG } from "../tournament-organization-constants";
@@ -17,7 +16,7 @@ const createOrg = () =>
 describe("organizationStats", () => {
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		vi.setSystemTime(new Date(2026, 0, 15));
+		vi.setSystemTime("2026-01-15T00:00:00Z");
 		await users.create(5);
 	});
 
@@ -62,7 +61,7 @@ describe("organizationStats", () => {
 		});
 
 		// system time is Jan 2026: the most recent finished month is Dec 2025, the ongoing month is not included
-		expect(data.monthlyStats.map((m) => m.month)).toEqual([
+		expect(data.monthlyStats.map((m) => m.month.toString())).toEqual([
 			"2025-12",
 			"2025-11",
 			"2025-10",
@@ -78,13 +77,13 @@ describe("organizationStats", () => {
 		// 3 participants in December 2025 (a finished month)
 		await seedOrgEventWithParticipants({
 			organizationId: org.id,
-			startTime: dateToDatabaseTimestamp(new Date(2025, 11, 10)),
+			startTime: Temporal.Instant.from("2025-12-10T00:00:00Z"),
 			participantUserIds: [users.id(1), users.id(2), users.id(3)],
 		});
 		// an event in the current month is ignored
 		await seedOrgEventWithParticipants({
 			organizationId: org.id,
-			startTime: dateToDatabaseTimestamp(new Date(2026, 0, 5)),
+			startTime: Temporal.Instant.from("2026-01-05T00:00:00Z"),
 			participantUserIds: users.ids(),
 		});
 
@@ -92,7 +91,10 @@ describe("organizationStats", () => {
 			user: "admin",
 		});
 
-		expect(data.monthlyStats[0]).toEqual({ month: "2025-12", count: 3 });
+		expect(data.monthlyStats[0]).toEqual({
+			month: Temporal.PlainYearMonth.from("2025-12"),
+			count: 3,
+		});
 		expect(data.averageMonthlyParticipants).toBeCloseTo(
 			3 / ESTABLISHED_ORG.MONTHS_CONSIDERED,
 		);
@@ -181,7 +183,7 @@ describe("organizationSeries", () => {
 				authorId: users.id(1),
 				organizationId: org.id,
 				name,
-				startTimes: [dateToDatabaseTimestamp(new Date(2025, 11, 10))],
+				startTimes: [Temporal.Instant.from("2025-12-10T00:00:00Z")],
 			});
 		}
 

@@ -1,4 +1,3 @@
-import { differenceInHours } from "date-fns";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { seasonRatings, seedingRatings } from "~/features/mmr/mmr-utils.server";
 import { refreshUserSkills } from "~/features/mmr/tiered.server";
@@ -7,6 +6,7 @@ import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalend
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { refreshTentativeTiersCache } from "~/features/tournament-organization/core/tentativeTiers.server";
+import { timeAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
 import type {
@@ -128,13 +128,15 @@ async function refreshTentativeTiers(tournament: Tournament) {
 function resolveFinalizationSeason(tournament: Tournament) {
 	// leagues might be running for many weeks
 	const attributionDate = tournament.isLeague
-		? new Date()
+		? Temporal.Now.instant()
 		: tournament.ctx.startsAt;
 	const season = Seasons.current(attributionDate);
 	if (!season) return undefined;
 
 	// seasons closed for a long while can't be changed even by a sluggishly finalized tournament
-	if (differenceInHours(new Date(), season.ends) >= 24) return undefined;
+	if (Temporal.Instant.compare(season.ends, timeAgo({ days: 1 })) <= 0) {
+		return undefined;
+	}
 
 	return season.nth;
 }

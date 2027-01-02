@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import type { UserMapModePreferences } from "~/db/tables-json";
 import { ADMIN_DISCORD_ID } from "~/features/admin/admin-constants";
 import { BANNED_MAPS } from "~/features/match-profile/banned-maps";
@@ -79,7 +78,7 @@ export async function seedUsers(): Promise<SeededUsers> {
 			profile: {
 				country: "SE",
 				customUrl: "nzap",
-				pronouns: JSON.stringify({ subject: "they", object: "them" }),
+				pronouns: { subject: "they", object: "them" },
 				inGameName: "N-ZAP#5678",
 			},
 			friendCode: "1234-5678-9012",
@@ -174,7 +173,7 @@ async function seedShowcaseUsers() {
 				customName: showcaseNames.customName(),
 				customUrl: "maximal",
 				country: "JP",
-				pronouns: JSON.stringify({ subject: "they", object: "them" }),
+				pronouns: { subject: "they", object: "them" },
 				inGameName: showcaseNames.kanaInGameName(),
 			},
 		},
@@ -256,7 +255,10 @@ export function nzapWidgets(): StoredWidget[] {
 		{ id: "luti-div" },
 		{
 			id: "countdown",
-			settings: { title: "Next LAN", date: addDays(new Date(), 42) },
+			settings: {
+				title: "Next LAN",
+				date: Temporal.Now.instant().add({ hours: 42 * 24 }),
+			},
 		},
 		{
 			id: "markdown",

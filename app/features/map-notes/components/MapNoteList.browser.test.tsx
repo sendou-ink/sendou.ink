@@ -77,7 +77,7 @@ const tabOf = (overrides: Partial<MapNoteTab> = {}): MapNoteTab => ({
 
 const noteOf = (id: number, ...tabs: MapNoteTab[]): ListedNote => ({
 	id,
-	createdAt: 0,
+	createdAt: Temporal.Instant.fromEpochMilliseconds(0),
 	visibility: "PRIVATE",
 	teamName: null,
 	author: VIEWER,

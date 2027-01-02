@@ -15,6 +15,7 @@ import {
 } from "~/form/SendouForm";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { localTimeZone } from "~/utils/dates";
 import { ogPageImage } from "~/utils/meta-tags";
 import { Main } from "../../../components/Main";
 import * as mutations from "../api/scrim-post-mutations";
@@ -55,7 +56,7 @@ export default function NewScrimPage() {
 				title={t("scrims:forms.title")}
 				defaultValues={{
 					postText: "",
-					at: new Date(),
+					at: Temporal.Now.instant(),
 					rangeEnd: null,
 					baseVisibility: "PUBLIC",
 					notFoundVisibility: { at: null, forAssociation: "PUBLIC" },
@@ -126,7 +127,7 @@ function SchedulePicker(
 ) {
 	const { setValue } = useFormFieldContext();
 	const from = useFormValue("from") as () => FormFields["from"] | null;
-	const at = useFormValue("at") as () => Date | undefined;
+	const at = useFormValue("at") as () => Temporal.PlainDateTime | undefined;
 
 	return (
 		<Show when={from()}>
@@ -136,9 +137,12 @@ function SchedulePicker(
 					scheduleUsers={props.scheduleUsers}
 					teams={props.teams}
 					from={shownFrom()}
-					at={at()}
+					at={at()?.toZonedDateTime(localTimeZone()).toInstant()}
 					onPick={(pick) => {
-						setValue("at", pick.at);
+						setValue(
+							"at",
+							pick.at.toZonedDateTimeISO(localTimeZone()).toPlainDateTime(),
+						);
 						setValue("rangeEnd", pick.rangeEnd);
 					}}
 				/>

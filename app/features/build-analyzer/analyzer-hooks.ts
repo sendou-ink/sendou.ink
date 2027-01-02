@@ -1,4 +1,3 @@
-import { isDeepEqual } from "remeda";
 import { type Accessor, createMemo } from "solid-js";
 import { EMPTY_BUILD } from "~/features/builds/builds-constants";
 import { abilities } from "~/modules/in-game-lists/abilities";
@@ -10,6 +9,7 @@ import type {
 } from "~/modules/in-game-lists/types";
 import { isAbility } from "~/modules/in-game-lists/utils";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { analyzerSearchParams } from "./analyzer-search-params";
 import type { SpecialEffectType } from "./analyzer-types";
 import { buildToAbilityPoints } from "./core/ability-points";

@@ -11,7 +11,6 @@ import { tournamentSharedCached } from "~/features/tournament-bracket/core/Tourn
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import type { Role } from "~/modules/permissions/types";
 import { hasPermission, isAdmin } from "~/modules/permissions/utils";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as HelpdeskCategory from "./core/HelpdeskCategory";
 import * as HelpdeskPost from "./core/HelpdeskPost";
 import * as TournamentHelpdesk from "./core/TournamentHelpdesk";
@@ -138,14 +137,13 @@ async function banAppealPartOf(authorId: number) {
 	const ban = await AdminRepository.findBanByUserId(authorId);
 	if (!ban) return null;
 
-	const sourceLog = BanStatus.sourceLogOf(ban.banned, ban.latestLog);
-	const endsAt = BanStatus.endsAt(ban.banned);
+	const sourceLog = BanStatus.sourceLogOf(ban, ban.latestLog);
 
 	return {
-		isActive: BanStatus.isActive(ban.banned),
+		isActive: BanStatus.isActive(ban),
 		reason: ban.bannedReason,
 		/** `null` for a permanent ban. */
-		endsAt: endsAt ? dateToDatabaseTimestamp(endsAt) : null,
+		endsAt: ban.bannedUntil,
 		/** `null` for a ban that started before its start was stored. */
 		bannedAt: ban.bannedAt,
 		/** `null` for an automatic ban. */

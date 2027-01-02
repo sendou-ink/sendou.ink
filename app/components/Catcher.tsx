@@ -17,6 +17,7 @@ import * as rootQueries from "~/features/layout/api/root-queries";
 import { useLayoutData } from "~/features/layout/LayoutDataProvider";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import * as Redirect from "~/modules/redirects/core/Redirect";
+import { timeAgo } from "~/utils/dates";
 import { getSessionId } from "~/utils/session-id";
 import { ERROR_GIRL_IMAGE_PATH, SENDOU_INK_DISCORD_URL } from "~/utils/urls";
 import { SendouButton } from "./elements/Button";
@@ -24,13 +25,11 @@ import { Image } from "./Image";
 import { LogInButtonContainer } from "./layout/LogInButtonContainer";
 import { Main } from "./Main";
 
-const MAINTENANCE_RELOAD_COOLDOWN_MS = 60_000;
-
 const maintenanceReloadedAtPersisted = PersistedState.define({
 	key: "maintenanceReloadedAt",
 	storage: "session",
-	schema: v.number(),
-	default: 0,
+	schema: v.instance(Temporal.Instant),
+	default: Temporal.Instant.fromEpochMilliseconds(0),
 });
 
 /** The error page, the fallback of an `<Errored>` boundary: `error` is what the boundary caught. */
@@ -75,7 +74,7 @@ export function Catcher(props: { error: unknown }) {
 		// on the server it is Solid's generic stand-in for the logged error, whose stack only names the server's files
 		const report = isServer ? error.message : (error.stack ?? error.message);
 
-		return `Session ID: ${getSessionId()}\nTime: ${new Date().toISOString()}\nURL: ${location.pathname}\nUser ID: ${user()?.id ?? "Not logged in"}\n${report}`;
+		return `Session ID: ${getSessionId()}\nTime: ${Temporal.Now.instant().toString()}\nURL: ${location.pathname}\nUser ID: ${user()?.id ?? "Not logged in"}\n${report}`;
 	};
 
 	return (
@@ -189,7 +188,10 @@ function ServiceUnavailable() {
 		setShouldReload(reload);
 		if (!reload) return;
 
-		PersistedState.write(maintenanceReloadedAtPersisted, Date.now());
+		PersistedState.write(
+			maintenanceReloadedAtPersisted,
+			Temporal.Now.instant(),
+		);
 		window.location.reload();
 	});
 
@@ -202,8 +204,10 @@ function ServiceUnavailable() {
 
 function isReloadDue() {
 	return (
-		Date.now() - PersistedState.read(maintenanceReloadedAtPersisted) >
-		MAINTENANCE_RELOAD_COOLDOWN_MS
+		Temporal.Instant.compare(
+			PersistedState.read(maintenanceReloadedAtPersisted),
+			timeAgo({ minutes: 1 }),
+		) < 0
 	);
 }
 

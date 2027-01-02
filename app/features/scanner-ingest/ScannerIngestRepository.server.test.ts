@@ -1,4 +1,3 @@
-import { subMinutes } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
@@ -8,14 +7,14 @@ import { db } from "~/db/sql";
 import * as LobbyProgression from "~/features/lobbies/core/LobbyProgression.server";
 import type { ScannerMatch } from "~/features/scanner/core/scanner-match";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as Matches from "./core/Matches";
 import type { IngestableGame } from "./core/Scoreboards";
 import * as StoredMatches from "./core/StoredMatches.server";
 import { NAMES, scannerMatch, WEAPONS } from "./core/tests/fixtures";
 import * as ScannerIngestRepository from "./ScannerIngestRepository.server";
 
-const PLAYED_AT = Date.UTC(2026, 7, 1, 18, 0, 0);
+const PLAYED_AT_INSTANT = Temporal.Instant.from("2026-08-01T18:00:00Z");
+const PLAYED_AT = PLAYED_AT_INSTANT.epochMilliseconds;
 /** enough teams for the bracket winner to play more than one match */
 const TOURNAMENT_TEAM_COUNT = 4;
 
@@ -40,7 +39,7 @@ describe("addOrMergeMatches", () => {
 		expect(rows[0].id).toBe(result.effectiveMatches[0].id);
 		expect(rows[0].povUserId).toBe(user.id);
 		expect(rows[0].submitterUserId).toBe(user.id);
-		expect(rows[0].playedAt).toBe(Math.floor(PLAYED_AT / 1000));
+		expect(rows[0].playedAt).toEqual(PLAYED_AT_INSTANT);
 		expect(rows[0].matchHash).toMatch(/^[0-9a-f]{64}$/);
 		expect(rows[0].groupMatchIdHint).toBe(groupMatch.id);
 		expect(rows[0].tournamentIdHint).toBeNull();
@@ -113,7 +112,9 @@ describe("addOrMergeMatches", () => {
 		expect(rows[0].data.teams[0].players.map((p) => p.name)).toEqual(
 			NAMES.slice(0, 4),
 		);
-		expect(rows[0].playedAt).toBe(Math.floor(partial.playedAt! / 1000));
+		expect(rows[0].playedAt).toEqual(
+			Temporal.Instant.fromEpochMilliseconds(partial.playedAt!),
+		);
 		expect(rows[0].matchHash).not.toBe(storedHash);
 	});
 });
@@ -223,7 +224,7 @@ describe("addLinks", () => {
 		expect(reportedWeapons[0].userId).toBe(povUser.id);
 		expect(reportedWeapons[0].weaponSplId).toBe(WEAPONS[0]);
 		expect(reportedWeapons[0].ingestedMatchId).toBe(effectiveMatches[0].id);
-		expect(reportedWeapons[0].createdAt).toBe(Math.floor(PLAYED_AT / 1000));
+		expect(reportedWeapons[0].createdAt).toEqual(PLAYED_AT_INSTANT);
 	});
 
 	test("reports no weapon for a game other than the one the scan stays linked to", async () => {
@@ -537,7 +538,7 @@ describe("lobbySetIdAt", () => {
 		},
 	])("finds the set: $why", async ({ setStartedMinutesBefore }) => {
 		const lobbyId = await startedLobby(
-			subMinutes(PLAYED_AT, setStartedMinutesBefore),
+			PLAYED_AT_INSTANT.subtract({ minutes: setStartedMinutesBefore }),
 		);
 		const [set] = await db
 			.selectFrom("LobbySet")
@@ -548,7 +549,7 @@ describe("lobbySetIdAt", () => {
 		expect(
 			await ScannerIngestRepository.lobbySetIdAt({
 				userId: playerId(),
-				at: PLAYED_AT,
+				at: PLAYED_AT_INSTANT,
 			}),
 		).toBe(set!.id);
 	});
@@ -557,21 +558,23 @@ describe("lobbySetIdAt", () => {
 		{ why: "set started over two hours before", setStartedMinutesBefore: 121 },
 		{ why: "set started well after", setStartedMinutesBefore: -6 },
 	])("returns null: $why", async ({ setStartedMinutesBefore }) => {
-		await startedLobby(subMinutes(PLAYED_AT, setStartedMinutesBefore));
+		await startedLobby(
+			PLAYED_AT_INSTANT.subtract({ minutes: setStartedMinutesBefore }),
+		);
 
 		expect(
 			await ScannerIngestRepository.lobbySetIdAt({
 				userId: playerId(),
-				at: PLAYED_AT,
+				at: PLAYED_AT_INSTANT,
 			}),
 		).toBeNull();
 	});
 
-	async function startedLobby(setStartedAt: Date) {
+	async function startedLobby(setStartedAt: Temporal.Instant) {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: users.id(1),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			},
 			{
 				signedUpUserIds: users.ids(8).slice(1),
@@ -655,7 +658,7 @@ function sendouqGame(
 		winnerUserIds: [],
 		loserUserIds: [],
 		inGameNameByUserId: new Map(),
-		playedAt: Math.floor(PLAYED_AT / 1000),
+		playedAt: PLAYED_AT_INSTANT,
 		linkedPlayerNames: null,
 		...rosters,
 	};

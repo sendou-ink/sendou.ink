@@ -5,13 +5,16 @@ import * as R from "remeda";
 import { format } from "sql-formatter";
 import { ServerConfig } from "~/config.server";
 import { devToolsServerHooks } from "~/features/dev-tools/dev-tools-server-hooks.server";
+import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { logger } from "~/utils/logger";
 import { removeDiacritics } from "~/utils/strings";
+import { computedColumns } from "./computed-columns";
+import { toSqlValue } from "./database-time";
 import { EmptyValuesNoopPlugin } from "./empty-values-noop-plugin";
 import { JSON_COLUMNS } from "./json-columns";
-import { computedJsonColumns } from "./json-selections";
 import { NodeSqliteDialect } from "./node-sqlite-dialect";
 import type { DB } from "./tables";
+import { TIMESTAMP_COLUMNS } from "./timestamp-columns";
 import { WriteTrackerPlugin } from "./write-tracker";
 
 const sql = new DatabaseSync(
@@ -52,7 +55,9 @@ export const db = new Kysely<DB>({
 		database: sql,
 		cacheStatements: true,
 		jsonColumns: JSON_COLUMNS,
-		computedJsonColumns,
+		timestampColumns: TIMESTAMP_COLUMNS,
+		computedColumns,
+		onUnclassifiedTimestamp,
 	}),
 	log,
 	plugins: [new EmptyValuesNoopPlugin(), new WriteTrackerPlugin()],
@@ -88,6 +93,18 @@ function applyMigratedSchema(target: DatabaseSync) {
 	} finally {
 		source.close();
 	}
+}
+
+/** Throws outside production, where the value is read as a number instead. */
+function onUnclassifiedTimestamp(outputName: string, query: string) {
+	const message = `Can't tell whether the computed column "${outputName}" has a time, mark the expression with asTimestamp or notTimestamp: ${query}`;
+
+	if (ServerConfig.isProduction && !IS_E2E_TEST_RUN) {
+		logger.error(message);
+		return;
+	}
+
+	throw new Error(message);
 }
 
 function log(event: LogEvent) {
@@ -163,7 +180,7 @@ function formatSql(query: string, params: readonly unknown[]) {
 
 function addParams(query: string, params: readonly unknown[]) {
 	const coloredParams = params.map((param) =>
-		styleText("yellow", JSON.stringify(param)),
+		styleText("yellow", JSON.stringify(toSqlValue(param))),
 	);
 
 	return query.replace(/\?/g, () => coloredParams.shift() || "");

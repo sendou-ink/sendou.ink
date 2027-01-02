@@ -189,7 +189,9 @@ async function startedSwissFirstRound(tournamentId: number) {
 
 const RANKED_MODE_ORDER: ModeShort[] = ["SZ", "TC", "RM"];
 /** Any fixed point in time works. */
-const PLAYABLE_AT = 1_800_000_000;
+const PLAYABLE_AT = Temporal.Instant.fromEpochMilliseconds(
+	1_800_000_000 * 1000,
+);
 /** Turf War is not among the ranked modes a default team picked tournament plays. */
 const MODE_ORDER_WITH_UNPLAYED_MODE: ModeShort[] = ["SZ", "TW", "TC"];
 
@@ -317,7 +319,7 @@ describe("startBracket", () => {
 			invariant(bracket && !bracket.preview);
 			expect(bracket.hasScheduling).toBe(hasScheduling);
 			for (const round of bracket.data.round) {
-				expect(round.isPlayableAt).toBe(isPlayableAt);
+				expect(round.isPlayableAt).toEqual(isPlayableAt);
 			}
 		},
 	);

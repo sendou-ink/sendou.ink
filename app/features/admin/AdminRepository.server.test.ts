@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { actAs } from "~/db/seed/core/actAs";
 import * as ApiTokenFactory from "~/db/seed/factories/ApiTokenFactory";
@@ -22,10 +21,11 @@ import * as XRankPlacementFactory from "~/db/seed/factories/XRankPlacementFactor
 import { db } from "~/db/sql";
 import * as ApiRepository from "~/features/api/ApiRepository.server";
 import { SPLATOON_3_XP_BADGE_VALUES } from "~/features/badges/badges-constants";
+import * as BanStatus from "~/features/ban/core/BanStatus";
 import * as BuildRepository from "~/features/builds/BuildRepository.server";
 import * as HelpdeskRepository from "~/features/helpdesk/HelpdeskRepository.server";
 import { userIdsToIdentifier } from "~/features/mmr/mmr-utils";
-import { lastCompletedVoting } from "~/features/plus-voting/core/voting-time";
+import { lastCompletedVotingMonth } from "~/features/plus-voting/core/voting-time";
 import * as PlusVotingRepository from "~/features/plus-voting/PlusVotingRepository.server";
 import {
 	PLUS_DOWNVOTE,
@@ -37,9 +37,15 @@ import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { TEAM } from "~/features/team/team-constants";
 import * as XRankPlacementRepository from "~/features/top-search/XRankPlacementRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import * as PlayerStatRepository from "../sendouq-match/PlayerStatRepository.server";
 import * as AdminRepository from "./AdminRepository.server";
+
+const PERMANENT = { isBannedPermanently: 1, bannedUntil: null };
+/** Stored to the second. */
+const until = (time: Temporal.Instant) => ({
+	isBannedPermanently: 0,
+	bannedUntil: time.round({ smallestUnit: "second", roundingMode: "floor" }),
+});
 
 const users = UserFactory.pool();
 
@@ -76,7 +82,7 @@ describe("migrate", () => {
 			.values({
 				trophyId: args.trophyId,
 				userId: args.userId,
-				createdAt: databaseTimestampNow(),
+				createdAt: Temporal.Now.instant(),
 			})
 			.execute();
 	};
@@ -621,9 +627,12 @@ describe("claimPlaceholder", () => {
 describe("findAllBannedUsers", () => {
 	let admin: { id: number };
 
-	const createBannedUser = (bannedReason: string, banned: 1 | Date = 1) =>
+	const createBannedUser = (
+		bannedReason: string,
+		bannedUntil: Temporal.Instant | null = null,
+	) =>
 		UserFactory.create(null, {
-			ban: { banned, bannedReason, bannedByUserId: admin.id },
+			ban: { bannedUntil, bannedReason, bannedByUserId: admin.id },
 		});
 
 	beforeEach(async () => {
@@ -646,7 +655,7 @@ describe("findAllBannedUsers", () => {
 		expect(result.size).toBe(1);
 		expect(result.get(banned.id)).toBeDefined();
 		expect(result.get(banned.id)?.userId).toBe(banned.id);
-		expect(result.get(banned.id)?.banned).toBe(1);
+		expect(result.get(banned.id)).toMatchObject(PERMANENT);
 		expect(result.get(banned.id)?.bannedReason).toBe("Test ban");
 	});
 
@@ -674,22 +683,22 @@ describe("findAllBannedUsers", () => {
 	});
 
 	test("includes both permanently and temporarily banned users", async () => {
-		const futureDate = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7);
+		const inAWeek = Temporal.Now.instant().add({ hours: 24 * 7 });
 
 		const permanent = await createBannedUser("Permanent ban");
-		const temporary = await createBannedUser("Temporary ban", futureDate);
+		const temporary = await createBannedUser("Temporary ban", inAWeek);
 
 		const result = await AdminRepository.findAllBannedUsers();
 
 		expect(result.size).toBe(2);
-		expect(result.get(permanent.id)?.banned).toBe(1);
-		expect(result.get(temporary.id)?.banned).toBeGreaterThan(1);
+		expect(result.get(permanent.id)).toMatchObject(PERMANENT);
+		expect(result.get(temporary.id)).toMatchObject(until(inAWeek));
 	});
 
 	test("tells a ban staff gave from an automatic one", async () => {
 		const byStaff = await createBannedUser("By staff");
 		const automatic = await UserFactory.create(null, {
-			ban: { banned: 1, bannedReason: null, bannedByUserId: null },
+			ban: { bannedUntil: null, bannedReason: null, bannedByUserId: null },
 		});
 
 		const result = await AdminRepository.findAllBannedUsers();
@@ -706,7 +715,7 @@ describe("findAllBannedUsers", () => {
 		});
 		await AdminRepository.banUser({
 			userId: user.id,
-			banned: 1,
+			bannedUntil: null,
 			bannedReason: null,
 			bannedByUserId: null,
 		});
@@ -722,33 +731,33 @@ describe("banUser", () => {
 		await createUsers(3);
 	});
 
-	test("permanently bans user (banned = 1)", async () => {
+	test("permanently bans user", async () => {
 		await AdminRepository.banUser({
 			userId: users.id(1),
-			banned: 1,
+			bannedUntil: null,
 			bannedReason: "Test permanent ban",
 			bannedByUserId: users.id(2),
 		});
 
 		const result = await AdminRepository.findAllBannedUsers();
 
-		expect(result.get(users.id(1))?.banned).toBe(1);
+		expect(result.get(users.id(1))).toMatchObject(PERMANENT);
 		expect(result.get(users.id(1))?.bannedReason).toBe("Test permanent ban");
 	});
 
-	test("temporarily bans user (banned = Date)", async () => {
-		const futureDate = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7);
+	test("temporarily bans user", async () => {
+		const inAWeek = Temporal.Now.instant().add({ hours: 24 * 7 });
 
 		await AdminRepository.banUser({
 			userId: users.id(1),
-			banned: futureDate,
+			bannedUntil: inAWeek,
 			bannedReason: "Test temporary ban",
 			bannedByUserId: users.id(2),
 		});
 
 		const result = await AdminRepository.findAllBannedUsers();
 
-		expect(result.get(users.id(1))?.banned).toBeGreaterThan(1);
+		expect(result.get(users.id(1))).toMatchObject(until(inAWeek));
 		expect(result.get(users.id(1))?.bannedReason).toBe("Test temporary ban");
 	});
 
@@ -757,7 +766,7 @@ describe("banUser", () => {
 
 		await AdminRepository.banUser({
 			userId: users.id(1),
-			banned: 1,
+			bannedUntil: null,
 			bannedReason: reason,
 			bannedByUserId: users.id(2),
 		});
@@ -770,7 +779,7 @@ describe("banUser", () => {
 	test("creates BanLog entry when bannedByUserId is provided", async () => {
 		await AdminRepository.banUser({
 			userId: users.id(1),
-			banned: 1,
+			bannedUntil: null,
 			bannedReason: "Test ban",
 			bannedByUserId: users.id(2),
 		});
@@ -778,7 +787,7 @@ describe("banUser", () => {
 		const modInfo = await UserRepository.findModInfoById(users.id(1));
 
 		expect(modInfo?.banLogs).toHaveLength(1);
-		expect(modInfo?.banLogs[0].banned).toBe(1);
+		expect(modInfo?.banLogs[0]).toMatchObject(PERMANENT);
 		expect(modInfo?.banLogs[0].bannedReason).toBe("Test ban");
 		expect(modInfo?.banLogs[0].id).toBe(users.id(2));
 	});
@@ -786,7 +795,7 @@ describe("banUser", () => {
 	test("does not create BanLog when bannedByUserId is null (automatic ban)", async () => {
 		await AdminRepository.banUser({
 			userId: users.id(1),
-			banned: 1,
+			bannedUntil: null,
 			bannedReason: "Automatic ban",
 			bannedByUserId: null,
 		});
@@ -802,7 +811,7 @@ describe("banUser", () => {
 
 		await AdminRepository.banUser({
 			userId: users.id(1),
-			banned: 1,
+			bannedUntil: null,
 			bannedReason: "First ban",
 			bannedByUserId: users.id(2),
 		});
@@ -812,7 +821,7 @@ describe("banUser", () => {
 
 		await AdminRepository.banUser({
 			userId: users.id(1),
-			banned: 1,
+			bannedUntil: null,
 			bannedReason: "Updated ban reason",
 			bannedByUserId: users.id(2),
 		});
@@ -834,7 +843,7 @@ describe("banUser", () => {
 
 		await AdminRepository.banUser({
 			userId: users.id(1),
-			banned: 1,
+			bannedUntil: null,
 			bannedReason: "Test ban",
 			bannedByUserId: users.id(2),
 		});
@@ -855,10 +864,10 @@ describe("revokeHelpdeskAccess", () => {
 	const bannedId = () => users.id(1);
 	const staffId = () => users.id(2);
 
-	const ban = (banned: 1 | Date) =>
+	const ban = (bannedUntil: Temporal.Instant | null = null) =>
 		AdminRepository.banUser({
 			userId: bannedId(),
-			banned,
+			bannedUntil,
 			bannedReason: null,
 			bannedByUserId: staffId(),
 		});
@@ -871,7 +880,7 @@ describe("revokeHelpdeskAccess", () => {
 	});
 
 	test("revokes the banned user's helpdesk access", async () => {
-		await ban(1);
+		await ban();
 
 		await AdminRepository.revokeHelpdeskAccess(bannedId());
 
@@ -879,32 +888,32 @@ describe("revokeHelpdeskAccess", () => {
 	});
 
 	test("changing an ongoing ban keeps it revoked", async () => {
-		await ban(1);
+		await ban();
 		await AdminRepository.revokeHelpdeskAccess(bannedId());
 
-		await ban(new Date(Date.now() + 1000 * 60 * 60 * 24));
+		await ban(Temporal.Now.instant().add({ hours: 24 }));
 
 		expect(await isRevoked()).toBe(1);
 	});
 
 	test("a new ban after the earlier one lifted gives the access back", async () => {
-		await ban(new Date(Date.now() - 1000 * 60));
+		await ban(Temporal.Now.instant().subtract({ hours: 24 }));
 		await AdminRepository.revokeHelpdeskAccess(bannedId());
 
-		await ban(1);
+		await ban();
 
 		expect(await isRevoked()).toBe(0);
 	});
 
 	test("a ban after an unban gives the access back", async () => {
-		await ban(1);
+		await ban();
 		await AdminRepository.revokeHelpdeskAccess(bannedId());
 
 		await AdminRepository.unbanUser({
 			userId: bannedId(),
 			unbannedByUserId: staffId(),
 		});
-		await ban(1);
+		await ban();
 
 		expect(await isRevoked()).toBe(0);
 	});
@@ -913,13 +922,17 @@ describe("revokeHelpdeskAccess", () => {
 describe("findBanByUserId", () => {
 	const bannedId = () => users.id(1);
 	const staffId = () => users.id(2);
-	const FIRST_BAN_AT = new Date("2026-01-01T12:00:00Z");
+	const FIRST_BAN_AT = Temporal.Instant.from("2026-01-01T12:00:00Z");
+	const daysLater = (days: number) => FIRST_BAN_AT.add({ hours: 24 * days });
 
-	const banAt = (at: Date, banned: 1 | Date = 1) => {
-		vi.setSystemTime(at);
+	const banAt = (
+		at: Temporal.Instant,
+		bannedUntil: Temporal.Instant | null = null,
+	) => {
+		vi.setSystemTime(at.epochMilliseconds);
 		return AdminRepository.banUser({
 			userId: bannedId(),
-			banned,
+			bannedUntil,
 			bannedReason: null,
 			bannedByUserId: staffId(),
 		});
@@ -939,24 +952,24 @@ describe("findBanByUserId", () => {
 	test("a new ban starts its bannedAt", async () => {
 		await banAt(FIRST_BAN_AT);
 
-		expect(await bannedAt()).toBe(dateToDatabaseTimestamp(FIRST_BAN_AT));
+		expect(await bannedAt()).toEqual(FIRST_BAN_AT);
 	});
 
 	test("changing an ongoing ban keeps its bannedAt", async () => {
 		await banAt(FIRST_BAN_AT);
 
-		await banAt(addDays(FIRST_BAN_AT, 1), addDays(FIRST_BAN_AT, 7));
+		await banAt(daysLater(1), daysLater(7));
 
-		expect(await bannedAt()).toBe(dateToDatabaseTimestamp(FIRST_BAN_AT));
+		expect(await bannedAt()).toEqual(FIRST_BAN_AT);
 	});
 
 	test("a ban after the earlier one lifted starts a new bannedAt", async () => {
-		await banAt(FIRST_BAN_AT, addDays(FIRST_BAN_AT, 1));
-		const secondBanAt = addDays(FIRST_BAN_AT, 2);
+		await banAt(FIRST_BAN_AT, daysLater(1));
+		const secondBanAt = daysLater(2);
 
 		await banAt(secondBanAt);
 
-		expect(await bannedAt()).toBe(dateToDatabaseTimestamp(secondBanAt));
+		expect(await bannedAt()).toEqual(secondBanAt);
 	});
 
 	test("an unban clears bannedAt", async () => {
@@ -975,9 +988,12 @@ describe("unbanUser", () => {
 	let banner: { id: number };
 	let unbanner: { id: number };
 
-	const createBannedUser = (bannedReason: string, banned: 1 | Date = 1) =>
+	const createBannedUser = (
+		bannedReason: string,
+		bannedUntil: Temporal.Instant | null = null,
+	) =>
 		UserFactory.create(null, {
-			ban: { banned, bannedReason, bannedByUserId: banner.id },
+			ban: { bannedUntil, bannedReason, bannedByUserId: banner.id },
 		});
 
 	beforeEach(async () => {
@@ -1013,7 +1029,7 @@ describe("unbanUser", () => {
 
 		expect(modInfo?.banLogs).toHaveLength(2);
 
-		const unbanLog = modInfo?.banLogs.find((log) => log.banned === 0);
+		const unbanLog = modInfo?.banLogs.find(BanStatus.isUnban);
 		expect(unbanLog).toBeDefined();
 		expect(unbanLog?.bannedReason).toBeNull();
 		expect(unbanLog?.id).toBe(unbanner.id);
@@ -1033,9 +1049,9 @@ describe("unbanUser", () => {
 	});
 
 	test("can unban temporarily banned user", async () => {
-		const futureDate = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7);
+		const inAWeek = Temporal.Now.instant().add({ hours: 24 * 7 });
 
-		const banned = await createBannedUser("Temporary ban", futureDate);
+		const banned = await createBannedUser("Temporary ban", inAWeek);
 
 		await AdminRepository.unbanUser({
 			userId: banned.id,
@@ -1084,7 +1100,7 @@ describe("replacePlusTiers", () => {
 			authorId: voterIds()[0],
 			suggestedId: suggestedId(),
 			tier: SUGGESTED_TIER,
-			...lastCompletedVoting(new Date()),
+			votingMonth: lastCompletedVotingMonth(),
 		});
 
 	const voteOnSuggested = (score: number) =>
@@ -1139,8 +1155,7 @@ describe("replacePlusTiers", () => {
 		await PlusVoteFactory.create({
 			authorId: voterIds()[0],
 			votedId: voterIds()[1],
-			month: 0,
-			year: 2020,
+			votingMonth: Temporal.PlainYearMonth.from("2020-01"),
 		});
 		await suggest();
 		await AdminRepository.replacePlusTiers(everyoneInTier(SUGGESTED_TIER));

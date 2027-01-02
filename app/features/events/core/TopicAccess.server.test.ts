@@ -87,7 +87,11 @@ describe("TopicAccess.canSubscribeToAll", () => {
 		describe("for a user banned from the site", () => {
 			const ban = async ({ isHelpdeskRevoked = false } = {}) => {
 				await UserFactory.grant(memberId(), {
-					ban: { banned: 1, bannedReason: null, bannedByUserId: adminId() },
+					ban: {
+						bannedUntil: null,
+						bannedReason: null,
+						bannedByUserId: adminId(),
+					},
 					isHelpdeskRevoked,
 				});
 				await Bans.refresh();

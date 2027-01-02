@@ -4,9 +4,9 @@ import { playlistItemsSchema, videosStreamTimesSchema } from "./schemas";
 
 export interface YoutubeArchivedStream {
 	videoId: string;
-	startedAt: Date;
+	startedAt: Temporal.Instant;
 	/** `null` while still live */
-	endedAt: Date | null;
+	endedAt: Temporal.Instant | null;
 	viewCount: number;
 }
 
@@ -31,8 +31,8 @@ export async function findRecentLiveStreams(
 		return [
 			{
 				videoId: video.id,
-				startedAt: new Date(startTime),
-				endedAt: endTime ? new Date(endTime) : null,
+				startedAt: Temporal.Instant.from(startTime),
+				endedAt: endTime ? Temporal.Instant.from(endTime) : null,
 				viewCount: Number(video.statistics?.viewCount ?? 0),
 			},
 		];

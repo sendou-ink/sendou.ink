@@ -12,11 +12,11 @@ import { useCaptureHoldsPage } from "~/features/scanner/scanner-activity";
 import { useVoiceSnapshot } from "~/features/voice/voice-hooks";
 import { useBackgroundResource } from "~/hooks/useBackgroundResource";
 import { useReloadOnNewDeploy } from "~/hooks/useReloadOnNewDeploy";
+import { timeAgo } from "~/utils/dates";
 import { LAYOUT_DATA_ROUTE } from "~/utils/urls";
 import type { LayoutData } from "./api/root-queries";
 
 const TEN_MINUTES = 10 * 60 * 1000;
-const ONE_MINUTE = 60 * 1000;
 
 /** The fields of {@link LayoutData} as accessors, `undefined` outside the provider (e.g. a component test). */
 interface LayoutDataContextValue {
@@ -50,15 +50,20 @@ export function LayoutDataProvider(props: {
 		refresh,
 	} = useBackgroundResource<LayoutData>(LAYOUT_DATA_ROUTE);
 
-	let lastRefreshedAt = 0;
+	let lastRefreshedAt: Temporal.Instant | null = null;
 
 	onSettled(() => {
 		const loadIfIdle = () => {
 			if (isLoading()) return;
 			// alt-tabbing back is not worth a full app shell rebuild if one just happened
-			if (Date.now() - lastRefreshedAt < ONE_MINUTE) return;
+			if (
+				lastRefreshedAt &&
+				Temporal.Instant.compare(lastRefreshedAt, timeAgo({ minutes: 1 })) > 0
+			) {
+				return;
+			}
 
-			lastRefreshedAt = Date.now();
+			lastRefreshedAt = Temporal.Now.instant();
 			void refresh();
 		};
 

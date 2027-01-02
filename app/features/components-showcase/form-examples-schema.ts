@@ -4,10 +4,10 @@ import {
 	customField,
 	datetime,
 	datetimeOptional,
-	dayMonthYear,
 	dualSelectOptional,
 	image,
 	numberFieldOptional,
+	plainDate,
 	radioGroup,
 	select,
 	selectDynamicOptional,
@@ -119,7 +119,7 @@ export const formFieldsShowcaseSchema = v.object({
 	optionalDatetime: datetimeOptional({
 		label: "labels.vodDate",
 	}),
-	birthDate: dayMonthYear({
+	birthDate: plainDate({
 		label: "labels.banUserExpiresAt",
 	}),
 	availableTime: timeRangeOptional({

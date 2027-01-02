@@ -1,8 +1,9 @@
-export type { MonthYear, PlusVoteFromFE } from "./types";
+export type { PlusVoteFromFE } from "./types";
 export { usePlusVoting } from "./usePlusVoting";
 export {
 	isVotingActive,
-	lastCompletedVoting,
+	lastCompletedVotingMonth,
 	nextNonCompletedVoting,
-	rangeToMonthYear,
+	votingMonthColumns,
+	votingMonthOf,
 } from "./voting-time";

@@ -2,6 +2,7 @@ import * as R from "remeda";
 import type { ResolvedRoom } from "~/features/chat/ChatRoomResolver.server";
 import * as EventBus from "~/features/events/core/EventBus.server";
 import { chatRoomChannel, userChannel } from "~/features/events/events-types";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { logger } from "~/utils/logger";
 import { VOICE_PRESENCE_RECONCILE_INTERVAL_MS } from "../voice-constants";
 import * as Daily from "./Daily.server";
@@ -29,7 +30,7 @@ export function allOccupiedRooms() {
 export function add(room: PresenceRoom, userId: number) {
 	pruneGraceEntries();
 	leftAtByRoomUser.delete(roomUserKey(room.roomId, userId));
-	joinedAtByRoomUser.set(roomUserKey(room.roomId, userId), Date.now());
+	joinedAtByRoomUser.set(roomUserKey(room.roomId, userId), performance.now());
 	const presence = presenceOf(room.roomId);
 	if (presence.userIds.has(userId)) return;
 
@@ -44,7 +45,7 @@ export function remove(room: PresenceRoom, userIds: number[]) {
 	pruneGraceEntries();
 	for (const userId of userIds) {
 		joinedAtByRoomUser.delete(roomUserKey(room.roomId, userId));
-		leftAtByRoomUser.set(roomUserKey(room.roomId, userId), Date.now());
+		leftAtByRoomUser.set(roomUserKey(room.roomId, userId), performance.now());
 	}
 
 	const removed = userIds.filter((userId) => presence.userIds.delete(userId));
@@ -64,12 +65,12 @@ export function clearAll() {
 export async function reconciledUserIdsOf(room: PresenceRoom) {
 	const presence = presenceOf(room.roomId);
 	if (
-		Date.now() - presence.reconciledAt <
+		performance.now() - presence.reconciledAt <
 		VOICE_PRESENCE_RECONCILE_INTERVAL_MS
 	) {
 		return [...presence.userIds];
 	}
-	presence.reconciledAt = Date.now();
+	presence.reconciledAt = performance.now();
 
 	try {
 		const dailyUserIds = await Daily.findPresentUserIds(room.roomId);
@@ -86,7 +87,7 @@ export async function reconciledUserIdsOf(room: PresenceRoom) {
 			),
 		]);
 
-		const changed = !R.isDeepEqual(
+		const changed = !isDeepEqual(
 			[...current.userIds].sort((a, b) => a - b),
 			[...userIds].sort((a, b) => a - b),
 		);
@@ -107,13 +108,15 @@ function isWithinGrace(
 ) {
 	const timestamp = timestampByRoomUser.get(roomUserKey(roomId, userId));
 
-	return timestamp !== undefined && Date.now() - timestamp < PRESENCE_GRACE_MS;
+	return (
+		timestamp !== undefined && performance.now() - timestamp < PRESENCE_GRACE_MS
+	);
 }
 
 function pruneGraceEntries() {
 	for (const timestampByRoomUser of [joinedAtByRoomUser, leftAtByRoomUser]) {
 		for (const [key, timestamp] of timestampByRoomUser) {
-			if (Date.now() - timestamp >= PRESENCE_GRACE_MS) {
+			if (performance.now() - timestamp >= PRESENCE_GRACE_MS) {
 				timestampByRoomUser.delete(key);
 			}
 		}
@@ -128,7 +131,10 @@ function presenceOf(roomId: number) {
 	const existing = presenceByRoomId.get(roomId);
 	if (existing) return existing;
 
-	const created: RoomPresence = { userIds: new Set(), reconciledAt: 0 };
+	const created: RoomPresence = {
+		userIds: new Set(),
+		reconciledAt: Number.NEGATIVE_INFINITY,
+	};
 	presenceByRoomId.set(roomId, created);
 	return created;
 }

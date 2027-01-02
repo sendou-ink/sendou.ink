@@ -1,11 +1,10 @@
-import { addDays, subDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as FriendRequestFactory from "~/db/seed/factories/FriendRequestFactory";
 import * as FriendshipFactory from "~/db/seed/factories/FriendshipFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentLFGTeamFactory from "~/db/seed/factories/TournamentLFGTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import * as FriendRepository from "./FriendRepository.server";
 
@@ -385,7 +384,7 @@ describe("findByUserIdWithActivity", () => {
 		const friendRow = result.find((r) => r.id === users.id(2));
 		expect(friendRow).toBeDefined();
 		expect(friendRow!.friendshipId).toBeTypeOf("number");
-		expect(friendRow!.friendshipCreatedAt).toBeTypeOf("number");
+		expect(friendRow!.friendshipCreatedAt).toBeInstanceOf(Temporal.Instant);
 	});
 
 	test("returns empty array when user has no friends or team members", async () => {
@@ -398,8 +397,8 @@ describe("findByUserIdWithActivity", () => {
 		startsAt,
 		regClosesAt,
 	}: {
-		startsAt: Date;
-		regClosesAt?: Date;
+		startsAt: Temporal.Instant;
+		regClosesAt?: Temporal.Instant;
 	}) => {
 		await FriendshipFactory.create({
 			userOneId: users.id(1),
@@ -408,10 +407,8 @@ describe("findByUserIdWithActivity", () => {
 		const tournament = await TournamentFactory.create({
 			authorId: users.id(3),
 			name: "Looking Cup",
-			startTimes: [dateToDatabaseTimestamp(startsAt)],
-			regClosesAt: regClosesAt
-				? dateToDatabaseTimestamp(regClosesAt)
-				: undefined,
+			startTimes: [startsAt],
+			regClosesAt,
 		});
 		await TournamentLFGTeamFactory.create({
 			tournamentId: tournament.id,
@@ -425,33 +422,39 @@ describe("findByUserIdWithActivity", () => {
 
 	test("shows a friend looking for a team in an upcoming tournament", async () => {
 		expect(
-			await lookingTournamentNameOfFriend({ startsAt: addDays(new Date(), 1) }),
+			await lookingTournamentNameOfFriend({
+				startsAt: timeFromNow({ days: 1 }),
+			}),
 		).toBe("Looking Cup");
 	});
 
 	test("shows a friend looking for a team in a tournament 6 days away", async () => {
 		expect(
-			await lookingTournamentNameOfFriend({ startsAt: addDays(new Date(), 6) }),
+			await lookingTournamentNameOfFriend({
+				startsAt: timeFromNow({ days: 6 }),
+			}),
 		).toBe("Looking Cup");
 	});
 
 	test("ignores looking for a team in a tournament more than 7 days away", async () => {
 		expect(
-			await lookingTournamentNameOfFriend({ startsAt: addDays(new Date(), 8) }),
+			await lookingTournamentNameOfFriend({
+				startsAt: timeFromNow({ days: 8 }),
+			}),
 		).toBeNull();
 	});
 
 	test("ignores looking for a team in a tournament that has started", async () => {
 		expect(
-			await lookingTournamentNameOfFriend({ startsAt: subDays(new Date(), 7) }),
+			await lookingTournamentNameOfFriend({ startsAt: timeAgo({ days: 7 }) }),
 		).toBeNull();
 	});
 
 	test("ignores looking for a team after registration has closed", async () => {
 		expect(
 			await lookingTournamentNameOfFriend({
-				startsAt: addDays(new Date(), 1),
-				regClosesAt: subDays(new Date(), 1),
+				startsAt: timeFromNow({ days: 1 }),
+				regClosesAt: timeAgo({ days: 1 }),
 			}),
 		).toBeNull();
 	});

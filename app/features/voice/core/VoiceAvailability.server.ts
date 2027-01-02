@@ -1,5 +1,3 @@
-import { startOfMonth } from "date-fns";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as VoiceRepository from "../VoiceRepository.server";
 import type { VoiceFeature } from "../voice-constants";
 import * as Daily from "./Daily.server";
@@ -27,20 +25,23 @@ export function clearCache() {
 }
 
 export function monthParticipantMinutes() {
-	return VoiceRepository.sumParticipantMinutesSince(
-		dateToDatabaseTimestamp(startOfMonth(new Date())),
-	);
+	return VoiceRepository.sumParticipantMinutesSince(startOfMonth().toInstant());
+}
+
+/** Start of the running month, in UTC like the bill. */
+export function startOfMonth() {
+	return Temporal.Now.zonedDateTimeISO("UTC").with({ day: 1 }).startOfDay();
 }
 
 async function cachedState() {
-	if (cached && Date.now() - cached.checkedAt < CACHE_MS) return cached;
+	if (cached && performance.now() - cached.checkedAt < CACHE_MS) return cached;
 
 	const settings = await VoiceRepository.findSettings();
 	const minutes = await monthParticipantMinutes();
 	cached = {
 		settings,
 		isOverBudget: VoiceCost.isOverBudget(minutes),
-		checkedAt: Date.now(),
+		checkedAt: performance.now(),
 	};
 
 	return cached;

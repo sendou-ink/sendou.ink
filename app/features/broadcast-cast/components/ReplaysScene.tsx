@@ -94,7 +94,10 @@ function ClipVideo(props: {
 	let startSeconds = 0;
 
 	onSettled(() => {
-		const lateMs = props.startedAt === null ? 0 : Date.now() - props.startedAt;
+		const lateMs =
+			props.startedAt === null
+				? 0
+				: Temporal.Now.instant().epochMilliseconds - props.startedAt;
 		startSeconds = lateMs > CLIP_CATCH_UP_THRESHOLD_MS ? lateMs / 1000 : 0;
 		if (
 			startSeconds > 0 &&

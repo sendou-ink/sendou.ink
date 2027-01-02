@@ -44,7 +44,7 @@ function renderTimeline(scoreboard: Partial<Scoreboard>) {
 				{
 					stageId: 1,
 					mode: "SZ",
-					timestamp: 0,
+					timestamp: Temporal.Instant.fromEpochMilliseconds(0),
 					winner: "ALPHA",
 					rosters: { alpha: [], bravo: [] },
 					scoreboard: {

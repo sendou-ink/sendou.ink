@@ -1,22 +1,17 @@
-import type { DayMonthYear } from "~/utils/schema";
 import { CALENDAR_PAGE, SENDOU_INK_BASE_URL } from "~/utils/urls";
 import {
 	calendarNewSearchParams,
 	calendarSearchParams,
+	dayViewedParams,
 	eventsFeedSearchParams,
 } from "./calendar-search-params";
 import type { CalendarFilters } from "./calendar-types";
 
-export const calendarPage = (args?: { dayMonthYear?: DayMonthYear }) =>
-	calendarSearchParams.href(CALENDAR_PAGE, {
-		...(args?.dayMonthYear
-			? {
-					day: args.dayMonthYear.day,
-					month: args.dayMonthYear.month,
-					year: args.dayMonthYear.year,
-				}
-			: {}),
-	});
+export const calendarPage = (args?: { dayViewed?: Temporal.PlainDate }) =>
+	calendarSearchParams.href(
+		CALENDAR_PAGE,
+		args?.dayViewed ? dayViewedParams(args.dayViewed) : {},
+	);
 
 export const calendarIcalFeed = (filters?: CalendarFilters) =>
 	calendarSearchParams.href(`${SENDOU_INK_BASE_URL}/calendar.ics`, {

@@ -1,11 +1,9 @@
-import { tz } from "@date-fns/tz";
-import { isSameDay } from "date-fns";
 import { For } from "solid-js";
 import { Flag } from "~/components/icons/lucide";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToDate } from "~/utils/dates";
 import type { BusyBlock, TimeRange } from "../availability-types";
+import * as Availability from "../core/Availability";
 import styles from "./ScheduleDayCell.module.css";
 
 /**
@@ -40,7 +38,10 @@ export function ScheduleDayCell(props: {
 					—
 				</span>
 			) : (
-				<For each={props.ranges} keyed={(range) => range.startsAt}>
+				<For
+					each={props.ranges}
+					keyed={(range) => range.startsAt.epochMilliseconds}
+				>
 					{(range) => (
 						<div class={styles.range} data-testid="schedule-range">
 							{rangeText(range())}
@@ -82,11 +83,8 @@ export function useRangeText() {
 	return (range: TimeRange) => {
 		const zone = timeZone();
 
-		return isSameDay(
-			databaseTimestampToDate(range.startsAt),
-			databaseTimestampToDate(range.endsAt),
-			{ in: zone ? tz(zone) : undefined },
-		)
+		return Availability.dateInTimezone(range.startsAt, zone) ===
+			Availability.dateInTimezone(range.endsAt, zone)
 			? formatter().formatRange(range.startsAt, range.endsAt)
 			: `${formatter().format(range.startsAt)} – ${formatter().format(range.endsAt)}`;
 	};

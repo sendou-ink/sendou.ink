@@ -28,9 +28,9 @@ import { labelId } from "~/form/utils";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { arrayMove } from "~/utils/arrays";
 import {
-	type BracketFormValue,
 	newFollowUpProgressionEntry,
 	newProgressionSource,
+	type OpenBracketFormValue,
 	type ProgressionFormValue,
 	type ProgressionSourceFormValue,
 	sourceBracketHasEarlyAdvance,
@@ -50,7 +50,7 @@ export function BracketProgressionFormFields(props: {
 	const { setValue } = useFormFieldContext();
 	const bracketsValue = useFormValue("brackets");
 	const progressionValue = useFormValue("progression");
-	const brackets = () => (bracketsValue() ?? []) as BracketFormValue[];
+	const brackets = () => (bracketsValue() ?? []) as OpenBracketFormValue[];
 	const progression = () =>
 		(progressionValue() ?? []) as ProgressionFormValue[];
 	const disabledBracketIdxs = () => props.disabledBracketIdxs ?? [];
@@ -58,7 +58,7 @@ export function BracketProgressionFormFields(props: {
 	// the array field only reports the new value, so the removed bracket is found by reference diffing
 	// (reads here still see the values from before the change, which is what the diffing needs)
 	const handleBracketsChanged = (newValue: unknown) => {
-		const newBrackets = newValue as BracketFormValue[];
+		const newBrackets = newValue as OpenBracketFormValue[];
 		const currentProgression = progression();
 
 		if (newBrackets.length > currentProgression.length) {
@@ -135,7 +135,7 @@ export function BracketFields(props: {
 	const progressionValue = useFormValue("progression");
 	const itemName = () => props.renderContext.itemName;
 	const bracket = () =>
-		props.renderContext.values as unknown as BracketFormValue;
+		props.renderContext.values as unknown as OpenBracketFormValue;
 	const progression = () =>
 		(progressionValue() ?? []) as ProgressionFormValue[];
 
@@ -514,7 +514,7 @@ function ProgressionEntryFields(props: {
 	const itemName = () => props.renderContext.itemName;
 	const entry = () =>
 		props.renderContext.values as unknown as ProgressionFormValue;
-	const brackets = () => (bracketsValue() ?? []) as BracketFormValue[];
+	const brackets = () => (bracketsValue() ?? []) as OpenBracketFormValue[];
 
 	const isFirstBracket = () => index() === 0;
 
@@ -586,7 +586,7 @@ function SourceFields(props: {
 	const progressionValue = useFormValue("progression");
 	const source = () =>
 		props.renderContext.values as unknown as ProgressionSourceFormValue;
-	const brackets = () => (bracketsValue() ?? []) as BracketFormValue[];
+	const brackets = () => (bracketsValue() ?? []) as OpenBracketFormValue[];
 
 	// a bracket can be sourced only once, so the ones taken by other rows are not offered
 	const bracketOptions = () => {

@@ -1,9 +1,9 @@
-import { sub } from "date-fns";
 import { Config } from "~/config";
 import type { Tables } from "~/db/tables";
 import type { ModActionLogEntry } from "~/features/admin/admin-constants";
 import type { Notification } from "~/features/notifications/notifications-types";
 import type { MainWeaponId, ModeShort } from "~/modules/in-game-lists/types";
+import { timeAgo } from "~/utils/dates";
 import { toDBBoolean } from "~/utils/sql";
 import {
 	getArtFilename,
@@ -274,7 +274,7 @@ async function seedNotifications(
 	];
 
 	for (const [i, notification] of notifications.entries()) {
-		const createdAt = sub(new Date(), {
+		const createdAt = timeAgo({
 			days: notifications.length - 1 - i,
 			minutes: i * 17,
 		});
@@ -309,7 +309,7 @@ async function seedUserReports(users: SeededUsers, sendouq: SeededSendouQ) {
 						: null,
 			},
 			{
-				createdAt: sub(new Date(), {
+				createdAt: timeAgo({
 					months: monthsAgo,
 					days: (i * 3) % 7,
 					hours: i,
@@ -327,7 +327,7 @@ async function seedModActionLog(users: SeededUsers) {
 			targetUserId,
 			metadata: {
 				reason: faker.lorem.sentence(),
-				expiresAt: Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60,
+				expiresAt: Temporal.Now.instant().add({ hours: 24 * 7 }),
 			},
 		}),
 		(targetUserId) => ({
@@ -367,7 +367,7 @@ async function seedModActionLog(users: SeededUsers) {
 			targetUserId,
 			metadata: {
 				patronTier: 2,
-				expiresAt: Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60,
+				expiresAt: Temporal.Now.instant().add({ hours: 24 * 30 }),
 			},
 		}),
 		(targetUserId) => ({
@@ -401,7 +401,7 @@ async function seedModActionLog(users: SeededUsers) {
 				entry: actions[i % actions.length](users.showcaseIds[20 + (i % 30)]),
 				actorUserId: i % 3 === 0 ? users.adminId : users.staffId,
 			},
-			{ createdAt: sub(new Date(), { hours: i * 10 + 1 }) },
+			{ createdAt: timeAgo({ hours: i * 10 + 1 }) },
 		);
 	}
 }

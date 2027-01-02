@@ -1,4 +1,3 @@
-import { addHours, sub } from "date-fns";
 import {
 	type ExpressionBuilder,
 	type NotNull,
@@ -12,7 +11,7 @@ import * as ModAuditLogRepository from "~/features/admin/ModAuditLogRepository.s
 import { actorId } from "~/features/auth/core/user.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import { CANCELED_MATCH_SEASON } from "~/features/mmr/mmr-constants";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
 import {
 	avoidsScreen,
@@ -140,7 +139,9 @@ export async function insert(args: CreateGroupArgs) {
 		const chatRoom = await ChatRepository.insertRoom(
 			{
 				type: "SQ_GROUP",
-				expiresAt: addHours(new Date(), CHAT_ROOM_LIFESPAN_HOURS),
+				expiresAt: Temporal.Now.instant().add({
+					hours: CHAT_ROOM_LIFESPAN_HOURS,
+				}),
 			},
 			trx,
 		);
@@ -583,7 +584,7 @@ export async function findFriendsAndTeammates(userId: number) {
 }
 
 export async function setOldGroupsAsInactive() {
-	const oneHourAgo = sub(new Date(), { hours: 1 });
+	const oneHourAgo = Temporal.Now.instant().subtract({ hours: 1 });
 
 	return db.transaction().execute(async (trx) => {
 		const groupsToSetInactive = await trx
@@ -592,7 +593,7 @@ export async function setOldGroupsAsInactive() {
 			.select(["Group.id"])
 			.where("status", "!=", "INACTIVE")
 			.where("GroupMatch.id", "is", null)
-			.where("latestActionAt", "<", dateToDatabaseTimestamp(oneHourAgo))
+			.where("latestActionAt", "<", oneHourAgo)
 			.execute();
 
 		const groupIds = groupsToSetInactive.map((g) => g.id);
@@ -608,10 +609,8 @@ export async function setOldGroupsAsInactive() {
 	});
 }
 export async function closeExpiredContinueVotes() {
-	const cutoff = dateToDatabaseTimestamp(sub(new Date(), { hours: 1 }));
-	const windowStart = dateToDatabaseTimestamp(
-		sub(new Date(), { days: CONTINUE_VOTE_CLOSING_WINDOW_DAYS }),
-	);
+	const cutoff = Temporal.Now.instant().subtract({ hours: 1 });
+	const windowStart = timeAgo({ days: CONTINUE_VOTE_CLOSING_WINDOW_DAYS });
 
 	return db.transaction().execute(async (trx) => {
 		const eligibleGroups = await trx
@@ -707,7 +706,7 @@ export async function findAllMapModePreferencesBySeasonNth(seasonNth: number) {
 }
 
 export async function findRecentlyFinishedMatches() {
-	const twoHoursAgo = sub(new Date(), { hours: 2 });
+	const twoHoursAgo = Temporal.Now.instant().subtract({ hours: 2 });
 
 	const rows = await db
 		.selectFrom("GroupMatch")
@@ -726,7 +725,7 @@ export async function findRecentlyFinishedMatches() {
 			).as("groupBravoMemberIds"),
 		])
 		.where("GroupMatch.confirmedAt", "is not", null)
-		.where("GroupMatch.confirmedAt", ">", dateToDatabaseTimestamp(twoHoursAgo))
+		.where("GroupMatch.confirmedAt", ">", twoHoursAgo)
 		.execute();
 
 	return rows.map((row) => ({
@@ -915,7 +914,7 @@ export function leaveGroup(
 export function refreshGroup(groupId: number, trx?: Transaction<DB>) {
 	return (trx ?? db)
 		.updateTable("Group")
-		.set({ latestActionAt: databaseTimestampNow() })
+		.set({ latestActionAt: Temporal.Now.instant() })
 		.where("Group.id", "=", groupId)
 		.execute();
 }
@@ -1004,7 +1003,7 @@ export async function findReadyCheckByGroupId(
 	return { ...readyCheck, members };
 }
 
-export function findAllReadyChecksStartedBefore(date: Date) {
+export function findAllReadyChecksStartedBefore(date: Temporal.Instant) {
 	return db
 		.selectFrom("GroupReadyCheck")
 		.select((eb) => [
@@ -1021,7 +1020,7 @@ export function findAllReadyChecksStartedBefore(date: Date) {
 					]),
 			).as("members"),
 		])
-		.where("GroupReadyCheck.createdAt", "<", dateToDatabaseTimestamp(date))
+		.where("GroupReadyCheck.createdAt", "<", date)
 		.execute();
 }
 
@@ -1039,7 +1038,7 @@ export function insertReadyCheck({
 		// the status doubles as the lock that keeps a group out of two ready checks at once
 		const { numUpdatedRows } = await trx
 			.updateTable("Group")
-			.set({ status: "READY_CHECK", latestActionAt: databaseTimestampNow() })
+			.set({ status: "READY_CHECK", latestActionAt: Temporal.Now.instant() })
 			.where("Group.id", "in", [alphaGroupId, bravoGroupId])
 			.where("Group.status", "=", "ACTIVE")
 			.executeTakeFirstOrThrow();
@@ -1141,7 +1140,7 @@ export async function deleteReadyCheck(
 	if (markMissedMembers) {
 		await trx
 			.updateTable("GroupMember")
-			.set({ missedReadyCheckAt: databaseTimestampNow() })
+			.set({ missedReadyCheckAt: Temporal.Now.instant() })
 			.where("GroupMember.groupId", "in", groupIds)
 			.where((eb) => didNotConfirmReadyCheck(eb, id))
 			.execute();
@@ -1154,7 +1153,7 @@ export async function deleteReadyCheck(
 
 	await trx
 		.updateTable("Group")
-		.set({ status: "ACTIVE", latestActionAt: databaseTimestampNow() })
+		.set({ status: "ACTIVE", latestActionAt: Temporal.Now.instant() })
 		.where("Group.id", "in", groupIds)
 		.where("Group.status", "=", "READY_CHECK")
 		.execute();
@@ -1163,7 +1162,7 @@ export async function deleteReadyCheck(
 export function setPreparingGroupAsActive(groupId: number) {
 	return db
 		.updateTable("Group")
-		.set({ status: "ACTIVE", latestActionAt: databaseTimestampNow() })
+		.set({ status: "ACTIVE", latestActionAt: Temporal.Now.instant() })
 		.where("id", "=", groupId)
 		.where("status", "=", "PREPARING")
 		.execute();
@@ -1293,7 +1292,9 @@ async function extendOrInsertRoom(
 	chatRoomId: number | null,
 	trx: Transaction<DB>,
 ) {
-	const expiresAt = addHours(new Date(), CHAT_ROOM_LIFESPAN_HOURS);
+	const expiresAt = Temporal.Now.instant().add({
+		hours: CHAT_ROOM_LIFESPAN_HOURS,
+	});
 
 	if (chatRoomId === null) {
 		const chatRoom = await ChatRepository.insertRoom(

@@ -1,7 +1,5 @@
-import { add } from "date-fns";
 import { nanoid } from "nanoid";
 import { db } from "~/db/sql";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 
 const LOG_IN_LINK_LENGTH = 12;
 const LOG_IN_LINK_VALID_FOR_MINUTES = 10;
@@ -11,9 +9,9 @@ export function insert(userId: number) {
 		.insertInto("LogInLink")
 		.values({
 			code: nanoid(LOG_IN_LINK_LENGTH),
-			expiresAt: dateToDatabaseTimestamp(
-				add(new Date(), { minutes: LOG_IN_LINK_VALID_FOR_MINUTES }),
-			),
+			expiresAt: Temporal.Now.instant().add({
+				minutes: LOG_IN_LINK_VALID_FOR_MINUTES,
+			}),
 			userId,
 		})
 		.returningAll()
@@ -29,6 +27,6 @@ export function findValidByCode(code: string) {
 		.selectFrom("LogInLink")
 		.select("userId")
 		.where("code", "=", code)
-		.where("expiresAt", ">", databaseTimestampNow())
+		.where("expiresAt", ">", Temporal.Now.instant())
 		.executeTakeFirst();
 }

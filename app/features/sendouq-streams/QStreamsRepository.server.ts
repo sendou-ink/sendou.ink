@@ -1,5 +1,4 @@
 import { db } from "~/db/sql";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	commonUserObjectFields,
 	isGroupOfMatch,
@@ -12,7 +11,7 @@ export type ActiveMatchPlayersItem = Unwrapped<
 	typeof findAllActiveMatchPlayers
 >;
 export function findAllActiveMatchPlayers() {
-	const oneHourAgo = new Date(Date.now() - 1000 * 60 * 60);
+	const oneHourAgo = Temporal.Now.instant().subtract({ hours: 1 });
 
 	return db
 		.selectFrom("Group")
@@ -32,6 +31,6 @@ export function findAllActiveMatchPlayers() {
 			jsonBuildObject(commonUserObjectFields(eb)).as("user"),
 		])
 		.where("Group.status", "=", "ACTIVE")
-		.where("GroupMatch.createdAt", ">", dateToDatabaseTimestamp(oneHourAgo))
+		.where("GroupMatch.createdAt", ">", oneHourAgo)
 		.execute();
 }

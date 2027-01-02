@@ -1,4 +1,3 @@
-import { addDays, subDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as Bans from "./Bans.server";
@@ -7,9 +6,9 @@ const users = UserFactory.pool();
 const staffId = () => users.id(1);
 const userId = () => users.id(2);
 
-const banUntil = (banned: 1 | Date) =>
+const ban = (bannedUntil: Temporal.Instant | null = null) =>
 	UserFactory.grant(userId(), {
-		ban: { banned, bannedReason: null, bannedByUserId: staffId() },
+		ban: { bannedUntil, bannedReason: null, bannedByUserId: staffId() },
 	});
 
 describe("Bans.isBanned", () => {
@@ -24,21 +23,21 @@ describe("Bans.isBanned", () => {
 	});
 
 	test("is true for a ban without an end", async () => {
-		await banUntil(1);
+		await ban();
 		await Bans.refresh();
 
 		expect(Bans.isBanned(userId())).toBe(true);
 	});
 
 	test("is true for a timed ban still running", async () => {
-		await banUntil(addDays(new Date(), 1));
+		await ban(Temporal.Now.instant().add({ hours: 24 }));
 		await Bans.refresh();
 
 		expect(Bans.isBanned(userId())).toBe(true);
 	});
 
 	test("is false once a timed ban has lifted", async () => {
-		await banUntil(subDays(new Date(), 1));
+		await ban(Temporal.Now.instant().subtract({ hours: 24 }));
 		await Bans.refresh();
 
 		expect(Bans.isBanned(userId())).toBe(false);
@@ -57,7 +56,7 @@ describe("Bans.isBannedByStaff", () => {
 	});
 
 	test("is true for a ban staff gave", async () => {
-		await banUntil(1);
+		await ban();
 		await Bans.refresh();
 
 		expect(Bans.isBannedByStaff(userId())).toBe(true);
@@ -65,7 +64,7 @@ describe("Bans.isBannedByStaff", () => {
 
 	test("is false for an automatic ban", async () => {
 		await UserFactory.grant(userId(), {
-			ban: { banned: 1, bannedReason: null, bannedByUserId: null },
+			ban: { bannedUntil: null, bannedReason: null, bannedByUserId: null },
 		});
 		await Bans.refresh();
 
@@ -73,7 +72,7 @@ describe("Bans.isBannedByStaff", () => {
 	});
 
 	test("is false once a timed ban staff gave has lifted", async () => {
-		await banUntil(subDays(new Date(), 1));
+		await ban(Temporal.Now.instant().subtract({ hours: 24 }));
 		await Bans.refresh();
 
 		expect(Bans.isBannedByStaff(userId())).toBe(false);
@@ -87,7 +86,7 @@ describe("Bans.refresh", () => {
 
 	test("picks up a ban made since the last refresh", async () => {
 		await Bans.refresh();
-		await banUntil(1);
+		await ban();
 
 		expect(Bans.isBanned(userId())).toBe(false);
 

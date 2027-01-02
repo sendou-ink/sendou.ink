@@ -1,4 +1,3 @@
-import { sub } from "date-fns";
 import type { ExpressionBuilder, NotNull, Transaction } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
@@ -7,7 +6,7 @@ import { DEV_IDS } from "~/features/admin/admin-constants";
 import type { EventNameFilter } from "~/features/tournament-organization/core/Series";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { isSupporter } from "~/modules/permissions/utils";
-import { databaseTimestampNow, databaseTimestampToDate } from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
 import { ConcurrentModificationError } from "~/utils/errors";
 import {
 	calendarEventNameMatchesSeries,
@@ -31,7 +30,7 @@ type TrophyRecentTournament = {
 	tier: number | null;
 	name: string;
 	organizationId: number | null;
-	startTime: number | null;
+	startTime: Temporal.Instant | null;
 };
 
 /** Tournament trophies, special ones are listed by their own functions. */
@@ -77,23 +76,21 @@ function addEffectiveTier<
 }
 
 function nextUpcomingStartTime(tournaments: Array<TrophyRecentTournament>) {
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
 
 	// ordered newest first, so the last future start time is the next one up
-	const futureStartTimes = tournaments
-		.map((tournament) => tournament.startTime)
-		.filter(
-			(startTime): startTime is number => startTime !== null && startTime > now,
-		);
+	const nextUpcoming = tournaments.findLast(
+		({ startTime }) =>
+			startTime !== null && Temporal.Instant.compare(startTime, now) > 0,
+	);
 
-	return futureStartTimes.at(-1) ?? null;
+	return nextUpcoming?.startTime ?? null;
 }
 
 function tournamentTierInfo(tournament: TrophyRecentTournament) {
 	const isPastEvent =
 		tournament.startTime !== null &&
-		databaseTimestampToDate(tournament.startTime) <
-			sub(new Date(), { days: 1 });
+		Temporal.Instant.compare(tournament.startTime, timeAgo({ days: 1 })) < 0;
 
 	const tentativeTier =
 		tournament.tier === null &&
@@ -110,7 +107,7 @@ function sortByEffectiveTier<
 		id: number;
 		tier: number | null;
 		tentativeTier: number | null;
-		upcomingTournamentAt: number | null;
+		upcomingTournamentAt: Temporal.Instant | null;
 	},
 >(rows: T[]) {
 	return R.sortBy(
@@ -890,7 +887,7 @@ async function replaceSpecialTrophyOwners({
 			userIds.map((userId) => ({
 				trophyId,
 				userId,
-				createdAt: databaseTimestampNow(),
+				createdAt: Temporal.Now.instant(),
 			})),
 		)
 		.onConflict((oc) => oc.doNothing())
@@ -911,7 +908,7 @@ export async function createPending(
 ) {
 	return db
 		.insertInto("PendingTrophy")
-		.values({ ...args, createdAt: databaseTimestampNow() })
+		.values({ ...args, createdAt: Temporal.Now.instant() })
 		.returning("id")
 		.executeTakeFirstOrThrow();
 }
@@ -921,11 +918,7 @@ const withApprovals = (eb: ExpressionBuilder<DB, "PendingTrophy">) => {
 		eb
 			.selectFrom("PendingTrophyApproval")
 			.innerJoin("User", "PendingTrophyApproval.userId", "User.id")
-			.select([
-				"PendingTrophyApproval.userId",
-				"PendingTrophyApproval.createdAt",
-				"User.username",
-			])
+			.select(["PendingTrophyApproval.userId", "User.username"])
 			.whereRef(
 				"PendingTrophyApproval.pendingTrophyId",
 				"=",
@@ -1090,7 +1083,7 @@ export async function declinePending(args: {
 			.updateTable("PendingTrophy")
 			.set({
 				declineReason: args.reason,
-				declinedAt: databaseTimestampNow(),
+				declinedAt: Temporal.Now.instant(),
 				declinedByUserId: args.declinedByUserId,
 			})
 			.where("id", "=", args.id)
@@ -1110,7 +1103,7 @@ export async function addApproval(args: {
 			.values({
 				pendingTrophyId: args.pendingTrophyId,
 				userId: args.userId,
-				createdAt: databaseTimestampNow(),
+				createdAt: Temporal.Now.instant(),
 			})
 			.onConflict((oc) => oc.doNothing())
 			.executeTakeFirst();
@@ -1131,7 +1124,7 @@ export async function addApproval(args: {
 
 		const pending = await trx
 			.updateTable("PendingTrophy")
-			.set({ acceptedAt: databaseTimestampNow() })
+			.set({ acceptedAt: Temporal.Now.instant() })
 			.where("id", "=", args.pendingTrophyId)
 			.where("declinedAt", "is", null)
 			.where("acceptedAt", "is", null)

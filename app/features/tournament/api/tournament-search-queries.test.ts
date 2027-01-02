@@ -1,8 +1,7 @@
-import { addDays, subDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import { readQuery } from "~/utils/Test";
 import * as queries from "./tournament-search-queries";
 
@@ -10,11 +9,11 @@ const users = UserFactory.pool();
 
 const searcherId = () => users.id(1);
 
-const createCup = (name: string, startsAt: Date) =>
+const createCup = (name: string, startsAt: Temporal.Instant) =>
 	TournamentFactory.create({
 		authorId: searcherId(),
 		name,
-		startTimes: [dateToDatabaseTimestamp(startsAt)],
+		startTimes: [startsAt],
 	});
 
 const search = (
@@ -35,9 +34,9 @@ describe("tournamentSearch", () => {
 	beforeEach(async () => {
 		await users.create(1);
 
-		await createCup("Month Ago Cup", subDays(new Date(), 30));
-		await createCup("Yesterday Cup", subDays(new Date(), 1));
-		await createCup("Tomorrow Cup", addDays(new Date(), 1));
+		await createCup("Month Ago Cup", timeAgo({ days: 30 }));
+		await createCup("Yesterday Cup", timeAgo({ days: 1 }));
+		await createCup("Tomorrow Cup", timeFromNow({ days: 1 }));
 	});
 
 	test("PAST finds the tournaments that have started", async () => {

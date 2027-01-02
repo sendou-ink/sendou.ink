@@ -1,4 +1,3 @@
-import { add, sub } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
 import * as ScrimPostFactory from "~/db/seed/factories/ScrimPostFactory";
@@ -6,7 +5,7 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeFromNow } from "~/utils/dates";
 import { toDBBoolean } from "~/utils/sql";
 import {
 	assertResponseErrored,
@@ -36,7 +35,7 @@ describe("createPost", () => {
 	const newPost = (
 		overrides: Partial<Parameters<typeof mutations.createPost>[0]> = {},
 	): Parameters<typeof mutations.createPost>[0] => ({
-		at: new Date(),
+		at: Temporal.Now.instant(),
 		rangeEnd: null,
 		baseVisibility: "PUBLIC",
 		divs: [null, null],
@@ -95,7 +94,7 @@ describe("createPost", () => {
 
 	test("a post made for now is not scheduled for the future", async () => {
 		const response = await callMutation(
-			() => mutations.createPost(newPost({ at: new Date() })),
+			() => mutations.createPost(newPost({ at: Temporal.Now.instant() })),
 			{ user: "regular" },
 		);
 
@@ -110,7 +109,9 @@ describe("createPost", () => {
 	test("a post made for later is scheduled for the future", async () => {
 		await callMutation(
 			() =>
-				mutations.createPost(newPost({ at: add(new Date(), { hours: 12 }) })),
+				mutations.createPost(
+					newPost({ at: Temporal.Now.instant().add({ hours: 12 }) }),
+				),
 			{ user: "regular" },
 		);
 
@@ -123,7 +124,9 @@ describe("createPost", () => {
 	test("refuses a post starting too long ago to be listed", async () => {
 		const response = await callMutation(
 			() =>
-				mutations.createPost(newPost({ at: sub(new Date(), { hours: 7 }) })),
+				mutations.createPost(
+					newPost({ at: Temporal.Now.instant().subtract({ hours: 7 }) }),
+				),
 			{ user: "regular" },
 		);
 
@@ -194,7 +197,7 @@ describe("requestScrim", () => {
 	});
 
 	test("doesn't store a requester-chosen time for a post without a flexible time range", async () => {
-		const postStartsAt = add(new Date(), { days: 1 });
+		const postStartsAt = timeFromNow({ days: 1 });
 		const postOwner = await UserFactory.createRegular();
 		const postMembers = await UserFactory.createMany(3);
 		await UserFactory.createAdmin();
@@ -202,7 +205,7 @@ describe("requestScrim", () => {
 			(user) => user.id,
 		);
 		const post = await ScrimPostFactory.create({
-			startsAt: dateToDatabaseTimestamp(postStartsAt),
+			startsAt: postStartsAt,
 			users: [
 				{ userId: postOwner.id, isOwner: toDBBoolean(true) },
 				...postMembers.map((member) => ({
@@ -218,7 +221,7 @@ describe("requestScrim", () => {
 					scrimPostId: post.id,
 					from: { mode: "PICKUP", users: requesterPickupUserIds },
 					message: null,
-					at: add(postStartsAt, { hours: 5 }),
+					at: postStartsAt.add({ hours: 5 }).toString(),
 				}),
 			{ user: "admin" },
 		);
@@ -233,10 +236,10 @@ describe("requestScrim", () => {
 
 	test("refreshes the posts when the picked time is not available anymore", async () => {
 		const [postOwner, requester, ...pickup] = await UserFactory.createMany(5);
-		const startsAt = add(new Date(), { days: 1 });
+		const startsAt = timeFromNow({ days: 1 });
 		const post = await ScrimPostFactory.create({
-			startsAt: dateToDatabaseTimestamp(startsAt),
-			rangeEndsAt: dateToDatabaseTimestamp(add(startsAt, { hours: 2 })),
+			startsAt,
+			rangeEndsAt: startsAt.add({ hours: 2 }),
 			users: [{ userId: postOwner.id, isOwner: 1 }],
 		});
 
@@ -246,7 +249,7 @@ describe("requestScrim", () => {
 					scrimPostId: post.id,
 					from: { mode: "PICKUP", users: pickup.map((user) => user.id) },
 					message: null,
-					at: add(startsAt, { hours: 5 }),
+					at: startsAt.add({ hours: 5 }).toString(),
 				});
 
 				return (answer as unknown as Response).headers.get("X-Revalidate");
@@ -330,7 +333,7 @@ describe("acceptRequest", () => {
 	const otherTeamOwnerId = () => users.id(3);
 
 	const minutesAgo = (minutes: number) =>
-		dateToDatabaseTimestamp(sub(new Date(), { minutes }));
+		Temporal.Now.instant().subtract({ minutes });
 
 	const acceptFirstRequest = async (scrimPostId: number) => {
 		const [request] = (await requestsForPost(scrimPostId)) ?? [];

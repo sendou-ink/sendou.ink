@@ -23,7 +23,7 @@ function saveWithMinimaps(name: string, ts: number[]): Promise<void> {
 	return saveVod(
 		{
 			name,
-			savedAt: Date.now(),
+			savedAt: Temporal.Now.instant().epochMilliseconds,
 		},
 		[],
 		ts.map(minimapAt),

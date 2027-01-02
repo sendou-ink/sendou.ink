@@ -1,8 +1,6 @@
-import { sub } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { ASSOCIATION } from "~/features/associations/associations-constants";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { toDBBoolean } from "~/utils/sql";
 import type { Factories } from "./helpers/factories";
 import {
@@ -392,7 +390,7 @@ test.describe("Associations", () => {
 					forAssociation: association.id,
 					notFoundInstructions: [
 						{
-							at: dateToDatabaseTimestamp(sub(new Date(), { minutes: 1 })),
+							at: Temporal.Now.instant().subtract({ minutes: 1 }),
 							forAssociation: null,
 						},
 					],

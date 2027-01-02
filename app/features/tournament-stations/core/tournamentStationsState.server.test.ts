@@ -27,7 +27,7 @@ describe("tournamentStationsState", () => {
 	beforeEach(async () => {
 		await users.create(17);
 		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(new Date("2026-11-14T12:00:00Z"));
+		vi.setSystemTime("2026-11-14T12:00:00Z");
 	});
 
 	afterEach(() => {
@@ -115,7 +115,7 @@ describe("tournamentStationsState", () => {
 		const tournament = await tournamentFromDB(tournamentId);
 
 		const first = await tournamentStationsState(tournament);
-		vi.setSystemTime(new Date("2026-11-14T12:01:00Z"));
+		vi.setSystemTime("2026-11-14T12:01:00Z");
 
 		expect(await tournamentStationsState(tournament)).not.toBe(first);
 	});
@@ -135,10 +135,14 @@ describe("tournamentStationsState", () => {
 		const after = await tournamentStationsState(tournament);
 
 		// a lone station plays the semifinals in its queue's order
-		expect(before?.etas.matchStarts.get(first)?.earliest).toBe(Date.now());
-		expect(after?.etas.matchStarts.get(second)?.earliest).toBe(Date.now());
+		expect(before?.etas.matchStarts.get(first)?.earliest).toBe(
+			Temporal.Now.instant().epochMilliseconds,
+		);
+		expect(after?.etas.matchStarts.get(second)?.earliest).toBe(
+			Temporal.Now.instant().epochMilliseconds,
+		);
 		expect(after?.etas.matchStarts.get(first)?.earliest).toBeGreaterThan(
-			Date.now(),
+			Temporal.Now.instant().epochMilliseconds,
 		);
 		expect(after?.stationByMatchId.get(first)?.id).toBe(stationId);
 	});

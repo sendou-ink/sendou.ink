@@ -27,13 +27,10 @@ import type {
 } from "~/features/user-page/user-page-constants";
 import { userRoles } from "~/modules/permissions/mapper.server";
 import { isSupporter } from "~/modules/permissions/utils";
-import {
-	databaseTimestampNow,
-	dateToDatabaseTimestamp,
-	dateToYYYYMMDD,
-} from "~/utils/dates";
+import { isoString } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
+	asTimestamp,
 	avoidsScreen,
 	commonUserSelect,
 	containsIgnoringCase,
@@ -60,7 +57,11 @@ import {
 	withTrophyWidget,
 } from "./core/widgets/portfolio";
 import { WIDGET_LOADERS } from "./core/widgets/portfolio-loaders.server";
-import type { LoadedWidget } from "./core/widgets/types";
+import type {
+	LoadedWidget,
+	StoredWidget,
+	WidgetJson,
+} from "./core/widgets/types";
 import { SPL2_JOIN_ORDER_CUTOFF } from "./user-page-constants";
 
 export function findIdByIdentifier(identifier: string) {
@@ -271,10 +272,7 @@ export function findEditableProfileById(userId: number) {
 		.executeTakeFirst();
 }
 
-export async function upsertWidgets(
-	userId: number,
-	widgets: Array<Tables["UserWidget"]["widget"]>,
-) {
+export async function upsertWidgets(userId: number, widgets: StoredWidget[]) {
 	return db
 		.transaction()
 		.execute((trx) => replaceWidgets(trx, userId, widgets));
@@ -283,7 +281,7 @@ export async function upsertWidgets(
 /** Replaces the widget with the same id in the user's layout. No-op when the layout has no such widget. */
 export async function updateWidget(
 	userId: number,
-	updatedWidget: Tables["UserWidget"]["widget"],
+	updatedWidget: StoredWidget,
 ) {
 	return db.transaction().execute(async (trx) => {
 		const rows = await trx
@@ -293,7 +291,9 @@ export async function updateWidget(
 			.orderBy("UserWidget.index", "asc")
 			.execute();
 		const widgets =
-			rows.length > 0 ? rows.map((row) => row.widget) : DEFAULT_WIDGETS;
+			rows.length > 0
+				? rows.map((row) => widgetFromJson(row.widget))
+				: DEFAULT_WIDGETS;
 		if (!widgets.some((widget) => widget.id === updatedWidget.id)) return;
 
 		await replaceWidgets(
@@ -326,7 +326,7 @@ export async function addTrophyWidgetIfRoom(
 	for (const userRows of Object.values(R.groupBy(rows, (row) => row.userId))) {
 		const { userId, patronTier } = userRows[0];
 		const widgets = withTrophyWidget(
-			userRows.map((row) => row.widget),
+			userRows.map((row) => widgetFromJson(row.widget)),
 			isSupporter({ patronTier }),
 		);
 		if (!widgets) continue;
@@ -361,7 +361,7 @@ export async function replaceTrophyWidgetTrophyIds(
 
 		await trx
 			.updateTable("UserWidget")
-			.set({ widget: JSON.stringify({ ...widget, settings }) })
+			.set({ widget: { ...widget, settings } })
 			.where("userId", "=", userId)
 			.where("index", "=", index)
 			.execute();
@@ -370,7 +370,7 @@ export async function replaceTrophyWidgetTrophyIds(
 
 export async function findStoredWidgetsByUserId(
 	userId: number,
-): Promise<Array<Tables["UserWidget"]["widget"]>> {
+): Promise<StoredWidget[]> {
 	const rows = await db
 		.selectFrom("UserWidget")
 		.innerJoin("User", "User.id", "UserWidget.userId")
@@ -382,7 +382,7 @@ export async function findStoredWidgetsByUserId(
 	if (rows.length === 0) return DEFAULT_WIDGETS;
 
 	return widgetsAvailableTo(
-		rows.map((row) => row.widget),
+		rows.map((row) => widgetFromJson(row.widget)),
 		isSupporter({ patronTier: rows[0]!.patronTier }),
 	);
 }
@@ -553,7 +553,8 @@ export function findModInfoById(id: number) {
 					.selectFrom("BanLog")
 					.innerJoin("User", "User.id", "BanLog.bannedByUserId")
 					.select((banLogEb) => [
-						"BanLog.banned",
+						"BanLog.isBannedPermanently",
+						"BanLog.bannedUntil",
 						"BanLog.bannedReason",
 						"BanLog.createdAt",
 						...commonUserSelect(banLogEb),
@@ -602,7 +603,9 @@ export async function findAllPatronsForFooter() {
 			: null,
 	}));
 
-	const { seededShuffle } = seededRandom(dateToYYYYMMDD(new Date()));
+	const { seededShuffle } = seededRandom(
+		Temporal.Now.plainDateISO("UTC").toString(),
+	);
 
 	return seededShuffle(patrons);
 }
@@ -643,7 +646,9 @@ export interface ResultsFilters {
 	minParticipantCount?: number;
 }
 
-const maxEventStartTimeExpr = sql<number>`(select max(${sql.ref("CalendarEventDate.startsAt")}) from ${sql.table("CalendarEventDate")} where ${sql.ref("CalendarEventDate.eventId")} = ${sql.ref("CalendarEvent.id")})`;
+const maxEventStartTimeExpr = asTimestamp(
+	sql<Temporal.Instant>`(select max(${sql.ref("CalendarEventDate.startsAt")}) from ${sql.table("CalendarEventDate")} where ${sql.ref("CalendarEventDate.eventId")} = ${sql.ref("CalendarEvent.id")})`,
+);
 
 const NEVER_MATCHES = sql<boolean>`0`;
 
@@ -661,10 +666,10 @@ const includesTournamentResults = (filters: ResultsFilters) =>
 	filters.source !== "EXTERNAL";
 
 const yearStartsAt = (year: number) =>
-	dateToDatabaseTimestamp(new Date(Date.UTC(year, 0, 1)));
+	Temporal.Instant.from(`${year}-01-01T00:00Z`);
 
 const yearEndsAt = (year: number) =>
-	dateToDatabaseTimestamp(new Date(Date.UTC(year + 1, 0, 1))) - 1;
+	yearStartsAt(year + 1).subtract({ seconds: 1 });
 
 /** Conditions of the filters that work the same for both kinds of results. */
 const sharedResultConditions = (
@@ -1302,7 +1307,7 @@ export function upsert(
 		.insertInto("User")
 		.values((eb) => ({
 			...args,
-			createdAt: databaseTimestampNow(),
+			createdAt: Temporal.Now.instant(),
 			joinOrder: eb
 				.selectFrom("User")
 				.select(
@@ -1354,7 +1359,7 @@ export function replaceSyncedAvatar({
 					{
 						submitterUserId: userId,
 						url: fileName,
-						validatedAt: databaseTimestampNow(),
+						validatedAt: Temporal.Now.instant(),
 					},
 					trx,
 				)
@@ -1415,7 +1420,7 @@ export function updateOwnProfile(args: UpdateProfileArgs) {
 				...args,
 				commissionsOpenedAt:
 					args.commissionsOpen === 1
-						? (current?.commissionsOpenedAt ?? databaseTimestampNow())
+						? (current?.commissionsOpenedAt ?? Temporal.Now.instant())
 						: null,
 				customAvatarImgId: args.customAvatarImgId ?? null,
 			})
@@ -1455,7 +1460,7 @@ export function updateOwnCustomTheme(css: CustomTheme | null) {
 	return db
 		.updateTable("User")
 		.set({
-			customTheme: css ? JSON.stringify(css) : null,
+			customTheme: css,
 		})
 		.where("id", "=", actorId())
 		.execute();
@@ -1481,7 +1486,7 @@ export function updateOwnPreferences(newPreferences: UserPreferences) {
 		await trx
 			.updateTable("User")
 			.set({
-				preferences: JSON.stringify({ ...preferences, ...newPreferences }),
+				preferences: { ...preferences, ...newPreferences },
 			})
 			.where("id", "=", userId)
 			.execute();
@@ -1527,7 +1532,7 @@ export function updateOwnResultHighlights(args: UpdateResultHighlightsArgs) {
 export function updateOwnBuildSorting(buildSorting: BuildSort[] | null) {
 	return db
 		.updateTable("User")
-		.set({ buildSorting: buildSorting ? JSON.stringify(buildSorting) : null })
+		.set({ buildSorting })
 		.where("id", "=", actorId())
 		.execute();
 }
@@ -1548,7 +1553,7 @@ export function updatePatronData(users: UpdatePatronDataArgs) {
 			.where("patronTier", ">", 0)
 			.where((eb) =>
 				eb.or([
-					eb("patronExpiresAt", "<", databaseTimestampNow()),
+					eb("patronExpiresAt", "<", Temporal.Now.instant()),
 					eb("patronExpiresAt", "is", null),
 				]),
 			)
@@ -1698,7 +1703,7 @@ function userByIdQuery(id: number) {
 async function replaceWidgets(
 	trx: Transaction<DB>,
 	userId: number,
-	widgets: Array<Tables["UserWidget"]["widget"]>,
+	widgets: StoredWidget[],
 ) {
 	await trx.deleteFrom("UserWidget").where("userId", "=", userId).execute();
 
@@ -1708,8 +1713,32 @@ async function replaceWidgets(
 			widgets.map((widget, index) => ({
 				userId,
 				index,
-				widget: JSON.stringify(widget),
+				widget: widgetToJson(widget),
 			})),
 		)
 		.execute();
+}
+
+function widgetFromJson(widget: WidgetJson): StoredWidget {
+	if (widget.id !== "countdown") return widget;
+
+	return {
+		...widget,
+		settings: {
+			...widget.settings,
+			date: Temporal.Instant.from(widget.settings.date),
+		},
+	};
+}
+
+function widgetToJson(widget: StoredWidget): WidgetJson {
+	if (widget.id !== "countdown") return widget;
+
+	return {
+		...widget,
+		settings: {
+			...widget.settings,
+			date: isoString(widget.settings.date),
+		},
+	};
 }

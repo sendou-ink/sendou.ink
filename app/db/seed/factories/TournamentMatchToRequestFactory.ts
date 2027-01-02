@@ -12,7 +12,7 @@ type InsertArgs = {
 
 type Options = {
 	/** When the TO was requested, for a request that should look older than now. */
-	createdAt?: Date;
+	createdAt?: Temporal.Instant;
 	/** Clears the request as this user, as an organizer taking it ("I'm on it") does. */
 	clearedByUserId?: number;
 };

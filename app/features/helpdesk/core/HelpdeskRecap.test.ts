@@ -1,11 +1,8 @@
-import { subHours } from "date-fns";
-import { describe, expect, test } from "vitest";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as HelpdeskRecap from "./HelpdeskRecap";
 
-const NOW = new Date("2026-12-02T15:00:00Z");
-const hoursAgo = (hours: number) =>
-	dateToDatabaseTimestamp(subHours(NOW, hours));
+const NOW = Temporal.Instant.from("2026-12-02T15:00:00Z");
+const hoursAgo = (hours: number) => NOW.subtract({ hours });
 
 const REQUESTER_ID = 10;
 const STAFF_ID = 20;
@@ -62,7 +59,6 @@ const build = (
 		unvalidatedImageCount,
 		lastDayUserReportCount,
 		lastDayCanceledMatches,
-		now: NOW,
 		categoryName: (category) => `Category ${category}`,
 	});
 
@@ -70,6 +66,14 @@ const fieldValue = (embed: ReturnType<typeof build>, namePrefix: string) =>
 	embed.fields.find((field) => field.name.startsWith(namePrefix))?.value;
 
 describe("HelpdeskRecap.build", () => {
+	beforeEach(() => {
+		vi.setSystemTime(NOW.epochMilliseconds);
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
 	test("an empty queue still posts the counts, without the post lists", () => {
 		const embed = build([]);
 
@@ -122,11 +126,17 @@ describe("HelpdeskRecap.build", () => {
 		const embed = build([
 			post({
 				id: 1,
-				lastMessage: { authorUserId: REQUESTER_ID, createdAt: hoursAgo(5) },
+				lastMessage: {
+					authorUserId: REQUESTER_ID,
+					createdAt: hoursAgo(5),
+				},
 			}),
 			post({
 				id: 2,
-				lastMessage: { authorUserId: STAFF_ID, createdAt: hoursAgo(3) },
+				lastMessage: {
+					authorUserId: STAFF_ID,
+					createdAt: hoursAgo(3),
+				},
 			}),
 			post({ id: 3, lastMessage: null }),
 		]);
@@ -140,7 +150,10 @@ describe("HelpdeskRecap.build", () => {
 		const posts = Array.from({ length: 10 }, (_, i) =>
 			post({
 				id: i + 1,
-				lastMessage: { authorUserId: REQUESTER_ID, createdAt: hoursAgo(1) },
+				lastMessage: {
+					authorUserId: REQUESTER_ID,
+					createdAt: hoursAgo(1),
+				},
 			}),
 		);
 

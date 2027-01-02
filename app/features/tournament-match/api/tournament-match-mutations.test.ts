@@ -24,7 +24,6 @@ import {
 	CAST_ACCOUNT,
 	createStartedTournament,
 } from "~/features/tournament-stream-queue/tests/fixtures";
-import { databaseTimestampNow } from "~/utils/dates";
 import {
 	assertResponseErrored,
 	callHandler,
@@ -169,8 +168,8 @@ const startLeagueSet = async ({
 	isPlayableAt = null,
 	scheduledAt = null,
 }: {
-	isPlayableAt?: number | null;
-	scheduledAt?: number | null;
+	isPlayableAt?: Temporal.Instant | null;
+	scheduledAt?: Temporal.Instant | null;
 }) => {
 	const league = await TournamentFactory.create(
 		{ authorId: organizerId() },
@@ -369,7 +368,7 @@ describe("reportScore", () => {
 			// biome-ignore lint/plugin: written rather than seeded, see above
 			await db
 				.updateTable("TournamentMatch")
-				.set({ opponentOne: JSON.stringify({ id: null }) })
+				.set({ opponentOne: { id: null } })
 				.where("id", "=", page.matchId)
 				.execute();
 
@@ -502,8 +501,8 @@ describe("reportScore", () => {
 			{ why: "no agreed time", isPlayableAt: null, scheduledAt: null },
 			{
 				why: "an agreed time before the round is playable",
-				isPlayableAt: databaseTimestampNow() + 3 * DAY_SECONDS,
-				scheduledAt: databaseTimestampNow() + 4 * DAY_SECONDS,
+				isPlayableAt: Temporal.Now.instant().add({ seconds: 3 * DAY_SECONDS }),
+				scheduledAt: Temporal.Now.instant().add({ seconds: 4 * DAY_SECONDS }),
 			},
 		])("rejects a report on a set with $why", async (set) => {
 			const { match, winnerTeamId } = await startLeagueSet(set);
@@ -523,7 +522,7 @@ describe("reportScore", () => {
 
 		test("records a report on a set with an agreed time in a playable round", async () => {
 			const { match, winnerTeamId } = await startLeagueSet({
-				scheduledAt: databaseTimestampNow() + DAY_SECONDS,
+				scheduledAt: Temporal.Now.instant().add({ seconds: DAY_SECONDS }),
 			});
 
 			await reportScore({

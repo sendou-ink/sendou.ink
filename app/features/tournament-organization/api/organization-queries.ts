@@ -1,5 +1,4 @@
 import { query } from "@solidjs/router";
-import { addMonths, format, startOfMonth, subMonths } from "date-fns";
 import * as R from "remeda";
 import * as v from "valibot";
 import { getUser } from "~/features/auth/core/user.server";
@@ -8,7 +7,6 @@ import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
 import { hasPermission } from "~/modules/permissions/utils";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import { notFound } from "~/utils/http-errors.server";
 import { eventLeaderboards } from "../core/leaderboards.server";
 import * as Series from "../core/Series";
@@ -16,7 +14,6 @@ import { getSeriesTentativeTier } from "../core/tentativeTiers.server";
 import * as TournamentOrganizationRepository from "../TournamentOrganizationRepository.server";
 import {
 	ESTABLISHED_ORG,
-	MONTH_PARAM_FORMAT,
 	TOURNAMENT_SERIES_LEADERBOARD_SIZE,
 } from "../tournament-organization-constants";
 import type { tournamentOrganizationSearchParams } from "../tournament-organization-search-params";
@@ -113,8 +110,9 @@ export const organizationEvents = query(
 		);
 		if (!parsedSearchParams.success) notFound();
 		const { page } = parsedSearchParams.output;
-		const month = parsedSearchParams.output.month ?? new Date().getMonth();
-		const year = parsedSearchParams.output.year ?? new Date().getFullYear();
+		const today = Temporal.Now.plainDateISO("UTC");
+		const month = parsedSearchParams.output.month ?? today.month - 1;
+		const year = parsedSearchParams.output.year ?? today.year;
 
 		const org = await organizationBySlug(slug, {
 			allowArchived: true,
@@ -141,7 +139,7 @@ export const organizationEvents = query(
 			page,
 			month,
 			year,
-			now: databaseTimestampNow(),
+			now: Temporal.Now.instant(),
 		};
 	},
 	"organizationEvents",
@@ -220,16 +218,23 @@ export const organizationStats = query(async (slug: string) => {
 
 	requirePermission(org, "EDIT");
 
-	const fullMonths = recentFullMonths(ESTABLISHED_ORG.MONTHS_CONSIDERED);
+	const thisMonthStartsAt = Temporal.Now.zonedDateTimeISO("UTC")
+		.with({ day: 1 })
+		.startOfDay();
 
-	const monthlyStats: Array<{ month: string; count: number }> = [];
-	for (const month of fullMonths) {
+	const monthlyStats: Array<{
+		month: Temporal.PlainYearMonth;
+		count: number;
+	}> = [];
+	for (const monthsAgo of R.range(1, ESTABLISHED_ORG.MONTHS_CONSIDERED + 1)) {
+		const startsAt = thisMonthStartsAt.subtract({ months: monthsAgo });
+
 		monthlyStats.push({
-			month: format(month, MONTH_PARAM_FORMAT),
+			month: startsAt.toPlainDate().toPlainYearMonth(),
 			count: await TournamentOrganizationRepository.countActiveParticipants({
 				organizationId: org.id,
-				startTime: dateToDatabaseTimestamp(month),
-				endTime: dateToDatabaseTimestamp(addMonths(month, 1)),
+				startTime: startsAt.toInstant(),
+				endTime: startsAt.add({ months: 1 }).toInstant(),
 			}),
 		});
 	}
@@ -313,15 +318,4 @@ async function seriesStuff({
 		logoUrl: events[0].logoUrl,
 		established: events.at(-1)!.startsAt,
 	};
-}
-
-function recentFullMonths(count: number) {
-	const months: Date[] = [];
-	const thisMonthStart = startOfMonth(new Date());
-
-	for (let index = 0; index < count; index++) {
-		months.push(subMonths(thisMonthStart, index + 1));
-	}
-
-	return months;
 }

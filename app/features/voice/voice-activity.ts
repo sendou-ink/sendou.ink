@@ -1,5 +1,4 @@
 import type { TFunction } from "i18next";
-import { isDeepEqual } from "remeda";
 import { type Accessor, createMemo } from "solid-js";
 import { useUser } from "~/features/auth/core/user";
 import {
@@ -11,6 +10,7 @@ import * as settingsMutations from "~/features/settings/api/settings-mutations";
 import { useExternalStore } from "~/hooks/useExternalStore";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { isDeepEqual } from "~/utils/deep-equal";
 import type { CommonUser } from "~/utils/kysely.server";
 import {
 	type VoiceCall,

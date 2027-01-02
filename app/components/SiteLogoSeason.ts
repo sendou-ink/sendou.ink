@@ -5,10 +5,9 @@
  * image) and the favicon stay as they are.
  */
 
-import { TZDate } from "@date-fns/tz";
 import type { WaveLogoDress } from "./WaveLogo";
 
-const DECEMBER = 11;
+const DECEMBER = 12;
 const CHRISTMAS_FIRST_DAY = 18;
 const CHRISTMAS_LAST_DAY = 25;
 
@@ -29,7 +28,7 @@ const GAME_LAUNCHES: Array<{
 }> = [
 	{
 		year: 2015,
-		month: 4,
+		month: 5,
 		day: 28,
 		dress: {
 			inks: { a: "#EB7D1C", b: "#3D55F2" },
@@ -39,7 +38,7 @@ const GAME_LAUNCHES: Array<{
 	},
 	{
 		year: 2017,
-		month: 6,
+		month: 7,
 		day: 21,
 		dress: {
 			inks: { a: "#FD1C94", b: "#01E943" },
@@ -50,7 +49,7 @@ const GAME_LAUNCHES: Array<{
 	},
 	{
 		year: 2022,
-		month: 8,
+		month: 9,
 		day: 9,
 		dress: {
 			inks: { a: "#F7EB28", b: "#4B4DF5" },
@@ -73,12 +72,10 @@ const ordinalRules = new Intl.PluralRules("en", { type: "ordinal" });
  * `badge` is the text to show next to it, e.g. "10th" on the day a game turns ten.
  */
 export function at(
-	now: Date,
+	now: Temporal.Instant,
 	timezone: string | null,
 ): { dress: WaveLogoDress; badge: string | null } | null {
-	const local = new TZDate(now, timezone ?? "UTC");
-	const month = local.getMonth();
-	const day = local.getDate();
+	const { year, month, day } = now.toZonedDateTimeISO(timezone ?? "UTC");
 
 	if (
 		month === DECEMBER &&
@@ -92,13 +89,13 @@ export function at(
 		(candidate) =>
 			candidate.month === month &&
 			candidate.day === day &&
-			candidate.year < local.getFullYear(),
+			candidate.year < year,
 	);
 	if (!launch) return null;
 
 	return {
 		dress: launch.dress,
-		badge: ordinal(local.getFullYear() - launch.year),
+		badge: ordinal(year - launch.year),
 	};
 }
 

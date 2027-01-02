@@ -1,22 +1,8 @@
-import { TZDate } from "@date-fns/tz";
-import {
-	addDays,
-	addHours,
-	format,
-	nextWednesday,
-	set,
-	startOfHour,
-	subDays,
-	subHours,
-} from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
-import * as Availability from "~/features/availability/core/Availability";
-import {
-	dateToDatabaseTimestamp,
-	localDateToDayMonthYear,
-} from "~/utils/dates";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import { calendarEventPage } from "~/utils/urls";
+import { localDay, upcomingTime } from "./helpers/calendar-slot";
 import type { Factories } from "./helpers/factories";
 import { TEST_IMAGE_PATH } from "./helpers/fixtures";
 import {
@@ -44,6 +30,7 @@ const EXTERNAL_EVENTS_COUNT = 2;
 const EVENT_NAME = "In The Zone";
 const AM_PM = /AM|PM|a\.m\.|p\.m\./i;
 const VENUE_TIMEZONE = "America/Chicago";
+const WEDNESDAY = 3;
 
 /**
  * The calendar shows a week at a time, Monday to Sunday, each event under the time it starts at, written the
@@ -69,23 +56,22 @@ test.describe("Browsing the calendar", () => {
 		factories,
 	}) => {
 		// a Wednesday and the Thursday after it, so both days are in the same week
-		const firstDay = set(nextWednesday(addDays(new Date(), 28)), {
-			hours: 12,
-			minutes: 0,
-			seconds: 0,
-			milliseconds: 0,
-		});
+		const firstDay = nextWednesday(localDay(timeFromNow({ days: 28 })));
+		const noonOf = (day: Temporal.PlainDate) =>
+			day
+				.toZonedDateTime({
+					timeZone: Temporal.Now.timeZoneId(),
+					plainTime: "12:00",
+				})
+				.toInstant();
 		await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
 			name: EVENT_NAME,
-			startTimes: [
-				dateToDatabaseTimestamp(firstDay),
-				dateToDatabaseTimestamp(addDays(firstDay, 1)),
-			],
+			startTimes: [noonOf(firstDay), noonOf(firstDay.add({ days: 1 }))],
 		});
 
 		const calendar = new CalendarPage(page);
-		await calendar.goto(localDateToDayMonthYear(firstDay));
+		await calendar.goto(firstDay);
 
 		await expect(calendar.tournamentCard(EVENT_NAME)).toHaveCount(2);
 	});
@@ -94,16 +80,16 @@ test.describe("Browsing the calendar", () => {
 		openContext,
 		factories,
 	}) => {
-		const now = new Date();
+		const now = Temporal.Now.instant();
 		await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
-			startTimes: [dateToDatabaseTimestamp(now)],
+			startTimes: [now],
 		});
 
 		const clockHeaderTimeIn = async (locale: string) => {
 			const context = await openContext({ locale });
 			const calendar = new CalendarPage(await context.newPage());
-			await calendar.goto(localDateToDayMonthYear(now));
+			await calendar.goto(localDay(now));
 
 			return calendar.locators.clockHeaderTimes.first();
 		};
@@ -120,16 +106,13 @@ test.describe("Browsing the calendar", () => {
 		factories,
 	}) => {
 		// Wednesday where the server is, still Tuesday for the viewer
-		const startsAt = set(nextWednesday(new TZDate(Date.now(), "UTC")), {
-			hours: 2,
-			minutes: 0,
-			seconds: 0,
-			milliseconds: 0,
-		});
+		const startsAt = nextWednesday(Temporal.Now.plainDateISO("UTC"))
+			.toZonedDateTime({ timeZone: "UTC", plainTime: "02:00" })
+			.toInstant();
 		await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
 			name: EVENT_NAME,
-			startTimes: [dateToDatabaseTimestamp(startsAt)],
+			startTimes: [startsAt],
 		});
 
 		const context = await openContext({
@@ -139,7 +122,7 @@ test.describe("Browsing the calendar", () => {
 		// the server doesn't know the viewer's timezone yet
 		await context.clearCookies({ name: "timezone" });
 		const calendar = new CalendarPage(await context.newPage());
-		await calendar.goto(localDateToDayMonthYear(startsAt));
+		await calendar.goto(localDay(startsAt));
 
 		await expect(
 			calendar.tournamentCardOn("Tuesday", EVENT_NAME),
@@ -170,7 +153,7 @@ test.describe("Filters", () => {
 		const now = await sendouInkAndExternalEventsStartingAt(factories);
 		await impersonate(page, NZAP_TEST_ID);
 		const calendar = new CalendarPage(page);
-		await calendar.goto(localDateToDayMonthYear(now));
+		await calendar.goto(localDay(now));
 		await expect(calendar.locators.tournamentCards).toHaveCount(
 			SENDOU_INK_TOURNAMENTS_COUNT + EXTERNAL_EVENTS_COUNT,
 		);
@@ -198,7 +181,7 @@ test.describe("Filters", () => {
 		const now = await sendouInkAndExternalEventsStartingAt(factories);
 		await impersonate(page, NZAP_TEST_ID);
 		const calendar = new CalendarPage(page);
-		await calendar.goto(localDateToDayMonthYear(now));
+		await calendar.goto(localDay(now));
 		await calendar.addEventTypeFilter("isSendou");
 		await expect(calendar.locators.tournamentCards).toHaveCount(
 			SENDOU_INK_TOURNAMENTS_COUNT,
@@ -216,16 +199,16 @@ test.describe("Filters", () => {
 		factories,
 	}) => {
 		// not hosted on sendou.ink, so the ranked filter hides it
-		const now = new Date();
+		const now = Temporal.Now.instant();
 		await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
-			startTimes: [dateToDatabaseTimestamp(now)],
+			startTimes: [now],
 		});
 
 		await impersonate(page, NZAP_TEST_ID);
 
 		const calendar = new CalendarPage(page);
-		await calendar.goto(localDateToDayMonthYear(now));
+		await calendar.goto(localDay(now));
 
 		await expect(calendar.locators.tournamentCards).toHaveCount(1);
 		await isNotVisible(calendar.locators.hiddenEventsButtons);
@@ -237,7 +220,7 @@ test.describe("Filters", () => {
 		await expect(calendar.locators.hiddenEventsButtons).toHaveCount(1);
 		await expect(calendar.locators.tournamentCards).toHaveCount(0);
 
-		await calendar.goto(localDateToDayMonthYear(now));
+		await calendar.goto(localDay(now));
 
 		// remembers selection via user preferences
 		await expect(calendar.locators.hiddenEventsButtons).toHaveCount(1);
@@ -258,20 +241,20 @@ test.describe("Filters", () => {
 		page,
 		factories,
 	}) => {
-		const now = new Date();
+		const now = Temporal.Now.instant();
 		await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
 			name: "Hosted Here",
-			startTimes: [dateToDatabaseTimestamp(now)],
+			startTimes: [now],
 		});
 		await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
 			name: "Hosted Elsewhere",
-			startTimes: [dateToDatabaseTimestamp(now)],
+			startTimes: [now],
 		});
 		await impersonate(page, NZAP_TEST_ID);
 		const calendar = new CalendarPage(page);
-		await calendar.goto(localDateToDayMonthYear(now));
+		await calendar.goto(localDay(now));
 
 		await calendar.addEventTypeFilter("isSendou");
 		await expect(calendar.locators.hiddenEventsButtons.first()).toBeVisible();
@@ -296,7 +279,7 @@ test.describe("Calendar events", () => {
 		await newEvent.goto();
 
 		await newEvent.form.fill("name", EVENT_NAME);
-		const startTime = upcomingDate({ inDays: 30, hour: 17 });
+		const startTime = upcomingTime({ inDays: 30, hour: 17 });
 		await newEvent.setFirstDate(startTime);
 		await newEvent.form.fill("bracketUrl", "https://sendou.ink/test-bracket");
 		await newEvent.form.submit();
@@ -304,7 +287,7 @@ test.describe("Calendar events", () => {
 		await expect(page).toHaveURL(/\/calendar\/\d+/);
 
 		const calendar = new CalendarPage(page);
-		await calendar.goto(localDateToDayMonthYear(startTime));
+		await calendar.goto(localDay(startTime));
 
 		await expect(calendar.tournamentCard(EVENT_NAME)).toBeVisible();
 	});
@@ -322,7 +305,7 @@ test.describe("Calendar events", () => {
 		const newEvent = new CalendarNewEventPage(page);
 		await newEvent.goto();
 		await newEvent.form.fill("name", EVENT_NAME);
-		const startTime = upcomingDate({ inDays: 30, hour: 17 });
+		const startTime = upcomingTime({ inDays: 30, hour: 17 });
 		await newEvent.setFirstDate(startTime);
 		await newEvent.form.fill("bracketUrl", "https://sendou.ink/test-bracket");
 		await newEvent.form.setImage("avatarImgId", TEST_IMAGE_PATH);
@@ -346,7 +329,7 @@ test.describe("Calendar events", () => {
 	}) => {
 		const newcomer = await factories.UserFactory.create({
 			discordId: factories.UserFactory.discordIdCreatedAt(
-				subDays(new Date(), 30),
+				timeAgo({ days: 30 }),
 			),
 		});
 		await impersonate(page, newcomer.id);
@@ -364,11 +347,9 @@ test.describe("Calendar events", () => {
 		const event = await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
 			name: EVENT_NAME,
-			startTimes: [
-				dateToDatabaseTimestamp(upcomingDate({ inDays: 30, hour: 17 })),
-			],
+			startTimes: [upcomingTime({ inDays: 30, hour: 17 })],
 		});
-		const movedTo = upcomingDate({ inDays: 35, hour: 18 });
+		const movedTo = upcomingTime({ inDays: 35, hour: 18 });
 		await impersonate(page);
 		const calendarEvent = new CalendarEventPage(page);
 		await calendarEvent.goto(event.id);
@@ -382,7 +363,7 @@ test.describe("Calendar events", () => {
 		await expect(calendarEvent.startTime(movedTo)).toBeVisible();
 
 		const calendar = new CalendarPage(page);
-		await calendar.goto(localDateToDayMonthYear(movedTo));
+		await calendar.goto(localDay(movedTo));
 
 		await expect(
 			calendar.tournamentCard("Renamed Calendar Event"),
@@ -393,11 +374,11 @@ test.describe("Calendar events", () => {
 		page,
 		factories,
 	}) => {
-		const startTime = upcomingDate({ inDays: 30, hour: 17 });
+		const startTime = upcomingTime({ inDays: 30, hour: 17 });
 		const event = await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
 			name: EVENT_NAME,
-			startTimes: [dateToDatabaseTimestamp(startTime)],
+			startTimes: [startTime],
 		});
 		await impersonate(page);
 		const calendarEvent = new CalendarEventPage(page);
@@ -408,7 +389,7 @@ test.describe("Calendar events", () => {
 		await expect(page).toHaveURL(/\/calendar$/);
 
 		const calendar = new CalendarPage(page);
-		await calendar.goto(localDateToDayMonthYear(startTime));
+		await calendar.goto(localDay(startTime));
 
 		await expect(calendar.locators.navigateButtons.first()).toBeVisible();
 		await isNotVisible(calendar.tournamentCard(EVENT_NAME));
@@ -420,7 +401,7 @@ test.describe("Calendar events", () => {
 	}) => {
 		const event = await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
-			startTimes: [dateToDatabaseTimestamp(subDays(new Date(), 1))],
+			startTimes: [Temporal.Now.instant().subtract({ hours: 24 })],
 		});
 		await impersonate(page);
 
@@ -437,7 +418,7 @@ test.describe("Calendar events", () => {
 	}) => {
 		const event = await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
-			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 1))],
+			startTimes: [Temporal.Now.instant().add({ hours: 24 })],
 		});
 		await impersonate(page, NZAP_TEST_ID);
 
@@ -461,7 +442,7 @@ test.describe("Reporting winners", () => {
 	}) => {
 		const event = await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
-			startTimes: [dateToDatabaseTimestamp(subDays(new Date(), 1))],
+			startTimes: [Temporal.Now.instant().subtract({ hours: 24 })],
 		});
 		const reportWinners = new ReportWinnersPage(page);
 		const calendarEvent = new CalendarEventPage(page);
@@ -507,7 +488,7 @@ test.describe("Reporting winners", () => {
 	}) => {
 		const event = await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
-			startTimes: [dateToDatabaseTimestamp(subDays(new Date(), 1))],
+			startTimes: [Temporal.Now.instant().subtract({ hours: 24 })],
 		});
 		await impersonate(page);
 		const reportWinners = new ReportWinnersPage(page);
@@ -527,7 +508,7 @@ test.describe("Reporting winners", () => {
 	}) => {
 		const event = await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
-			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 1))],
+			startTimes: [Temporal.Now.instant().add({ hours: 24 })],
 		});
 		await impersonate(page);
 
@@ -559,7 +540,7 @@ test.describe("Adding tournaments", () => {
 		const newTournament = new CalendarNewEventPage(page);
 		await newTournament.gotoNewTournament();
 
-		const startTime = upcomingDate({ inDays: 30, hour: 17 });
+		const startTime = upcomingTime({ inDays: 30, hour: 17 });
 		const mapPool = [
 			{ stage: "Scorch Gorge", mode: "Splat Zones" },
 			{ stage: "Eeltail Alley", mode: "Tower Control" },
@@ -644,7 +625,7 @@ test.describe("Adding tournaments", () => {
 		await newTournament.gotoNewTournament();
 
 		await newTournament.form.fill("name", "Team Pick Tournament");
-		await newTournament.setFirstDate(upcomingDate({ inDays: 30, hour: 17 }));
+		await newTournament.setFirstDate(upcomingTime({ inDays: 30, hour: 17 }));
 
 		await newTournament.goToStep("maps");
 		await newTournament.form.checkItems("mapPickingStyle", ["AUTO"]);
@@ -739,10 +720,13 @@ test.describe("Adding tournaments", () => {
 			const organizer = await factories.UserFactory.create(null, {
 				roles: ["TOURNAMENT_ORGANIZER"],
 			});
-			const copiedStartTime = startOfHour(subDays(new Date(), 7));
+			const copiedStartTime = timeAgo({ days: 7 }).round({
+				smallestUnit: "hour",
+				roundingMode: "floor",
+			});
 			const copied = await factories.TournamentFactory.create({
 				authorId: organizer.id,
-				startTimes: [dateToDatabaseTimestamp(copiedStartTime)],
+				startTimes: [copiedStartTime],
 				mapPickingStyle: "AUTO",
 				bracketProgression: [
 					{
@@ -755,7 +739,7 @@ test.describe("Adding tournaments", () => {
 						name: "Final Stage",
 						type: "single_elimination",
 						requiresCheckIn: true,
-						startTime: dateToDatabaseTimestamp(addHours(copiedStartTime, 24)),
+						startTime: copiedStartTime.add({ hours: 24 }),
 						settings: {},
 						sources: [{ bracketIdx: 0, placements: [1, 2] }],
 					},
@@ -770,15 +754,15 @@ test.describe("Adding tournaments", () => {
 
 			await newTournament.form.fill("name", "Copied Tournament");
 			const startTime = await newTournament.tournamentStartTime();
-			const followUpStartTime = addHours(startTime, 24);
+			const followUpStartTime = startTime.add({ hours: 24 });
 
 			// starting on another day than the tournament, the card shows the date too
 			await newTournament.goToStep("format");
 			await expect(newTournament.bracketCard("Final Stage")).toContainText(
-				new Intl.DateTimeFormat("en-US", {
+				followUpStartTime.toLocaleString("en-US", {
 					month: "short",
 					day: "numeric",
-				}).format(followUpStartTime),
+				}),
 			);
 
 			await newTournament.selectBracket(1);
@@ -798,12 +782,15 @@ test.describe("Adding tournaments", () => {
 			const organizer = await factories.UserFactory.create(null, {
 				roles: ["TOURNAMENT_ORGANIZER"],
 			});
-			const copiedStartTime = startOfHour(subDays(new Date(), 7));
+			const copiedStartTime = timeAgo({ days: 7 }).round({
+				smallestUnit: "hour",
+				roundingMode: "floor",
+			});
 			const copied = await factories.TournamentFactory.create({
 				authorId: organizer.id,
-				startTimes: [dateToDatabaseTimestamp(copiedStartTime)],
+				startTimes: [copiedStartTime],
 				mapPickingStyle: "AUTO",
-				regClosesAt: dateToDatabaseTimestamp(subHours(copiedStartTime, 1)),
+				regClosesAt: copiedStartTime.subtract({ hours: 1 }),
 			});
 
 			await impersonate(page, organizer.id);
@@ -817,7 +804,7 @@ test.describe("Adding tournaments", () => {
 
 			await newTournament.form.fill("name", "Copied Tournament");
 			const startTime = await newTournament.tournamentStartTime();
-			await newTournament.setFirstDate(addDays(startTime, 7));
+			await newTournament.setFirstDate(startTime.add({ hours: 7 * 24 }));
 			await newTournament.save();
 
 			await expect(page).toHaveURL(/\/to\/\d+/);
@@ -858,21 +845,17 @@ test.describe("LAN map", () => {
 			await expect(newEvent.locators.venueTimeNotice).toBeVisible();
 
 			// entered as the venue's wall clock, 10:00 in Austin
-			const enteredDate = upcomingDate({ inDays: 30, hour: 10 });
-			await newEvent.setFirstDate(enteredDate);
+			const venueMorning = localDay(timeFromNow({ days: 30 })).toPlainDateTime({
+				hour: 10,
+			});
+			await newEvent.setFirstDate(venueMorning);
 			await newEvent.form.fill("bracketUrl", "https://sendou.ink/test-bracket");
 			await newEvent.form.submit();
 
 			await expect(page).toHaveURL(/\/calendar\/\d+/);
 			const eventId = Number(page.url().match(/\/calendar\/(\d+)/)?.[1]);
 
-			const startsAt = new Date(
-				Availability.localToTimestamp({
-					date: format(enteredDate, "yyyy-MM-dd"),
-					time: "10:00",
-					timezone: VENUE_TIMEZONE,
-				}) * 1000,
-			);
+			const startsAt = venueMorning.toZonedDateTime(VENUE_TIMEZONE).toInstant();
 			const calendarEvent = new CalendarEventPage(page);
 			await expect(calendarEvent.startTime(startsAt).first()).toContainText(
 				/10:00( AM)? local/,
@@ -894,7 +877,7 @@ test.describe("LAN map", () => {
 		page,
 		factories,
 	}) => {
-		const startTimes = [dateToDatabaseTimestamp(addDays(new Date(), 3))];
+		const startTimes = [Temporal.Now.instant().add({ hours: 24 * 3 })];
 		const helsinki = await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
 			name: "Helsinki LAN",
@@ -966,7 +949,7 @@ test.describe("LAN map", () => {
 			const event = await factories.CalendarEventFactory.create({
 				authorId: ADMIN_ID,
 				name,
-				startTimes: [dateToDatabaseTimestamp(addDays(new Date(), inDays))],
+				startTimes: [Temporal.Now.instant().add({ hours: 24 * inDays })],
 			});
 			await factories.CalendarEventVenueFactory.create({
 				eventId: event.id,
@@ -1000,8 +983,8 @@ test.describe("LAN map", () => {
 
 /** Sendou.ink tournaments and events hosted elsewhere, all starting now so they share one start time and its toggle. Returns the time. */
 async function sendouInkAndExternalEventsStartingAt(factories: Factories) {
-	const now = new Date();
-	const startTimes = [dateToDatabaseTimestamp(now)];
+	const now = Temporal.Now.instant();
+	const startTimes = [now];
 	for (let i = 0; i < SENDOU_INK_TOURNAMENTS_COUNT; i++) {
 		await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
@@ -1018,12 +1001,7 @@ async function sendouInkAndExternalEventsStartingAt(factories: Factories) {
 	return now;
 }
 
-/** A time of day some days from now: far enough ahead to stay upcoming, and never a fixed date that turns into the past. */
-function upcomingDate({ inDays, hour }: { inDays: number; hour: number }) {
-	return set(addDays(new Date(), inDays), {
-		hours: hour,
-		minutes: 0,
-		seconds: 0,
-		milliseconds: 0,
-	});
+/** The first Wednesday after the day. */
+function nextWednesday(day: Temporal.PlainDate) {
+	return day.add({ days: ((WEDNESDAY - day.dayOfWeek + 6) % 7) + 1 });
 }

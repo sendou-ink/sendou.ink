@@ -1,11 +1,10 @@
-import { add } from "date-fns";
 import * as v from "valibot";
 import {
 	array,
 	customField,
-	dayMonthYear as dayMonthYearField,
 	fieldset,
 	idConstantOptional,
+	plainDate,
 	radioGroup,
 	select,
 	selectOptional,
@@ -15,6 +14,7 @@ import {
 	weaponSelectOptional,
 } from "~/form/fields";
 import { modesShort } from "~/modules/in-game-lists/modes";
+import { localTimeZone } from "~/utils/dates";
 import { id, nonEmptyString } from "~/utils/schema";
 import { VOD, videoMatchTypes } from "./vods-constants";
 import { extractYoutubeIdFromVideoUrl } from "./vods-utils";
@@ -83,9 +83,9 @@ export const vodFormBaseSchema = v.object({
 		label: "labels.vodTitle",
 		maxLength: VOD.TITLE_MAX_LENGTH,
 	}),
-	date: dayMonthYearField({
+	date: plainDate({
 		label: "labels.vodDate",
-		max: () => add(new Date(), { days: 1 }),
+		max: () => Temporal.Now.plainDateISO(localTimeZone()).add({ days: 1 }),
 		maxMessage: "errors.dateMustNotBeFuture",
 		minMessage: "errors.dateTooOld",
 	}),

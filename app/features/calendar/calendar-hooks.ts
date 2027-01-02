@@ -1,3 +1,4 @@
+import * as R from "remeda";
 import {
 	type Accessor,
 	createContext,
@@ -19,8 +20,8 @@ export function useEventForm() {
 interface CollapsedEvents {
 	eventsShown: CalendarWeekData["eventTimes"][number]["events"]["shown"];
 	date: {
-		from: Date;
-		to?: Date;
+		from: Temporal.Instant;
+		to?: Temporal.Instant;
 	};
 	hiddenShown: boolean;
 	hiddenCount: number;
@@ -40,25 +41,22 @@ export function useCollapsableEvents(
 		const hiddenTimes: Set<number> = new Set();
 
 		for (const [i, eventTime] of times.entries()) {
-			if (hiddenTimes.has(eventTime.at)) {
+			if (hiddenTimes.has(eventTime.at.epochMilliseconds)) {
 				continue;
 			}
 
 			const { containedTimes, date } = !collapsingDisabled()
 				? resolveCollapsedDateRange(times, i)
 				: {
-						containedTimes: new Set<number>().add(eventTime.at),
-						date: {
-							from: new Date(eventTime.at),
-							to: undefined,
-						},
+						containedTimes: new Set([eventTime.at.epochMilliseconds]),
+						date: { from: eventTime.at, to: undefined },
 					};
 
 			for (const time of containedTimes) {
 				hiddenTimes.add(time);
 			}
 
-			const hiddenShown = shownEventTimes().has(eventTime.at);
+			const hiddenShown = shownEventTimes().has(eventTime.at.epochMilliseconds);
 
 			eventsResult.push({
 				eventsShown: hiddenShown
@@ -75,7 +73,7 @@ export function useCollapsableEvents(
 					}
 					setShownEventTimes((prev) => {
 						const newSet = new Set(prev);
-						if (newSet.has(eventTime.at)) {
+						if (newSet.has(eventTime.at.epochMilliseconds)) {
 							for (const time of containedTimes) {
 								newSet.delete(time);
 							}
@@ -87,14 +85,11 @@ export function useCollapsableEvents(
 						return newSet;
 					});
 				},
-				hiddenCount: !date.to
-					? eventTime.events.hidden.length
-					: times.reduce((acc, cur) => {
-							if (cur.at < eventTime.at || cur.at > date.to.getTime()) {
-								return acc;
-							}
-							return acc + cur.events.hidden.length;
-						}, 0),
+				hiddenCount: R.sumBy(times, (time) =>
+					containedTimes.has(time.at.epochMilliseconds)
+						? time.events.hidden.length
+						: 0,
+				),
 			});
 		}
 
@@ -106,18 +101,13 @@ function resolveCollapsedDateRange(
 	eventTimes: CalendarWeekData["eventTimes"],
 	forIndex: number,
 ) {
-	if (eventTimes[forIndex].events.shown.length > 0) {
-		return {
-			containedTimes: new Set<number>().add(eventTimes[forIndex].at),
-			date: {
-				from: new Date(eventTimes[forIndex].at),
-				to: undefined,
-			},
-		};
-	}
+	const from = eventTimes[forIndex].at;
+	const containedTimes = new Set([from.epochMilliseconds]);
+	let to: Temporal.Instant | undefined;
 
-	const containedTimes: Set<number> = new Set();
-	let to: Date | undefined;
+	if (eventTimes[forIndex].events.shown.length > 0) {
+		return { containedTimes, date: { from, to } };
+	}
 
 	for (let j = forIndex + 1; j < eventTimes.length; j++) {
 		const eventTime = eventTimes[j];
@@ -126,27 +116,9 @@ function resolveCollapsedDateRange(
 			break;
 		}
 
-		to = new Date(eventTime.at);
-		containedTimes.add(eventTime.at);
+		to = eventTime.at;
+		containedTimes.add(eventTime.at.epochMilliseconds);
 	}
 
-	containedTimes.add(eventTimes[forIndex].at);
-
-	if (!to) {
-		return {
-			containedTimes,
-			date: {
-				from: new Date(eventTimes[forIndex].at),
-				to: undefined,
-			},
-		};
-	}
-
-	return {
-		containedTimes,
-		date: {
-			from: new Date(eventTimes[forIndex].at),
-			to,
-		},
-	};
+	return { containedTimes, date: { from, to } };
 }

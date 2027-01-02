@@ -16,6 +16,7 @@ import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { earliest } from "~/utils/dates";
 import { metaTitle } from "~/utils/meta-tags";
 import { tournamentStationsDisplayPage } from "~/utils/urls";
 import * as tournamentStationsQueries from "../api/tournament-stations-queries";
@@ -211,7 +212,10 @@ function LastUpdated(props: { loadedAt: number }) {
 			<span class={styles.lastUpdated} data-testid="display-last-updated">
 				{t("tournament:stations.display.lastUpdated", {
 					time: formatDistanceToNow(
-						new Date(Math.min(props.loadedAt, now().getTime())),
+						earliest(
+							Temporal.Instant.fromEpochMilliseconds(props.loadedAt),
+							now(),
+						),
 						{
 							addSuffix: true,
 						},
@@ -380,14 +384,14 @@ function useStationsDisplayStream(
 
 			const url = `${tournamentStationsDisplayPage(tournamentId)}/stream`;
 			let source: EventSource | null = null;
-			let lastMessageAt = Date.now();
+			let lastMessageAt = Temporal.Now.instant().epochMilliseconds;
 
 			const open = () => {
 				source?.close();
 				source = new EventSource(url);
 				// what changed before the stream listened (page load, a reconnect) is only caught up on by refetching
 				source.onopen = () => {
-					lastMessageAt = Date.now();
+					lastMessageAt = Temporal.Now.instant().epochMilliseconds;
 					onChanged(CATCH_UP_SPREAD_MS);
 				};
 				// the stream refusing to open (e.g. the tournament got finalized) is only learned of by refetching
@@ -397,7 +401,7 @@ function useStationsDisplayStream(
 					}
 				};
 				source.onmessage = (event) => {
-					lastMessageAt = Date.now();
+					lastMessageAt = Temporal.Now.instant().epochMilliseconds;
 					const message = JSON.parse(
 						event.data,
 					) as StationsDisplayStreamMessage;
@@ -407,8 +411,11 @@ function useStationsDisplayStream(
 
 			open();
 			const watchdog = setInterval(() => {
-				if (Date.now() - lastMessageAt > STREAM_SILENCE_LIMIT_MS) {
-					lastMessageAt = Date.now();
+				if (
+					Temporal.Now.instant().epochMilliseconds - lastMessageAt >
+					STREAM_SILENCE_LIMIT_MS
+				) {
+					lastMessageAt = Temporal.Now.instant().epochMilliseconds;
 					open();
 				}
 			}, HEARTBEAT_INTERVAL_MS);

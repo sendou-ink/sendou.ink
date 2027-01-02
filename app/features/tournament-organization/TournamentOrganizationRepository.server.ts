@@ -4,7 +4,6 @@ import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	calendarEventNameMatchesSeries,
 	commonUserSelect,
@@ -243,13 +242,14 @@ export function findNextEventByOrganizationId(organizationId: number) {
 		])
 		.where("CalendarEvent.organizationId", "=", organizationId)
 		.where("CalendarEvent.hidden", "=", 0)
-		.where("CalendarEventDate.startsAt", ">=", databaseTimestampNow())
+		.where("CalendarEventDate.startsAt", ">=", Temporal.Now.instant())
 		.orderBy("CalendarEventDate.startsAt", "asc")
 		.limit(1)
 		.executeTakeFirst();
 }
 
 interface FindEventsByMonthArgs {
+	/** Counted from 0. */
 	month: number;
 	year: number;
 	organizationId: number;
@@ -260,23 +260,24 @@ export async function findEventsByMonth({
 	year,
 	organizationId,
 }: FindEventsByMonthArgs) {
-	const firstDayOfTheMonth = new Date(Date.UTC(year, month, 1));
-	const firstDayOfTheNextMonth = new Date(Date.UTC(year, month + 1, 1));
-
-	// a bit of margin for timezones, filtered in the frontend code
-	firstDayOfTheMonth.setUTCDate(firstDayOfTheMonth.getUTCDate() - 1);
-	firstDayOfTheNextMonth.setUTCDate(firstDayOfTheNextMonth.getUTCDate() + 1);
+	const monthStartsAt = Temporal.ZonedDateTime.from({
+		year,
+		month: month + 1,
+		day: 1,
+		timeZone: "UTC",
+	});
 
 	return eventsWithWinnersQuery(organizationId)
 		.where(
 			"CalendarEventDate.startsAt",
 			">=",
-			dateToDatabaseTimestamp(firstDayOfTheMonth),
+			// a bit of margin for timezones, filtered in the frontend code
+			monthStartsAt.subtract({ days: 1 }).toInstant(),
 		)
 		.where(
 			"CalendarEventDate.startsAt",
 			"<=",
-			dateToDatabaseTimestamp(firstDayOfTheNextMonth),
+			monthStartsAt.add({ months: 1, days: 1 }).toInstant(),
 		)
 		.orderBy("CalendarEventDate.startsAt", "asc")
 		.execute();
@@ -317,7 +318,7 @@ export function findAllTieredTournaments() {
 export function findAllOrganizedTournamentTeamCounts({
 	startedAfter,
 }: {
-	startedAfter: number;
+	startedAfter: Temporal.Instant;
 }) {
 	return visibleEventsQuery()
 		.innerJoin("Tournament", "Tournament.id", "CalendarEvent.tournamentId")
@@ -330,7 +331,7 @@ export function findAllOrganizedTournamentTeamCounts({
 		.$narrowType<{ organizationId: NotNull; teamCount: NotNull }>()
 		.where("CalendarEvent.organizationId", "is not", null)
 		.where("CalendarEventDate.startsAt", ">=", startedAfter)
-		.where("CalendarEventDate.startsAt", "<=", databaseTimestampNow())
+		.where("CalendarEventDate.startsAt", "<=", Temporal.Now.instant())
 		.orderBy("startsAt", "asc")
 		.execute();
 }
@@ -411,7 +412,6 @@ export async function findAllSeriesByOrganizationIds(
 /**
  * Events of the series the user won, oldest first, hosted tournaments and hand-reported results
  * alike. Only finalized tournaments have results, so ongoing events are never included.
- * `startTime` is a database timestamp.
  */
 export async function findAllSeriesWinsByUserId({
 	organizationId,
@@ -458,12 +458,15 @@ export async function findAllSeriesWinsByUserId({
 		.where("CalendarEvent.tournamentId", "is", null)
 		.execute();
 
-	return R.sortBy([...tournamentWins, ...reportedWins], (win) => win.startTime);
+	return R.sortBy(
+		[...tournamentWins, ...reportedWins],
+		(win) => win.startTime.epochMilliseconds,
+	);
 }
 
 /**
  * Distinct players on checked-in (not checked out) teams who played at least one match of the
- * organization's tournaments starting within `[startTime, endTime]` (database timestamps, seconds).
+ * organization's tournaments starting within `[startTime, endTime]`.
  */
 export async function countActiveParticipants({
 	organizationId,
@@ -471,8 +474,8 @@ export async function countActiveParticipants({
 	endTime,
 }: {
 	organizationId: number;
-	startTime: number;
-	endTime: number;
+	startTime: Temporal.Instant;
+	endTime: Temporal.Instant;
 }) {
 	const result = await db
 		.selectFrom("CalendarEvent as ce")
@@ -560,7 +563,7 @@ export function update({
 				name,
 				description,
 				slug: mySlugify(name),
-				socials: socials ? JSON.stringify(socials) : null,
+				socials,
 				helpdeskWebhookUrl,
 				avatarImgId,
 			})
@@ -595,7 +598,7 @@ export function update({
 		for (const s of series) {
 			const current = currentSeries.find((c) => c.id === s.id);
 			const isRenamed = current?.name !== s.name;
-			const substringMatches = JSON.stringify([s.name.toLowerCase()]);
+			const substringMatches = [s.name.toLowerCase()];
 
 			const values = {
 				name: s.name,
@@ -648,7 +651,7 @@ export function upsertBannedUser(
 ) {
 	return db
 		.insertInto("TournamentOrganizationBannedUser")
-		.values({ ...args, updatedAt: databaseTimestampNow() })
+		.values({ ...args, updatedAt: Temporal.Now.instant() })
 		.execute();
 }
 

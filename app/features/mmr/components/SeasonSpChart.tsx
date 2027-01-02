@@ -1,5 +1,4 @@
-import { parseISO } from "date-fns";
-import { LineChart } from "~/components/LineChart";
+import { dayToX, LineChart } from "~/components/LineChart";
 
 /** Area chart of a user's SP over a season with the peak marked. Needs at least two points. */
 export function SeasonSpChart(props: {
@@ -16,12 +15,12 @@ export function SeasonSpChart(props: {
 				{
 					label: "SP",
 					points: props.points.map((point) => ({
-						x: parseISO(point.date).getTime(),
+						x: dayToX(Temporal.PlainDate.from(point.date)),
 						y: point.sp,
 					})),
 				},
 			]}
-			xAxis={{ type: "date", wallClock: true }}
+			xAxis={{ type: "date" }}
 			formatValue={(sp) => `${sp.toFixed(1)}SP`}
 			area
 			showPeak

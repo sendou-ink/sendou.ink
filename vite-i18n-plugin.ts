@@ -42,7 +42,6 @@ const GAME_NAMES_SPECIFIERS = new Set<string>(
 const BUILD_INFO_ID = "virtual:i18n-build";
 /** Where the client build leaves what the server build needs to know of it, next to Vite's manifest. */
 const BUILD_INFO_FILE = ".vite/i18n-build.json";
-const DATE_FNS_LOCALE_MODULE = /\/date-fns\/locale\/([\w-]+)\.[cm]?js$/;
 const RUNTIME_NAME = "__i18n";
 /**
  * Stands for a text until the chunks are written per language. An undeclared global and not a string literal: the
@@ -86,7 +85,6 @@ interface CompiledTranslationsBuildInfo {
 	compiled: boolean;
 	localizedChunks: string[];
 	gameModuleUrls: Record<string, Record<string, string>>;
-	dateFnsLocaleUrls: Record<string, string>;
 }
 
 export function compiledTranslations(): Plugin {
@@ -168,10 +166,10 @@ export function compiledTranslations(): Plugin {
 			if (id === `\0${BUILD_INFO_ID}`) {
 				const clientInfo: Pick<
 					CompiledTranslationsBuildInfo,
-					"localizedChunks" | "dateFnsLocaleUrls"
+					"localizedChunks"
 				> = isBuild
 					? JSON.parse(fs.readFileSync(buildInfoFile, "utf8"))
-					: { localizedChunks: [], dateFnsLocaleUrls: {} };
+					: { localizedChunks: [] };
 				const info: CompiledTranslationsBuildInfo = {
 					compiled: isBuild,
 					...clientInfo,
@@ -274,14 +272,6 @@ export function compiledTranslations(): Plugin {
 					source: JSON.stringify({
 						localizedChunks: [...localized].map((fileName) =>
 							path.posix.basename(fileName),
-						),
-						dateFnsLocaleUrls: Object.fromEntries(
-							chunks.flatMap((chunk) => {
-								const locale = chunk.facadeModuleId?.match(
-									DATE_FNS_LOCALE_MODULE,
-								)?.[1];
-								return locale ? [[locale, `/${chunk.fileName}`]] : [];
-							}),
 						),
 					}),
 				});

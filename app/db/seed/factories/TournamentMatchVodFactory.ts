@@ -14,7 +14,7 @@ export const { create, createMany } = defineFactory({
 		platformVideoId: String(seq),
 		timestampSeconds: 0,
 		viewCount: 0,
-		checkAfter: 0,
+		checkAfter: Temporal.Instant.fromEpochMilliseconds(0),
 	}),
 	insert: async (args: InsertArgs) => {
 		await TournamentMatchVodRepository.insertMany([args]);

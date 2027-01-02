@@ -1,4 +1,3 @@
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { faker } from "../core/faker";
 import * as showcaseNames from "../core/showcaseNames";
@@ -169,7 +168,8 @@ export async function seedCalendarEvents(
 			hasAvatar: faker.number.float(1) < 0.4,
 		});
 
-		const isPast = startTime.getTime() < Date.now();
+		const isPast =
+			Temporal.Instant.compare(startTime, Temporal.Now.instant()) < 0;
 		if (!isPast) upcomingEventIds.push(event.id);
 		if (isPast && faker.number.float(1) < 0.6) {
 			const withNzap = nzapResultTeamIds.length < NZAP_RESULT_COUNT;
@@ -218,26 +218,21 @@ function nzapTeamId(
 }
 
 function fakeStartTime(index: number) {
-	const startTime =
+	const date =
 		index % 2 === 0
 			? faker.date.soon({ days: 42 })
 			: faker.date.recent({ days: 240 });
-	startTime.setMinutes(0, 0, 0);
 
-	return startTime;
+	return date
+		.toTemporalInstant()
+		.round({ smallestUnit: "hour", roundingMode: "floor" });
 }
 
-function fakeStartTimes(startTime: Date) {
+function fakeStartTimes(startTime: Temporal.Instant) {
 	const isTwoDayEvent = faker.number.float(1) < 0.1;
-	if (!isTwoDayEvent) return [dateToDatabaseTimestamp(startTime)];
+	if (!isTwoDayEvent) return [startTime];
 
-	const secondDay = new Date(startTime);
-	secondDay.setDate(secondDay.getDate() + 1);
-
-	return [
-		dateToDatabaseTimestamp(startTime),
-		dateToDatabaseTimestamp(secondDay),
-	];
+	return [startTime, startTime.add({ hours: 24 })];
 }
 
 function fakeResults(users: SeededUsers, nzapId: number | null) {

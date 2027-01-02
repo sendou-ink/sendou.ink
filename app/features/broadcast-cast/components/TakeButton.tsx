@@ -58,7 +58,8 @@ export function useTakePress(options: {
 		// an automatic Take is never this dashboard's, even one landing as its own press was refused
 		const isTakenElsewhere =
 			state.takenBy !== "producer" || state.takeId !== ownTakeId;
-		const serverNow = Date.now() + options.clockOffsetMs();
+		const serverNow =
+			Temporal.Now.instant().epochMilliseconds + options.clockOffsetMs();
 		if (
 			isTakenElsewhere &&
 			state.takenAt !== null &&

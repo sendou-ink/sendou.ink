@@ -1,4 +1,4 @@
-import { eachDayOfInterval, subDays } from "date-fns";
+import * as R from "remeda";
 import * as AdminRepository from "~/features/admin/AdminRepository.server";
 import {
 	ADMIN_MODERATION_RECENT_LIMIT,
@@ -76,7 +76,7 @@ import {
 	weaponCategories,
 	weaponIdToCategory,
 } from "~/modules/in-game-lists/weapon-ids";
-import { dateToDatabaseTimestamp, dateToYYYYMMDD } from "~/utils/dates";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import type { Fixtures } from "./fixtures";
 
 const SEARCH_QUERY = { query: "s", limit: 25 };
@@ -129,7 +129,7 @@ export function buildCases(fx: Fixtures): {
 	);
 
 	const modActionLogLast30Days = {
-		start: subDays(new Date(), 30),
+		start: timeAgo({ days: 30 }),
 		end: null,
 	};
 	addStatic("ModActionLogRepository.findByPeriod", () =>
@@ -871,13 +871,13 @@ export function buildCases(fx: Fixtures): {
 	add("LobbyRepository.findAllUpcomingByUserId", fx.heavyUser, (user) =>
 		LobbyRepository.findAllUpcomingByUserId({
 			userId: user.id,
-			startsBefore: Number.MAX_SAFE_INTEGER,
+			startsBefore: timeFromNow({ years: 10 }),
 		}),
 	);
 	add("LobbyRepository.findAllJoinableStartingBefore", fx.heavyUser, (user) =>
 		LobbyRepository.findAllJoinableStartingBefore({
 			userId: user.id,
-			startsBefore: Number.MAX_SAFE_INTEGER,
+			startsBefore: timeFromNow({ years: 10 }),
 			limit: 3,
 		}),
 	);
@@ -1033,19 +1033,19 @@ export function buildCases(fx: Fixtures): {
 
 	add(
 		"PlusSuggestionRepository.findAllByMonth",
-		fx.plusSuggestionMonthYear,
-		(monthYear) => PlusSuggestionRepository.findAllByMonth(monthYear),
+		fx.plusSuggestionMonth,
+		(votingMonth) => PlusSuggestionRepository.findAllByMonth({ votingMonth }),
 	);
 	add(
 		"PlusSuggestionRepository.findAllByMonth (one tier)",
-		fx.plusSuggestionMonthYear,
-		(monthYear) =>
-			PlusSuggestionRepository.findAllByMonth({ ...monthYear, tier: 3 }),
+		fx.plusSuggestionMonth,
+		(votingMonth) =>
+			PlusSuggestionRepository.findAllByMonth({ votingMonth, tier: 3 }),
 	);
 	add(
 		"PlusSuggestionRepository.findMonthSummary",
-		fx.plusSuggestionMonthYear && fx.heavyUser
-			? { ...fx.plusSuggestionMonthYear, userId: fx.heavyUser.id }
+		fx.plusSuggestionMonth && fx.heavyUser
+			? { votingMonth: fx.plusSuggestionMonth, userId: fx.heavyUser.id }
 			: null,
 		(args) => PlusSuggestionRepository.findMonthSummary(args),
 	);
@@ -1053,8 +1053,8 @@ export function buildCases(fx: Fixtures): {
 	addStatic("PlusVotingRepository.findAllPlusTiersFromLatestVoting", () =>
 		PlusVotingRepository.findAllPlusTiersFromLatestVoting(),
 	);
-	add("PlusVotingRepository.findResultsByMonthYear", fx.plusVoting, (voting) =>
-		PlusVotingRepository.findResultsByMonthYear(voting),
+	add("PlusVotingRepository.findResultsByMonth", fx.plusVoting, (voting) =>
+		PlusVotingRepository.findResultsByMonth(voting.votingMonth),
 	);
 	add(
 		"PlusVotingRepository.findAllUsersForVoting",
@@ -1064,8 +1064,7 @@ export function buildCases(fx: Fixtures): {
 	add("PlusVotingRepository.hasVoted", fx.plusVoting, (voting) =>
 		PlusVotingRepository.hasVoted({
 			authorId: voting.voterId,
-			month: voting.month,
-			year: voting.year,
+			votingMonth: voting.votingMonth,
 		}),
 	);
 
@@ -1084,7 +1083,7 @@ export function buildCases(fx: Fixtures): {
 		(ingest) =>
 			ScannerIngestRepository.gamesPlayedByUserSince({
 				userId: ingest.povUserId,
-				since: ingest.sinceTimestamp,
+				since: ingest.since,
 			}),
 	);
 	add(
@@ -1099,7 +1098,9 @@ export function buildCases(fx: Fixtures): {
 		(ingest) =>
 			ScannerIngestRepository.findReplayCodesByTournamentId({
 				tournamentId: ingest.tournamentId,
-				uploadedAfter: ReplayCodes.viewableUploadedAfter(new Date()),
+				uploadedAfter: ReplayCodes.viewableUploadedAfter(
+					Temporal.Now.instant(),
+				),
 			}),
 	);
 	add(
@@ -1113,7 +1114,7 @@ export function buildCases(fx: Fixtures): {
 		(sendouq) =>
 			ScannerIngestRepository.sendouqGamesPlayedByUserSince({
 				userId: sendouq.userId,
-				since: sendouq.sinceTimestamp,
+				since: sendouq.since,
 			}),
 	);
 	add(
@@ -1122,7 +1123,7 @@ export function buildCases(fx: Fixtures): {
 		(ingest) =>
 			ScannerIngestRepository.tournamentActivityAt({
 				userId: ingest.povUserId,
-				at: ingest.atMs,
+				at: ingest.at,
 			}),
 	);
 	add(
@@ -1131,7 +1132,7 @@ export function buildCases(fx: Fixtures): {
 		(sendouq) =>
 			ScannerIngestRepository.groupMatchIdAt({
 				userId: sendouq.userId,
-				at: sendouq.atMs,
+				at: sendouq.at,
 			}),
 	);
 	add(
@@ -1140,7 +1141,7 @@ export function buildCases(fx: Fixtures): {
 		([userId, ingest]) =>
 			ScannerIngestRepository.staffTournamentIdsAt({
 				userId,
-				at: ingest.atMs,
+				at: ingest.at,
 			}),
 	);
 	add(
@@ -1181,7 +1182,7 @@ export function buildCases(fx: Fixtures): {
 		(lobby) =>
 			ScannerIngestRepository.lobbyGamesPlayedByUserSince({
 				userId: lobby.userId,
-				since: lobby.sinceTimestamp,
+				since: lobby.since,
 			}),
 	);
 	add(
@@ -1190,14 +1191,14 @@ export function buildCases(fx: Fixtures): {
 		(ingest) =>
 			ScannerIngestRepository.findMatchesCreatedBetween({
 				povUserId: ingest.povUserId,
-				createdFrom: Math.floor(ingest.atMs / 1000) - 3 * 60 * 60,
-				createdTo: Math.floor(ingest.atMs / 1000) + 3 * 60 * 60,
+				createdFrom: ingest.at.subtract({ hours: 3 }),
+				createdTo: ingest.at.add({ hours: 3 }),
 			}),
 	);
 	add("ScannerIngestRepository.lobbySetIdAt", fx.heavyLobby, (lobby) =>
 		ScannerIngestRepository.lobbySetIdAt({
 			userId: lobby.userId,
-			at: lobby.atMs,
+			at: lobby.at,
 		}),
 	);
 	add(
@@ -1238,7 +1239,7 @@ export function buildCases(fx: Fixtures): {
 	add("ScrimPostRepository.findAllOpenStartingBefore", fx.heavyUser, (user) =>
 		ScrimPostRepository.findAllOpenStartingBefore({
 			userId: user.id,
-			startsBefore: Number.MAX_SAFE_INTEGER,
+			startsBefore: timeFromNow({ years: 10 }),
 			limit: 3,
 		}),
 	);
@@ -1258,8 +1259,8 @@ export function buildCases(fx: Fixtures): {
 		([userIds, window]) =>
 			ScrimPostRepository.findPendingOverlapsForUsers({
 				userIds,
-				startTime: dateToDatabaseTimestamp(window.startTime),
-				endTime: dateToDatabaseTimestamp(window.endTime),
+				startTime: window.startTime,
+				endTime: window.endTime,
 				excludePostId: -1,
 			}),
 	);
@@ -1272,8 +1273,8 @@ export function buildCases(fx: Fixtures): {
 		([userIds, window]) =>
 			ScrimPostRepository.findAllAcceptedByUserIds({
 				userIds,
-				startsAt: dateToDatabaseTimestamp(window.startTime),
-				endsAt: dateToDatabaseTimestamp(window.endTime),
+				startsAt: window.startTime,
+				endsAt: window.endTime,
 			}),
 	);
 
@@ -1373,10 +1374,7 @@ export function buildCases(fx: Fixtures): {
 		SQMatchRepository.findSeasonDaySummariesByUserId({
 			...sq,
 			// every day of the season, the worst case of a page spanning it all
-			dates: eachDayOfInterval({
-				start: Seasons.nthToDateRange(sq.season).starts,
-				end: Seasons.nthToDateRange(sq.season).ends,
-			}).map(dateToYYYYMMDD),
+			dates: daysOf(Seasons.nthToDateRange(sq.season)),
 		}),
 	);
 	add("SQMatchRepository.findSeasonCanceledMatchesByUserId", fx.sq, (sq) =>
@@ -1401,7 +1399,7 @@ export function buildCases(fx: Fixtures): {
 	);
 	addStatic("SQMatchRepository.findRecentFinalizedCancels (last 24h)", () =>
 		SQMatchRepository.findRecentFinalizedCancels({
-			since: subDays(new Date(), 1),
+			since: timeAgo({ days: 1 }),
 		}),
 	);
 
@@ -1446,7 +1444,7 @@ export function buildCases(fx: Fixtures): {
 		(groupIds) => SQGroupRepository.findReadyCheckByGroupId(groupIds[0]),
 	);
 	addStatic("SQGroupRepository.findAllReadyChecksStartedBefore", () =>
-		SQGroupRepository.findAllReadyChecksStartedBefore(new Date()),
+		SQGroupRepository.findAllReadyChecksStartedBefore(Temporal.Now.instant()),
 	);
 	add("SQGroupRepository.findFriendsAndTeammates", fx.sq, (sq) =>
 		SQGroupRepository.findFriendsAndTeammates(sq.userId),
@@ -1596,8 +1594,8 @@ export function buildCases(fx: Fixtures): {
 		(user) =>
 			TournamentLFGRepository.findAllOpenLfgStartingBetween({
 				userId: user.id,
-				startsAfter: 0,
-				startsBefore: Number.MAX_SAFE_INTEGER,
+				startsAfter: Temporal.Instant.fromEpochMilliseconds(0),
+				startsBefore: timeFromNow({ years: 10 }),
 				limit: 3,
 			}),
 	);
@@ -1807,7 +1805,7 @@ export function buildCases(fx: Fixtures): {
 		"TournamentOrganizationRepository.findAllOrganizedTournamentTeamCounts",
 		() =>
 			TournamentOrganizationRepository.findAllOrganizedTournamentTeamCounts({
-				startedAfter: dateToDatabaseTimestamp(subDays(new Date(), 90)),
+				startedAfter: timeAgo({ days: 90 }),
 			}),
 	);
 
@@ -2103,7 +2101,7 @@ export function buildCases(fx: Fixtures): {
 		UserReportRepository.findRecent(ADMIN_MODERATION_RECENT_LIMIT),
 	);
 	addStatic("UserReportRepository.countSince", () =>
-		UserReportRepository.countSince(subDays(new Date(), 1)),
+		UserReportRepository.countSince(timeAgo({ days: 1 })),
 	);
 
 	add("UserCardRepository.findAllByUserIds", fx.manyUserIds, (userIds) =>
@@ -2282,4 +2280,19 @@ function categoryWeaponIds(weaponSplId: MainWeaponId) {
 	const category = weaponIdToCategory(weaponSplId);
 
 	return [...weaponCategories.find(({ name }) => name === category)!.weaponIds];
+}
+
+function daysOf({
+	starts,
+	ends,
+}: {
+	starts: Temporal.Instant;
+	ends: Temporal.Instant;
+}) {
+	const firstDay = starts.toZonedDateTimeISO("UTC").toPlainDate();
+	const lastDay = ends.toZonedDateTimeISO("UTC").toPlainDate();
+
+	return R.range(0, firstDay.until(lastDay).days + 1).map((days) =>
+		firstDay.add({ days }).toString(),
+	);
 }

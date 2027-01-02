@@ -295,9 +295,19 @@ describe("StreamQueue.isPublic", () => {
 describe("StreamQueue.historyWith", () => {
 	test("appends the match", () => {
 		expect(
-			StreamQueue.historyWith(null, { matchId: 1, channel, timestamp: 100 }),
+			StreamQueue.historyWith(null, {
+				matchId: 1,
+				channel,
+				timestamp: Temporal.Instant.fromEpochMilliseconds(100 * 1000),
+			}),
 		).toEqual({
-			castedMatchHistory: [{ ...channel, matchId: 1, timestamp: 100 }],
+			castedMatchHistory: [
+				{
+					...channel,
+					matchId: 1,
+					timestamp: Temporal.Instant.fromEpochMilliseconds(100 * 1000),
+				},
+			],
 		});
 	});
 
@@ -308,18 +318,34 @@ describe("StreamQueue.historyWith", () => {
 					platform: "TWITCH" as const,
 					account: "other",
 					matchId: 1,
-					timestamp: 50,
+					timestamp: Temporal.Instant.fromEpochMilliseconds(50 * 1000),
 				},
-				{ ...channel, matchId: 2, timestamp: 60 },
+				{
+					...channel,
+					matchId: 2,
+					timestamp: Temporal.Instant.fromEpochMilliseconds(60 * 1000),
+				},
 			],
 		};
 
 		expect(
-			StreamQueue.historyWith(current, { matchId: 1, channel, timestamp: 100 }),
+			StreamQueue.historyWith(current, {
+				matchId: 1,
+				channel,
+				timestamp: Temporal.Instant.fromEpochMilliseconds(100 * 1000),
+			}),
 		).toEqual({
 			castedMatchHistory: [
-				{ ...channel, matchId: 2, timestamp: 60 },
-				{ ...channel, matchId: 1, timestamp: 100 },
+				{
+					...channel,
+					matchId: 2,
+					timestamp: Temporal.Instant.fromEpochMilliseconds(60 * 1000),
+				},
+				{
+					...channel,
+					matchId: 1,
+					timestamp: Temporal.Instant.fromEpochMilliseconds(100 * 1000),
+				},
 			],
 		});
 	});

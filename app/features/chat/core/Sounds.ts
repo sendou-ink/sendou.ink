@@ -3,7 +3,7 @@ import { logger } from "~/utils/logger";
 import { soundPath } from "~/utils/urls";
 import { soundEnabledPersisted, soundVolumePersisted } from "../chat-persisted";
 
-const MAX_START_DELAY_MS = 3_000;
+const MAX_START_DELAY_SECONDS = 3;
 
 let currentAudio: HTMLAudioElement | null = null;
 
@@ -22,11 +22,15 @@ export function playIgnoringSetting(soundCode: string) {
 	// silent until it actually starts, so a held back sound can be dropped before it's heard
 	audio.volume = 0;
 
-	const requestedAt = Date.now();
+	const startsLatestAt = Temporal.Now.instant().add({
+		seconds: MAX_START_DELAY_SECONDS,
+	});
 	audio.addEventListener(
 		"playing",
 		() => {
-			if (Date.now() - requestedAt > MAX_START_DELAY_MS) {
+			if (
+				Temporal.Instant.compare(Temporal.Now.instant(), startsLatestAt) > 0
+			) {
 				audio.pause();
 				return;
 			}

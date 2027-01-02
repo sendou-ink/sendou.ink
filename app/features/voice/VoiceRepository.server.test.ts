@@ -1,13 +1,14 @@
-import { subDays, subMinutes } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as ChatRoomFactory from "~/db/seed/factories/ChatRoomFactory";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as VoiceSessionFactory from "~/db/seed/factories/VoiceSessionFactory";
 import { db } from "~/db/sql";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import * as VoiceRepository from "./VoiceRepository.server";
+
+const LEFT_AT = Temporal.Instant.from("2027-01-15T08:00:00Z");
 
 const users = UserFactory.pool();
 const playerId = () => users.id(1);
@@ -25,18 +26,18 @@ const sessionRow = (id: number) =>
 		.executeTakeFirstOrThrow();
 
 describe("VoiceRepository.sumParticipantMinutesSince", () => {
-	const monthStart = () => dateToDatabaseTimestamp(subDays(new Date(), 7));
+	const monthStart = () => Temporal.Now.instant().subtract({ hours: 24 * 7 });
 
 	test("counts Daily's billed duration over the reported times", async () => {
 		await VoiceSessionFactory.create(
 			{ userId: playerId() },
-			{ dailySessionId: "daily-1", connectedAt: subMinutes(new Date(), 30) },
+			{ dailySessionId: "daily-1", connectedAt: timeAgo({ minutes: 30 }) },
 		);
 		await VoiceRepository.updateFromLeftWebhook({
 			dailySessionId: "daily-1",
 			durationSeconds: 600,
 			networkQualityState: "good",
-			leftAt: databaseTimestampNow(),
+			leftAt: Temporal.Now.instant(),
 		});
 
 		expect(await VoiceRepository.sumParticipantMinutesSince(monthStart())).toBe(
@@ -47,7 +48,7 @@ describe("VoiceRepository.sumParticipantMinutesSince", () => {
 	test("counts an ongoing session up to now", async () => {
 		await VoiceSessionFactory.create(
 			{ userId: playerId() },
-			{ dailySessionId: "daily-1", connectedAt: subMinutes(new Date(), 20) },
+			{ dailySessionId: "daily-1", connectedAt: timeAgo({ minutes: 20 }) },
 		);
 
 		expect(
@@ -61,8 +62,8 @@ describe("VoiceRepository.sumParticipantMinutesSince", () => {
 			{ userId: otherPlayerId() },
 			{
 				dailySessionId: "daily-old",
-				createdAt: subDays(new Date(), 10),
-				connectedAt: subDays(new Date(), 10),
+				createdAt: Temporal.Now.instant().subtract({ hours: 24 * 10 }),
+				connectedAt: Temporal.Now.instant().subtract({ hours: 24 * 10 }),
 			},
 		);
 
@@ -76,7 +77,7 @@ describe("VoiceRepository.sumParticipantMinutesByFeatureSince", () => {
 	test("counts each session towards its own feature", async () => {
 		await VoiceSessionFactory.create(
 			{ userId: playerId(), roomType: "TOURNAMENT_TEAM", feature: "LFG" },
-			{ dailySessionId: "daily-1", connectedAt: subMinutes(new Date(), 30) },
+			{ dailySessionId: "daily-1", connectedAt: timeAgo({ minutes: 30 }) },
 		);
 		await VoiceSessionFactory.create(
 			{
@@ -84,11 +85,11 @@ describe("VoiceRepository.sumParticipantMinutesByFeatureSince", () => {
 				roomType: "TOURNAMENT_TEAM",
 				feature: "TOURNAMENTS",
 			},
-			{ dailySessionId: "daily-2", connectedAt: subMinutes(new Date(), 10) },
+			{ dailySessionId: "daily-2", connectedAt: timeAgo({ minutes: 10 }) },
 		);
 
 		const minutes = await VoiceRepository.sumParticipantMinutesByFeatureSince(
-			dateToDatabaseTimestamp(subDays(new Date(), 7)),
+			Temporal.Now.instant().subtract({ hours: 24 * 7 }),
 		);
 
 		expect(minutes.LFG).toBeCloseTo(30, 0);
@@ -115,7 +116,7 @@ describe("VoiceRepository.updateFromLeftWebhook", () => {
 			dailySessionId: "daily-1",
 			durationSeconds: 90,
 			networkQualityState: "warning",
-			leftAt: databaseTimestampNow() + 60,
+			leftAt: Temporal.Now.instant().add({ minutes: 1 }),
 		});
 
 		expect(await sessionRow(session.id)).toMatchObject({
@@ -136,11 +137,11 @@ describe("VoiceRepository.updateFromLeftWebhook", () => {
 			dailySessionId: "daily-1",
 			durationSeconds: 90,
 			networkQualityState: "good",
-			leftAt: 1_800_000_000,
+			leftAt: LEFT_AT,
 		});
 
 		expect(await sessionRow(session.id)).toMatchObject({
-			leftAt: 1_800_000_000,
+			leftAt: LEFT_AT,
 			leaveReason: "EJECTED",
 		});
 	});
@@ -150,7 +151,7 @@ describe("VoiceRepository.insertOwnSession", () => {
 	test("ends the user's other open sessions so they stop counting toward the budget", async () => {
 		const previous = await VoiceSessionFactory.create(
 			{ userId: playerId() },
-			{ dailySessionId: "daily-1", connectedAt: subMinutes(new Date(), 30) },
+			{ dailySessionId: "daily-1", connectedAt: timeAgo({ minutes: 30 }) },
 		);
 		const othersSession = await VoiceSessionFactory.create(
 			{ userId: otherPlayerId() },
@@ -325,7 +326,7 @@ describe("VoiceRepository.findDailyAdoptionSince", () => {
 	});
 });
 
-const weekAgo = () => dateToDatabaseTimestamp(subDays(new Date(), 7));
+const weekAgo = () => Temporal.Now.instant().subtract({ hours: 24 * 7 });
 
 async function createMatchWithVoiceChatSettings(
 	options: { isConcluded?: boolean } = {},

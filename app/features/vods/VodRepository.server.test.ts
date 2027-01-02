@@ -325,11 +325,7 @@ describe("insert", () => {
 		const result = await VodRepository.insert({
 			title: "Complete VOD",
 			youtubeUrl: "https://www.youtube.com/watch?v=abc123",
-			date: {
-				day: 15,
-				month: 5,
-				year: 2024,
-			},
+			date: Temporal.PlainDate.from("2024-06-15"),
 			matches: [
 				{
 					mode: "TW",
@@ -357,11 +353,7 @@ describe("insert", () => {
 		const { id } = await VodRepository.insert({
 			title: "Test VOD",
 			youtubeUrl: "https://www.youtube.com/watch?v=test1",
-			date: {
-				day: 1,
-				month: 0,
-				year: 2024,
-			},
+			date: Temporal.PlainDate.from("2024-01-01"),
 			matches: [],
 			type: "TOURNAMENT",
 			submitterUserId: users.id(1),
@@ -376,11 +368,7 @@ describe("insert", () => {
 		const result = await VodRepository.insert({
 			title: "Test VOD",
 			youtubeUrl: "https://www.youtube.com/watch?v=test123",
-			date: {
-				day: 1,
-				month: 0,
-				year: 2024,
-			},
+			date: Temporal.PlainDate.from("2024-01-01"),
 			matches: [
 				{
 					mode: "TW",
@@ -403,11 +391,7 @@ describe("insert", () => {
 		const result = await VodRepository.insert({
 			title: "Test VOD",
 			youtubeUrl: "https://www.youtube.com/watch?v=test123",
-			date: {
-				day: 1,
-				month: 0,
-				year: 2024,
-			},
+			date: Temporal.PlainDate.from("2024-01-01"),
 			matches: [
 				{
 					mode: "TW",
@@ -443,11 +427,7 @@ describe("update", () => {
 			id: vod.id,
 			title: "Updated Title",
 			youtubeUrl: "https://www.youtube.com/watch?v=updated123",
-			date: {
-				day: 1,
-				month: 0,
-				year: 2024,
-			},
+			date: Temporal.PlainDate.from("2024-01-01"),
 			matches: [
 				{
 					mode: "SZ",
@@ -477,11 +457,7 @@ describe("update", () => {
 			id: vod.id,
 			title: "Fixed timestamp",
 			youtubeUrl: "https://www.youtube.com/watch?v=test123",
-			date: {
-				day: 1,
-				month: 0,
-				year: 2024,
-			},
+			date: Temporal.PlainDate.from("2024-01-01"),
 			matches: [
 				{
 					mode: "SZ",
@@ -512,11 +488,7 @@ describe("update", () => {
 			id: vod.id,
 			title: "Test VOD",
 			youtubeUrl: "https://www.youtube.com/watch?v=test123",
-			date: {
-				day: 1,
-				month: 0,
-				year: 2024,
-			},
+			date: Temporal.PlainDate.from("2024-01-01"),
 			matches: [
 				{
 					mode: "TC",

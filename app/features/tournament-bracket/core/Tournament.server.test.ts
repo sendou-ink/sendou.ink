@@ -1,4 +1,3 @@
-import { addHours, addMinutes, subHours, subMinutes } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
@@ -6,7 +5,7 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { resolveMatchMapList } from "~/features/tournament-match/core/mapList.server";
 import { reportScore } from "~/features/tournament-match/core/reportScore.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import { readQuery } from "~/utils/Test";
 import * as Engine from "./engine";
 import { RunningTournaments } from "./RunningTournaments.server";
@@ -99,10 +98,10 @@ describe("evictStaleRunningTournaments", () => {
 		nextBracketStartsAt,
 		isTest,
 	}: {
-		startsAt: Date;
-		bracketStartedAt: Date;
+		startsAt: Temporal.Instant;
+		bracketStartedAt: Temporal.Instant;
 		/** Schedules a follow-up bracket, as a tournament running over several days has. */
-		nextBracketStartsAt?: Date;
+		nextBracketStartsAt?: Temporal.Instant;
 		isTest?: boolean;
 	}) => {
 		const data = Engine.create({
@@ -116,11 +115,11 @@ describe("evictStaleRunningTournaments", () => {
 				...data,
 				stage: data.stage.map((stage) => ({
 					...stage,
-					createdAt: dateToDatabaseTimestamp(bracketStartedAt),
+					createdAt: bracketStartedAt,
 				})),
 			},
 			ctx: {
-				startsAt: dateToDatabaseTimestamp(startsAt),
+				startsAt,
 				settings: {
 					isTest,
 					bracketProgression: nextBracketStartsAt
@@ -128,7 +127,7 @@ describe("evictStaleRunningTournaments", () => {
 								...progressions.swissOneGroup,
 								{
 									...progressions.roundRobinToSingleElimination[1],
-									startTime: dateToDatabaseTimestamp(nextBracketStartsAt),
+									startTime: nextBracketStartsAt,
 								},
 							]
 						: progressions.swissOneGroup,
@@ -140,8 +139,8 @@ describe("evictStaleRunningTournaments", () => {
 	test("keeps a tournament whose bracket was actually started recently despite an old scheduled start", () => {
 		RunningTournaments.add(
 			tournamentStarted({
-				startsAt: subHours(new Date(), 24),
-				bracketStartedAt: subMinutes(new Date(), 5),
+				startsAt: timeAgo({ hours: 24 }),
+				bracketStartedAt: timeAgo({ minutes: 5 }),
 			}),
 		);
 
@@ -153,8 +152,8 @@ describe("evictStaleRunningTournaments", () => {
 	test("evicts a test tournament even when its bracket was started recently", () => {
 		RunningTournaments.add(
 			tournamentStarted({
-				startsAt: subMinutes(new Date(), 30),
-				bracketStartedAt: subMinutes(new Date(), 5),
+				startsAt: timeAgo({ minutes: 30 }),
+				bracketStartedAt: timeAgo({ minutes: 5 }),
 				isTest: true,
 			}),
 		);
@@ -167,8 +166,8 @@ describe("evictStaleRunningTournaments", () => {
 	test("evicts a tournament whose every start is older than the liveness window", () => {
 		RunningTournaments.add(
 			tournamentStarted({
-				startsAt: subHours(new Date(), 24),
-				bracketStartedAt: subHours(new Date(), 7),
+				startsAt: timeAgo({ hours: 24 }),
+				bracketStartedAt: timeAgo({ hours: 7 }),
 			}),
 		);
 
@@ -180,9 +179,9 @@ describe("evictStaleRunningTournaments", () => {
 	test("keeps a long paused tournament whose next bracket's check-in has opened", () => {
 		RunningTournaments.add(
 			tournamentStarted({
-				startsAt: subHours(new Date(), 24),
-				bracketStartedAt: subHours(new Date(), 7),
-				nextBracketStartsAt: addMinutes(new Date(), 30),
+				startsAt: timeAgo({ hours: 24 }),
+				bracketStartedAt: timeAgo({ hours: 7 }),
+				nextBracketStartsAt: timeFromNow({ minutes: 30 }),
 			}),
 		);
 
@@ -194,9 +193,9 @@ describe("evictStaleRunningTournaments", () => {
 	test("evicts it again while that bracket's check-in has yet to open", () => {
 		RunningTournaments.add(
 			tournamentStarted({
-				startsAt: subHours(new Date(), 24),
-				bracketStartedAt: subHours(new Date(), 7),
-				nextBracketStartsAt: addHours(new Date(), 5),
+				startsAt: timeAgo({ hours: 24 }),
+				bracketStartedAt: timeAgo({ hours: 7 }),
+				nextBracketStartsAt: timeFromNow({ hours: 5 }),
 			}),
 		);
 

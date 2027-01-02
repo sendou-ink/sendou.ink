@@ -6,32 +6,32 @@ const HELSINKI = "Europe/Helsinki";
 const LOS_ANGELES = "America/Los_Angeles";
 
 const at = (date: string, time: string, timezone = HELSINKI) =>
-	Availability.localToTimestamp({ date, time, timezone });
+	Availability.localToInstant({ date, time, timezone });
 
 const range = (date: string, start: string, end: string, endDate = date) => ({
 	startsAt: at(date, start),
 	endsAt: at(endDate, end),
 });
 
-describe("DayTrack.dayMinutesToTimestamp", () => {
-	test("matches localToTimestamp for a same-day time", () => {
+describe("DayTrack.dayMinutesToInstant", () => {
+	test("matches localToInstant for a same-day time", () => {
 		expect(
-			DayTrack.dayMinutesToTimestamp({
+			DayTrack.dayMinutesToInstant({
 				date: "2026-08-25",
 				minutes: 18 * 60 + 30,
 				timezone: HELSINKI,
 			}),
-		).toBe(at("2026-08-25", "18:30"));
+		).toEqual(at("2026-08-25", "18:30"));
 	});
 
 	test("rolls minutes past 1440 into the next day", () => {
 		expect(
-			DayTrack.dayMinutesToTimestamp({
+			DayTrack.dayMinutesToInstant({
 				date: "2026-08-25",
 				minutes: 26 * 60,
 				timezone: HELSINKI,
 			}),
-		).toBe(at("2026-08-26", "02:00"));
+		).toEqual(at("2026-08-26", "02:00"));
 	});
 
 	test.each([
@@ -53,12 +53,12 @@ describe("DayTrack.dayMinutesToTimestamp", () => {
 		"rolls through the $why DST transition like a hand-entered time",
 		({ date, minutes, expectedDate, expectedTime }) => {
 			expect(
-				DayTrack.dayMinutesToTimestamp({
+				DayTrack.dayMinutesToInstant({
 					date,
 					minutes,
 					timezone: HELSINKI,
 				}),
-			).toBe(at(expectedDate, expectedTime));
+			).toEqual(at(expectedDate, expectedTime));
 		},
 	);
 });
@@ -291,12 +291,12 @@ describe("DayTrack.resizedRange", () => {
 	});
 });
 
-describe("DayTrack.timestampToDayMinutes", () => {
+describe("DayTrack.instantToDayMinutes", () => {
 	test("reads a same-day time as minutes from midnight", () => {
 		expect(
-			DayTrack.timestampToDayMinutes({
+			DayTrack.instantToDayMinutes({
 				date: "2026-08-25",
-				timestamp: at("2026-08-25", "18:30"),
+				time: at("2026-08-25", "18:30"),
 				timezone: HELSINKI,
 			}),
 		).toBe(18 * 60 + 30);
@@ -304,9 +304,9 @@ describe("DayTrack.timestampToDayMinutes", () => {
 
 	test("counts a time on the next day on past 1440", () => {
 		expect(
-			DayTrack.timestampToDayMinutes({
+			DayTrack.instantToDayMinutes({
 				date: "2026-08-25",
-				timestamp: at("2026-08-26", "02:00"),
+				time: at("2026-08-26", "02:00"),
 				timezone: HELSINKI,
 			}),
 		).toBe(26 * 60);
@@ -314,26 +314,26 @@ describe("DayTrack.timestampToDayMinutes", () => {
 
 	test("reads the wall clock across a DST change instead of counting elapsed minutes", () => {
 		expect(
-			DayTrack.timestampToDayMinutes({
+			DayTrack.instantToDayMinutes({
 				date: "2026-10-24",
-				timestamp: at("2026-10-25", "02:00"),
+				time: at("2026-10-25", "02:00"),
 				timezone: HELSINKI,
 			}),
 		).toBe(26 * 60);
 	});
 
-	test("is the inverse of dayMinutesToTimestamp", () => {
+	test("is the inverse of dayMinutesToInstant", () => {
 		const minutes = 23 * 60 + 30;
-		const timestamp = DayTrack.dayMinutesToTimestamp({
+		const time = DayTrack.dayMinutesToInstant({
 			date: "2026-08-25",
 			minutes,
 			timezone: LOS_ANGELES,
 		});
 
 		expect(
-			DayTrack.timestampToDayMinutes({
+			DayTrack.instantToDayMinutes({
 				date: "2026-08-25",
-				timestamp,
+				time,
 				timezone: LOS_ANGELES,
 			}),
 		).toBe(minutes);

@@ -10,7 +10,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
 import { chromium, type Page } from "@playwright/test";
-import { format } from "date-fns";
 import sharp from "sharp";
 import {
 	DISCORD_EMOJI_NAMES,
@@ -95,8 +94,8 @@ async function main() {
 
 	await browser.close();
 
-	const date = new Date();
-	const fileNameBase = `update-${format(date, "yyyy-MM-dd")}`;
+	const date = Temporal.Now.plainDateISO();
+	const fileNameBase = `update-${date}`;
 
 	const imagePath = path.join(OUT_DIR, `${fileNameBase}.png`);
 	await sharp(screenshot)
@@ -155,7 +154,7 @@ async function parseEntries(page: Page): Promise<ChangelogEntry[]> {
 }
 
 /** Plain prose for the image's alt text, where markup and emoji only get in the way. */
-function altText(entries: ChangelogEntry[], date: Date) {
+function altText(entries: ChangelogEntry[], date: Temporal.PlainDate) {
 	const { featured, oneLiners, fixes } = groupEntries(entries);
 
 	const sections = [heading(date)];
@@ -180,7 +179,7 @@ function altText(entries: ChangelogEntry[], date: Date) {
 }
 
 /** The update as a Discord post, leading every entry with the server emoji of its nav items. */
-function discordText(entries: ChangelogEntry[], date: Date) {
+function discordText(entries: ChangelogEntry[], date: Temporal.PlainDate) {
 	const { featured, oneLiners, fixes } = groupEntries(entries);
 
 	const sections = [`**${heading(date)}**`];
@@ -221,8 +220,21 @@ function groupEntries(entries: ChangelogEntry[]) {
 	};
 }
 
-function heading(date: Date) {
-	return `sendou.ink update - ${format(date, "MMMM do yyyy")}`;
+function heading(date: Temporal.PlainDate) {
+	const month = date.toLocaleString("en-US", { month: "long" });
+
+	return `sendou.ink update - ${month} ${ordinal(date.day)} ${date.year}`;
+}
+
+function ordinal(number: number) {
+	const suffixes: Partial<Record<Intl.LDMLPluralRule, string>> = {
+		one: "st",
+		two: "nd",
+		few: "rd",
+	};
+	const rule = new Intl.PluralRules("en", { type: "ordinal" }).select(number);
+
+	return `${number}${suffixes[rule] ?? "th"}`;
 }
 
 function bulletLines(entry: ChangelogEntry) {

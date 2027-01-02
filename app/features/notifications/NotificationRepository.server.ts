@@ -1,11 +1,10 @@
-import { sub } from "date-fns";
 import { type ExpressionBuilder, sql } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { DB, TablesInsertable } from "~/db/tables";
 import type { NotificationSubscription } from "~/db/tables-json";
 import { actorId } from "~/features/auth/core/user.server";
-import { dateToDatabaseTimestamp } from "../../utils/dates";
+import { timeAgo } from "~/utils/dates";
 import { NOTIFICATIONS } from "./notifications-constants";
 import type { Notification } from "./notifications-types";
 import { notificationMeta } from "./notifications-utils";
@@ -20,9 +19,7 @@ export function insert(
 			.values({
 				type: notification.type,
 				pictureUrl: notification.pictureUrl,
-				meta: notificationMeta(notification)
-					? JSON.stringify(notificationMeta(notification))
-					: null,
+				meta: notificationMeta(notification) ?? null,
 			})
 			.returning("id")
 			.executeTakeFirstOrThrow();
@@ -65,7 +62,13 @@ export function findByUserId(
 		.limit(limit ?? NOTIFICATIONS.MAX_SHOWN)
 		.orderBy("Notification.id", "desc")
 		.execute() as Promise<
-		Array<Notification & { id: number; createdAt: number; seen: number }>
+		Array<
+			Notification & {
+				id: number;
+				createdAt: Temporal.Instant;
+				seen: number;
+			}
+		>
 	>;
 }
 
@@ -155,11 +158,7 @@ export async function markOwnAsSeen(notificationIds: number[]) {
 export function deleteOld() {
 	return db
 		.deleteFrom("Notification")
-		.where(
-			"createdAt",
-			"<",
-			dateToDatabaseTimestamp(sub(new Date(), { days: 14 })),
-		)
+		.where("createdAt", "<", timeAgo({ days: 14 }))
 		.executeTakeFirst();
 }
 
@@ -182,7 +181,7 @@ export function upsertOwnSubscription(subscription: NotificationSubscription) {
 
 		await trx
 			.insertInto("NotificationUserSubscription")
-			.values({ userId, subscription: JSON.stringify(subscription) })
+			.values({ userId, subscription })
 			.execute();
 
 		await trx

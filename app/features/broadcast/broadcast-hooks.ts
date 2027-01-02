@@ -74,9 +74,9 @@ export function useBroadcastStream<
 		let source: EventSource | null = null;
 		let reopenTimeout: ReturnType<typeof setTimeout> | undefined;
 		let failedReopens = 0;
-		let lastMessageAt = Date.now();
+		let lastMessageAt = Temporal.Now.instant().epochMilliseconds;
 		// when the current connection was opened or last heard from, what tells a silently dead one
-		let aliveAt = Date.now();
+		let aliveAt = Temporal.Now.instant().epochMilliseconds;
 		let isConnected = false;
 		let isLost = false;
 		let isRestarting = false;
@@ -93,10 +93,10 @@ export function useBroadcastStream<
 		};
 
 		const open = () => {
-			aliveAt = Date.now();
+			aliveAt = Temporal.Now.instant().epochMilliseconds;
 			source = new EventSource(streamUrl);
 			source.onmessage = (event) => {
-				lastMessageAt = Date.now();
+				lastMessageAt = Temporal.Now.instant().epochMilliseconds;
 				aliveAt = lastMessageAt;
 				failedReopens = 0;
 
@@ -127,7 +127,9 @@ export function useBroadcastStream<
 				if (message.kind === "state") setState(() => message.state);
 				if (message.kind !== "heartbeat") options.onMessage?.(message);
 				if (message.kind === "hello") {
-					setClockOffsetMs(message.now - Date.now());
+					setClockOffsetMs(
+						message.now - Temporal.Now.instant().epochMilliseconds,
+					);
 					setIsOutdated(message.v !== BROADCAST_STATE_VERSION);
 				}
 			};
@@ -156,7 +158,11 @@ export function useBroadcastStream<
 		};
 
 		const livenessCheck = setInterval(() => {
-			if (!source || Date.now() - aliveAt < SILENT_CONNECTION_TIMEOUT_MS) {
+			if (
+				!source ||
+				Temporal.Now.instant().epochMilliseconds - aliveAt <
+					SILENT_CONNECTION_TIMEOUT_MS
+			) {
 				return;
 			}
 
@@ -201,7 +207,8 @@ export function useServerNow(
 	const tick = useAutoRerender("second");
 	const isHydrated = useHydrated();
 
-	return () => (isHydrated() ? tick().getTime() + clockOffsetMs() : null);
+	return () =>
+		isHydrated() ? tick().epochMilliseconds + clockOffsetMs() : null;
 }
 
 /**

@@ -12,7 +12,6 @@ import { cachedStreams } from "~/features/sendouq-streams/core/streams.server";
 import * as TournamentLFGRepository from "~/features/tournament-lfg/TournamentLFGRepository.server";
 import * as PrivateNoteSort from "~/features/user-card/core/PrivateNoteSort.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import { redirect } from "~/utils/http";
 import { SENDOUQ_LOOKING_PAGE } from "~/utils/urls";
 import { groupExpiryStatus } from "../core/groups";
@@ -23,7 +22,7 @@ import { qLookingSearchParams } from "../q-search-params";
 import { userCanJoinQueueAt } from "../q-utils";
 import * as SQGroupRepository from "../SQGroupRepository.server";
 
-const OTHER_ACTIVITIES_WINDOW_SECONDS = 60 * 60;
+const OTHER_ACTIVITIES_WINDOW_HOURS = 1;
 const OTHER_ACTIVITIES_LIMIT_PER_KIND = 3;
 
 export type SendouQFrontPageData = Awaited<ReturnType<typeof sqFrontPage>>;
@@ -70,13 +69,12 @@ export const sqFrontPage = query(async (inviteCode: string | null) => {
 		: undefined;
 
 	return {
-		season: season ? seasonWithTimestamps(season) : undefined,
-		upcomingSeason: upcomingSeason
-			? seasonWithTimestamps(upcomingSeason)
-			: undefined,
+		season: season ?? undefined,
+		upcomingSeason: upcomingSeason ?? undefined,
 		groupInvitedTo,
+		/** "NOW" or when a fresh account can join. */
 		queueJoinStatus:
-			user && friendCode ? queueJoinStatusOf(user, friendCode) : null,
+			user && friendCode ? userCanJoinQueueAt(user, friendCode) : null,
 	};
 }, "sqFrontPage");
 
@@ -138,7 +136,7 @@ export const sqLookingGroups = query(async (preview: boolean) => {
 			userId: user.id,
 			isFullGroup: ownGroup?.members.length === FULL_GROUP_SIZE,
 		}),
-		lastUpdated: Date.now(),
+		lastUpdated: Temporal.Now.instant(),
 		streamsCount: (await cachedStreams()).length,
 	};
 }, "sqLookingGroups");
@@ -228,7 +226,7 @@ export const sqReadyCheck = query(async () => {
 
 	return {
 		group: ownGroup!,
-		expiresAt: dateToDatabaseTimestamp(ReadyCheck.expiresAt(readyCheck)),
+		expiresAt: ReadyCheck.expiresAt(readyCheck),
 		readyUserIds: readyCheck.members
 			.filter((member) => member.groupId === ownGroup!.id && member.confirmedAt)
 			.map((member) => member.userId),
@@ -270,23 +268,6 @@ export const sqStreams = query(async () => {
 	};
 }, "sqStreams");
 
-/** "NOW" or the timestamp (ms) a fresh account can join at. */
-function queueJoinStatusOf(
-	...args: Parameters<typeof userCanJoinQueueAt>
-): "NOW" | number {
-	const canJoinQueueAt = userCanJoinQueueAt(...args);
-
-	return canJoinQueueAt === "NOW" ? "NOW" : canJoinQueueAt.getTime();
-}
-
-function seasonWithTimestamps(season: Seasons.ListItem) {
-	return {
-		...season,
-		starts: season.starts.getTime(),
-		ends: season.ends.getTime(),
-	};
-}
-
 /** Lobbies, scrims and tournament LFGs the user could play in now or within the hour instead, scrims only for a full group. */
 async function otherActivities({
 	userId,
@@ -295,8 +276,8 @@ async function otherActivities({
 	userId: number;
 	isFullGroup: boolean;
 }) {
-	const now = databaseTimestampNow();
-	const startsBefore = now + OTHER_ACTIVITIES_WINDOW_SECONDS;
+	const now = Temporal.Now.instant();
+	const startsBefore = now.add({ hours: OTHER_ACTIVITIES_WINDOW_HOURS });
 
 	return {
 		lobbies: await LobbyRepository.findAllJoinableStartingBefore({

@@ -405,7 +405,6 @@ export function BuildDateFilter(props: {
 		day: "numeric",
 		month: "numeric",
 		year: "numeric",
-		timeZone: "UTC",
 	});
 
 	return (
@@ -422,7 +421,7 @@ export function BuildDateFilter(props: {
 					name={name}
 					checked={props.date === patch.date}
 					onChange={() => props.onChange(patch.date)}
-					sub={formatter().format(new Date(patch.date))}
+					sub={formatter().format(Temporal.PlainDate.from(patch.date))}
 				>
 					{t("builds:filters.date.patch", { patch: patch.patch })}
 				</BuildFilterRadioOption>

@@ -11,7 +11,7 @@ const ROOM = {
 	participantUserIds: [],
 	participants: [],
 	unreadCount: 0,
-	expiresAt: 4_000_000_000,
+	expiresAt: Temporal.Now.instant().add({ hours: 1 }),
 	canPost: true,
 	url: null,
 	imageUrl: null,

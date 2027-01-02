@@ -1,4 +1,3 @@
-import { add, sub } from "date-fns";
 import { notify } from "../features/notifications/core/notify.server";
 import * as Scrim from "../features/scrims/core/Scrim";
 import * as ScrimPostRepository from "../features/scrims/ScrimPostRepository.server";
@@ -8,13 +7,13 @@ import { Routine } from "./routine.server";
 export const NotifyScrimStartingSoonRoutine = new Routine({
 	name: "NotifyScrimStartingSoon",
 	func: async () => {
-		const now = new Date();
+		const now = Temporal.Now.instant();
 
 		const scrims =
 			await ScrimPostRepository.findAcceptedScrimsBetweenTwoTimestamps({
 				startTime: now,
-				endTime: add(now, { hours: 1 }),
-				excludeRecentlyCreated: sub(now, { hours: 2 }),
+				endTime: now.add({ hours: 1 }),
+				excludeRecentlyCreated: now.subtract({ hours: 2 }),
 			});
 
 		for (const scrim of scrims) {

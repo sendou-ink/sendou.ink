@@ -31,7 +31,7 @@ const buildDisplay = async (tournamentId: number) => {
 		await TournamentStationRepository.findMatchPlacementsByTournamentId(
 			tournamentId,
 		);
-	const now = Date.now();
+	const now = Temporal.Now.instant().epochMilliseconds;
 
 	return {
 		tournament,

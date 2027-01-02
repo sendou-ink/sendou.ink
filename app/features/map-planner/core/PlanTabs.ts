@@ -4,6 +4,7 @@
  * the user actions on tabs expressed as those operations.
  */
 import * as R from "remeda";
+import { isDeepEqual } from "~/utils/deep-equal";
 import {
 	MAX_TABS,
 	newId,
@@ -110,7 +111,7 @@ export function apply(
 			if (
 				operation.tabs.length === 0 ||
 				operation.tabs.length > MAX_TABS ||
-				R.isDeepEqual(plan.tabs, operation.tabs)
+				isDeepEqual(plan.tabs, operation.tabs)
 			) {
 				return unchanged(plan);
 			}
@@ -191,7 +192,7 @@ export function renameTab(
  * plan from before back. Nothing when they are the same.
  */
 export function replacePlan(plan: Plan, next: Plan): PlanTabsOperation[] {
-	if (R.isDeepEqual(plan.tabs, next.tabs)) return [];
+	if (isDeepEqual(plan.tabs, next.tabs)) return [];
 
 	return [{ type: "setTabs", tabs: next.tabs }];
 }

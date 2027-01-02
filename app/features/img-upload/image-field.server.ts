@@ -1,6 +1,5 @@
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
 import type { ImageFieldValue } from "~/form/image-field";
-import { databaseTimestampNow } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
 import { errorToastIfFalsy } from "~/utils/toasts.server";
 import { smallImageFileName } from "~/utils/urls";
@@ -60,7 +59,7 @@ export async function imageFieldValueToImgId({
 		"png",
 	]);
 
-	const fileName = `img-${Date.now()}-${shortNanoid()}.${extension}`;
+	const fileName = `img-${Temporal.Now.instant().epochMilliseconds}-${shortNanoid()}.${extension}`;
 	const contentType = `image/${extension}`;
 	await uploadImmutableToS3({ key: fileName, body: buffer, contentType });
 
@@ -75,7 +74,7 @@ export async function imageFieldValueToImgId({
 	const img = await ImageRepository.insert({
 		submitterUserId: user.id,
 		url: fileName,
-		validatedAt: shouldAutoValidate ? databaseTimestampNow() : null,
+		validatedAt: shouldAutoValidate ? Temporal.Now.instant() : null,
 	});
 
 	return img.id;

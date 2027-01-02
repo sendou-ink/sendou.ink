@@ -1,4 +1,3 @@
-import { subDays } from "date-fns";
 import sharp from "sharp";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
@@ -736,7 +735,7 @@ describe("a ban appeal", () => {
 	beforeEach(async () => {
 		await UserFactory.grant(requesterId(), {
 			ban: {
-				banned: 1,
+				bannedUntil: null,
 				bannedReason: "Harassment",
 				bannedByUserId: adminId(),
 			},
@@ -835,7 +834,7 @@ describe("a ban appeal of an automatic ban", () => {
 	beforeEach(async () => {
 		await UserFactory.grant(requesterId(), {
 			ban: {
-				banned: 1,
+				bannedUntil: null,
 				bannedReason: "[automatic ban] Friend code already in use",
 				bannedByUserId: null,
 			},
@@ -875,7 +874,11 @@ describe("a ban appeal of an automatic ban", () => {
 describe("a banned requester on the helpdesk", () => {
 	const banRequester = async () => {
 		await UserFactory.grant(requesterId(), {
-			ban: { banned: 1, bannedReason: null, bannedByUserId: users.id(1) },
+			ban: {
+				bannedUntil: null,
+				bannedReason: null,
+				bannedByUserId: users.id(1),
+			},
 		});
 		await Bans.refresh();
 	};
@@ -920,7 +923,10 @@ describe("a banned requester on the helpdesk", () => {
 		);
 		expect(Bans.isHelpdeskRevoked(requesterId())).toBe(true);
 		const [logged] = await ModActionLogRepository.findByPeriod({
-			period: { start: subDays(new Date(), 1), end: null },
+			period: {
+				start: Temporal.Now.instant().subtract({ hours: 24 }),
+				end: null,
+			},
 			limit: 1,
 			offset: 0,
 		});

@@ -3,11 +3,9 @@
  * tournaments until it expires, or for good when it has no expiry.
  */
 
-import { databaseTimestampToDate } from "~/utils/dates";
-
 export function isActive(
-	{ expiresAt }: { expiresAt: number | null },
-	now = new Date(),
+	{ expiresAt }: { expiresAt: Temporal.Instant | null },
+	now = Temporal.Now.instant(),
 ) {
-	return expiresAt === null || databaseTimestampToDate(expiresAt) > now;
+	return expiresAt === null || Temporal.Instant.compare(expiresAt, now) > 0;
 }

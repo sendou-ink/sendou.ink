@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { isoString } from "~/utils/dates";
 import { tournamentInfoPage } from "~/utils/urls";
 import { navigate } from "../../helpers/playwright";
 import { TournamentNav } from "./tournament-nav";
@@ -26,8 +27,8 @@ export class TournamentInfoPage {
 	}
 
 	/** Matched on the machine-readable ISO attribute, making it timezone-agnostic. */
-	startTime(date: Date) {
-		return this.page.locator(`time[datetime="${date.toISOString()}"]`);
+	startTime(date: Temporal.Instant) {
+		return this.page.locator(`time[datetime="${isoString(date)}"]`);
 	}
 
 	venueName(name: string) {

@@ -1,6 +1,5 @@
 import * as ScrimMapListRepository from "~/features/scrims/ScrimMapListRepository.server";
 import * as ScrimPostRepository from "~/features/scrims/ScrimPostRepository.server";
-import { databaseTimestampNow } from "~/utils/dates";
 import { actAs } from "../core/actAs";
 import { defineFactory } from "../core/defineFactory";
 
@@ -33,7 +32,7 @@ type Options = {
 /** `users` is the side offering the scrim, one of them its owner. Requests to the post are `options`. */
 export const { create } = defineFactory({
 	defaults: () => ({
-		startsAt: databaseTimestampNow(),
+		startsAt: Temporal.Now.instant(),
 		rangeEndsAt: null,
 		maxDiv: null,
 		minDiv: null,

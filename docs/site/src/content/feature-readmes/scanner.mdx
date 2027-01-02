@@ -64,7 +64,7 @@ opens it, for anyone, through the same handoff Inspect uses.
 - **Sessions** are client-only and derived at render (`core/sessions.ts`):
   live events ordered by `detectedAt`, split wherever a gap of ≥ 2 h opens,
   keyed by the first event's `detectedAt` (the URL id). A VoD is its own
-  session keyed by file name. Live `t` is wall-clock seconds (`Date.now()`)
+  session keyed by file name. Live `t` is wall-clock seconds (epoch)
   so events from different page loads share one timeline; the ring buffer
   stamps footage the same way.
 - **Retention** (`store/events.ts`, on a throttled pass at every save):

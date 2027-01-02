@@ -3,14 +3,13 @@
  * the lobby's page, updates the chat rooms, ends the voice calls of those no longer in them and sends the
  * notifications.
  */
-import { addMinutes } from "date-fns";
 import * as R from "remeda";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import { notify } from "~/features/notifications/core/notify.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import * as VoiceEject from "~/features/voice/core/VoiceEject.server";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import { latest } from "~/utils/dates";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { logger } from "~/utils/logger";
 import { assertUnreachable } from "~/utils/types";
@@ -156,7 +155,7 @@ async function advanceNow({
 
 		const transition = LobbyTransition.next(
 			loaded.state,
-			databaseTimestampNow(),
+			Temporal.Now.instant(),
 		);
 		if (!transition) break;
 
@@ -214,9 +213,9 @@ async function loadState(lobbyId: number) {
 		latestSet: latestSet
 			? {
 					...latestSet,
-					lastActivityAt: Math.max(
+					lastActivityAt: latest(
 						latestSet.createdAt,
-						...latestSet.games.map((game) => game.reportedAt ?? 0),
+						...latestSet.games.flatMap((game) => game.reportedAt ?? []),
 					),
 				}
 			: null,
@@ -266,7 +265,7 @@ async function apply({
 		case "OPEN_CHECK_IN": {
 			await LobbyRepository.update({
 				id: lobby.id,
-				checkInOpenedAt: databaseTimestampNow(),
+				checkInOpenedAt: Temporal.Now.instant(),
 			});
 			effects.notifications.push({
 				userIds: state.participants
@@ -321,10 +320,12 @@ async function apply({
 		}
 		case "OPEN_SLOT_CHECK": {
 			const waitlist = LobbyTransition.waitlist(state);
-			const priorityEndsAt = addMinutes(new Date(), SLOT_FILL_PRIORITY_MINUTES);
+			const priorityEndsAt = Temporal.Now.instant().add({
+				minutes: SLOT_FILL_PRIORITY_MINUTES,
+			});
 			await LobbyMatchRepository.insertReadyCheck({
 				lobbyId: lobby.id,
-				expiresAt: dateToDatabaseTimestamp(priorityEndsAt),
+				expiresAt: priorityEndsAt,
 				userIds: waitlist,
 			});
 			advanceAt(lobby.id, priorityEndsAt);
@@ -364,10 +365,12 @@ async function apply({
 }
 
 /** A ready check running out is decided right away, not only on the routine's next run. */
-function advanceAt(lobbyId: number, at: Date) {
+function advanceAt(lobbyId: number, at: Temporal.Instant) {
 	const timeout = setTimeout(
 		() => void advance(lobbyId),
-		at.getTime() - Date.now() + ADVANCE_AT_MARGIN_MS,
+		at.epochMilliseconds -
+			Temporal.Now.instant().epochMilliseconds +
+			ADVANCE_AT_MARGIN_MS,
 	);
 	timeout.unref?.();
 }

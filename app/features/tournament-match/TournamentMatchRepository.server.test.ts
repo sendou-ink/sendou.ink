@@ -4,7 +4,6 @@ import * as TournamentMatchScheduleFactory from "~/db/seed/factories/TournamentM
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type { TournamentSettings } from "~/db/tables-json";
-import { databaseTimestampNow } from "~/utils/dates";
 import * as TournamentMatchRepository from "./TournamentMatchRepository.server";
 
 const TEAMS_PER_POOL = 2;
@@ -131,13 +130,15 @@ describe("scheduleMatch", () => {
 
 	test("agrees the time and clears both teams' candidates", async () => {
 		const { match, teams } = await leagueSet();
-		const at = databaseTimestampNow() + HOUR;
+		const at = Temporal.Now.instant()
+			.add({ seconds: HOUR })
+			.round({ smallestUnit: "second", roundingMode: "floor" });
 		for (const [index, team] of teams.entries()) {
 			await TournamentMatchScheduleFactory.propose({
 				matchId: match.id,
 				tournamentTeamId: team.id,
 				authorId: users.id(index + 1),
-				proposedAts: [at, at + HOUR],
+				proposedAts: [at, at.add({ seconds: HOUR })],
 			});
 		}
 
@@ -148,7 +149,7 @@ describe("scheduleMatch", () => {
 		});
 
 		const updated = await TournamentMatchRepository.findMatchById(match.id);
-		expect(updated?.scheduledAt).toBe(at);
+		expect(updated?.scheduledAt).toEqual(at);
 		expect(updated?.scheduleSetByOrganizer).toBe(0);
 		expect(
 			await TournamentMatchRepository.findScheduleProposalsByMatchId(match.id),
@@ -157,7 +158,9 @@ describe("scheduleMatch", () => {
 
 	test("the organizer's time closes the board", async () => {
 		const { match } = await leagueSet();
-		const at = databaseTimestampNow() + HOUR;
+		const at = Temporal.Now.instant()
+			.add({ seconds: HOUR })
+			.round({ smallestUnit: "second", roundingMode: "floor" });
 
 		await TournamentMatchRepository.scheduleMatch({
 			matchId: match.id,
@@ -178,19 +181,21 @@ describe("replaceScheduleProposals", () => {
 
 	test("adds missing times, keeps listed ones and takes the rest off", async () => {
 		const { match, teams } = await leagueSet();
-		const at = databaseTimestampNow() + HOUR;
+		const at = Temporal.Now.instant()
+			.add({ seconds: HOUR })
+			.round({ smallestUnit: "second", roundingMode: "floor" });
 		await TournamentMatchScheduleFactory.propose({
 			matchId: match.id,
 			tournamentTeamId: teams[0].id,
 			authorId: users.id(1),
-			proposedAts: [at, at + HOUR],
+			proposedAts: [at, at.add({ seconds: HOUR })],
 		});
 
 		const added = await TournamentMatchRepository.replaceScheduleProposals({
 			matchId: match.id,
 			tournamentTeamId: teams[0].id,
 			authorId: users.id(1),
-			proposedAts: [at, at + 2 * HOUR],
+			proposedAts: [at, at.add({ seconds: 2 * HOUR })],
 		});
 
 		expect(added).toHaveLength(1);
@@ -198,19 +203,21 @@ describe("replaceScheduleProposals", () => {
 			await TournamentMatchRepository.findScheduleProposalsByMatchId(match.id);
 		expect(proposals.map((proposal) => proposal.proposedAt)).toEqual([
 			at,
-			at + 2 * HOUR,
+			at.add({ seconds: 2 * HOUR }),
 		]);
 	});
 
 	test("an empty list takes only that team's candidates off", async () => {
 		const { match, teams } = await leagueSet();
-		const at = databaseTimestampNow() + HOUR;
+		const at = Temporal.Now.instant()
+			.add({ seconds: HOUR })
+			.round({ smallestUnit: "second", roundingMode: "floor" });
 		for (const [index, team] of teams.entries()) {
 			await TournamentMatchScheduleFactory.propose({
 				matchId: match.id,
 				tournamentTeamId: team.id,
 				authorId: users.id(index + 1),
-				proposedAts: [at + index * HOUR],
+				proposedAts: [at.add({ seconds: index * HOUR })],
 			});
 		}
 
@@ -236,13 +243,15 @@ describe("deleteScheduleProposalsByTeam", () => {
 
 	test("declining a reschedule takes only the requesting team's candidates off", async () => {
 		const { match, teams } = await leagueSet();
-		const at = databaseTimestampNow() + HOUR;
+		const at = Temporal.Now.instant()
+			.add({ seconds: HOUR })
+			.round({ smallestUnit: "second", roundingMode: "floor" });
 		for (const [index, team] of teams.entries()) {
 			await TournamentMatchScheduleFactory.propose({
 				matchId: match.id,
 				tournamentTeamId: team.id,
 				authorId: users.id(index + 1),
-				proposedAts: [at + index * HOUR],
+				proposedAts: [at.add({ seconds: index * HOUR })],
 			});
 		}
 
@@ -269,15 +278,15 @@ describe("findScheduledBetween", () => {
 
 	test("lists undecided sets agreed inside the window with both rosters", async () => {
 		const { match, teams } = await leagueSet();
-		const now = databaseTimestampNow();
+		const now = Temporal.Now.instant();
 		await TournamentMatchScheduleFactory.schedule({
 			matchId: match.id,
-			scheduledAt: now + HOUR / 2,
+			scheduledAt: now.add({ seconds: HOUR / 2 }),
 		});
 
 		const inWindow = await TournamentMatchRepository.findScheduledBetween({
 			startsAt: now,
-			endsAt: now + HOUR,
+			endsAt: now.add({ seconds: HOUR }),
 		});
 		expect(inWindow).toHaveLength(1);
 		const ascending = (a: number, b: number) => a - b;
@@ -290,8 +299,8 @@ describe("findScheduledBetween", () => {
 
 		expect(
 			await TournamentMatchRepository.findScheduledBetween({
-				startsAt: now + HOUR,
-				endsAt: now + 2 * HOUR,
+				startsAt: now.add({ seconds: HOUR }),
+				endsAt: now.add({ seconds: 2 * HOUR }),
 			}),
 		).toHaveLength(0);
 	});
@@ -299,22 +308,22 @@ describe("findScheduledBetween", () => {
 	// the routine runs on the hour, so an on-the-hour set must land in the run an hour before it
 	test("includes a set at the window's end but not one at its start", async () => {
 		const { match } = await leagueSet();
-		const now = databaseTimestampNow();
+		const now = Temporal.Now.instant();
 		await TournamentMatchScheduleFactory.schedule({
 			matchId: match.id,
-			scheduledAt: now + HOUR,
+			scheduledAt: now.add({ seconds: HOUR }),
 		});
 
 		expect(
 			await TournamentMatchRepository.findScheduledBetween({
 				startsAt: now,
-				endsAt: now + HOUR,
+				endsAt: now.add({ seconds: HOUR }),
 			}),
 		).toHaveLength(1);
 		expect(
 			await TournamentMatchRepository.findScheduledBetween({
-				startsAt: now + HOUR,
-				endsAt: now + 2 * HOUR,
+				startsAt: now.add({ seconds: HOUR }),
+				endsAt: now.add({ seconds: 2 * HOUR }),
 			}),
 		).toHaveLength(0);
 	});

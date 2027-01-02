@@ -1,4 +1,3 @@
-import { subDays, subHours } from "date-fns";
 import type { ExpressionBuilder, SqlBool, Transaction } from "kysely";
 import { sql } from "kysely";
 import * as R from "remeda";
@@ -6,7 +5,7 @@ import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import { HELPDESK_POST } from "~/features/helpdesk/helpdesk-constants";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
 import {
 	commonUserSelect,
@@ -37,13 +36,13 @@ export async function findAllRoomsByIds(roomIds: number[]) {
 
 interface OpenRoomParams {
 	userId: number;
-	now: number;
+	now: Temporal.Instant;
 	/** SendouQ memberships older than this have no open room left. */
-	joinedSince: number;
+	joinedSince: Temporal.Instant;
 	/** Helpdesk posts resolved before this have left the requester's sidebar. */
-	helpdeskResolvedSince: number;
+	helpdeskResolvedSince: Temporal.Instant;
 	/** So have the unresolved ones filed before this. */
-	helpdeskFiledSince: number;
+	helpdeskFiledSince: Temporal.Instant;
 }
 
 // the opponent ids live in JSON, and only a list of team ids (not a subquery over the
@@ -288,16 +287,14 @@ export async function findAllOpenRoomIdsByUserId(
 ): Promise<number[]> {
 	const params: OpenRoomParams = {
 		userId,
-		now: databaseTimestampNow(),
-		joinedSince: dateToDatabaseTimestamp(
-			subHours(new Date(), SQ_MEMBERSHIP_LOOKBACK_HOURS),
-		),
-		helpdeskResolvedSince: dateToDatabaseTimestamp(
-			subHours(new Date(), HELPDESK_POST.SIDEBAR_HOURS_AFTER_RESOLVE),
-		),
-		helpdeskFiledSince: dateToDatabaseTimestamp(
-			subDays(new Date(), HELPDESK_POST.SIDEBAR_DAYS_UNRESOLVED),
-		),
+		now: Temporal.Now.instant(),
+		joinedSince: timeAgo({ hours: SQ_MEMBERSHIP_LOOKBACK_HOURS }),
+		helpdeskResolvedSince: timeAgo({
+			hours: HELPDESK_POST.SIDEBAR_HOURS_AFTER_RESOLVE,
+		}),
+		helpdeskFiledSince: timeAgo({
+			days: HELPDESK_POST.SIDEBAR_DAYS_UNRESOLVED,
+		}),
 	};
 
 	const tournamentTeamIds = (
@@ -372,7 +369,7 @@ export async function findMessageStatsByRoomIds(
 				)
 				.as("unreadCount"),
 			fn.max<number>("ChatMessage.id").as("latestMessageId"),
-			fn.max<number>("ChatMessage.createdAt").as("latestMessageCreatedAt"),
+			fn.max("ChatMessage.createdAt").as("latestMessageCreatedAt"),
 		])
 		.where("ChatMessage.roomId", "in", roomIds)
 		.groupBy("ChatMessage.roomId")
@@ -381,12 +378,12 @@ export async function findMessageStatsByRoomIds(
 
 /** Inserts a chat room, returning the row. Called in the owning entity's insert transaction. */
 export function insertRoom(
-	args: { type: Tables["ChatRoom"]["type"]; expiresAt: Date },
+	args: { type: Tables["ChatRoom"]["type"]; expiresAt: Temporal.Instant },
 	trx?: Transaction<DB>,
 ) {
 	return (trx ?? db)
 		.insertInto("ChatRoom")
-		.values({ ...args, expiresAt: dateToDatabaseTimestamp(args.expiresAt) })
+		.values(args)
 		.returningAll()
 		.executeTakeFirstOrThrow();
 }
@@ -395,7 +392,7 @@ export function insertRoom(
 export async function insertRooms(
 	args: {
 		type: Tables["ChatRoom"]["type"];
-		expiresAt: Date;
+		expiresAt: Temporal.Instant;
 		count: number;
 	},
 	trx?: Transaction<DB>,
@@ -405,7 +402,7 @@ export async function insertRooms(
 		.values(
 			R.range(0, args.count).map(() => ({
 				type: args.type,
-				expiresAt: dateToDatabaseTimestamp(args.expiresAt),
+				expiresAt: args.expiresAt,
 			})),
 		)
 		.returning("id")
@@ -418,7 +415,7 @@ export async function insertRooms(
 
 /** Extends a room's lifetime, e.g. when a successor group carries its chat over. */
 export async function updateRoomExpiresAt(
-	args: { roomId: number; expiresAt: Date },
+	args: { roomId: number; expiresAt: Temporal.Instant },
 	trx?: Transaction<DB>,
 ) {
 	await updateRoomsExpiresAt([args.roomId], args.expiresAt, trx);
@@ -427,12 +424,12 @@ export async function updateRoomExpiresAt(
 /** Sets rooms' expiry, e.g. to wind down league match rooms once their set is decided. */
 export async function updateRoomsExpiresAt(
 	roomIds: Array<number | null>,
-	expiresAt: Date,
+	expiresAt: Temporal.Instant,
 	trx?: Transaction<DB>,
 ) {
 	await (trx ?? db)
 		.updateTable("ChatRoom")
-		.set({ expiresAt: dateToDatabaseTimestamp(expiresAt) })
+		.set({ expiresAt })
 		.where(
 			"ChatRoom.id",
 			"in",
@@ -516,11 +513,11 @@ export async function upsertReadIndicator(
 }
 
 /** Closes rooms whose expiry is before `expiredBefore`, returning how many. Messages are kept; access narrows. */
-export async function closeExpiredRooms(expiredBefore: Date) {
+export async function closeExpiredRooms(expiredBefore: Temporal.Instant) {
 	const result = await db
 		.updateTable("ChatRoom")
-		.set({ closedAt: databaseTimestampNow() })
-		.where("ChatRoom.expiresAt", "<", dateToDatabaseTimestamp(expiredBefore))
+		.set({ closedAt: Temporal.Now.instant() })
+		.where("ChatRoom.expiresAt", "<", expiredBefore)
 		.where("ChatRoom.closedAt", "is", null)
 		.executeTakeFirst();
 
@@ -583,7 +580,7 @@ function noOwner(
 	);
 }
 
-function isOpenRoom(chatRoomIdColumn: string, now: number) {
+function isOpenRoom(chatRoomIdColumn: string, now: Temporal.Instant) {
 	return sql<SqlBool>`exists (
 		select 1 from "ChatRoom"
 		where "ChatRoom"."id" = ${sql.ref(chatRoomIdColumn)}

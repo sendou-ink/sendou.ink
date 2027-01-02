@@ -395,8 +395,8 @@ export function teamOfEvent({
 }
 
 type TimelineItem =
-	| { kind: "event"; index: number; createdAt: number }
-	| { kind: "result"; createdAt: number };
+	| { kind: "event"; index: number; createdAt: Temporal.Instant }
+	| { kind: "result"; createdAt: Temporal.Instant };
 
 /**
  * When the currently responsible team's pick/ban session started: on responsibility transitioning to
@@ -414,13 +414,13 @@ export function currentTurnSessionStartedAt({
 	matchId,
 }: {
 	currentTurn: TurnOfResult | null;
-	events: Array<{ createdAt: number }>;
-	results: Array<{ createdAt: number; winnerTeamId: number }>;
-	matchStartedAt: number | null;
+	events: Array<{ createdAt: Temporal.Instant }>;
+	results: Array<{ createdAt: Temporal.Instant; winnerTeamId: number }>;
+	matchStartedAt: Temporal.Instant | null;
 	maps: TournamentRoundMaps;
 	teams: [PickBanTeam, PickBanTeam];
 	matchId: number;
-}): number | null {
+}): Temporal.Instant | null {
 	if (!currentTurn || matchStartedAt === null) return null;
 
 	const timeline: TimelineItem[] = [];
@@ -430,7 +430,7 @@ export function currentTurnSessionStartedAt({
 	for (const result of results) {
 		timeline.push({ kind: "result", createdAt: result.createdAt });
 	}
-	timeline.sort((a, b) => a.createdAt - b.createdAt);
+	timeline.sort((a, b) => Temporal.Instant.compare(a.createdAt, b.createdAt));
 
 	for (let i = timeline.length - 1; i >= 0; i--) {
 		const item = timeline[i]!;

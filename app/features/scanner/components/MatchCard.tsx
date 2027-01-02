@@ -61,6 +61,7 @@ import type {
 import { matchResult } from "../core/sessions";
 import { xBattleCards } from "../core/x-battle";
 import type { ScannerClip } from "../store/clips";
+import { utcDay } from "./format";
 import {
 	displayOrder,
 	gameTimelineProps,
@@ -186,7 +187,7 @@ export function MatchCard(props: {
 						) : null
 					) : scannedAt() !== undefined ? (
 						<LocaleTime
-							date={new Date(scannedAt()!)}
+							date={Temporal.Instant.fromEpochMilliseconds(scannedAt()!)}
 							options={{ timeStyle: "short" }}
 							class={styles.scannedAt}
 						/>
@@ -308,7 +309,7 @@ export function MatchCard(props: {
 							clips={props.clips}
 							getFrame={props.getFrame}
 							getScanLog={props.getScanLog}
-							fileName={`scanner-${scannedAt() !== undefined ? new Date(scannedAt()!).toISOString().slice(0, 10) : props.kind}-game-${props.number}.zip`}
+							fileName={`scanner-${scannedAt() !== undefined ? utcDay(scannedAt()!) : props.kind}-game-${props.number}.zip`}
 						/>
 					</div>
 				</div>

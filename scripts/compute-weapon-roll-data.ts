@@ -344,7 +344,7 @@ function toData({
 	}
 
 	return {
-		generatedAt: new Date().toISOString(),
+		generatedAt: Temporal.Now.instant().toString({ smallestUnit: "second" }),
 		mapCount: maps.length,
 		weapons,
 		shapes: Object.fromEntries(

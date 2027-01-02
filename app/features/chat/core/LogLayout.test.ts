@@ -11,7 +11,7 @@ const message = (
 	type: null,
 	contents: "hello",
 	publicId: "public-1",
-	createdAt: 1_700_000_000,
+	createdAt: Temporal.Instant.fromEpochMilliseconds(1_700_000_000 * 1000),
 	author: null,
 	...overrides,
 });
@@ -21,19 +21,25 @@ describe("LogLayout.continuesBatch", () => {
 		{
 			why: "the same author right after continues",
 			previous: message(),
-			next: message({ createdAt: 1_700_000_060 }),
+			next: message({
+				createdAt: Temporal.Instant.fromEpochMilliseconds(1_700_000_060 * 1000),
+			}),
 			expected: true,
 		},
 		{
 			why: "the same author exactly three minutes after continues",
 			previous: message(),
-			next: message({ createdAt: 1_700_000_180 }),
+			next: message({
+				createdAt: Temporal.Instant.fromEpochMilliseconds(1_700_000_180 * 1000),
+			}),
 			expected: true,
 		},
 		{
 			why: "the same author over three minutes after starts a new batch",
 			previous: message(),
-			next: message({ createdAt: 1_700_000_181 }),
+			next: message({
+				createdAt: Temporal.Instant.fromEpochMilliseconds(1_700_000_181 * 1000),
+			}),
 			expected: false,
 		},
 		{
@@ -85,7 +91,9 @@ const messageWithId = (
 	type: null,
 	contents: "hello",
 	publicId: `public-${id}`,
-	createdAt: 1_700_000_000 + id,
+	createdAt: Temporal.Instant.fromEpochMilliseconds(
+		(1_700_000_000 + id) * 1000,
+	),
 	author: null,
 	pending,
 });

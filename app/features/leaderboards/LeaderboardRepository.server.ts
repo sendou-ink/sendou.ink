@@ -15,7 +15,6 @@ import {
 	skillCountsAsSeasonSet,
 	submittedImageUrl,
 } from "~/utils/kysely.server";
-import { dateToDatabaseTimestamp } from "../../utils/dates";
 import * as Seasons from "../mmr/core/Seasons";
 import {
 	competitionRanks,
@@ -441,8 +440,6 @@ export async function findSeasonPopularUsersWeapon(
 	season: number,
 ): Promise<SeasonPopularUsersWeapon> {
 	const { starts, ends } = Seasons.nthToReportingDateRange(season);
-	const startsTs = dateToDatabaseTimestamp(starts);
-	const endsTs = dateToDatabaseTimestamp(ends);
 
 	// grouping the ~quarter million rows a season has by one packed integer is
 	// measurably faster than by the (userId, weaponSplId) pair; the packed key
@@ -455,8 +452,8 @@ export async function findSeasonPopularUsersWeapon(
 		.selectFrom("ReportedWeapon")
 		.innerJoin("GroupMatch", "ReportedWeapon.groupMatchId", "GroupMatch.id")
 		.select(packedUserWeapon.as("packedUserWeapon"))
-		.where("GroupMatch.createdAt", ">=", startsTs)
-		.where("GroupMatch.createdAt", "<=", endsTs);
+		.where("GroupMatch.createdAt", ">=", starts)
+		.where("GroupMatch.createdAt", "<=", ends);
 
 	const tournamentWeapons = db
 		.selectFrom("ReportedWeapon")
@@ -473,8 +470,8 @@ export async function findSeasonPopularUsersWeapon(
 		.innerJoin("Tournament", "Tournament.id", "TournamentStage.tournamentId")
 		.select(packedUserWeapon.as("packedUserWeapon"))
 		.where("Tournament.isFinalized", "=", 1)
-		.where("ReportedWeapon.createdAt", ">=", startsTs)
-		.where("ReportedWeapon.createdAt", "<=", endsTs);
+		.where("ReportedWeapon.createdAt", ">=", starts)
+		.where("ReportedWeapon.createdAt", "<=", ends);
 
 	const rows = await db
 		.with("q1", (cte) =>

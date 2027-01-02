@@ -1,6 +1,5 @@
 import { revalidate } from "@solidjs/router";
 import { defineFileRoute } from "@solidjs/router/fs";
-import { differenceInSeconds } from "date-fns";
 import { createEffect, For, Repeat } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
@@ -19,7 +18,6 @@ import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
-import { databaseTimestampToDate } from "~/utils/dates";
 import { formatMinutesSeconds } from "~/utils/duration";
 import { ogPageImage } from "~/utils/meta-tags";
 import { inGameNameWithoutDiscriminator } from "~/utils/strings";
@@ -105,19 +103,15 @@ export default function QReadyPage() {
 	);
 }
 
-function Countdown(props: { expiresAt: number }) {
+function Countdown(props: { expiresAt: Temporal.Instant }) {
 	const now = useAutoRerender("second");
 
-	const secondsLeft = () =>
-		Math.max(
-			0,
-			differenceInSeconds(databaseTimestampToDate(props.expiresAt), now()),
-		);
+	const secondsLeft = () => Math.max(0, now().until(props.expiresAt).seconds);
 
 	let lastRevalidatedAt: number | null = null;
 	let isRevalidating = false;
 	createEffect(
-		() => ({ isOver: secondsLeft() === 0, nowMs: now().getTime() }),
+		() => ({ isOver: secondsLeft() === 0, nowMs: now().epochMilliseconds }),
 		({ isOver, nowMs }) => {
 			// the ready check is resolved when someone asks for its state, so being
 			// the one who ran out of time we ask

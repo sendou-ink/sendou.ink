@@ -1,7 +1,5 @@
-import { addDays, addHours, subDays, subHours } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import type { Factories } from "./helpers/factories";
 import {
 	expect,
@@ -516,8 +514,8 @@ test.describe("Tournament LFG", () => {
 		}) => {
 			const tournament = await factories.TournamentFactory.create({
 				authorId: ADMIN_ID,
-				startTimes: [dateToDatabaseTimestamp(addHours(new Date(), 1))],
-				regClosesAt: dateToDatabaseTimestamp(subHours(new Date(), 1)),
+				startTimes: [Temporal.Now.instant().add({ hours: 1 })],
+				regClosesAt: Temporal.Now.instant().subtract({ hours: 1 }),
 			});
 			const sub = await createNamedUser(factories, SUB_NAME);
 			const subs = new TournamentSubsPage(page);
@@ -594,7 +592,7 @@ test.describe("Tournament LFG", () => {
 function createOpenTournament(factories: Factories) {
 	return factories.TournamentFactory.create({
 		authorId: ADMIN_ID,
-		startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 1))],
+		startTimes: [Temporal.Now.instant().add({ hours: 24 })],
 	});
 }
 
@@ -602,7 +600,7 @@ function createOpenTournament(factories: Factories) {
 function createClosedTournament(factories: Factories) {
 	return factories.TournamentFactory.create({
 		authorId: ADMIN_ID,
-		startTimes: [dateToDatabaseTimestamp(subDays(new Date(), 1))],
+		startTimes: [Temporal.Now.instant().subtract({ hours: 24 })],
 	});
 }
 

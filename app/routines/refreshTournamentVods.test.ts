@@ -1,10 +1,9 @@
-import { addDays } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentMatchVodFactory from "~/db/seed/factories/TournamentMatchVodFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeFromNow } from "~/utils/dates";
 import { RefreshTournamentVodsRoutine } from "./refreshTournamentVods";
 
 const { mockTwitchFetch } = vi.hoisted(() => ({
@@ -51,8 +50,8 @@ describe("RefreshTournamentVodsRoutine", () => {
 
 		const [vod] = await findAllVods();
 		expect(vod.viewCount).toBe(1234);
-		expect(vod.checkAfter).toBeGreaterThan(
-			dateToDatabaseTimestamp(addDays(new Date(), 1)) - 60,
+		expect(vod.checkAfter?.epochMilliseconds).toBeGreaterThan(
+			timeFromNow({ days: 1 }).epochMilliseconds - 60_000,
 		);
 	});
 
@@ -72,7 +71,10 @@ describe("RefreshTournamentVodsRoutine", () => {
 		await RefreshTournamentVodsRoutine.run();
 
 		expect(await findAllVods()).toMatchObject([
-			{ platformVideoId: "video", checkAfter: 0 },
+			{
+				platformVideoId: "video",
+				checkAfter: Temporal.Instant.fromEpochMilliseconds(0),
+			},
 		]);
 	});
 
@@ -127,7 +129,7 @@ describe("RefreshTournamentVodsRoutine", () => {
 		await TournamentMatchVodFactory.create({
 			matchId,
 			platformVideoId: "not-due",
-			checkAfter: dateToDatabaseTimestamp(addDays(new Date(), 3)),
+			checkAfter: Temporal.Now.instant().add({ hours: 24 * 3 }),
 		});
 		await TournamentMatchVodFactory.create({
 			matchId,
@@ -165,7 +167,7 @@ function videosResponse(foundVideoIds: string[], viewCount = 0) {
 		JSON.stringify({
 			data: foundVideoIds.map((id) => ({
 				id,
-				created_at: new Date().toISOString(),
+				created_at: Temporal.Now.instant().toString(),
 				duration: "1h0m0s",
 				view_count: viewCount,
 			})),

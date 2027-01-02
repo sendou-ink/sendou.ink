@@ -2,7 +2,6 @@
  * A user's upcoming events (tournaments, scrims, team events, league sets,
  * lobbies...) as listed on the events page, in the sidebar and in their personal calendar feed.
  */
-import { addDays, subHours } from "date-fns";
 import * as R from "remeda";
 import * as AvailabilityRepository from "~/features/availability/AvailabilityRepository.server";
 import type { ShowcaseCalendarEvent } from "~/features/calendar/calendar-types";
@@ -14,7 +13,7 @@ import { scrimsSearchParams } from "~/features/scrims/scrims-search-params";
 import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalendarEventRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import type { CommonUser } from "~/utils/kysely.server";
 import {
 	LOBBIES_ICON_URL,
@@ -35,9 +34,9 @@ export type SidebarEvent = {
 	logoUrl: string | null;
 	/** Whose avatar the event shows instead of a logo of its own. */
 	user: CommonUser | null;
-	startsAt: number;
+	startsAt: Temporal.Instant;
 	/** Only for events with a set end, others last an unknown time. */
-	endsAt?: number;
+	endsAt?: Temporal.Instant;
 	type: "tournament" | "scrim" | "teamEvent" | "leagueMatch" | "lobby";
 	scrimStatus?: "booked" | "looking" | "requestPending";
 };
@@ -129,29 +128,25 @@ async function organizationTournaments(userId: number) {
 }
 
 function sortByStart(events: Array<SidebarEvent>) {
-	return events.sort((a, b) => a.startsAt - b.startsAt);
+	return events.sort((a, b) =>
+		Temporal.Instant.compare(a.startsAt, b.startsAt),
+	);
 }
 
 function findUpcomingTeamEvents(userId: number) {
-	const now = new Date();
-
 	return AvailabilityRepository.findAllUpcomingTeamEventsByUserId({
 		userId,
-		startsAt: dateToDatabaseTimestamp(now),
-		endsAt: dateToDatabaseTimestamp(addDays(now, TEAM_EVENT_WINDOW_DAYS)),
+		startsAt: Temporal.Now.instant(),
+		endsAt: timeFromNow({ days: TEAM_EVENT_WINDOW_DAYS }),
 	});
 }
 
 /** The user's league sets agreed to be played within two weeks, ongoing ones included. */
 function findUpcomingLeagueMatches(userId: number) {
-	const now = new Date();
-
 	return TournamentMatchRepository.findScheduledByUserId({
 		userId,
-		startsAt: dateToDatabaseTimestamp(
-			subHours(now, LEAGUE_MATCH_STARTED_GRACE_HOURS),
-		),
-		endsAt: dateToDatabaseTimestamp(addDays(now, TEAM_EVENT_WINDOW_DAYS)),
+		startsAt: timeAgo({ hours: LEAGUE_MATCH_STARTED_GRACE_HOURS }),
+		endsAt: timeFromNow({ days: TEAM_EVENT_WINDOW_DAYS }),
 	});
 }
 
@@ -159,9 +154,7 @@ function findUpcomingLeagueMatches(userId: number) {
 function findUpcomingLobbies(userId: number) {
 	return LobbyRepository.findAllUpcomingByUserId({
 		userId,
-		startsBefore: dateToDatabaseTimestamp(
-			addDays(new Date(), UPCOMING_LOBBY_WINDOW_DAYS),
-		),
+		startsBefore: timeFromNow({ days: UPCOMING_LOBBY_WINDOW_DAYS }),
 	});
 }
 
@@ -216,7 +209,7 @@ function teamEventToSidebarEvent(event: UpcomingTeamEvent): SidebarEvent {
 function lobbyToSidebarEvent(lobby: {
 	id: number;
 	name: string;
-	startsAt: number;
+	startsAt: Temporal.Instant;
 }): SidebarEvent {
 	return {
 		id: lobby.id,

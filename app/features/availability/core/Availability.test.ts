@@ -1,18 +1,17 @@
 import { describe, expect, test } from "vitest";
+import type { TimeRange } from "~/features/availability/availability-types";
 import * as Availability from "./Availability";
 
 const HELSINKI = "Europe/Helsinki";
 const LOS_ANGELES = "America/Los_Angeles";
 
 const at = (date: string, time: string, timezone = HELSINKI) =>
-	Availability.localToTimestamp({ date, time, timezone });
+	Availability.localToInstant({ date, time, timezone });
 
 const range = (date: string, start: string, end: string, endDate = date) => ({
 	startsAt: at(date, start),
 	endsAt: at(endDate, end),
 });
-
-const HOUR = 60 * 60;
 
 describe("Availability.weekStartsAt", () => {
 	test.each([
@@ -20,18 +19,18 @@ describe("Availability.weekStartsAt", () => {
 		{ why: "a Sunday just before midnight", date: "2026-08-30", time: "23:59" },
 		{ why: "a Wednesday", date: "2026-08-26", time: "18:00" },
 	])("resolves $why to the Monday that starts its week", ({ date, time }) => {
-		expect(
-			Availability.weekStartsAt(new Date(at(date, time) * 1000), HELSINKI),
-		).toBe(at("2026-08-24", "00:00"));
+		expect(Availability.weekStartsAt(at(date, time), HELSINKI)).toEqual(
+			at("2026-08-24", "00:00"),
+		);
 	});
 
 	test("resolves the same instant to a different Monday midnight per timezone", () => {
-		const instant = new Date(at("2026-08-26", "18:00") * 1000);
+		const instant = at("2026-08-26", "18:00");
 
-		expect(Availability.weekStartsAt(instant, HELSINKI)).toBe(
+		expect(Availability.weekStartsAt(instant, HELSINKI)).toEqual(
 			at("2026-08-24", "00:00"),
 		);
-		expect(Availability.weekStartsAt(instant, LOS_ANGELES)).toBe(
+		expect(Availability.weekStartsAt(instant, LOS_ANGELES)).toEqual(
 			at("2026-08-24", "00:00", LOS_ANGELES),
 		);
 	});
@@ -44,20 +43,20 @@ describe("Availability.weekRange", () => {
 		{ why: "the autumn transition", date: "2026-10-21", hours: 169 },
 	])("is $hours hours long for a week with $why", ({ date, hours }) => {
 		const { startsAt, endsAt } = Availability.weekRange(
-			new Date(at(date, "12:00") * 1000),
+			at(date, "12:00"),
 			HELSINKI,
 		);
 
-		expect((endsAt - startsAt) / HOUR).toBe(hours);
+		expect(startsAt.until(endsAt).total("hours")).toBe(hours);
 	});
 
 	test("ends at the Monday midnight that starts the next week", () => {
 		const { endsAt } = Availability.weekRange(
-			new Date(at("2026-08-26", "12:00") * 1000),
+			at("2026-08-26", "12:00"),
 			HELSINKI,
 		);
 
-		expect(endsAt).toBe(at("2026-08-31", "00:00"));
+		expect(endsAt).toEqual(at("2026-08-31", "00:00"));
 	});
 
 	test.each([
@@ -86,12 +85,12 @@ describe("Availability.weekRange", () => {
 		"counts the offset in calendar weeks: $why",
 		({ date, time, weekOffset, expected }) => {
 			const { startsAt } = Availability.weekRange(
-				new Date(at(date, time) * 1000),
+				at(date, time),
 				HELSINKI,
 				weekOffset,
 			);
 
-			expect(startsAt).toBe(at(expected, "00:00"));
+			expect(startsAt).toEqual(at(expected, "00:00"));
 		},
 	);
 });
@@ -108,11 +107,13 @@ describe("Availability.dateInTimezone", () => {
 		).toBe("2026-08-24");
 	});
 
-	test("round trips with localToTimestamp", () => {
+	test("round trips with localToInstant", () => {
 		const timestamp = at("2026-08-25", "22:30");
 
 		expect(Availability.dateInTimezone(timestamp, HELSINKI)).toBe("2026-08-25");
-		expect(Availability.timeInTimezone(timestamp, HELSINKI)).toBe("22:30");
+		expect(
+			timestamp.toZonedDateTimeISO(HELSINKI).toPlainTime().toString(),
+		).toBe("22:30:00");
 	});
 });
 
@@ -238,7 +239,7 @@ describe("Availability.clip", () => {
 
 describe("Availability.availabilityInWindow", () => {
 	const window = range("2026-08-30", "18:00", "22:00");
-	const busyBlock = (r: { startsAt: number; endsAt: number }) => ({
+	const busyBlock = (r: TimeRange) => ({
 		...r,
 		type: "tournament" as const,
 		name: "In The Zone 42",
@@ -411,12 +412,7 @@ describe("Availability.isFirstDayOfWeek", () => {
 		{ why: "a Sunday", date: "2026-08-30", is: false },
 		{ why: "a Wednesday", date: "2026-08-26", is: false },
 	])("resolves $why to $is", ({ date, is }) => {
-		expect(
-			Availability.isFirstDayOfWeek(
-				new Date(at(date, "12:00") * 1000),
-				HELSINKI,
-			),
-		).toBe(is);
+		expect(Availability.isFirstDayOfWeek(at(date, "12:00"), HELSINKI)).toBe(is);
 	});
 });
 
@@ -426,16 +422,11 @@ describe("Availability.isLastDayOfWeek", () => {
 		{ why: "a Monday", date: "2026-08-24", is: false },
 		{ why: "a Saturday", date: "2026-08-29", is: false },
 	])("resolves $why to $is", ({ date, is }) => {
-		expect(
-			Availability.isLastDayOfWeek(
-				new Date(at(date, "12:00") * 1000),
-				HELSINKI,
-			),
-		).toBe(is);
+		expect(Availability.isLastDayOfWeek(at(date, "12:00"), HELSINKI)).toBe(is);
 	});
 
 	test("resolves an instant by the timezone's local day", () => {
-		const mondayEarlyHelsinki = new Date(at("2026-08-31", "01:00") * 1000);
+		const mondayEarlyHelsinki = at("2026-08-31", "01:00");
 
 		expect(Availability.isLastDayOfWeek(mondayEarlyHelsinki, HELSINKI)).toBe(
 			false,
@@ -681,34 +672,27 @@ describe("Availability.availabilitySegments", () => {
 	});
 });
 
-describe("Availability.localToTimestamp", () => {
+describe("Availability.localToInstant", () => {
 	test("reads the wall-clock time in the given timezone", () => {
 		expect(
-			Availability.localToTimestamp({
+			Availability.localToInstant({
 				date: "2026-08-25",
 				time: "18:00",
 				timezone: "UTC",
 			}),
-		).toBe(Date.UTC(2026, 7, 25, 18) / 1000);
+		).toEqual(Temporal.Instant.from("2026-08-25T18:00Z"));
 	});
 
 	test("the same wall-clock time is a different moment in another timezone", () => {
 		expect(
-			at("2026-08-25", "18:00", LOS_ANGELES) - at("2026-08-25", "18:00"),
-		).toBe(10 * HOUR);
+			at("2026-08-25", "18:00")
+				.until(at("2026-08-25", "18:00", LOS_ANGELES))
+				.total("hours"),
+		).toBe(10);
 	});
 
 	test("throws on a malformed time", () => {
 		expect(() => at("2026-08-25", "evening")).toThrow();
-	});
-});
-
-describe("Availability.timeInTimezone", () => {
-	test("reads the timestamp's wall-clock time in the timezone", () => {
-		const evening = at("2026-08-25", "18:30");
-
-		expect(Availability.timeInTimezone(evening, HELSINKI)).toBe("18:30");
-		expect(Availability.timeInTimezone(evening, LOS_ANGELES)).toBe("08:30");
 	});
 });
 
@@ -741,7 +725,7 @@ describe("Availability.dateAcrossTimezones", () => {
 
 describe("Availability.isSameWeek", () => {
 	const weekStart = Availability.weekStartsAt(
-		new Date("2026-08-26T12:00:00Z"),
+		Temporal.Instant.from("2026-08-26T12:00:00Z"),
 		HELSINKI,
 	);
 
@@ -750,7 +734,7 @@ describe("Availability.isSameWeek", () => {
 			Availability.isSameWeek(
 				weekStart,
 				Availability.weekStartsAt(
-					new Date("2026-08-26T12:00:00Z"),
+					Temporal.Instant.from("2026-08-26T12:00:00Z"),
 					LOS_ANGELES,
 				),
 			),
@@ -758,8 +742,8 @@ describe("Availability.isSameWeek", () => {
 	});
 
 	test("the next week's start is not", () => {
-		expect(Availability.isSameWeek(weekStart, weekStart + 7 * 24 * HOUR)).toBe(
-			false,
-		);
+		expect(
+			Availability.isSameWeek(weekStart, weekStart.add({ hours: 7 * 24 })),
+		).toBe(false);
 	});
 });

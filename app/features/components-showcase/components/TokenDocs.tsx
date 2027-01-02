@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
-import { isDeepEqual } from "remeda";
 import { createSignal, createUniqueId, For, onSettled } from "solid-js";
+import { isDeepEqual } from "~/utils/deep-equal";
 import styles from "./TokenDocs.module.css";
 
 const ARROW_HEAD_SIZE = 8;

@@ -1,6 +1,6 @@
-import { add } from "date-fns";
 import * as v from "valibot";
 import { array, datetime, idConstant } from "~/form/fields";
+import { timeFromNow } from "~/utils/dates";
 import { modeShort, stageId, weaponSplId } from "~/utils/schema";
 import { TOURNAMENT } from "../tournament/tournament-constants";
 import { LEAGUE_SCHEDULING } from "./core/LeagueScheduling";
@@ -86,8 +86,8 @@ export const acceptProposalSchema = v.object({
 const leagueTimeField = (label: "labels.candidateTime" | "labels.setTime") =>
 	datetime({
 		label,
-		min: () => new Date(),
-		max: () => add(new Date(), { days: CANDIDATE_MAX_DAYS_AHEAD }),
+		min: () => Temporal.Now.instant(),
+		max: () => timeFromNow({ days: CANDIDATE_MAX_DAYS_AHEAD }),
 		minMessage: "errors.dateInPast",
 	});
 

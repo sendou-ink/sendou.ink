@@ -4,6 +4,7 @@ import type {
 	PersistedMapDefinition,
 } from "~/modules/persisted-state/persisted-state";
 import * as SearchParams from "~/modules/search-params/search-params";
+import { isDeepEqual } from "~/utils/deep-equal";
 
 export type ParamStatus =
 	| "ok"
@@ -125,7 +126,7 @@ export function describeStorage({
 
 		const decoded = owner.decode(entry.raw);
 		const isMalformed =
-			R.isDeepEqual(decoded, owner.default) &&
+			isDeepEqual(decoded, owner.default) &&
 			entry.raw !== owner.encode(owner.default);
 
 		return {
@@ -183,9 +184,9 @@ function paramStatus<T>(
 	decoded: T,
 ): ParamStatus {
 	if (raw.length === 0) return "default";
-	if (R.isDeepEqual(SearchParams.encodeParam(def, decoded), raw)) return "ok";
-	if (!R.isDeepEqual(decoded, def.default)) return "non-canonical";
-	if (R.isDeepEqual(def.encodePlain(def.default), raw)) return "redundant";
+	if (isDeepEqual(SearchParams.encodeParam(def, decoded), raw)) return "ok";
+	if (!isDeepEqual(decoded, def.default)) return "non-canonical";
+	if (isDeepEqual(def.encodePlain(def.default), raw)) return "redundant";
 
 	return "invalid";
 }

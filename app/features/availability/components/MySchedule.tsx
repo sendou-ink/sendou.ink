@@ -1,4 +1,3 @@
-import * as R from "remeda";
 import { createSignal, For, Show } from "solid-js";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { toastQueue } from "~/components/elements/Toast";
@@ -10,6 +9,7 @@ import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { teamSchedulePage } from "~/utils/urls";
 import * as mutations from "../api/schedule-mutations";
 import { scheduleWeekSearchParams } from "../availability-search-params";
@@ -59,13 +59,10 @@ export function MySchedule(props: {
 			);
 		},
 	});
-	const { formatter: headingFormatter } = useDateTimeFormat(
-		{
-			month: "short",
-			day: "numeric",
-		},
-		{ wallClock: true },
-	);
+	const { formatter: headingFormatter } = useDateTimeFormat({
+		month: "short",
+		day: "numeric",
+	});
 
 	// dirty = editor differs from the query (a save revalidates it, reading clean again) or the day
 	// popover holds uncommitted edits. Edits survive same-route navigations (view tabs), so only a
@@ -77,7 +74,7 @@ export function MySchedule(props: {
 			(!navigation ||
 				navigation.currentLocation.pathname !==
 					navigation.nextLocation.pathname) &&
-			(hasPendingDraft || !R.isDeepEqual(weeks(), loaderWeeks())),
+			(hasPendingDraft || !isDeepEqual(weeks(), loaderWeeks())),
 	);
 
 	const weekIndex = () => (params().week === "next" ? 1 : 0);
@@ -172,12 +169,12 @@ export function MySchedule(props: {
 				})}{" "}
 				·{" "}
 				{headingFormatter().formatRange(
-					dateAtNoon(shownDays()[0].date),
-					dateAtNoon(shownDays()[6].date),
+					Temporal.PlainDate.from(shownDays()[0].date),
+					Temporal.PlainDate.from(shownDays()[6].date),
 				)}
 			</h3>
 			{/* a new week remounts the editor */}
-			<For each={[props.data.weeks[weekIndex()].weekStartsAt]}>
+			<For each={[String(props.data.weeks[weekIndex()].weekStartsAt)]}>
 				{() => (
 					<WeekAvailabilityEditor
 						value={shownDays()}
@@ -243,10 +240,4 @@ export function MySchedule(props: {
 			) : null}
 		</section>
 	);
-}
-
-function dateAtNoon(date: string) {
-	const [year, month, day] = date.split("-").map(Number);
-
-	return new Date(year, month - 1, day, 12);
 }

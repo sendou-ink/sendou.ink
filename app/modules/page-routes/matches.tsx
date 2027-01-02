@@ -5,7 +5,6 @@
  */
 import { useLocation, useRouteMatches } from "@solidjs/router";
 import { dynamic, httpStatus, isServer, type JSX } from "@solidjs/web";
-import { isDeepEqual } from "remeda";
 import {
 	type Accessor,
 	createContext,
@@ -17,6 +16,7 @@ import {
 	useContext,
 } from "solid-js";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { patternParams } from "~/utils/route-patterns";
 import type { PageRouteInfo, RouteModule } from "./page";
 

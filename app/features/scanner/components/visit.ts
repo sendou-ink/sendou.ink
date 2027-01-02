@@ -9,7 +9,7 @@ import { deleteVodClips, type ScannerClip } from "../store/clips";
 const VISIT_LOCK_PREFIX = "scanner:visit:";
 
 // not crypto.randomUUID(): that needs a secure context
-export const VISIT_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+export const VISIT_ID = `${Temporal.Now.instant().epochMilliseconds.toString(36)}-${Math.random().toString(36).slice(2)}`;
 
 let visitLock: Promise<void> | null = null;
 

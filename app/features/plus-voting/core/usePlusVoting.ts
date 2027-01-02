@@ -6,7 +6,11 @@ import { logger } from "~/utils/logger";
 import { PLUS_DOWNVOTE, PLUS_UPVOTE } from "../plus-voting-constants";
 import { plusVotingPersisted } from "../plus-voting-persisted";
 import type { PlusVoteFromFE } from "./types";
-import { nextNonCompletedVoting, rangeToMonthYear } from "./voting-time";
+import {
+	nextNonCompletedVoting,
+	votingMonthColumns,
+	votingMonthOf,
+} from "./voting-time";
 
 interface VotingState {
 	usersForVoting: PlusVotingRepository.UsersForVoting;
@@ -91,9 +95,9 @@ export function usePlusVoting(
 function resolveInitialVotingState(
 	usersForVotingFromServer: PlusVotingRepository.UsersForVoting,
 ): VotingState {
-	const range = nextNonCompletedVoting(new Date());
+	const range = nextNonCompletedVoting();
 	invariant(range, "No next voting found");
-	const { month, year } = rangeToMonthYear(range);
+	const { month, year } = votingMonthColumns(votingMonthOf(range));
 
 	const parsedUsersForVoting = PersistedState.read(plusVotingPersisted);
 
@@ -197,10 +201,10 @@ function votesToLocalStorage({
 	usersForVoting: PlusVotingRepository.UsersForVoting;
 	votes: PlusVoteFromFE[];
 }) {
-	const range = nextNonCompletedVoting(new Date());
+	const range = nextNonCompletedVoting();
 	invariant(range, "No next voting found");
 
-	const { month, year } = rangeToMonthYear(range);
+	const { month, year } = votingMonthColumns(votingMonthOf(range));
 
 	PersistedState.write(plusVotingPersisted, {
 		month,

@@ -1,5 +1,4 @@
 import { dynamic, type JSX } from "@solidjs/web";
-import { isDeepEqual } from "remeda";
 import {
 	children,
 	createEffect,
@@ -8,6 +7,7 @@ import {
 	For,
 	merge,
 } from "solid-js";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { whenAttached } from "~/utils/when-attached";
 
 interface MasonryProps {

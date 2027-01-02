@@ -8,7 +8,6 @@ import type {
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
-import { localDateToDayMonthYear } from "~/utils/dates";
 import { render } from "~/utils/test-render";
 import { vodFormBaseSchema } from "../vods-schemas";
 
@@ -43,7 +42,7 @@ function createDefaultValues(overrides?: {
 	return {
 		youtubeUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
 		title: "Test VOD",
-		date: localDateToDayMonthYear(new Date()),
+		date: Temporal.Now.plainDateISO(),
 		type: "TOURNAMENT" as const,
 		pov: { type: "USER" as const },
 		...overrides,

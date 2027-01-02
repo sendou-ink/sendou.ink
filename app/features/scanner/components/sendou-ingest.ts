@@ -75,7 +75,10 @@ export async function sendMatches({
 	const selected = ingestableBuilt(matches).filter(include);
 
 	for (const request of R.chunk(selected, MAX_INGEST_MATCHES_PER_REQUEST)) {
-		await writeSend(request, { state: "sending", at: Date.now() });
+		await writeSend(request, {
+			state: "sending",
+			at: Temporal.Now.instant().epochMilliseconds,
+		});
 		onStatus();
 		try {
 			const response = await postIngestMatches(
@@ -91,7 +94,7 @@ export async function sendMatches({
 				const unlinked = !link && response.contextResolved;
 				await writeSend([built], {
 					state: unlinked ? "unlinked" : "sent",
-					at: Date.now(),
+					at: Temporal.Now.instant().epochMilliseconds,
 					...(link ? { link } : null),
 					...(unlinked ? { attempts: nextAttempt(built) } : null),
 				});
@@ -101,7 +104,7 @@ export async function sendMatches({
 			for (const built of request) {
 				await writeSend([built], {
 					state: "failed",
-					at: Date.now(),
+					at: Temporal.Now.instant().epochMilliseconds,
 					error,
 					attempts: nextAttempt(built),
 				});
@@ -158,7 +161,10 @@ export function retryDueMatches(built: BuiltMatch<ScanEvent>): boolean {
 	if (status?.state !== "unlinked" && status?.state !== "failed") return false;
 
 	const delay = RETRY_DELAYS_MS[(status.attempts ?? 1) - 1];
-	return delay !== undefined && Date.now() - status.at >= delay;
+	return (
+		delay !== undefined &&
+		Temporal.Now.instant().epochMilliseconds - status.at >= delay
+	);
 }
 
 /**
@@ -191,7 +197,7 @@ function currentSendStatus(
 ): SendStatus | undefined {
 	if (
 		status?.state !== "sending" ||
-		Date.now() - status.at < STALE_SENDING_MS
+		Temporal.Now.instant().epochMilliseconds - status.at < STALE_SENDING_MS
 	) {
 		return status;
 	}

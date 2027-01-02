@@ -1,4 +1,3 @@
-import { roundToNearestHours } from "date-fns";
 import { createSignal, For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
@@ -23,7 +22,7 @@ import { SendouForm } from "~/form/SendouForm";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { nextFullHour } from "~/utils/dates";
 import * as mutations from "../api/tournament-match-mutations";
 import {
 	type MatchPageTeam,
@@ -119,9 +118,7 @@ function AdminScheduleSection(props: {
 				mutation={mutations.organizerSetTime}
 				defaultValues={{
 					...match.ref(),
-					scheduledAt: props.schedule.scheduledAt
-						? databaseTimestampToDate(props.schedule.scheduledAt)
-						: roundToNearestHours(new Date(), { roundingMethod: "ceil" }),
+					scheduledAt: props.schedule.scheduledAt ?? nextFullHour(),
 				}}
 				submitButtonText={t("tournament:match.admin.setTime")}
 				submitButtonSize="small"

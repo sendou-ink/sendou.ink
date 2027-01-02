@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { render } from "~/utils/test-render";
 import { RelativeTime } from "./RelativeTime";
 
@@ -10,30 +10,46 @@ const FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
 	timeZoneName: "short",
 };
 
-function renderRelativeTime(timestamp: number) {
-	return render(() => (
-		<RelativeTime timestamp={timestamp}>3 days ago</RelativeTime>
-	));
+function renderRelativeTime(time: Temporal.Instant) {
+	return render(() => <RelativeTime time={time}>3 days ago</RelativeTime>);
 }
 
-function expectedTitle(timestamp: number) {
+function expectedTitle(time: Temporal.Instant) {
 	const language =
 		navigator.languages.find(
 			(lang) => lang.split("-")[0].toLowerCase() === "en",
 		) ?? "en";
 
-	return new Intl.DateTimeFormat(language, FORMAT_OPTIONS).format(timestamp);
+	return new Intl.DateTimeFormat(language, FORMAT_OPTIONS).format(
+		time.epochMilliseconds,
+	);
 }
 
 describe("RelativeTime", () => {
-	test("tooltip shows the date the millisecond timestamp points to", async () => {
-		const timestamp = new Date("2025-08-02T12:00:00Z").getTime();
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
 
-		const screen = await renderRelativeTime(timestamp);
+	test("tooltip shows the exact time", async () => {
+		const time = Temporal.Instant.from("2025-08-02T12:00:00Z");
+
+		const screen = await renderRelativeTime(time);
 
 		const abbr = screen.getByText("3 days ago");
 		await expect.element(abbr).toBeVisible();
 
-		expect(abbr.element().getAttribute("title")).toBe(expectedTitle(timestamp));
+		expect(abbr.element().getAttribute("title")).toBe(expectedTitle(time));
+	});
+
+	test("tooltip is in UTC when the browser doesn't know its zone", async () => {
+		vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue("Etc/Unknown");
+
+		const screen = await renderRelativeTime(
+			Temporal.Instant.from("2025-08-02T12:00:00Z"),
+		);
+
+		await expect
+			.element(screen.getByText("3 days ago"))
+			.toHaveAttribute("title", expect.stringContaining("UTC"));
 	});
 });

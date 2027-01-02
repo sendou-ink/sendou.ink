@@ -56,7 +56,7 @@ export function createRevalidateBroadcastThrottle({
 
 	return {
 		handle(msg: ThrottleableMessage): void {
-			const now = Date.now();
+			const now = performance.now();
 			prune(now);
 
 			const entry = entries.get(msg.channel);
@@ -78,7 +78,7 @@ export function createRevalidateBroadcastThrottle({
 				() => {
 					const current = entries.get(msg.channel);
 					if (!current?.trailing) return;
-					current.lastSentAt = Date.now();
+					current.lastSentAt = performance.now();
 					const scope = current.trailing.scope;
 					current.trailing = null;
 					sendTrailing({ channel: msg.channel, revalidateScope: scope });

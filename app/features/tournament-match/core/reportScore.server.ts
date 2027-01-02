@@ -5,7 +5,6 @@ import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentTeamToActiveRosterUserIds } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { serializeMaplistSource } from "~/modules/tournament-map-list-generator/source";
 import type { TournamentMapListMap } from "~/modules/tournament-map-list-generator/types";
-import { databaseTimestampNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { errorIsSqliteUniqueConstraintFailure, toDBBoolean } from "~/utils/sql";
 import { errorToastIfFalsy } from "~/utils/toasts.server";
@@ -201,7 +200,7 @@ export function requireLeagueSetPlayable({
 	const phase = LeagueScheduling.phaseOfMatch({
 		match,
 		hasScheduling: tournament.matchHasScheduling(match.id),
-		now: databaseTimestampNow(),
+		now: Temporal.Now.instant(),
 	});
 
 	errorToastIfFalsy(

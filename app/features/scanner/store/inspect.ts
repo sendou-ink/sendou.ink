@@ -13,13 +13,17 @@ const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 
 /** Fresh handoff key; the fixed-width timestamp prefix keys the stale sweep. */
 export function newInspectKey(): string {
-	return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+	return `${Temporal.Now.instant().epochMilliseconds}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 /** Stash a frame for the tab that was opened with this key. */
 export async function putInspectFrame(key: string, frame: Blob): Promise<void> {
 	await tx(INSPECT_FRAMES_STORE, "readwrite", (store) =>
-		store.delete(IDBKeyRange.upperBound(String(Date.now() - STALE_AFTER_MS))),
+		store.delete(
+			IDBKeyRange.upperBound(
+				String(Temporal.Now.instant().epochMilliseconds - STALE_AFTER_MS),
+			),
+		),
 	);
 	await tx(INSPECT_FRAMES_STORE, "readwrite", (store) => store.put(frame, key));
 }

@@ -12,7 +12,10 @@ import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
 } from "~/components/elements/ChipRadio";
-import { SendouDatePicker } from "~/components/elements/DatePicker";
+import {
+	SendouDatePicker,
+	SendouDateTimePicker,
+} from "~/components/elements/DatePicker";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
 import { SendouPopover } from "~/components/elements/Popover";
@@ -1811,7 +1814,7 @@ function TournamentResultsGraphicSection() {
 					<TournamentResultsGraphic
 						tournamentId={3435}
 						tournamentName="In The Zone 50"
-						startTime={new Date(1774720800 * 1000)}
+						startTime={Temporal.Instant.from("2026-03-28T18:00:00Z")}
 						tier={2}
 						logoUrl={`${RESULTS_GRAPHIC_IMG_ROOT}/tournament-logo-itz.png`}
 						organization={{
@@ -1920,7 +1923,7 @@ function TournamentRunGraphicSection() {
 						tournamentId={3938}
 						tournamentTeamId={73362}
 						tournamentName="Low Ink June 2026"
-						startTime={new Date(1781974800 * 1000)}
+						startTime={Temporal.Instant.from("2026-06-20T17:00:00Z")}
 						tier={5}
 						logoUrl={`${RESULTS_GRAPHIC_IMG_ROOT}/tournament-logo-zWk5C1kvQtEWrd7d2c_KS-1735836299376.webp`}
 						organization={{
@@ -1936,11 +1939,11 @@ function TournamentRunGraphicSection() {
 							totalCount: 4,
 							first: {
 								name: "Low Ink May 2023",
-								startTime: new Date("2023-05-20T18:00:00Z"),
+								startTime: Temporal.Instant.from("2023-05-20T18:00:00Z"),
 							},
 							latest: {
 								name: "Low Ink February 2026",
-								startTime: new Date("2026-02-21T18:00:00Z"),
+								startTime: Temporal.Instant.from("2026-02-21T18:00:00Z"),
 							},
 						}}
 					/>
@@ -2115,8 +2118,8 @@ function SeasonSummaryGraphicSection() {
 						}}
 						season={8}
 						seasonDateRange={{
-							starts: new Date("2026-03-02T17:00:00.000Z"),
-							ends: new Date("2026-05-17T20:59:59.999Z"),
+							starts: Temporal.Instant.from("2026-03-02T17:00:00.000Z"),
+							ends: Temporal.Instant.from("2026-05-17T20:59:59.999Z"),
 						}}
 						stats={SEASON_SUMMARY_STATS}
 					/>
@@ -2143,7 +2146,7 @@ const LFG_GRAPHIC_USER_POST: LFGPostGraphicPost = {
 	id: 1234,
 	type: "PLAYER_FOR_TEAM",
 	text: "Looking for a competitive team aiming for top 8 in LUTI Div 1 next season. Available most evenings EU time, can also do late-night NA scrims on weekends.\n\nMain slayer with Splattershot Jr. as a flex pick. Comfortable calling if needed. DM me on Discord or reply here!",
-	updatedAt: 1781974800,
+	updatedAt: Temporal.Instant.from("2026-06-20T17:00:00Z"),
 	timezone: "Europe/Helsinki",
 	languages: ["en", "de"],
 	author: LFG_GRAPHIC_AUTHOR,
@@ -2154,7 +2157,7 @@ const LFG_GRAPHIC_TEAM_POST: LFGPostGraphicPost = {
 	id: 1235,
 	type: "TEAM_FOR_PLAYER",
 	text: "Besto Friendo is looking for a 4th! We're a Div 2 team playing 3-4 scrims a week plus weekend tournaments. Ideal pick-up would be a backline or a flexible support player.",
-	updatedAt: 1781974800,
+	updatedAt: Temporal.Instant.from("2026-06-20T17:00:00Z"),
 	timezone: "America/New_York",
 	languages: ["en"],
 	author: LFG_GRAPHIC_AUTHOR,
@@ -2317,14 +2320,14 @@ function ChangelogGraphicSection() {
 			<div class="stack md">
 				<ComponentRow label="Small update (4 entries)">
 					<ChangelogGraphic
-						date={new Date(2026, 7, 29)}
+						date={Temporal.PlainDate.from("2026-08-29")}
 						entries={CHANGELOG_GRAPHIC_ENTRIES_SMALL}
 					/>
 				</ComponentRow>
 
 				<ComponentRow label="Big update (10 entries)">
 					<ChangelogGraphic
-						date={new Date(2026, 7, 29)}
+						date={Temporal.PlainDate.from("2026-08-29")}
 						entries={CHANGELOG_GRAPHIC_ENTRIES_LARGE}
 					/>
 				</ComponentRow>
@@ -2400,37 +2403,37 @@ function SubNavSection() {
 }
 
 function DatePickerSection() {
-	const [calendarValue, setCalendarValue] = createSignal(
-		new Date(2024, 11, 27),
-	);
-	const [datePickerValue, setDatePickerValue] = createSignal(
-		new Date(2024, 11, 27),
+	const [date, setDate] = createSignal(Temporal.PlainDate.from("2024-12-27"));
+	const [dateTime, setDateTime] = createSignal(
+		Temporal.PlainDateTime.from("2024-12-27T18:00"),
 	);
 
-	const handleCalendarChange = (value: Date | null) => {
-		if (value) setCalendarValue(value);
-	};
-
-	const handleDatePickerChange = (value: Date | null | undefined) => {
-		if (value) setDatePickerValue(value);
+	const handleDateChange = (value: Temporal.PlainDate | null | undefined) => {
+		if (value) setDate(value);
 	};
 
 	return (
 		<SendouSection>
 			<div class="stack md">
 				<ComponentRow label="Calendar">
-					<SendouCalendar
-						value={calendarValue()}
-						onChange={handleCalendarChange}
-					/>
+					<SendouCalendar value={date()} onChange={handleDateChange} />
 				</ComponentRow>
 
 				<ComponentRow label="DatePicker">
 					<SendouDatePicker
-						granularity="day"
 						aria-label="Select Date"
-						value={datePickerValue()}
-						onChange={handleDatePickerChange}
+						value={date()}
+						onChange={handleDateChange}
+					/>
+				</ComponentRow>
+
+				<ComponentRow label="DateTimePicker">
+					<SendouDateTimePicker
+						aria-label="Select Date and Time"
+						value={dateTime()}
+						onChange={(value) => {
+							if (value) setDateTime(value);
+						}}
 					/>
 				</ComponentRow>
 
@@ -2440,8 +2443,8 @@ function DatePickerSection() {
 						granularity="day"
 						label="Event Date"
 						required={false}
-						value={datePickerValue()}
-						onChange={handleDatePickerChange}
+						value={date()}
+						onChange={handleDateChange}
 						bottomText="Choose the date for your event"
 					/>
 				</ComponentRow>
@@ -2452,8 +2455,8 @@ function DatePickerSection() {
 						granularity="day"
 						label="Required Date"
 						required
-						value={datePickerValue()}
-						onChange={handleDatePickerChange}
+						value={date()}
+						onChange={handleDateChange}
 					/>
 				</ComponentRow>
 
@@ -2463,8 +2466,8 @@ function DatePickerSection() {
 						granularity="day"
 						label="Date with error"
 						required={false}
-						value={datePickerValue()}
-						onChange={handleDatePickerChange}
+						value={date()}
+						onChange={handleDateChange}
 						error="This field is required"
 					/>
 				</ComponentRow>
@@ -2944,7 +2947,7 @@ function FormFieldsSection() {
 							<FormField name="optionalDatetime" />
 						</ComponentRow>
 
-						<ComponentRow label="dayMonthYear">
+						<ComponentRow label="plainDate">
 							<FormField name="birthDate" />
 						</ComponentRow>
 
@@ -3159,7 +3162,7 @@ const GLOBAL_STATUS_EXAMPLES: Array<{
 		status: {
 			state: "TO_CHECKIN",
 			url: tournamentPage(1),
-			checkInClosesAt: Date.now() + 12 * 60 * 1000,
+			checkInClosesAt: Temporal.Now.instant().add({ minutes: 12 }),
 			...SEED_TOURNAMENT,
 		},
 	},
@@ -3191,8 +3194,8 @@ const GLOBAL_STATUS_EXAMPLES: Array<{
 			url: tournamentPage(1),
 			roundName: "Winners Round 2",
 			eta: {
-				earliest: Date.now() + 15 * 60 * 1000,
-				latest: Date.now() + 25 * 60 * 1000,
+				earliest: Temporal.Now.instant().epochMilliseconds + 15 * 60 * 1000,
+				latest: Temporal.Now.instant().epochMilliseconds + 25 * 60 * 1000,
 			},
 			...SEED_TOURNAMENT,
 		},
@@ -3204,7 +3207,7 @@ const GLOBAL_STATUS_EXAMPLES: Array<{
 			state: "TO_WAITING_FOR_BRACKET",
 			url: tournamentPage(1),
 			bracketName: "Top cut",
-			bracketStartsAt: Date.now() + 2 * 60 * 60 * 1000,
+			bracketStartsAt: Temporal.Now.instant().add({ hours: 2 }),
 			...SEED_TOURNAMENT,
 		},
 	},
@@ -3418,7 +3421,10 @@ function mockScannerActivity(id: ScannerExampleId): ScannerActivityState {
 			id === "error"
 				? "The capture source was disconnected — check the capture card or OBS Virtual Camera and start the capture again"
 				: null,
-		since: isRunning ? Date.now() - (60 * 60 + 23 * 60 + 45) * 1000 : null,
+		since: isRunning
+			? Temporal.Now.instant().epochMilliseconds -
+				(60 * 60 + 23 * 60 + 45) * 1000
+			: null,
 		sourceName: id === "idle" ? null : "Elgato HD60 X",
 		stream: isRunning ? mockCaptureStream() : null,
 		game: id === "inGame" ? { mode: "SZ", stageId: 10, score: [42, 67] } : null,
@@ -3686,7 +3692,7 @@ function MiscSection() {
 				</ComponentRow>
 
 				<ComponentRow label="RelativeTime">
-					<RelativeTime timestamp={Date.now() - 3600000}>
+					<RelativeTime time={Temporal.Now.instant().subtract({ hours: 1 })}>
 						1 hour ago
 					</RelativeTime>
 				</ComponentRow>

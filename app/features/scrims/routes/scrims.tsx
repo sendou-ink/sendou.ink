@@ -1,6 +1,4 @@
-import { tz } from "@date-fns/tz";
 import { defineFileRoute } from "@solidjs/router/fs";
-import { format } from "date-fns";
 import * as R from "remeda";
 import { createMemo, createSignal, For, latest, Show } from "solid-js";
 import * as v from "valibot";
@@ -21,6 +19,7 @@ import {
 import { LocaleTime } from "~/components/LocaleTime";
 import { associationsPage } from "~/features/associations/associations-urls";
 import { useUser } from "~/features/auth/core/user";
+import * as Availability from "~/features/availability/core/Availability";
 import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { useUserCards } from "~/features/user-card/user-card-hooks";
@@ -37,7 +36,7 @@ import {
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
-import { databaseTimestampToDate, localTimeZone } from "~/utils/dates";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { ogPageImage } from "~/utils/meta-tags";
 import { timeString } from "~/utils/schema";
 import { navIconUrl, scrimsPage } from "~/utils/urls";
@@ -152,7 +151,7 @@ export default function ScrimsPage() {
 						)}
 					</Show>
 					<div class="mt-6 text-xs text-center text-lighter">
-						{t("calendar:inYourTimeZone")} {timeZone() ?? localTimeZone()}
+						{t("calendar:inYourTimeZone")} {timeZone()}
 					</div>
 				</Main>
 			</ScrimPostsContext>
@@ -268,7 +267,7 @@ function Filters(props: { data: ScrimFiltersData }) {
 			params().useDefaults
 				? props.data.filters
 				: R.pick(params(), ["weekdayTimes", "weekendTimes", "divs"]),
-		{ equals: R.isDeepEqual },
+		{ equals: isDeepEqual },
 	);
 
 	const writeFilters = (partial: Partial<ScrimFilters>) => {
@@ -760,11 +759,9 @@ function DayHeading(props: { posts: ScrimPost[] }) {
 	);
 }
 
-function postsByDay(posts: ScrimPost[], timeZone: string | undefined) {
+function postsByDay(posts: ScrimPost[], timeZone: string) {
 	const grouped = R.groupBy(posts, (post) =>
-		format(databaseTimestampToDate(post.startsAt), "yyyy-MM-dd", {
-			in: timeZone ? tz(timeZone) : undefined,
-		}),
+		Availability.dateInTimezone(post.startsAt, timeZone),
 	);
 
 	return Object.entries(grouped).sort(([a], [b]) => a.localeCompare(b));

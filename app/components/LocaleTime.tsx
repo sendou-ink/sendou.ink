@@ -1,14 +1,14 @@
-import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
-import { databaseTimestampToDate } from "~/utils/dates";
+import {
+	type FormattableTime,
+	useDateTimeFormat,
+} from "~/hooks/intl/useDateTimeFormat";
+import { isoString } from "~/utils/dates";
 
 interface LocaleTimeProps {
-	/** `Date`, database timestamp or a calendar date without a time (`2026-12-27`), the same day everywhere */
-	date: Date | number | string;
+	date: FormattableTime;
 	options: Intl.DateTimeFormatOptions;
 	class?: string;
 	inline?: boolean;
-	/** The date is built from local date parts, see `useDateTimeFormat` */
-	wallClock?: boolean;
 	"data-testid"?: string;
 }
 
@@ -17,26 +17,12 @@ interface LocaleTimeProps {
  * the text is `invisible` but still reserves one line of height to avoid layout shift.
  */
 export function LocaleTime(props: LocaleTimeProps) {
-	const { formatter, isLoaded } = useDateTimeFormat(
-		() =>
-			typeof props.date === "string"
-				? { ...props.options, timeZone: "UTC" }
-				: props.options,
-		{ wallClock: () => props.wallClock },
-	);
-
-	const dateObject = () => {
-		if (typeof props.date === "number") {
-			return databaseTimestampToDate(props.date);
-		}
-
-		return typeof props.date === "string" ? new Date(props.date) : props.date;
-	};
+	const { formatter, isLoaded } = useDateTimeFormat(() => props.options);
 
 	return (
 		<time
 			data-testid={props["data-testid"]}
-			datetime={dateObject().toISOString()}
+			datetime={machineReadable(props.date)}
 			class={[
 				props.inline ? null : "block",
 				isLoaded() ? null : "invisible",
@@ -45,7 +31,11 @@ export function LocaleTime(props: LocaleTimeProps) {
 				.filter(Boolean)
 				.join(" ")}
 		>
-			{formatter().format(dateObject())}
+			{formatter().format(props.date)}
 		</time>
 	);
+}
+
+function machineReadable(time: FormattableTime) {
+	return time instanceof Temporal.Instant ? isoString(time) : time.toString();
 }

@@ -153,7 +153,11 @@ describe("createPost", () => {
 
 	test("a suspended user appeals their ban", async () => {
 		await UserFactory.grant(otherUserId(), {
-			ban: { banned: 1, bannedReason: null, bannedByUserId: requesterId() },
+			ban: {
+				bannedUntil: null,
+				bannedReason: null,
+				bannedByUserId: requesterId(),
+			},
 		});
 		await Bans.refresh();
 

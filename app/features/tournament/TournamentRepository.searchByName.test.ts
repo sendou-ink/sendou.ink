@@ -1,19 +1,18 @@
-import { add, addHours, sub, subHours } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import * as TournamentRepository from "./TournamentRepository.server";
 
 const QUERY = "In The Zone";
 
 const users = UserFactory.pool();
 
-const createTournament = (name: string, startsAt: Date) =>
+const createTournament = (name: string, startsAt: Temporal.Instant) =>
 	TournamentFactory.create({
 		authorId: users.id(1),
 		name,
-		startTimes: [dateToDatabaseTimestamp(startsAt)],
+		startTimes: [startsAt],
 	});
 
 // fixed length: calendar weeks across a DST change are an hour off, enough to flip the order
@@ -30,18 +29,15 @@ describe("TournamentRepository.searchByName", () => {
 	});
 
 	test("sorts a tournament that is happening right now first", async () => {
-		await createTournament(`${QUERY} Tomorrow`, add(new Date(), { days: 1 }));
-		await createTournament(`${QUERY} Started`, sub(new Date(), { hours: 3 }));
+		await createTournament(`${QUERY} Tomorrow`, timeFromNow({ days: 1 }));
+		await createTournament(`${QUERY} Started`, timeAgo({ hours: 3 }));
 
 		expect(await search()).toEqual([`${QUERY} Started`, `${QUERY} Tomorrow`]);
 	});
 
 	test("sorts the next tournament up before ones that already happened", async () => {
-		await createTournament(`${QUERY} Yesterday`, sub(new Date(), { days: 2 }));
-		await createTournament(
-			`${QUERY} Next Month`,
-			add(new Date(), { days: 30 }),
-		);
+		await createTournament(`${QUERY} Yesterday`, timeAgo({ days: 2 }));
+		await createTournament(`${QUERY} Next Month`, timeFromNow({ days: 30 }));
 
 		expect(await search()).toEqual([
 			`${QUERY} Next Month`,
@@ -52,19 +48,19 @@ describe("TournamentRepository.searchByName", () => {
 	test("sorts the rest by their distance from now", async () => {
 		await createTournament(
 			`${QUERY} In 3 Weeks`,
-			addHours(new Date(), weeksInHours(3)),
+			Temporal.Now.instant().add({ hours: weeksInHours(3) }),
 		);
 		await createTournament(
 			`${QUERY} 2 Weeks Ago`,
-			subHours(new Date(), weeksInHours(2)),
+			Temporal.Now.instant().subtract({ hours: weeksInHours(2) }),
 		);
 		await createTournament(
 			`${QUERY} In 2 Weeks`,
-			addHours(new Date(), weeksInHours(2)),
+			Temporal.Now.instant().add({ hours: weeksInHours(2) }),
 		);
 		await createTournament(
 			`${QUERY} 3 Weeks Ago`,
-			subHours(new Date(), weeksInHours(3)),
+			Temporal.Now.instant().subtract({ hours: weeksInHours(3) }),
 		);
 
 		expect(await search()).toEqual([
@@ -76,12 +72,9 @@ describe("TournamentRepository.searchByName", () => {
 	});
 
 	test("keeps the next tournament up in a result set the limit cuts short", async () => {
-		await createTournament(`${QUERY} Next Year`, add(new Date(), { years: 1 }));
-		await createTournament(`${QUERY} Last Week`, sub(new Date(), { weeks: 1 }));
-		await createTournament(
-			`${QUERY} Last Month`,
-			sub(new Date(), { days: 30 }),
-		);
+		await createTournament(`${QUERY} Next Year`, timeFromNow({ years: 1 }));
+		await createTournament(`${QUERY} Last Week`, timeAgo({ weeks: 1 }));
+		await createTournament(`${QUERY} Last Month`, timeAgo({ days: 30 }));
 
 		expect(await search(2)).toEqual([
 			`${QUERY} Next Year`,
@@ -91,7 +84,7 @@ describe("TournamentRepository.searchByName", () => {
 
 	test("tells whether a tournament is upcoming, ongoing or finished", async () => {
 		await users.create(8);
-		const startsAt = dateToDatabaseTimestamp(new Date());
+		const startsAt = Temporal.Now.instant();
 		const played = {
 			authorId: users.id(1),
 			startTimes: [startsAt],
@@ -100,7 +93,7 @@ describe("TournamentRepository.searchByName", () => {
 			[1, 2, 3, 4].map((n) => users.id(n)),
 			[5, 6, 7, 8].map((n) => users.id(n)),
 		];
-		await createTournament(`${QUERY} Upcoming`, new Date());
+		await createTournament(`${QUERY} Upcoming`, Temporal.Now.instant());
 		const ongoing = await TournamentFactory.createPlayed(
 			{ ...played, name: `${QUERY} Ongoing` },
 			{ teamRosters },

@@ -11,6 +11,7 @@
  * the new tab at once. Plain DOM, no Konva or Solid.
  */
 import * as R from "remeda";
+import { isDeepEqual } from "~/utils/deep-equal";
 import type { PlanDocument, PlanPlayer, Point } from "../core/PlanDocument";
 import type { PlanChange, PlanEditor } from "../core/PlanEditor";
 import * as PlanInk from "../core/PlanInk";
@@ -178,11 +179,11 @@ function hasMove(from: PlanDocument, to: PlanDocument) {
 	return (
 		to.slots.some(
 			(_, slot) =>
-				!R.isDeepEqual(tokenPosition(from, slot), tokenPosition(to, slot)),
+				!isDeepEqual(tokenPosition(from, slot), tokenPosition(to, slot)),
 		) ||
-		!R.isDeepEqual(from.ink, to.ink) ||
-		!R.isDeepEqual(from.objective, to.objective) ||
-		!R.isDeepEqual(from.teams, to.teams)
+		!isDeepEqual(from.ink, to.ink) ||
+		!isDeepEqual(from.objective, to.objective) ||
+		!isDeepEqual(from.teams, to.teams)
 	);
 }
 

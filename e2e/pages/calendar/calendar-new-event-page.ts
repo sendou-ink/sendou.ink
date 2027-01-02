@@ -1,5 +1,4 @@
 import type { Page } from "@playwright/test";
-import { parse } from "date-fns";
 import { calendarNewBaseSchema } from "~/features/calendar/calendar-new-schemas";
 import { tournamentEditPage } from "~/features/calendar/calendar-urls";
 import type { MapPool } from "~/features/map-list-generator/core/map-pool";
@@ -110,7 +109,9 @@ export class CalendarNewEventPage {
 			.first()
 			.inputValue();
 
-		return parse(value, "yyyy-MM-dd'T'HH:mm", new Date());
+		return Temporal.PlainDateTime.from(value)
+			.toZonedDateTime(Temporal.Now.timeZoneId())
+			.toInstant();
 	}
 
 	bracketCard(name: string) {
@@ -118,7 +119,7 @@ export class CalendarNewEventPage {
 	}
 
 	// the `date` inputs carry the array item's label ("Date"), not the array's, so the form helper can't drive them
-	async setFirstDate(date: Date) {
+	async setFirstDate(date: Temporal.Instant | Temporal.PlainDateTime) {
 		await this.page
 			.getByLabel(/^Date *\*?$/)
 			.first()

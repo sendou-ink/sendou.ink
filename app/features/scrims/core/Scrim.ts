@@ -3,8 +3,6 @@
  * accepted request's `BRAVO`), when it starts, which posts the list filters keep, when map-by-map
  * tracking locks and how a team's availability fits a post.
  */
-import { tz } from "@date-fns/tz";
-import { format, isWeekend } from "date-fns";
 import * as R from "remeda";
 import type { Tables } from "~/db/tables";
 import { AVAILABILITY } from "~/features/availability/availability-constants";
@@ -21,7 +19,7 @@ import type {
 	MemberRoleType,
 } from "~/features/team/team-constants";
 import { getMemberRoleType } from "~/features/team/team-utils";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { earliest, latest } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import {
 	LUTI_DIVS,
@@ -31,6 +29,8 @@ import {
 	SCRIM_TRACKING_AUTO_LOCK_HOURS,
 } from "../scrims-constants";
 import type { ScrimFilters, ScrimPost, ScrimSide } from "../scrims-types";
+
+const SATURDAY = 6;
 
 export function hasEnoughMembersToScrim(team: { members: unknown[] }) {
 	return team.members.length >= SCRIM.MIN_MEMBERS_PER_TEAM;
@@ -77,13 +77,13 @@ export function sideDisplayName(side: {
 	return `${owner.username}'s pickup`;
 }
 
-/** Whether the post passes the list filters: its LUTI div range (when it has one) and its time overlap the filter's, the time compared against the weekday or weekend filter by the post's day. Day and time are those of `timeZone`, the local one by default. */
+/** Whether the post passes the list filters: its LUTI div range (when it has one) and its time overlap the filter's, the time compared against the weekday or weekend filter by the post's day. Day and time are those of `timeZone`. */
 export function applyFilters(
 	post: ScrimPost,
 	filters: ScrimFilters,
-	timeZone?: string,
+	timeZone: string,
 ): boolean {
-	const inZone = { in: timeZone ? tz(timeZone) : undefined };
+	const inZone = (time: Temporal.Instant) => time.toZonedDateTimeISO(timeZone);
 	const hasMinFilter = filters.divs?.min !== null;
 	const hasMaxFilter = filters.divs?.max !== null;
 	if (filters.divs && (hasMinFilter || hasMaxFilter) && post.divs) {
@@ -110,20 +110,17 @@ export function applyFilters(
 		}
 	}
 
-	const timeFilters = isWeekend(databaseTimestampToDate(post.startsAt), inZone)
-		? filters.weekendTimes
-		: filters.weekdayTimes;
+	const isWeekend = inZone(post.startsAt).dayOfWeek >= SATURDAY;
+	const timeFilters = isWeekend ? filters.weekendTimes : filters.weekdayTimes;
 
 	if (timeFilters) {
-		const startDate = databaseTimestampToDate(post.startsAt);
-		const endDate = post.rangeEndsAt
-			? databaseTimestampToDate(post.rangeEndsAt)
-			: startDate;
+		const clockTime = (time: Temporal.Instant) =>
+			inZone(time).toPlainTime().toString({ smallestUnit: "minute" });
 
-		const startTimeString = format(startDate, "HH:mm", inZone);
-		const endTimeString = format(endDate, "HH:mm", inZone);
-
-		const postSegments = timeRangeToSegments(startTimeString, endTimeString);
+		const postSegments = timeRangeToSegments(
+			clockTime(post.startsAt),
+			clockTime(post.rangeEndsAt ?? post.startsAt),
+		);
 		const filterSegments = timeRangeToSegments(
 			timeFilters.start,
 			timeFilters.end,
@@ -177,36 +174,32 @@ export function isTrackingLocked({
 	startTime,
 	maps = [],
 	mapLists = [],
-	now = Date.now(),
+	now = Temporal.Now.instant(),
 }: {
-	startTime: number;
+	startTime: Temporal.Instant;
 	maps?: Pick<Tables["ScrimMap"], "reportedAt">[];
 	mapLists?: Pick<Tables["ScrimMapList"], "updatedAt">[];
-	now?: number;
+	now?: Temporal.Instant;
 }): boolean {
-	const latestReported = R.firstBy(
-		maps.filter((m) => m.reportedAt !== null),
-		[(m) => m.reportedAt!, "desc"],
+	const reportTimes = maps.flatMap((m) => (m.reportedAt ? [m.reportedAt] : []));
+	const activityTimes =
+		reportTimes.length > 0 ? reportTimes : mapLists.map((l) => l.updatedAt);
+	if (activityTimes.length === 0) return false;
+
+	return (
+		Temporal.Instant.compare(
+			latest(startTime, ...activityTimes),
+			now.subtract({ hours: SCRIM_TRACKING_AUTO_LOCK_HOURS }),
+		) < 0
 	);
-	const latestList = R.firstBy(mapLists, [(l) => l.updatedAt, "desc"]);
-
-	const latestActivitySeconds =
-		latestReported?.reportedAt ?? latestList?.updatedAt ?? null;
-	if (latestActivitySeconds === null) return false;
-
-	const referenceSeconds = Math.max(latestActivitySeconds, startTime);
-
-	const elapsedHours = (now - referenceSeconds * 1000) / (60 * 60 * 1000);
-
-	return elapsedHours > SCRIM_TRACKING_AUTO_LOCK_HOURS;
 }
 
 /** The next 0-based map index to insert; existing maps need not be ordered. */
 export function nextMapIndex(
 	maps: Pick<Tables["ScrimMap"], "index">[],
 ): number {
-	const latest = R.firstBy(maps, [(m) => m.index, "desc"]);
-	return latest ? latest.index + 1 : 0;
+	const lastMap = R.firstBy(maps, [(m) => m.index, "desc"]);
+	return lastMap ? lastMap.index + 1 : 0;
 }
 
 /** The most recently reported map (by `index`), or undefined if none. */
@@ -227,7 +220,7 @@ export interface PickableSlot extends TimeRange {
 	/** The part of the slot the whole team is free for, when that is only part of it. */
 	fullSpan: TimeRange | null;
 	/** What picking the slot fills the post's start and start-time flexibility with. */
-	pick: { startsAt: number; rangeEnd: RangeEndOption | null };
+	pick: { startsAt: Temporal.Instant; rangeEnd: RangeEndOption | null };
 }
 
 /** The roster's shared free time as pickable slots: maximal spans where the team is at most one player short (`ONE_SHORT` = "grab a sub"). */
@@ -249,13 +242,11 @@ export function pickableSlots({
 	return spansFreeFor(Math.max(1, minPlayers - 1)).map((slot) => {
 		// the longest one: a slot can contain several whole-team spans
 		const fullSpan = R.firstBy(
-			fullSpans.filter(
-				(span) => span.startsAt >= slot.startsAt && span.endsAt <= slot.endsAt,
-			),
-			[(span) => span.endsAt - span.startsAt, "desc"],
+			fullSpans.filter((span) => Availability.contains(slot, span)),
+			[Availability.durationMinutes, "desc"],
 		);
 		const wholeSlotIsFull =
-			fullSpan?.startsAt === slot.startsAt && fullSpan?.endsAt === slot.endsAt;
+			fullSpan !== undefined && Availability.contains(fullSpan, slot);
 
 		return {
 			startsAt: slot.startsAt,
@@ -282,7 +273,7 @@ export function teamPlayers<
 /** How a roster's availability fits a post, shown as the fit indicator on the post's card. */
 export interface RosterFit {
 	/** The start the fit is measured at, the best one of those offered. */
-	startsAt: number;
+	startsAt: Temporal.Instant;
 	/** The scrim played from that start, its length assumed. */
 	window: TimeRange;
 	entries: Array<WindowAvailabilityEntry>;
@@ -298,7 +289,7 @@ export function rosterFit({
 	starts,
 	members,
 }: {
-	starts: Array<number>;
+	starts: Array<Temporal.Instant>;
 	members: Array<WindowSchedule>;
 }): RosterFit | null {
 	if (members.length === 0 || members.every((member) => !member.reported)) {
@@ -314,12 +305,12 @@ function fitAt({
 	startsAt,
 	members,
 }: {
-	startsAt: number;
+	startsAt: Temporal.Instant;
 	members: Array<WindowSchedule>;
 }): RosterFit {
 	const window = {
 		startsAt,
-		endsAt: startsAt + AVAILABILITY.SCRIM_COMMITMENT_SECONDS,
+		endsAt: startsAt.add({ seconds: AVAILABILITY.SCRIM_COMMITMENT_SECONDS }),
 	};
 
 	const entries = members.map((member) => ({
@@ -352,14 +343,15 @@ function timeRangeToSegments(start: string, end: string) {
 		: [{ start, end }];
 }
 
-function startPick({ slot, at }: { slot: TimeRange; at: number }) {
-	const lastStartsAt = slot.endsAt - AVAILABILITY.MIN_WINDOW_MINUTES * 60;
-	const startsAt = R.clamp(at, {
-		min: slot.startsAt,
-		max: Math.max(slot.startsAt, lastStartsAt),
+function startPick({ slot, at }: { slot: TimeRange; at: Temporal.Instant }) {
+	const lastStartsAt = slot.endsAt.subtract({
+		minutes: AVAILABILITY.MIN_WINDOW_MINUTES,
 	});
-	const flexMinutes =
-		Math.min(lastStartsAt - startsAt, SCRIM.MAX_TIME_RANGE_MS / 1000) / 60;
+	const startsAt = latest(slot.startsAt, earliest(at, lastStartsAt));
+	const flexMinutes = Math.min(
+		Availability.durationMinutes({ startsAt, endsAt: lastStartsAt }),
+		SCRIM.MAX_TIME_RANGE_MINUTES,
+	);
 
 	return { startsAt, rangeEnd: longestRangeEndWithin(flexMinutes) };
 }

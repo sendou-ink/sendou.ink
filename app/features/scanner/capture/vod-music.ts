@@ -35,7 +35,7 @@ export function startVodMusicRemoval(
 		type: "module",
 	});
 	const outputName = noMusicName(file.name);
-	const opfsName = `${OPFS_PREFIX}${Date.now()}-${outputName}`;
+	const opfsName = `${OPFS_PREFIX}${Temporal.Now.instant().epochMilliseconds}-${outputName}`;
 	let phase: "finding" | "writing" = "finding";
 	let isInOpfs = false;
 	let isOver = false;
@@ -117,7 +117,10 @@ export async function deleteStaleVodMusicFiles(): Promise<void> {
 	for await (const [name, handle] of entries) {
 		if (!name.startsWith(OPFS_PREFIX) || handle.kind !== "file") continue;
 		const file = await (handle as FileSystemFileHandle).getFile();
-		if (Date.now() - file.lastModified > OPFS_KEEP_MS) {
+		if (
+			Temporal.Now.instant().epochMilliseconds - file.lastModified >
+			OPFS_KEEP_MS
+		) {
 			await root.removeEntry(name).catch(() => {});
 		}
 	}

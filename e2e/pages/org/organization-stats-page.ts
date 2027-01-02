@@ -1,5 +1,4 @@
 import type { Page } from "@playwright/test";
-import { format } from "date-fns";
 
 export class OrganizationStatsPage {
 	private readonly page: Page;
@@ -15,9 +14,11 @@ export class OrganizationStatsPage {
 	}
 
 	/** The month's row of the participant breakdown, e.g. "Jul 2026". */
-	monthRow(month: Date) {
+	monthRow(month: Temporal.PlainYearMonth) {
 		return this.page.getByRole("progressbar", {
-			name: format(month, "MMM yyyy"),
+			name: month
+				.toPlainDate({ day: 1 })
+				.toLocaleString("en-US", { month: "short", year: "numeric" }),
 		});
 	}
 }

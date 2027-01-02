@@ -49,6 +49,7 @@ import { modesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import { invariant } from "~/utils/invariant";
 import { assertUnreachable } from "~/utils/types";
+import { withoutUndefined } from "~/utils/without-undefined";
 import { SendouButton } from "../../../components/elements/Button";
 import { logger } from "../../../utils/logger";
 import { useBracketsPage } from "../brackets-page-context";
@@ -223,7 +224,7 @@ export function BracketMapListDialog(props: {
 	const [maps, setMaps] = createSignal<TournamentRoundMapList>(initial.maps);
 	// leagues: when each round's sets become playable, entered next to its maps
 	const [playableAts, setPlayableAts] = createSignal<
-		Map<number, number | null>
+		Map<number, Temporal.Instant | null>
 	>(initial.playableAts);
 	const [isRealtime, setIsRealtime] = createSignal(false);
 	const [isSettingRoundsIndividually, setIsSettingRoundsIndividually] =
@@ -432,10 +433,7 @@ export function BracketMapListDialog(props: {
 			tournamentId: tournament().ctx.id,
 			bracketIdx: props.bracketIdx,
 			thirdPlaceMatchLinked: thirdPlaceMatchLinked(),
-			// server function arguments can't hold `undefined`, which the rounds' optional fields are left as
-			maps: JSON.parse(JSON.stringify(roundMapsInput())) as ReturnType<
-				typeof roundMapsInput
-			>,
+			maps: withoutUndefined(roundMapsInput()),
 		};
 
 		if (props.isPreparing) {
@@ -1059,8 +1057,8 @@ function RoundMapList(props: {
 	maps: Omit<TournamentRoundMaps, "type">;
 	/** Leagues: when the round's sets become playable. */
 	playableAt?: {
-		value: number | null;
-		onChange: (value: number | null) => void;
+		value: Temporal.Instant | null;
+		onChange: (value: Temporal.Instant | null) => void;
 	};
 	onHoverMap: (map: string | null) => void;
 	onCountChange: (count: number) => void;
@@ -1089,7 +1087,6 @@ function RoundMapList(props: {
 						</Label>
 						<SendouDatePicker
 							id={playableAtId}
-							granularity="day"
 							value={
 								playableAt().value !== null
 									? LeagueScheduling.playableDate(playableAt().value!)

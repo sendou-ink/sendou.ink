@@ -22,7 +22,6 @@
  * A bracket yet to start is estimated to start at its start time, or once its source brackets end if later (swiss
  * rounds not generated yet aren't counted).
  */
-import { minutesToMilliseconds } from "date-fns";
 import * as R from "remeda";
 import type { TournamentRoundMaps } from "~/db/tables-json";
 import * as Engine from "~/features/tournament-bracket/core/engine";
@@ -30,6 +29,8 @@ import type { MatchData } from "~/features/tournament-bracket/core/engine/types"
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import * as MatchRating from "~/features/tournament-stream-queue/core/MatchRating";
 import * as PlayOrder from "./PlayOrder";
+
+const MINUTE_MS = 60_000;
 
 /** LAN: minutes one game takes, getting the next game going included. */
 const MINUTES_PER_GAME = 7;
@@ -264,9 +265,10 @@ export function simulate({
 			};
 		}
 
-		const halfWidth = minutesToMilliseconds(
+		const halfWidth = Math.trunc(
 			onlineConstants.rangeSpread *
-				Math.sqrt(Math.max(0, bestValue - now) / 60_000),
+				Math.sqrt(Math.max(0, bestValue - now) / MINUTE_MS) *
+				MINUTE_MS,
 		);
 		return {
 			earliest: Math.max(now, bestValue - halfWidth),
@@ -350,7 +352,7 @@ function simulatedMatches({
 	const playOrder = PlayOrder.byMatchId(tournament);
 	const followUp = tournament.isLan
 		? 0
-		: minutesToMilliseconds(onlineConstants.followUpMinutes);
+		: Math.trunc(onlineConstants.followUpMinutes * MINUTE_MS);
 	const durationsOf = (args: Omit<DurationArgs, "tournament" | "now">) =>
 		tournament.isLan
 			? lanDurations(args)
@@ -421,8 +423,8 @@ function simulatedMatches({
 					scores: [match.opponent1?.score ?? 0, match.opponent2?.score ?? 0],
 					maps: mapsByRoundId.get(match.roundId) ?? null,
 					underwaySince:
-						isUnderway && typeof match.startedAt === "number"
-							? match.startedAt * 1000
+						isUnderway && match.startedAt
+							? match.startedAt.epochMilliseconds
 							: null,
 				}),
 			});
@@ -468,8 +470,8 @@ function simulatedMatches({
 			(source) => source.bracketIdx,
 		);
 		const startTime =
-			bracket.startTime?.getTime() ??
-			(sourceIdxs.length === 0 ? tournament.ctx.startsAt.getTime() : 0);
+			bracket.startTime?.epochMilliseconds ??
+			(sourceIdxs.length === 0 ? tournament.ctx.startsAt.epochMilliseconds : 0);
 		const sourceMatchIds = bracket.preview
 			? Array.from(result.values())
 					.filter(
@@ -540,8 +542,8 @@ function lanDurations({
 	})();
 
 	return {
-		best: minutesToMilliseconds(gamesLeft.best * MINUTES_PER_GAME),
-		worst: minutesToMilliseconds(gamesLeft.worst * MINUTES_PER_GAME),
+		best: gamesLeft.best * MINUTES_PER_GAME * MINUTE_MS,
+		worst: gamesLeft.worst * MINUTES_PER_GAME * MINUTE_MS,
 	};
 }
 
@@ -575,12 +577,12 @@ function onlineDurations({
 		maps,
 	});
 	const gamesPlayed = scores[0] + scores[1];
-	const gamesMs = minutesToMilliseconds(gamesLeft * minutesPerGame);
+	const gamesMs = Math.trunc(gamesLeft * minutesPerGame * MINUTE_MS);
 
 	const expected = (() => {
 		if (underwaySince === null) {
 			return (
-				(gamesPlayed === 0 ? minutesToMilliseconds(startOverheadMinutes) : 0) +
+				(gamesPlayed === 0 ? Math.trunc(startOverheadMinutes * MINUTE_MS) : 0) +
 				gamesMs
 			);
 		}
@@ -588,10 +590,10 @@ function onlineDurations({
 		// a set behind pace is taken to be almost done with the game being played
 		const currentGameStart = Math.max(
 			underwaySince +
-				minutesToMilliseconds(
-					startOverheadMinutes + gamesPlayed * minutesPerGame,
+				Math.trunc(
+					(startOverheadMinutes + gamesPlayed * minutesPerGame) * MINUTE_MS,
 				),
-			now - minutesToMilliseconds(minutesPerGame - overdueGameMinutes),
+			now - Math.trunc((minutesPerGame - overdueGameMinutes) * MINUTE_MS),
 		);
 
 		return Math.max(0, currentGameStart + gamesMs - now);
@@ -748,7 +750,7 @@ function run({
 			stream.freeAt =
 				onStream +
 				(played.end - played.start) +
-				minutesToMilliseconds(STREAM_TURNAROUND_MINUTES);
+				STREAM_TURNAROUND_MINUTES * MINUTE_MS;
 			stream.idx++;
 			advanced = true;
 		}
@@ -813,9 +815,7 @@ function run({
 		const isNextAfterPlayedNow =
 			isQueued && playedCount === 1 && playingNowStationIds.has(stationId);
 
-		return isPlayedNow || isNextAfterPlayedNow
-			? 0
-			: minutesToMilliseconds(SETUP_MINUTES);
+		return isPlayedNow || isNextAfterPlayedNow ? 0 : SETUP_MINUTES * MINUTE_MS;
 	};
 
 	let time: number | undefined = now;
@@ -915,7 +915,11 @@ function bracketStarts({
 			);
 			if (ends.some((end) => end === undefined)) return null;
 
-			return Math.max(now, bracket.startTime!.getTime(), ...(ends as number[]));
+			return Math.max(
+				now,
+				bracket.startTime!.epochMilliseconds,
+				...(ends as number[]),
+			);
 		};
 
 		const bestStart = startsAt("best");

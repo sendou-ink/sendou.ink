@@ -1,5 +1,4 @@
 import { cachified } from "@epic-web/cachified";
-import { hoursToMilliseconds, minutesToMilliseconds } from "date-fns";
 import * as R from "remeda";
 import * as Bans from "~/features/ban/core/Bans.server";
 import type {
@@ -24,8 +23,8 @@ export async function cachedFullUserLeaderboard(season: number) {
 	return cachified({
 		key: `user-leaderboard-season-${season}`,
 		cache,
-		ttl: ttl(minutesToMilliseconds(30)),
-		staleWhileRevalidate: ttl(hoursToMilliseconds(2)),
+		ttl: ttl(30 * 60 * 1000),
+		staleWhileRevalidate: ttl(2 * 60 * 60 * 1000),
 		async getFreshValue() {
 			const leaderboard =
 				await LeaderboardRepository.findUserSPLeaderboard(season);
@@ -62,8 +61,8 @@ export async function cachedTeamLeaderboard({
 	return cachified({
 		key: teamLeaderboardCacheKey({ season, onlyOneEntryPerUser }),
 		cache,
-		ttl: ttl(minutesToMilliseconds(30)),
-		staleWhileRevalidate: ttl(hoursToMilliseconds(2)),
+		ttl: ttl(30 * 60 * 1000),
+		staleWhileRevalidate: ttl(2 * 60 * 60 * 1000),
 		async getFreshValue() {
 			return LeaderboardRepository.findTeamLeaderboardBySeason({
 				season,

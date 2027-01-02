@@ -13,9 +13,9 @@ import * as Progression from "~/features/tournament-bracket/core/Progression";
 import * as SkippedRounds from "~/features/tournament-bracket/core/SkippedRounds";
 import { isEliminationType } from "~/features/tournament-bracket/tournament-bracket-utils";
 import {
-	type BracketFormValue,
 	newBracketFormValue,
 	newProgressionSource,
+	type OpenBracketFormValue,
 	type ProgressionFormValue,
 	type ProgressionSourceFormValue,
 	sourceBracketHasEarlyAdvance,
@@ -26,7 +26,7 @@ const LARGEST_ROUND_LISTED = 64;
 const DOUBLE_ELIMINATION_TIERS_LISTED = 10;
 
 export interface BuilderValues {
-	brackets: BracketFormValue[];
+	brackets: OpenBracketFormValue[];
 	progression: ProgressionFormValue[];
 }
 
@@ -411,7 +411,7 @@ export function defaultPlacements(
  * Swiss lists none, its standings are picked as a range. `maxTeams` limits elimination tiers to what fits.
  */
 export function placementTiers(
-	bracket: BracketFormValue,
+	bracket: OpenBracketFormValue,
 	maxTeams: number | null = null,
 ): PlacementTier[] {
 	switch (bracket.type) {
@@ -455,7 +455,7 @@ export function placementTiers(
 	}
 }
 
-export function isGrouped(bracket: BracketFormValue) {
+export function isGrouped(bracket: OpenBracketFormValue) {
 	return (
 		isEliminationType(bracket.type) && Number(bracket.eliminationGroupCount) > 1
 	);
@@ -467,7 +467,7 @@ export function isGrouped(bracket: BracketFormValue) {
  * enough without the finals.
  */
 export function cardFacts(
-	bracket: BracketFormValue,
+	bracket: OpenBracketFormValue,
 	{ isStarting }: { isStarting: boolean },
 ): CardFact[] {
 	switch (bracket.type) {
@@ -522,7 +522,7 @@ export function cardFacts(
 }
 
 /** Losers rounds an "knocked out early" line can take, `-1` being the first round. */
-export function knockedOutRoundOptions(bracket: BracketFormValue) {
+export function knockedOutRoundOptions(bracket: OpenBracketFormValue) {
 	return isEliminationType(bracket.type) ? [1, 2, 3] : [];
 }
 
@@ -763,7 +763,9 @@ function maxAdvancing(
 	}
 }
 
-function singleEliminationTiers(bracket: BracketFormValue): PlacementTier[] {
+function singleEliminationTiers(
+	bracket: OpenBracketFormValue,
+): PlacementTier[] {
 	const skipped = SkippedRounds.normalized(
 		"single_elimination",
 		bracket.skippedRounds,
@@ -812,7 +814,9 @@ function singleEliminationTiers(bracket: BracketFormValue): PlacementTier[] {
 	return withPlacements(result);
 }
 
-function doubleEliminationTiers(bracket: BracketFormValue): PlacementTier[] {
+function doubleEliminationTiers(
+	bracket: OpenBracketFormValue,
+): PlacementTier[] {
 	const skipped = SkippedRounds.normalized(
 		"double_elimination",
 		bracket.skippedRounds,
@@ -875,7 +879,7 @@ function doubleEliminationTiers(bracket: BracketFormValue): PlacementTier[] {
 	);
 }
 
-function hasThirdPlaceMatch(bracket: BracketFormValue) {
+function hasThirdPlaceMatch(bracket: OpenBracketFormValue) {
 	return !SkippedRounds.normalized(
 		"single_elimination",
 		bracket.skippedRounds,
@@ -1063,7 +1067,7 @@ function fittedPlacements(
 }
 
 function existingPlacements(
-	source: BracketFormValue,
+	source: OpenBracketFormValue,
 	sourceMaxTeams: number | null,
 ) {
 	const knockedOut = new Set(

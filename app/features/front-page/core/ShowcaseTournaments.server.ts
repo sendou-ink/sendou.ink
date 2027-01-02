@@ -1,5 +1,4 @@
 import cachified from "@epic-web/cachified";
-import { hoursToMilliseconds } from "date-fns";
 import * as R from "remeda";
 import type { ShowcaseCalendarEvent } from "~/features/calendar/calendar-types";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
@@ -13,10 +12,7 @@ import * as SeriesTeamCount from "~/features/tournament-organization/core/Series
 import { getTentativeTier } from "~/features/tournament-organization/core/tentativeTiers.server";
 import { truncateWithOverflow } from "~/utils/arrays";
 import { cache, ttl } from "~/utils/cache.server";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import type { CommonUser } from "~/utils/kysely.server";
 
 interface ParticipationInfo {
@@ -37,8 +33,8 @@ export async function frontPageTournaments(): Promise<{
 
 	return {
 		showcase: await showcaseTournamentsBetween({
-			from: databaseTimestampSixHoursAgo(),
-			to: databaseTimestampWeekFromNow(),
+			from: timeAgo({ hours: 6 }),
+			to: timeFromNow({ days: 7 }),
 		}),
 		results: tournaments.results,
 	};
@@ -68,8 +64,8 @@ export async function upcomingOfUser(userId: number): Promise<{
 
 /** The tournaments starting in the range the front page would showcase, soonest first. */
 async function showcaseTournamentsBetween(range: {
-	from: number;
-	to: number;
+	from: Temporal.Instant;
+	to: Temporal.Instant;
 }): Promise<ShowcaseCalendarEvent[]> {
 	const tournaments = await cachedTournaments();
 
@@ -178,7 +174,7 @@ async function cachedTournaments() {
 	return cachified({
 		key: SHOWCASE_TOURNAMENTS_CACHE_KEY,
 		cache,
-		ttl: ttl(hoursToMilliseconds(2)),
+		ttl: ttl(2 * 60 * 60 * 1000),
 		async getFreshValue() {
 			const tournaments = await TournamentRepository.findAllForShowcase();
 			const mapped = tournaments.map(mapTournamentFromDB);
@@ -189,12 +185,12 @@ async function cachedTournaments() {
 }
 
 function deleteExtraResults(tournaments: ShowcaseCalendarEvent[]) {
-	const threeDaysAgo = databaseTimestampThreeDaysAgo();
+	const threeDaysAgo = timeAgo({ days: 3 });
 	const nonResults = tournaments.filter(
 		(tournament) =>
 			tournament.firstPlacers.length === 0 &&
 			!tournament.isFinalized &&
-			tournament.startsAt > threeDaysAgo,
+			Temporal.Instant.compare(tournament.startsAt, threeDaysAgo) > 0,
 	);
 
 	const rankedResults = tournaments
@@ -217,8 +213,8 @@ function deleteExtraResults(tournaments: ShowcaseCalendarEvent[]) {
 	);
 
 	return {
-		results: [...rankedResultsToKeep, ...nonRankedResultsToKeep].sort(
-			(a, b) => b.startsAt - a.startsAt,
+		results: [...rankedResultsToKeep, ...nonRankedResultsToKeep].sort((a, b) =>
+			Temporal.Instant.compare(b.startsAt, a.startsAt),
 		),
 		upcoming: nonResults,
 	};
@@ -226,12 +222,14 @@ function deleteExtraResults(tournaments: ShowcaseCalendarEvent[]) {
 
 async function resolveShowcaseTournaments(
 	tournaments: ShowcaseCalendarEvent[],
-	{ from, to }: { from: number; to: number },
+	{ from, to }: { from: Temporal.Instant; to: Temporal.Instant },
 ): Promise<ShowcaseCalendarEvent[]> {
 	const expectedTeamCount = await SeriesTeamCount.lookup();
 	const sorted = R.sortBy(
 		tournaments.filter(
-			(tournament) => tournament.startsAt > from && tournament.startsAt < to,
+			(tournament) =>
+				Temporal.Instant.compare(tournament.startsAt, from) > 0 &&
+				Temporal.Instant.compare(tournament.startsAt, to) < 0,
 		),
 		[
 			(tournament) =>
@@ -250,7 +248,9 @@ async function resolveShowcaseTournaments(
 		.filter((tournament) => !tournament.isRanked)
 		.slice(0, 6 - ranked.length);
 
-	return [...ranked, ...nonRanked].sort((a, b) => a.startsAt - b.startsAt);
+	return [...ranked, ...nonRanked].sort((a, b) =>
+		Temporal.Instant.compare(a.startsAt, b.startsAt),
+	);
 }
 
 async function tournamentsToParticipationInfoMap(
@@ -329,7 +329,7 @@ function mapTournamentFromDB(
 			: null,
 		isRanked: tournamentIsRanked({
 			isSetAsRanked: tournament.settings.isRanked,
-			startsAt: databaseTimestampToDate(tournament.startsAt),
+			startsAt: tournament.startsAt,
 			minMembersPerTeam: tournament.settings.minMembersPerTeam ?? 4,
 			isTest: tournament.settings.isTest ?? false,
 		}),
@@ -433,30 +433,6 @@ function buildFirstPlacerEntry(
 		members,
 		notShownMembersCount: hiddenCount,
 	};
-}
-
-function databaseTimestampWeekFromNow() {
-	const now = new Date();
-
-	now.setDate(now.getDate() + 7);
-
-	return dateToDatabaseTimestamp(now);
-}
-
-function databaseTimestampThreeDaysAgo() {
-	const now = new Date();
-
-	now.setDate(now.getDate() - 3);
-
-	return dateToDatabaseTimestamp(now);
-}
-
-function databaseTimestampSixHoursAgo() {
-	const now = new Date();
-
-	now.setHours(now.getHours() - 6);
-
-	return dateToDatabaseTimestamp(now);
 }
 
 const TIER_BONUS_PER_STEP = 5;

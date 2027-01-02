@@ -1,9 +1,7 @@
 import * as fs from "node:fs/promises";
-import { subDays } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import type { TournamentMapPickingStyle } from "~/features/tournament/tournament-constants";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { validCounterpickMaps } from "./helpers/counterpick-map-pool";
 import type { Factories } from "./helpers/factories";
 import { expect, impersonate, test } from "./helpers/playwright";
@@ -179,7 +177,7 @@ test.describe("Tournament admin team management", () => {
 		const pastTournament = await factories.TournamentFactory.create({
 			name: "Paddling Pool 253",
 			authorId: NZAP_TEST_ID,
-			startTimes: [dateToDatabaseTimestamp(subDays(new Date(), 2))],
+			startTimes: [Temporal.Now.instant().subtract({ hours: 24 * 2 })],
 		});
 		const importedRosterNames = Array.from(
 			{ length: ROSTER_SIZE },
@@ -241,7 +239,7 @@ test.describe("Tournament admin team management", () => {
 			name: "Counterpick Cup 254",
 			authorId: NZAP_TEST_ID,
 			mapPickingStyle: "AUTO",
-			startTimes: [dateToDatabaseTimestamp(subDays(new Date(), 2))],
+			startTimes: [Temporal.Now.instant().subtract({ hours: 24 * 2 })],
 		});
 		const roster = await factories.UserFactory.createMany(ROSTER_SIZE);
 		const importedMaps = validCounterpickMaps();

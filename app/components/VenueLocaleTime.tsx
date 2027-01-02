@@ -1,6 +1,6 @@
 import { createMemo, Show } from "solid-js";
 import { useVenueTimeFormat } from "~/hooks/intl/useVenueTimeFormat";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { isoString } from "~/utils/dates";
 import { LocaleTime } from "./LocaleTime";
 import { LocaleTimeRange } from "./LocaleTimeRange";
 import styles from "./VenueLocaleTime.module.css";
@@ -11,10 +11,9 @@ import styles from "./VenueLocaleTime.module.css";
  * event (no `venueTimezone`) renders a plain `LocaleTime` / `LocaleTimeRange`.
  */
 export function VenueLocaleTime(props: {
-	/** `Date` or database timestamp */
-	date: Date | number;
-	/** End of the range, `Date` or database timestamp */
-	to?: Date | number;
+	date: Temporal.Instant;
+	/** End of the range */
+	to?: Temporal.Instant;
 	options: Intl.DateTimeFormatOptions;
 	venueTimezone: string | null | undefined;
 	class?: string;
@@ -25,21 +24,11 @@ export function VenueLocaleTime(props: {
 		() => props.venueTimezone,
 	);
 
-	const dateObject = () =>
-		typeof props.date === "number"
-			? databaseTimestampToDate(props.date)
-			: props.date;
 	const formatted = createMemo(
-		() => {
-			const to = props.to;
-
-			return to === undefined
-				? format(dateObject())
-				: formatRange(
-						dateObject(),
-						typeof to === "number" ? databaseTimestampToDate(to) : to,
-					);
-		},
+		() =>
+			props.to === undefined
+				? format(props.date)
+				: formatRange(props.date, props.to),
 		{ lazy: true },
 	);
 
@@ -66,7 +55,7 @@ export function VenueLocaleTime(props: {
 			}
 		>
 			<time
-				datetime={dateObject().toISOString()}
+				datetime={isoString(props.date)}
 				class={[
 					{ [styles.container]: !props.inline, invisible: !isLoaded() },
 					props.class,

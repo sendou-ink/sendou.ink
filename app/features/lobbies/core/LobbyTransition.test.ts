@@ -3,8 +3,7 @@ import type { LobbyParticipantStatus } from "../lobbies-constants";
 import * as LobbyTransition from "./LobbyTransition";
 import { setOf } from "./tests/fixtures";
 
-const STARTS_AT = 10_000;
-const MINUTE = 60;
+const STARTS_AT = Temporal.Instant.from("2026-06-01T18:00:00Z");
 
 type Participant = LobbyTransition.ProgressionState["participants"][number];
 
@@ -16,7 +15,7 @@ function participants(
 	return Array.from({ length: count }, (_, i) => ({
 		userId: firstId + i,
 		status: "CHECKED_IN" as LobbyParticipantStatus,
-		joinedAt: firstId + i,
+		joinedAt: Temporal.Instant.fromEpochMilliseconds((firstId + i) * 1000),
 		isDroppingAfterSet: false,
 		isSittingOut: false,
 		...overrides,
@@ -38,7 +37,7 @@ function state(
 			roomSize: 10,
 			pendingSince: null,
 			endedAt: null,
-			checkInOpenedAt: STARTS_AT - 10 * MINUTE,
+			checkInOpenedAt: STARTS_AT.subtract({ minutes: 10 }),
 			...overrides.lobby,
 		},
 		participants: overrides.participants ?? participants(8),
@@ -61,7 +60,9 @@ const inRoom = (count: number, firstId = 1) =>
 
 describe("LobbyTransition.next", () => {
 	test("nothing to do before the start when everyone has a spot", () => {
-		expect(LobbyTransition.next(state(), STARTS_AT - 1)).toBeNull();
+		expect(
+			LobbyTransition.next(state(), STARTS_AT.subtract({ seconds: 1 })),
+		).toBeNull();
 	});
 
 	test("opens check-in once 8 have signed up, 10 minutes before the start", () => {
@@ -70,7 +71,7 @@ describe("LobbyTransition.next", () => {
 				lobby: { checkInOpenedAt: null },
 				participants: participants(8, { status: "REGISTERED" }),
 			}),
-			STARTS_AT - 10 * MINUTE,
+			STARTS_AT.subtract({ minutes: 10 }),
 		);
 
 		expect(result).toEqual({ type: "OPEN_CHECK_IN" });
@@ -82,7 +83,7 @@ describe("LobbyTransition.next", () => {
 				lobby: { checkInOpenedAt: null },
 				participants: participants(8, { status: "REGISTERED" }),
 			}),
-			STARTS_AT + 30 * MINUTE,
+			STARTS_AT.add({ minutes: 30 }),
 		);
 
 		expect(result).toEqual({ type: "OPEN_CHECK_IN" });
@@ -94,7 +95,7 @@ describe("LobbyTransition.next", () => {
 				lobby: { checkInOpenedAt: null },
 				participants: participants(8, { status: "REGISTERED" }),
 			}),
-			STARTS_AT - 11 * MINUTE,
+			STARTS_AT.subtract({ minutes: 11 }),
 		);
 
 		expect(result).toBeNull();
@@ -106,7 +107,7 @@ describe("LobbyTransition.next", () => {
 				lobby: { checkInOpenedAt: null, pendingSince: STARTS_AT },
 				participants: participants(7, { status: "REGISTERED" }),
 			}),
-			STARTS_AT + 30 * MINUTE,
+			STARTS_AT.add({ minutes: 30 }),
 		);
 
 		expect(result).toBeNull();
@@ -121,7 +122,7 @@ describe("LobbyTransition.next", () => {
 					...participants(2, { status: "WAITLISTED" }, 9),
 				],
 			}),
-			STARTS_AT - 1,
+			STARTS_AT.subtract({ seconds: 1 }),
 		);
 
 		expect(result).toEqual({ type: "PROMOTE", userIds: [9] });
@@ -198,7 +199,7 @@ describe("LobbyTransition.next", () => {
 				participants: participants(7),
 				lobby: { pendingSince: STARTS_AT },
 			}),
-			STARTS_AT + 120 * MINUTE,
+			STARTS_AT.add({ minutes: 120 }),
 		);
 
 		expect(result).toEqual({ type: "END" });
@@ -207,7 +208,7 @@ describe("LobbyTransition.next", () => {
 	test("closes 2 hours after the latest report", () => {
 		const result = LobbyTransition.next(
 			state({ participants: inRoom(8), latestSet: playingSet() }),
-			STARTS_AT + 120 * MINUTE,
+			STARTS_AT.add({ minutes: 120 }),
 		);
 
 		expect(result).toEqual({ type: "END" });
@@ -217,7 +218,7 @@ describe("LobbyTransition.next", () => {
 		{ why: "ends once everyone has left", now: STARTS_AT, type: "END" },
 		{
 			why: "deletes once everyone has left before the start",
-			now: STARTS_AT - 1,
+			now: STARTS_AT.subtract({ seconds: 1 }),
 			type: "DELETE",
 		},
 	])("$why", ({ now, type }) => {
@@ -229,7 +230,7 @@ describe("LobbyTransition.next", () => {
 	test("passes the host to the longest-tenured participant", () => {
 		const result = LobbyTransition.next(
 			state({ lobby: { hostUserId: 99 } }),
-			STARTS_AT - 1,
+			STARTS_AT.subtract({ seconds: 1 }),
 		);
 
 		expect(result).toEqual({ type: "TRANSFER_HOST", userId: 1 });
@@ -396,7 +397,7 @@ describe("LobbyTransition.next", () => {
 				readyChecks: [
 					{
 						id: 1,
-						expiresAt: STARTS_AT + 3 * MINUTE,
+						expiresAt: STARTS_AT.add({ minutes: 3 }),
 						users: [
 							{ userId: 20, confirmedAt: STARTS_AT },
 							{ userId: 21, confirmedAt: null },
@@ -413,7 +414,7 @@ describe("LobbyTransition.next", () => {
 	test("a confirmer below the first on the waitlist waits out their priority", () => {
 		const check = {
 			id: 1,
-			expiresAt: STARTS_AT + 3 * MINUTE,
+			expiresAt: STARTS_AT.add({ minutes: 3 }),
 			users: [
 				{ userId: 20, confirmedAt: null },
 				{ userId: 21, confirmedAt: STARTS_AT },
@@ -514,28 +515,28 @@ describe("LobbyTransition.waitlist", () => {
 });
 
 describe("LobbyTransition.slotWinners", () => {
-	const PRIORITY_ENDS_AT = 1000;
+	const PRIORITY_ENDS_AT = Temporal.Instant.fromEpochMilliseconds(1000 * 1000);
 	const queue = [1, 2, 3];
 
 	test.each([
 		{
 			why: "head confirms, decided early",
 			confirmed: [[1, 10]],
-			now: 50,
+			now: Temporal.Instant.fromEpochMilliseconds(50 * 1000),
 			slots: 1,
 			expected: [1],
 		},
 		{
 			why: "only the third confirms, waits for the window",
 			confirmed: [[3, 10]],
-			now: 50,
+			now: Temporal.Instant.fromEpochMilliseconds(50 * 1000),
 			slots: 1,
 			expected: [],
 		},
 		{
 			why: "third gets it when the window ends",
 			confirmed: [[3, 10]],
-			now: 1000,
+			now: Temporal.Instant.fromEpochMilliseconds(1000 * 1000),
 			slots: 1,
 			expected: [3],
 		},
@@ -545,14 +546,14 @@ describe("LobbyTransition.slotWinners", () => {
 				[3, 10],
 				[2, 20],
 			],
-			now: 1000,
+			now: Temporal.Instant.fromEpochMilliseconds(1000 * 1000),
 			slots: 1,
 			expected: [2],
 		},
 		{
 			why: "two slots: second confirming is certain",
 			confirmed: [[2, 10]],
-			now: 50,
+			now: Temporal.Instant.fromEpochMilliseconds(50 * 1000),
 			slots: 2,
 			expected: [2],
 		},
@@ -562,7 +563,7 @@ describe("LobbyTransition.slotWinners", () => {
 				[3, 1100],
 				[2, 1200],
 			],
-			now: 1300,
+			now: Temporal.Instant.fromEpochMilliseconds(1300 * 1000),
 			slots: 1,
 			expected: [3],
 		},
@@ -572,7 +573,7 @@ describe("LobbyTransition.slotWinners", () => {
 				[1, 1100],
 				[3, 900],
 			],
-			now: 1300,
+			now: Temporal.Instant.fromEpochMilliseconds(1300 * 1000),
 			slots: 1,
 			expected: [3],
 		},
@@ -581,7 +582,12 @@ describe("LobbyTransition.slotWinners", () => {
 			LobbyTransition.slotWinners({
 				slotCount: slots,
 				queue,
-				confirmedAtByUserId: new Map(confirmed.map(([a, b]) => [a, b])),
+				confirmedAtByUserId: new Map(
+					confirmed.map(([userId, seconds]) => [
+						userId,
+						Temporal.Instant.fromEpochMilliseconds(seconds * 1000),
+					]),
+				),
 				priorityEndsAt: PRIORITY_ENDS_AT,
 				now,
 			}),

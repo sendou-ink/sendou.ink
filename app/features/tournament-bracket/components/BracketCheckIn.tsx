@@ -36,7 +36,11 @@ export function BracketCheckIn(props: { bracketIdx: number }) {
 						>
 							{t("tournament:pre.checkIn.button")}
 						</SendouButton>
-					) : bracket().startTime && bracket().startTime! > new Date() ? (
+					) : bracket().startTime &&
+						Temporal.Instant.compare(
+							bracket().startTime!,
+							Temporal.Now.instant(),
+						) > 0 ? (
 						<span class="text-lighter text-xxs">
 							{t("tournament:bracket.checkIn.opens")}{" "}
 							<VenueLocaleTime
@@ -51,7 +55,7 @@ export function BracketCheckIn(props: { bracketIdx: number }) {
 								inline
 							/>
 						</span>
-					) : bracket().startTime && bracket().startTime! < new Date() ? (
+					) : bracket().startTime ? (
 						<span class="text-warning">
 							{t("tournament:bracket.checkIn.over")}
 						</span>

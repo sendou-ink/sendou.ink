@@ -3,14 +3,6 @@ import { render } from "~/utils/test-render";
 import { EventCalendar } from "./EventCalendar";
 import styles from "./EventCalendar.module.css";
 
-const LOCAL_GETTERS = {
-	getDate: "getUTCDate",
-	getMonth: "getUTCMonth",
-	getFullYear: "getUTCFullYear",
-	getDay: "getUTCDay",
-	getHours: "getUTCHours",
-} as const;
-
 describe("EventCalendar", () => {
 	afterEach(() => {
 		vi.useRealTimers();
@@ -21,27 +13,27 @@ describe("EventCalendar", () => {
 		{
 			why: "west of UTC",
 			now: "2026-11-17T20:00:00Z",
-			utcOffsetHours: -5,
+			timeZone: "America/Lima",
 			expected: "17",
 		},
 		{
 			why: "east of UTC",
 			now: "2026-11-17T20:00:00Z",
-			utcOffsetHours: 2,
+			timeZone: "Africa/Cairo",
 			expected: "17",
 		},
 		{
 			why: "west of UTC on the last day of the month",
 			now: "2026-12-01T02:00:00Z",
-			utcOffsetHours: -5,
+			timeZone: "America/Lima",
 			expected: "30",
 		},
 	])(
 		"highlights the visitor's current day as today $why",
-		async ({ now, utcOffsetHours, expected }) => {
+		async ({ now, timeZone, expected }) => {
 			vi.useFakeTimers({ toFake: ["Date"] });
-			vi.setSystemTime(new Date(now));
-			mockLocalTimeZone(utcOffsetHours);
+			vi.setSystemTime(now);
+			vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue(timeZone);
 
 			const screen = await renderNovember2026();
 
@@ -55,21 +47,6 @@ describe("EventCalendar", () => {
 		},
 	);
 });
-
-/** Makes the local time getters of `Date` answer as a browser in the given UTC offset would. */
-function mockLocalTimeZone(utcOffsetHours: number) {
-	for (const [localGetter, utcGetter] of Object.entries(LOCAL_GETTERS)) {
-		vi.spyOn(Date.prototype, localGetter as "getDate").mockImplementation(
-			function (this: Date) {
-				const shifted = new Date(
-					this.getTime() + utcOffsetHours * 60 * 60 * 1000,
-				);
-
-				return shifted[utcGetter]();
-			},
-		);
-	}
-}
 
 function renderNovember2026() {
 	return render(() => (

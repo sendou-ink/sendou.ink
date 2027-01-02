@@ -1,4 +1,3 @@
-import { add, sub } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import { backdate } from "~/db/seed/core/backdate";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
@@ -21,7 +20,10 @@ describe("ModAuditLogRepository.findSeasonByUserId", () => {
 		groupId = (await SQGroupFactory.create({ memberUserIds: [authorId()] })).id;
 	});
 
-	const writePublicNote = async (value: string | null, writtenAt: Date) => {
+	const writePublicNote = async (
+		value: string | null,
+		writtenAt: Temporal.Instant,
+	) => {
 		await withUserId(authorId(), () =>
 			SQGroupRepository.updateOwnMemberNote({ groupId, value }),
 		);
@@ -44,8 +46,8 @@ describe("ModAuditLogRepository.findSeasonByUserId", () => {
 		});
 
 	test("returns the public notes written during the season, newest first", async () => {
-		await writePublicNote("first", add(season.starts, { days: 1 }));
-		await writePublicNote("second", add(season.starts, { days: 2 }));
+		await writePublicNote("first", season.starts.add({ hours: 24 }));
+		await writePublicNote("second", season.starts.add({ hours: 48 }));
 
 		const notes = await findSeasonPublicNotes();
 
@@ -53,13 +55,13 @@ describe("ModAuditLogRepository.findSeasonByUserId", () => {
 	});
 
 	test("excludes public notes written outside the season", async () => {
-		await writePublicNote("before", sub(season.starts, { days: 1 }));
+		await writePublicNote("before", season.starts.subtract({ hours: 24 }));
 
 		expect(await findSeasonPublicNotes()).toEqual([]);
 	});
 
 	test("does not log clearing the public note", async () => {
-		await writePublicNote(null, add(season.starts, { days: 1 }));
+		await writePublicNote(null, season.starts.add({ hours: 24 }));
 
 		expect(await findSeasonPublicNotes()).toEqual([]);
 	});

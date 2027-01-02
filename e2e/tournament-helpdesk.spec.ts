@@ -1,7 +1,5 @@
-import { subHours } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import {
 	createInProgressMatch,
@@ -32,7 +30,7 @@ test.describe("Tournament helpdesk", () => {
 			name: "Squid Sprint",
 			startTimes: upcomingTournamentTimes(),
 			// closed already, so the team can't add players without an organizer
-			regClosesAt: dateToDatabaseTimestamp(subHours(new Date(), 1)),
+			regClosesAt: Temporal.Now.instant().subtract({ hours: 1 }),
 			helpdesk: { enabled: true, readBeforeAsking: null },
 		});
 		await createTeams(factories, tournament.id, [

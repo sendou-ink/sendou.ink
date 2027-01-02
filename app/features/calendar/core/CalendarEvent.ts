@@ -4,8 +4,6 @@
  * the calendar's filters splitting them into shown and hidden, their order within a time and the dates an event can
  * be given.
  */
-import { TZDate } from "@date-fns/tz";
-import { isWeekend } from "date-fns";
 import * as R from "remeda";
 import * as v from "valibot";
 import {
@@ -14,6 +12,7 @@ import {
 } from "~/features/tournament/core/tiering";
 import { gamesShort, versusShort } from "~/modules/in-game-lists/games";
 import { modesShortWithSpecial } from "~/modules/in-game-lists/modes";
+import { timeFromNow } from "~/utils/dates";
 import { assertType } from "~/utils/types";
 import { CALENDAR_EVENT } from "../calendar-constants";
 import { calendarFiltersSearchParamsSchema } from "../calendar-schemas";
@@ -87,13 +86,11 @@ export function compareByTeamCount(a: CalendarEvent, b: CalendarEvent) {
 
 /** Earliest date an event can be given: the release of Splatoon, the first game. */
 export function earliestDate() {
-	return new Date(Date.UTC(2015, 4, 28));
+	return Temporal.Instant.from("2015-05-28T00:00Z");
 }
 
 export function latestDate() {
-	const result = new Date();
-	result.setFullYear(result.getFullYear() + 1);
-	return result;
+	return timeFromNow({ years: 1 });
 }
 
 /** Default empty calendar filters, the fallbacks of {@link calendarFiltersSearchParamsSchema}. */
@@ -120,7 +117,7 @@ function filtersToString(filters: CalendarFilters): string {
 /** Splits each group's events into shown (matching every set filter) and hidden. */
 export function applyFilters(
 	events: {
-		at: number;
+		at: Temporal.Instant;
 		events: Array<CalendarEvent>;
 	}[],
 	filters: CalendarFilters,
@@ -157,7 +154,7 @@ export function applyFilters(
 
 function matchesFilter(
 	event: CalendarEvent,
-	startTime: number,
+	startTime: Temporal.Instant,
 	key: keyof CalendarFilters,
 	filters: CalendarFilters,
 ): boolean {
@@ -175,13 +172,10 @@ function matchesFilter(
 						? "America/Winnipeg"
 						: "Australia/Perth";
 
-			const tzDate = new TZDate(startTime, timeZone);
+			const { dayOfWeek, hour } = startTime.toZonedDateTimeISO(timeZone);
+			const isWeekend = dayOfWeek >= 6;
 
-			if (isWeekend(tzDate)) {
-				return tzDate.getHours() >= 10 && tzDate.getHours() <= 24;
-			}
-
-			return tzDate.getHours() >= 16 && tzDate.getHours() <= 23;
+			return hour >= (isWeekend ? 10 : 16);
 		}
 		case "isSendou": {
 			if (filters[key] !== true) {

@@ -138,7 +138,11 @@ export function useScannerActivityOverride(): Accessor<
 
 /** Actions of an overridden activity: they move the mock between states like the real ones would. */
 export const SCANNER_OVERRIDE_ACTIONS: ScannerActivityActions = {
-	start: () => updateOverride({ status: "running", since: Date.now() }),
+	start: () =>
+		updateOverride({
+			status: "running",
+			since: Temporal.Now.instant().epochMilliseconds,
+		}),
 	stop: () =>
 		updateOverride({
 			status: "idle",

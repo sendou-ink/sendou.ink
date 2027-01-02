@@ -33,7 +33,10 @@ export default function ChangelogImagePage() {
 				data-changelog-entries={JSON.stringify(data().entries)}
 				data-changelog-head={data().headSha}
 			>
-				<ChangelogGraphic date={new Date()} entries={data().entries} />
+				<ChangelogGraphic
+					date={Temporal.Now.plainDateISO()}
+					entries={data().entries}
+				/>
 			</div>
 		</Main>
 	);

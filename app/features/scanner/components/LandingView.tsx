@@ -259,7 +259,7 @@ function EndedCaptureNotice() {
 function ShortTime(props: { at: number }) {
 	return (
 		<LocaleTime
-			date={new Date(props.at)}
+			date={Temporal.Instant.fromEpochMilliseconds(props.at)}
 			options={{ timeStyle: "short" }}
 			inline
 		/>
@@ -291,8 +291,8 @@ function SessionRowItem(props: { row: SessionRow }) {
 					<Match when={props.row.kind === "live" ? props.row : null}>
 						{(row) => (
 							<LocaleTimeRange
-								from={new Date(row().startedAt)}
-								to={new Date(row().endedAt)}
+								from={Temporal.Instant.fromEpochMilliseconds(row().startedAt)}
+								to={Temporal.Instant.fromEpochMilliseconds(row().endedAt)}
 								options={{ dateStyle: "medium", timeStyle: "short" }}
 								inline
 							/>
@@ -304,7 +304,7 @@ function SessionRowItem(props: { row: SessionRow }) {
 								<span class="truncate">{row().name}</span>
 								<span class={styles.tag}>VoD</span>
 								<LocaleTime
-									date={new Date(row().savedAt)}
+									date={Temporal.Instant.fromEpochMilliseconds(row().savedAt)}
 									options={{ dateStyle: "medium" }}
 									inline
 									class={styles.rowDate}

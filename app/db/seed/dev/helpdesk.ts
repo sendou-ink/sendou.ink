@@ -1,6 +1,6 @@
-import { subDays, subHours, subMinutes } from "date-fns";
 import { INBOX_RESOLVED_PAGE_SIZE } from "~/features/helpdesk/HelpdeskRepository.server";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
+import { timeAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import * as ChatMessageFactory from "../factories/ChatMessageFactory";
 import * as HelpdeskPostFactory from "../factories/HelpdeskPostFactory";
@@ -49,7 +49,7 @@ async function seedSitePosts(users: SeededUsers) {
 			message:
 				"I draw Splatoon fan art and would like to post it on my profile.",
 		},
-		{ createdAt: subHours(new Date(), 26) },
+		{ createdAt: timeAgo({ hours: 26 }) },
 	);
 
 	const bugReport = await HelpdeskPostFactory.create(
@@ -60,7 +60,7 @@ async function seedSitePosts(users: SeededUsers) {
 			message:
 				"Filtering builds by an ability shows nothing. I expected the builds with that ability.",
 		},
-		{ createdAt: subHours(new Date(), 5) },
+		{ createdAt: timeAgo({ hours: 5 }) },
 	);
 	await ChatMessageFactory.create({
 		roomId: bugReport.chatRoomId,
@@ -75,7 +75,7 @@ async function seedSitePosts(users: SeededUsers) {
 			fields: {},
 			message: "How do I show my pronouns on my user card?",
 		},
-		{ createdAt: subMinutes(new Date(), 45) },
+		{ createdAt: timeAgo({ minutes: 45 }) },
 	);
 
 	await HelpdeskPostFactory.create(
@@ -85,7 +85,7 @@ async function seedSitePosts(users: SeededUsers) {
 			fields: {},
 			message: "Someone keeps making accounts to dodge their ban.",
 		},
-		{ createdAt: subHours(new Date(), 3), escalated: true },
+		{ createdAt: timeAgo({ hours: 3 }), escalated: true },
 	);
 
 	const friendCodeChange = await HelpdeskPostFactory.create(
@@ -95,7 +95,7 @@ async function seedSitePosts(users: SeededUsers) {
 			fields: { friendCode: "4321-8765-2109" },
 			message: "I moved to a new Switch.",
 		},
-		{ createdAt: subHours(new Date(), 8), assignedUserId: users.staffId },
+		{ createdAt: timeAgo({ hours: 8 }), assignedUserId: users.staffId },
 	);
 	await ChatMessageFactory.create({
 		roomId: friendCodeChange.chatRoomId,
@@ -116,11 +116,11 @@ async function seedSitePosts(users: SeededUsers) {
 			message: null,
 		},
 		{
-			createdAt: subDays(new Date(), 4),
+			createdAt: timeAgo({ days: 4 }),
 			resolved: {
 				outcome: "RESOLVED",
 				resolvedByUserId: users.adminId,
-				at: subDays(new Date(), 3),
+				at: timeAgo({ days: 3 }),
 			},
 		},
 	);
@@ -133,8 +133,8 @@ async function seedSitePosts(users: SeededUsers) {
 			message: "Where can I find the SendouQ rules?",
 		},
 		{
-			createdAt: subDays(new Date(), 2),
-			resolved: { outcome: "CANCELED", at: subDays(new Date(), 2) },
+			createdAt: timeAgo({ days: 2 }),
+			resolved: { outcome: "CANCELED", at: timeAgo({ days: 2 }) },
 		},
 	);
 }
@@ -143,7 +143,7 @@ async function seedResolvedSiteArchive(users: SeededUsers) {
 	for (let index = 0; index < RESOLVED_ARCHIVE_SIZE; index++) {
 		const category =
 			RESOLVED_ARCHIVE_CATEGORIES[index % RESOLVED_ARCHIVE_CATEGORIES.length];
-		const resolvedAt = subHours(subDays(new Date(), 5 + index), index % 24);
+		const resolvedAt = timeAgo({ days: 5 + index, hours: index % 24 });
 
 		await HelpdeskPostFactory.create(
 			{
@@ -155,7 +155,7 @@ async function seedResolvedSiteArchive(users: SeededUsers) {
 						: {},
 			},
 			{
-				createdAt: subHours(resolvedAt, 1 + (index % 12)),
+				createdAt: resolvedAt.subtract({ hours: 1 + (index % 12) }),
 				resolved:
 					index % 5 === 4
 						? { outcome: "CANCELED", at: resolvedAt }
@@ -201,7 +201,7 @@ async function seedTournamentHelpdesk({
 			fields: { player: sub },
 			message: "Our 4th is stuck in traffic, they are subbing.",
 		},
-		{ createdAt: subMinutes(new Date(), 6) },
+		{ createdAt: timeAgo({ minutes: 6 }) },
 	);
 
 	await HelpdeskPostFactory.create(
@@ -212,7 +212,7 @@ async function seedTournamentHelpdesk({
 			category: "RULES_QUESTION",
 			message: "Are weapon swaps allowed after a lobby restart?",
 		},
-		{ createdAt: subMinutes(new Date(), 18), assignedUserId: users.adminId },
+		{ createdAt: timeAgo({ minutes: 18 }), assignedUserId: users.adminId },
 	);
 
 	await HelpdeskPostFactory.create(
@@ -225,7 +225,7 @@ async function seedTournamentHelpdesk({
 			message: "The check-in button does nothing for me.",
 		},
 		{
-			createdAt: subMinutes(new Date(), 50),
+			createdAt: timeAgo({ minutes: 50 }),
 			resolved: { outcome: "RESOLVED", resolvedByUserId: users.adminId },
 		},
 	);
@@ -247,6 +247,6 @@ async function seedTournamentHelpdesk({
 			tournamentTeamId: nzapTeam.id,
 			requestedByUserId: users.nzapId,
 		},
-		{ createdAt: subMinutes(new Date(), 3) },
+		{ createdAt: timeAgo({ minutes: 3 }) },
 	);
 }

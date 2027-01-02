@@ -1,221 +1,142 @@
-import { TZDate, tzOffset } from "@date-fns/tz";
-import type { Locale } from "date-fns";
-import {
-	formatDistanceToNow as dateFnsFormatDistanceToNow,
-	format,
-} from "date-fns";
-import { enUS } from "date-fns/locale/en-US";
-import type { MonthYear } from "~/features/plus-voting/core";
 import type { LanguageCode } from "~/modules/i18n/config";
-import { logger } from "./logger";
-import type { DayMonthYear } from "./schema";
+import { isDeepEqual } from "./deep-equal";
 
 const MINUTE_MS = 60 * 1000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
-const WEEK_MS = 7 * DAY_MS;
-const HALF_MONTH_MS = 15 * DAY_MS;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
 
-// en-US ships with date-fns core as the default locale, so it costs no extra bytes
-const LOCALE_LOADERS: Record<LanguageCode, () => Promise<Locale>> = {
-	de: () => import("date-fns/locale/de").then((module) => module.de),
-	en: () => Promise.resolve(enUS),
-	"es-ES": () => import("date-fns/locale/es").then((module) => module.es),
-	"es-US": () => import("date-fns/locale/es").then((module) => module.es),
-	"fr-EU": () => import("date-fns/locale/fr").then((module) => module.fr),
-	ja: () => import("date-fns/locale/ja").then((module) => module.ja),
-	zh: () => import("date-fns/locale/zh-CN").then((module) => module.zhCN),
-};
+const AVERAGE_MONTH_DAYS = 30.44;
+const AVERAGE_YEAR_DAYS = 365.25;
 
-const loadedLocales = new Map<LanguageCode, Locale>();
+/** For the `datetime` attribute, e.g. "2027-01-15T12:30:00.000Z". */
+export function isoString(time: Temporal.Instant) {
+	return time.toString({ smallestUnit: "millisecond" });
+}
 
-/** Caches the date-fns locale for {@link formatDistanceToNow}; a load failure is logged and falls back to English. */
-export async function loadDateFnsLocale(language: LanguageCode) {
-	if (loadedLocales.has(language)) return;
+const relativeTimeFormats = new Map<LanguageCode, Intl.RelativeTimeFormat>();
 
-	const loader = LOCALE_LOADERS[language];
-	if (!loader) return;
+/**
+ * Time between now and `time` to the nearest whole unit: "2 hours", or with `addSuffix` "2 hours ago" / "in 2 hours".
+ * The first half a minute is "now" with the suffix, "1 minute" without.
+ */
+export function formatDistanceToNow(
+	time: Temporal.Instant,
+	{
+		language,
+		addSuffix = false,
+	}: { language: LanguageCode; addSuffix?: boolean },
+) {
+	const msFromNow =
+		time.epochMilliseconds - Temporal.Now.instant().epochMilliseconds;
+	const { amount, unit } = distanceInUnit(Math.abs(msFromNow));
 
-	try {
-		loadedLocales.set(language, await loader());
-	} catch (error) {
-		logger.warn(
-			`Failed to load date-fns locale for language ${language}`,
-			error,
+	if (!addSuffix) {
+		return new Intl.NumberFormat(language, {
+			style: "unit",
+			unit,
+			unitDisplay: "long",
+		}).format(Math.max(amount, 1));
+	}
+
+	if (amount === 0) {
+		return new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(
+			0,
+			"second",
 		);
 	}
+
+	let relativeTimeFormat = relativeTimeFormats.get(language);
+	if (!relativeTimeFormat) {
+		relativeTimeFormat = new Intl.RelativeTimeFormat(language);
+		relativeTimeFormats.set(language, relativeTimeFormat);
+	}
+
+	return relativeTimeFormat.format(msFromNow < 0 ? -amount : amount, unit);
 }
 
-/** Loads every date-fns locale (server only, bundle size irrelevant). */
-export function loadAllDateFnsLocales() {
-	return Promise.all(
-		(Object.keys(LOCALE_LOADERS) as LanguageCode[]).map(loadDateFnsLocale),
-	);
+function distanceInUnit(ms: number): {
+	amount: number;
+	unit: "minute" | "hour" | "day" | "month" | "year";
+} {
+	const minutes = Math.round(ms / MINUTE_MS);
+	if (minutes < 60) return { amount: minutes, unit: "minute" };
+
+	const hours = Math.round(ms / HOUR_MS);
+	if (hours < 24) return { amount: hours, unit: "hour" };
+
+	const days = Math.round(ms / DAY_MS);
+	if (days < 30) return { amount: days, unit: "day" };
+
+	const months = Math.round(days / AVERAGE_MONTH_DAYS);
+	if (months < 12) return { amount: months, unit: "month" };
+
+	return { amount: Math.round(days / AVERAGE_YEAR_DAYS), unit: "year" };
 }
 
-/** How long ago / until the date in the given language; falls back to English unless {@link loadDateFnsLocale} ran. */
-export function formatDistanceToNow(
-	date: Parameters<typeof dateFnsFormatDistanceToNow>[0],
-	options: Omit<
-		NonNullable<Parameters<typeof dateFnsFormatDistanceToNow>[1]>,
-		"locale"
-	> & { language: LanguageCode },
-) {
-	return dateFnsFormatDistanceToNow(date, {
-		...options,
-		locale: loadedLocales.get(options.language) ?? enUS,
-	});
+/** The time `duration` before now. Its days are 24 hours and its months those of UTC's calendar. */
+export function timeAgo(duration: Temporal.DurationLike) {
+	return Temporal.Now.zonedDateTimeISO("UTC").subtract(duration).toInstant();
 }
 
-export function databaseTimestampToDate(timestamp: number) {
-	return new Date(databaseTimestampToJavascriptTimestamp(timestamp));
+/** The time `duration` from now. Its days are 24 hours and its months those of UTC's calendar. */
+export function timeFromNow(duration: Temporal.DurationLike) {
+	return Temporal.Now.zonedDateTimeISO("UTC").add(duration).toInstant();
 }
 
-export function databaseTimestampToJavascriptTimestamp(timestamp: number) {
-	return timestamp * 1000;
+export function earliest(...times: [Temporal.Instant, ...Temporal.Instant[]]) {
+	return times.reduce((a, b) => (Temporal.Instant.compare(b, a) < 0 ? b : a));
 }
 
-export function dateToDatabaseTimestamp(date: Date) {
-	return Math.floor(date.getTime() / 1000);
+export function latest(...times: [Temporal.Instant, ...Temporal.Instant[]]) {
+	return times.reduce((a, b) => (Temporal.Instant.compare(b, a) > 0 ? b : a));
 }
 
-export function databaseTimestampNow() {
-	return dateToDatabaseTimestamp(new Date());
-}
-
-export function dayMonthYearToDate({ day, month, year }: DayMonthYear) {
-	return new Date(Date.UTC(year, month, day, 12));
-}
-
-export function dayMonthYearToLocalDate({ day, month, year }: DayMonthYear) {
-	return new Date(year, month, day);
-}
-
-export function localDateToDayMonthYear(date: Date): DayMonthYear {
-	return {
-		day: date.getDate(),
-		month: date.getMonth(),
-		year: date.getFullYear(),
-	};
-}
-
-/**
- * Zone a wall-clock time is held in: a `Date` whose UTC fields read the clock time. Unlike a local time `Date`, it
- * can hold any clock time, also one the browser's own zone skips (its spring-forward hour).
- */
-export const WALL_CLOCK_TIME_ZONE = "UTC";
-
-/**
- * The instant at which the clock in `timeZone` reads what `wallClock` (see {@link WALL_CLOCK_TIME_ZONE}) reads,
- * e.g. a "10:00" typed into a form turned into 10:00 at the venue.
- */
-export function wallClockToInstant(wallClock: Date, timeZone: string) {
-	return new Date(
-		new TZDate(
-			wallClock.getUTCFullYear(),
-			wallClock.getUTCMonth(),
-			wallClock.getUTCDate(),
-			wallClock.getUTCHours(),
-			wallClock.getUTCMinutes(),
-			wallClock.getUTCSeconds(),
-			wallClock.getUTCMilliseconds(),
-			timeZone,
-		).getTime(),
-	);
-}
-
-/** Wall-clock time (see {@link WALL_CLOCK_TIME_ZONE}) the clock in `timeZone` reads at `instant`, the inverse of {@link wallClockToInstant}. */
-export function instantToWallClock(instant: Date, timeZone: string) {
-	const zoned = new TZDate(instant.getTime(), timeZone);
-
-	return new Date(
-		Date.UTC(
-			zoned.getFullYear(),
-			zoned.getMonth(),
-			zoned.getDate(),
-			zoned.getHours(),
-			zoned.getMinutes(),
-			zoned.getSeconds(),
-			zoned.getMilliseconds(),
-		),
-	);
+/** Now rounded up to the full hour on the browser's (or server's) clock. */
+export function nextFullHour() {
+	return Temporal.Now.zonedDateTimeISO()
+		.round({ smallestUnit: "hour", roundingMode: "ceil" })
+		.toInstant();
 }
 
 /**
  * Whether two zones read the same clock all through the year from `from`, e.g. aliases ("Asia/Calcutta" and
- * "Asia/Kolkata") or neighbours ("Europe/Berlin" and "Europe/Stockholm"). Compared twice a month.
+ * "Asia/Kolkata") or neighbours ("Europe/Berlin" and "Europe/Stockholm").
  */
-export function zonesReadSameClock(a: string, b: string, from = new Date()) {
+export function zonesReadSameClock(
+	a: string,
+	b: string,
+	from = Temporal.Now.instant(),
+) {
 	if (a === b) return true;
 
-	for (let idx = 0; idx <= 24; idx++) {
-		const instant = from.getTime() + idx * HALF_MONTH_MS;
-		if (
-			new TZDate(instant, a).getTimezoneOffset() !==
-			new TZDate(instant, b).getTimezoneOffset()
-		) {
-			return false;
-		}
-	}
+	const year = { starts: from, ends: from.add({ hours: 365 * 24 }) };
 
-	return true;
+	return isDeepEqual(utcOffsetPeriods(a, year), utcOffsetPeriods(b, year));
 }
 
+/** The browser's zone (on the server its own). UTC when that is unknown: Chrome then reports `Etc/Unknown`, which throws when used. */
 export function localTimeZone() {
-	return Intl.DateTimeFormat().resolvedOptions().timeZone;
+	const timeZone = Temporal.Now.timeZoneId();
+
+	return isUsableTimeZone(timeZone) ? timeZone : "UTC";
 }
 
-const calendarDayFormatters = new Map<
-	string | undefined,
-	Intl.DateTimeFormat
->();
+let lastUsableTimeZone: string | null = null;
 
-/** How many calendar days of the zone (the browser's or server's own by default) `date` is after `from`: 0 on the same day, 1 on the next. */
-export function calendarDaysFrom(from: Date, date: Date, timeZone?: string) {
-	return calendarDayNumber(date, timeZone) - calendarDayNumber(from, timeZone);
-}
+function isUsableTimeZone(timeZone: string) {
+	if (timeZone === lastUsableTimeZone) return true;
 
-/** Days since the epoch of the date's calendar day in the zone. */
-function calendarDayNumber(date: Date, timeZone: string | undefined) {
-	let formatter = calendarDayFormatters.get(timeZone);
-	if (!formatter) {
-		formatter = new Intl.DateTimeFormat("en-US", {
-			timeZone,
-			year: "numeric",
-			month: "numeric",
-			day: "numeric",
-		});
-		calendarDayFormatters.set(timeZone, formatter);
+	try {
+		Intl.DateTimeFormat("en-US", { timeZone });
+		lastUsableTimeZone = timeZone;
+		return true;
+	} catch {
+		return false;
 	}
-	const [month, day, year] = formatter.format(date).split("/").map(Number);
-
-	return Date.UTC(year, month - 1, day) / DAY_MS;
-}
-
-/** Day/month/year to a database timestamp, noon UTC. */
-export function dayMonthYearToDatabaseTimestamp(args: DayMonthYear) {
-	return dateToDatabaseTimestamp(dayMonthYearToDate(args));
-}
-
-// https://stackoverflow.com/a/71336659
-/** @internal */
-export function weekNumberToDate({
-	week,
-	year,
-}: {
-	week: number;
-	year: number;
-}) {
-	const result = new Date(Date.UTC(year, 0, 4));
-
-	result.setUTCDate(
-		result.getUTCDate() - (result.getUTCDay() || 7) + 1 + 7 * (week - 1),
-	);
-	return result;
 }
 
 /**
- * UTC range of an ISO week: its Monday to the next Monday. UTC arithmetic keeps the span exactly
- * 7×24h regardless of server timezone or DST.
+ * UTC range of an ISO week: its Monday to the next Monday.
  */
 export function weekNumberToDateRange({
 	week,
@@ -224,88 +145,59 @@ export function weekNumberToDateRange({
 	week: number;
 	year: number;
 }) {
-	const startTime = weekNumberToDate({ week, year });
+	// January 4th is always in the first week
+	const dayOfFirstWeek = Temporal.ZonedDateTime.from({
+		year,
+		month: 1,
+		day: 4,
+		timeZone: "UTC",
+	});
+	const startsAt = dayOfFirstWeek
+		.subtract({ days: dayOfFirstWeek.dayOfWeek - 1 })
+		.add({ weeks: week - 1 });
 
-	const endTime = new Date(startTime);
-	endTime.setUTCDate(endTime.getUTCDate() + 7);
-
-	return { startTime, endTime };
+	return {
+		startsAt: startsAt.toInstant(),
+		endsAt: startsAt.add({ weeks: 1 }).toInstant(),
+	};
 }
 
-export function dateToYYYYMMDD(date: Date) {
-	return date.toISOString().split("T")[0];
-}
-
-export function dateToYYYYMMDDInTimeZone(date: Date, timeZone: string) {
-	return format(new TZDate(date.getTime(), timeZone), "yyyy-MM-dd");
-}
-
-export interface UtcOffsetPeriod {
-	/** Unix timestamp (seconds) the offset takes effect at */
-	startsAt: number;
+interface UtcOffsetPeriod {
+	/** When the offset takes effect */
+	startsAt: Temporal.Instant;
 	offsetSeconds: number;
 }
 
 /** The UTC offsets `timeZone` uses from `starts` to `ends`, the first one already in effect at `starts`. */
 export function utcOffsetPeriods(
 	timeZone: string,
-	{ starts, ends }: { starts: Date; ends: Date },
+	{ starts, ends }: { starts: Temporal.Instant; ends: Temporal.Instant },
 ): UtcOffsetPeriod[] {
-	const offsetSecondsAt = (ms: number) => tzOffset(timeZone, new Date(ms)) * 60;
+	const periods: UtcOffsetPeriod[] = [];
 
-	const periods = [
-		{
-			startsAt: Math.floor(starts.getTime() / 1000),
-			offsetSeconds: offsetSecondsAt(starts.getTime()),
-		},
-	];
-	// no zone changes its offset twice within a week
-	for (
-		let weekStartMs = starts.getTime();
-		weekStartMs < ends.getTime();
-		weekStartMs += WEEK_MS
+	let periodStart: Temporal.ZonedDateTime | null =
+		starts.toZonedDateTimeISO(timeZone);
+	while (
+		periodStart &&
+		Temporal.Instant.compare(periodStart.toInstant(), ends) <= 0
 	) {
-		const weekEndMs = Math.min(weekStartMs + WEEK_MS, ends.getTime());
-		const offsetSeconds = offsetSecondsAt(weekEndMs);
-		if (offsetSeconds === periods[periods.length - 1].offsetSeconds) continue;
-
-		let unchangedMs = weekStartMs;
-		let changedMs = weekEndMs;
-		while (changedMs - unchangedMs > MINUTE_MS) {
-			const middleMs = Math.floor((unchangedMs + changedMs) / 2);
-			if (offsetSecondsAt(middleMs) === offsetSeconds) {
-				changedMs = middleMs;
-			} else {
-				unchangedMs = middleMs;
-			}
-		}
-
 		periods.push({
-			startsAt: Math.floor(changedMs / MINUTE_MS) * 60,
-			offsetSeconds,
+			startsAt: periodStart.toInstant(),
+			offsetSeconds: periodStart.offsetNanoseconds / 1_000_000_000,
 		});
+		periodStart = periodStart.getTimeZoneTransition("next");
 	}
 
 	return periods;
 }
 
-/** Same as datesOfMonth but padded with nulls at the start so the month starts on a Monday */
-export function nullPaddedDatesOfMonth({ month, year }: MonthYear) {
-	const dates = datesOfMonth({ month, year });
-	const firstDay = dates[0].getUTCDay();
-	const nulls = Array.from(
-		{ length: firstDay === 0 ? 6 : firstDay - 1 },
-		() => null,
+/** The days of the month, padded with nulls at the start so the month starts on a Monday. */
+export function nullPaddedDatesOfMonth(month: Temporal.PlainYearMonth) {
+	const firstDay = month.toPlainDate({ day: 1 });
+	const nulls = Array.from({ length: firstDay.dayOfWeek - 1 }, () => null);
+	const dates = Array.from({ length: month.daysInMonth }, (_, i) =>
+		firstDay.add({ days: i }),
 	);
-	return [...nulls, ...dates];
-}
 
-function datesOfMonth({ month, year }: MonthYear) {
-	const dates: Date[] = [];
-	const date = new Date(Date.UTC(year, month, 1));
-	while (date.getUTCMonth() === month) {
-		dates.push(new Date(date));
-		date.setUTCDate(date.getUTCDate() + 1);
-	}
-	return dates;
+	return [...nulls, ...dates];
 }

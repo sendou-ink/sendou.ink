@@ -1,4 +1,3 @@
-import { sub } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as ModActionLogFactory from "~/db/seed/factories/ModActionLogFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
@@ -8,9 +7,7 @@ const users = UserFactory.pool();
 const moderatorId = () => users.id(1);
 const targetId = () => users.id(2);
 
-const NOW = new Date();
-
-const logBan = (createdAt: Date) =>
+const logBan = (createdAt: Temporal.Instant) =>
 	ModActionLogFactory.create(
 		{
 			actorUserId: moderatorId(),
@@ -29,18 +26,23 @@ describe("ModActionLogRepository.findByPeriod", () => {
 	});
 
 	test("returns the period's entries newest first with moderator and target", async () => {
-		await logBan(sub(NOW, { days: 2 }));
-		await logBan(sub(NOW, { days: 1 }));
-		await logBan(sub(NOW, { days: 40 }));
+		await logBan(Temporal.Now.instant().subtract({ hours: 24 * 2 }));
+		await logBan(Temporal.Now.instant().subtract({ hours: 24 }));
+		await logBan(Temporal.Now.instant().subtract({ hours: 24 * 40 }));
 
 		const entries = await ModActionLogRepository.findByPeriod({
-			period: { start: sub(NOW, { days: 30 }), end: null },
+			period: {
+				start: Temporal.Now.instant().subtract({ hours: 24 * 30 }),
+				end: null,
+			},
 			limit: 10,
 			offset: 0,
 		});
 
 		expect(entries).toHaveLength(2);
-		expect(entries[0].createdAt).toBeGreaterThan(entries[1].createdAt);
+		expect(entries[0].createdAt.epochMilliseconds).toBeGreaterThan(
+			entries[1].createdAt.epochMilliseconds,
+		);
 		expect(entries[0]).toMatchObject({
 			type: "BAN_USER",
 			actor: { id: moderatorId() },
@@ -50,13 +52,13 @@ describe("ModActionLogRepository.findByPeriod", () => {
 	});
 
 	test("leaves out entries at or after the period's end", async () => {
-		const end = sub(NOW, { days: 5 });
-		await logBan(sub(NOW, { days: 6 }));
+		const end = Temporal.Now.instant().subtract({ hours: 24 * 5 });
+		await logBan(Temporal.Now.instant().subtract({ hours: 24 * 6 }));
 		await logBan(end);
 
 		expect(
 			await ModActionLogRepository.countByPeriod({
-				start: sub(NOW, { days: 30 }),
+				start: Temporal.Now.instant().subtract({ hours: 24 * 30 }),
 				end,
 			}),
 		).toBe(1);
@@ -64,11 +66,14 @@ describe("ModActionLogRepository.findByPeriod", () => {
 
 	test("pages with limit and offset", async () => {
 		for (let day = 1; day <= 3; day++) {
-			await logBan(sub(NOW, { days: day }));
+			await logBan(Temporal.Now.instant().subtract({ hours: 24 * day }));
 		}
 
 		const secondPage = await ModActionLogRepository.findByPeriod({
-			period: { start: sub(NOW, { days: 30 }), end: null },
+			period: {
+				start: Temporal.Now.instant().subtract({ hours: 24 * 30 }),
+				end: null,
+			},
 			limit: 2,
 			offset: 2,
 		});
@@ -87,12 +92,12 @@ describe("ModActionLogRepository.findEarliestCreatedAt", () => {
 	});
 
 	test("returns when the oldest entry was logged", async () => {
-		const oldest = sub(NOW, { days: 100 });
-		await logBan(sub(NOW, { days: 1 }));
+		const oldest = Temporal.Instant.from("2025-01-01T00:00:00Z");
+		await logBan(Temporal.Now.instant().subtract({ hours: 24 }));
 		await logBan(oldest);
 
-		expect(await ModActionLogRepository.findEarliestCreatedAt()).toBe(
-			Math.floor(oldest.getTime() / 1000),
+		expect(await ModActionLogRepository.findEarliestCreatedAt()).toEqual(
+			oldest,
 		);
 	});
 });

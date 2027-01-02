@@ -1,4 +1,3 @@
-import * as R from "remeda";
 import { createMemo, createSignal, For, flush, Show } from "solid-js";
 import * as v from "valibot";
 import { SendouButton } from "~/components/elements/Button";
@@ -8,7 +7,6 @@ import { Search as SearchIcon } from "~/components/icons/lucide";
 import { MainSlotIcon } from "~/components/icons/MainSlot";
 import { SideSlotIcon } from "~/components/icons/SideSlot";
 import { Placeholder } from "~/components/Placeholder";
-import type { Tables } from "~/db/tables";
 import * as mutations from "~/features/user-page/api/user-page-mutations";
 import type { WidgetsFormData } from "~/features/user-page/api/user-page-queries";
 import * as queries from "~/features/user-page/api/user-page-queries";
@@ -21,6 +19,7 @@ import {
 	maxWidgetsPerSlot,
 	widgetNameKey,
 } from "~/features/user-page/core/widgets/portfolio";
+import type { StoredWidget } from "~/features/user-page/core/widgets/types";
 import { getWidgetFormSchema } from "~/features/user-page/core/widgets/widget-form-schemas";
 import { USER } from "~/features/user-page/user-page-constants";
 import { WidgetsFormContext } from "~/features/user-page/user-page-hooks";
@@ -31,12 +30,13 @@ import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { arrayMove } from "~/utils/arrays";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { SUPPORT_PAGE } from "~/utils/urls";
+import { withoutUndefined } from "~/utils/without-undefined";
 import { ViewProfileButton } from "./ViewProfileButton";
 import styles from "./WidgetsTab.module.css";
 
 type MaxWidgets = ReturnType<typeof maxWidgetsPerSlot>;
-type StoredWidget = Tables["UserWidget"]["widget"];
 
 export function WidgetsTab() {
 	const data = createMemo(() => queries.widgetsForm());
@@ -69,9 +69,7 @@ function WidgetsEditor(props: {
 	const isSupporter = useHasRole("SUPPORTER");
 	const maxWidgets = () => maxWidgetsPerSlot(isSupporter());
 
-	// countdown dates are ISO strings in the db, typed as the form's Date output
-	const currentWidgets = () =>
-		props.storedWidgets as unknown as Array<StoredWidget>;
+	const currentWidgets = () => props.storedWidgets;
 	const [selectedWidgets, setSelectedWidgets] = createSeededSignal(() =>
 		currentWidgets(),
 	);
@@ -85,8 +83,7 @@ function WidgetsEditor(props: {
 
 	useUnsavedChangesChecker(
 		() =>
-			!saveWidgets.pending() &&
-			!R.isDeepEqual(selectedWidgets(), savedWidgets()),
+			!saveWidgets.pending() && !isDeepEqual(selectedWidgets(), savedWidgets()),
 	);
 
 	const mainWidgets = createMemo(() =>
@@ -156,8 +153,7 @@ function WidgetsEditor(props: {
 		}
 
 		setSaveRejected(false);
-		// as plain JSON: dates as strings
-		const result = await saveWidgets(JSON.parse(JSON.stringify({ widgets })));
+		const result = await saveWidgets({ widgets: withoutUndefined(widgets) });
 		if (!result || "fieldErrors" in result) return;
 
 		setSavedWidgets(widgets);

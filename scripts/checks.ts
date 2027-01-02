@@ -63,6 +63,12 @@ const FALSY_ZERO_IDS: Check = {
 	command: "pnpm run check-falsy-zero-ids",
 };
 
+/** Goes by type like the check above. */
+const TEMPORAL_COMPARISONS: Check = {
+	name: "temporal comparisons",
+	command: "pnpm run check-temporal-comparisons",
+};
+
 const DOCS_SITE: Check = {
 	name: "docs site",
 	// the build generates the content types the docs type check reads
@@ -81,7 +87,13 @@ const MODES: Record<
 	push: {
 		steps: [],
 		hasTypecheck: false,
-		checks: [FULL_LINT, BROWSER_TESTS, DOCS_SITE, FALSY_ZERO_IDS],
+		checks: [
+			FULL_LINT,
+			BROWSER_TESTS,
+			DOCS_SITE,
+			FALSY_ZERO_IDS,
+			TEMPORAL_COMPARISONS,
+		],
 	},
 	all: {
 		steps: WRITING_STEPS,
@@ -93,6 +105,7 @@ const MODES: Record<
 			FULL_LINT,
 			DOCS_SITE,
 			FALSY_ZERO_IDS,
+			TEMPORAL_COMPARISONS,
 		],
 	},
 };

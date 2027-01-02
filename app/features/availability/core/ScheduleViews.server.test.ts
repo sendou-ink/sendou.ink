@@ -1,4 +1,3 @@
-import { addWeeks, subWeeks } from "date-fns";
 import * as R from "remeda";
 import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -7,7 +6,7 @@ import * as TeamEventFactory from "~/db/seed/factories/TeamEventFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { viewerTimezoneAsyncLocalStorage } from "~/features/timezone/timezone-context.server";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { timeFromNow } from "~/utils/dates";
 import { callMutation } from "~/utils/Test";
 import * as mutations from "../api/schedule-mutations";
 import { AVAILABILITY } from "../availability-constants";
@@ -26,11 +25,10 @@ const playerId = () => users.id(1);
 
 const TIMEZONE = "UTC";
 const HELSINKI = "Europe/Helsinki";
-const HOUR = 60 * 60;
-const DAY = 24 * HOUR;
+const DAY_HOURS = 24;
 
 const currentWeekStartsAt = () =>
-	Availability.weekStartsAt(new Date(), HELSINKI);
+	Availability.weekStartsAt(Temporal.Now.instant(), HELSINKI);
 
 describe("ScheduleViews.myScheduleData", () => {
 	const saveWeek = (
@@ -40,7 +38,7 @@ describe("ScheduleViews.myScheduleData", () => {
 
 	const weekDays = () =>
 		daysOfWeekStarting(
-			Availability.weekStartsAt(new Date(), TIMEZONE, 1),
+			Availability.weekStartsAt(Temporal.Now.instant(), TIMEZONE, 1),
 			TIMEZONE,
 		);
 
@@ -50,7 +48,7 @@ describe("ScheduleViews.myScheduleData", () => {
 	const SATURDAY = 5;
 
 	// Tuesday of the week whose Saturday night has the fall-back transition (Sun 2026-10-25 04:00 -> 03:00)
-	const NOW = new Date("2026-10-20T12:00:00Z");
+	const NOW = Temporal.Instant.from("2026-10-20T12:00Z");
 	const SATURDAY_NIGHT = { start: 22 * 60, end: 28 * 60 };
 
 	const inViewerTimezone = <T>(fn: () => Promise<T>) =>
@@ -126,7 +124,7 @@ describe("ScheduleViews.myScheduleData", () => {
 	describe("across the DST fall-back night", () => {
 		beforeEach(() => {
 			vi.useFakeTimers({ toFake: ["Date"] });
-			vi.setSystemTime(NOW);
+			vi.setSystemTime(NOW.epochMilliseconds);
 		});
 		afterEach(() => {
 			vi.useRealTimers();
@@ -204,24 +202,27 @@ describe("ScheduleViews.myScheduleData", () => {
 		test.each(nearDstChange)(
 			"shows the week after the current one as the next week: $why",
 			async ({ now }) => {
-				vi.setSystemTime(new Date(now));
+				vi.setSystemTime(now);
 				const user = await UserFactory.createRegular();
 
 				const data = await inNewYork(() =>
 					ScheduleViews.myScheduleData(user.id),
 				);
 
-				const currentWeek = Availability.weekRange(new Date(now), NEW_YORK);
-				expect(data.weeks[0].weekStartsAt).toBe(currentWeek.startsAt);
-				expect(data.weeks[1].weekStartsAt).toBe(currentWeek.endsAt);
+				const currentWeek = Availability.weekRange(
+					Temporal.Instant.from(now),
+					NEW_YORK,
+				);
+				expect(data.weeks[0].weekStartsAt).toEqual(currentWeek.startsAt);
+				expect(data.weeks[1].weekStartsAt).toEqual(currentWeek.endsAt);
 			},
 		);
 
 		test.each(nearDstChange)("saves the next week: $why", async ({ now }) => {
-			vi.setSystemTime(new Date(now));
+			vi.setSystemTime(now);
 			await UserFactory.createRegular();
 			const nextWeekStartsAt = Availability.weekRange(
-				new Date(now),
+				Temporal.Instant.from(now),
 				NEW_YORK,
 			).endsAt;
 
@@ -242,7 +243,7 @@ describe("ScheduleViews.myScheduleData", () => {
 
 describe("ScheduleViews.friendWeeks", () => {
 	const nextWeekStartsAt = () =>
-		Availability.weekStartsAt(addWeeks(new Date(), 1), HELSINKI);
+		Availability.weekStartsAt(timeFromNow({ weeks: 1 }), HELSINKI);
 
 	const weeksOf = async (userId: number) => {
 		const schedules = await ScheduleViews.friendWeeks({
@@ -298,8 +299,8 @@ describe("ScheduleViews.friendWeeks", () => {
 
 	test("buckets the reported ranges into the days they start on", async () => {
 		const wednesdayEvening = {
-			startsAt: currentWeekStartsAt() + 2 * 24 * HOUR + 18 * HOUR,
-			endsAt: currentWeekStartsAt() + 2 * 24 * HOUR + 22 * HOUR,
+			startsAt: currentWeekStartsAt().add({ hours: 2 * DAY_HOURS + 18 }),
+			endsAt: currentWeekStartsAt().add({ hours: 2 * DAY_HOURS + 22 }),
 		};
 		await AvailabilityWeekFactory.create({
 			userId: friendId(),
@@ -316,8 +317,8 @@ describe("ScheduleViews.friendWeeks", () => {
 
 	test("cuts a commitment out of the reported ranges", async () => {
 		const slot = {
-			startsAt: currentWeekStartsAt() + 18 * HOUR,
-			endsAt: currentWeekStartsAt() + 22 * HOUR,
+			startsAt: currentWeekStartsAt().add({ hours: 18 }),
+			endsAt: currentWeekStartsAt().add({ hours: 22 }),
 		};
 		await AvailabilityWeekFactory.create({
 			userId: friendId(),
@@ -332,20 +333,20 @@ describe("ScheduleViews.friendWeeks", () => {
 			teamId: team.id,
 			authorId: friendId(),
 			name: "VoD review",
-			startsAt: slot.startsAt + HOUR,
+			startsAt: slot.startsAt.add({ hours: 1 }),
 			endsAt: slot.endsAt,
 		});
 
 		const day = (await weeksOf(friendId()))?.[0].days[0];
 
 		expect(day?.ranges).toEqual([
-			{ startsAt: slot.startsAt, endsAt: slot.startsAt + HOUR },
+			{ startsAt: slot.startsAt, endsAt: slot.startsAt.add({ hours: 1 }) },
 		]);
 	});
 });
 
 describe("ScheduleViews.registrationAvailability", () => {
-	const tournamentStartingAt = (startsAt: number) => ({
+	const tournamentStartingAt = (startsAt: Temporal.Instant) => ({
 		id: 1,
 		name: "In The Zone",
 		organizationId: null,
@@ -355,7 +356,7 @@ describe("ScheduleViews.registrationAvailability", () => {
 		teamCount: 8,
 	});
 
-	const availabilityFor = (startsAt: number) =>
+	const availabilityFor = (startsAt: Temporal.Instant) =>
 		ScheduleViews.registrationAvailability({
 			tournament: tournamentStartingAt(startsAt),
 			userIds: [playerId()],
@@ -368,22 +369,26 @@ describe("ScheduleViews.registrationAvailability", () => {
 	});
 
 	test("computes nothing for a tournament past the reportable horizon", async () => {
-		const startsAt = weekStartsAtIn(AVAILABILITY.WEEK_HORIZON) + 18 * HOUR;
+		const startsAt = weekStartsAtIn(AVAILABILITY.WEEK_HORIZON).add({
+			hours: 18,
+		});
 
 		const result = await availabilityFor(startsAt);
 
 		expect(result.window).toBeNull();
 		expect(result.entries).toBeNull();
-		expect(result.beyondHorizon?.opensAt).toBe(
+		expect(result.beyondHorizon?.opensAt).toEqual(
 			Availability.weekStartsAt(
-				subWeeks(databaseTimestampToDate(startsAt), 1),
+				startsAt.subtract({ hours: 7 * DAY_HOURS }),
 				TIMEZONE,
 			),
 		);
 	});
 
 	test("computes availability for a tournament on the last day still within the horizon", async () => {
-		const startsAt = weekStartsAtIn(AVAILABILITY.WEEK_HORIZON) - HOUR;
+		const startsAt = weekStartsAtIn(AVAILABILITY.WEEK_HORIZON).subtract({
+			hours: 1,
+		});
 
 		const result = await availabilityFor(startsAt);
 
@@ -394,12 +399,12 @@ describe("ScheduleViews.registrationAvailability", () => {
 
 	test("reads as unknown for a player not sharing their schedule", async () => {
 		const weekStartsAt = weekStartsAtIn(1);
-		const startsAt = weekStartsAt + 2 * DAY + 18 * HOUR;
+		const startsAt = weekStartsAt.add({ hours: 2 * DAY_HOURS + 18 });
 		await AvailabilityWeekFactory.create({
 			userId: playerId(),
 			weekStartsAt,
 			timezone: TIMEZONE,
-			slots: [{ startsAt, endsAt: startsAt + 6 * HOUR }],
+			slots: [{ startsAt, endsAt: startsAt.add({ hours: 6 }) }],
 			dayNotes: [
 				{
 					date: Availability.dateInTimezone(startsAt, TIMEZONE),
@@ -419,10 +424,10 @@ describe("ScheduleViews.registrationAvailability", () => {
 
 	test("returns only the day notes falling inside the tournament's window", async () => {
 		const weekStartsAt = weekStartsAtIn(1);
-		const startsAt = weekStartsAt + 2 * DAY + 18 * HOUR;
+		const startsAt = weekStartsAt.add({ hours: 2 * DAY_HOURS + 18 });
 		const dateOfDay = (dayIndex: number) =>
 			Availability.dateInTimezone(
-				weekStartsAt + dayIndex * DAY + DAY / 2,
+				weekStartsAt.add({ hours: dayIndex * DAY_HOURS + 12 }),
 				TIMEZONE,
 			);
 		await AvailabilityWeekFactory.create({
@@ -446,13 +451,13 @@ describe("ScheduleViews.registrationAvailability", () => {
 		});
 
 		test.each([
-			{ why: "starting Monday 00:30", hoursIntoMonday: 0.5 },
-			{ why: "starting Monday 02:00", hoursIntoMonday: 2 },
+			{ why: "starting Monday 00:30", minutesIntoMonday: 30 },
+			{ why: "starting Monday 02:00", minutesIntoMonday: 120 },
 		])(
 			"counts the player available for a tournament $why",
-			async ({ hoursIntoMonday }) => {
+			async ({ minutesIntoMonday }) => {
 				const result = await availabilityFor(
-					weekStartsAtIn(1) + hoursIntoMonday * HOUR,
+					weekStartsAtIn(1).add({ minutes: minutesIntoMonday }),
 				);
 
 				expect(result.entries?.[0].availability.status).toBe("available");
@@ -480,12 +485,12 @@ describe("ScheduleViews.rosterScheduleData", () => {
 		const { weeks } = await dataOf([memberId()]);
 
 		expect(weeks).toHaveLength(2);
-		expect(weeks[0].startsAt).toBe(currentWeekStartsAt());
-		expect(weeks[1].startsAt).toBe(weeks[0].endsAt);
+		expect(weeks[0].startsAt).toEqual(currentWeekStartsAt());
+		expect(weeks[1].startsAt).toEqual(weeks[0].endsAt);
 
 		for (const week of weeks) {
 			expect(week.days).toHaveLength(7);
-			expect(week.days[0].startsAt).toBe(week.startsAt);
+			expect(week.days[0].startsAt).toEqual(week.startsAt);
 			expect(week.days[6].endsAt).toBe(week.endsAt);
 		}
 	});
@@ -497,8 +502,8 @@ describe("ScheduleViews.rosterScheduleData", () => {
 			timezone: HELSINKI,
 			slots: [
 				{
-					startsAt: currentWeekStartsAt() + 18 * HOUR,
-					endsAt: currentWeekStartsAt() + 22 * HOUR,
+					startsAt: currentWeekStartsAt().add({ hours: 18 }),
+					endsAt: currentWeekStartsAt().add({ hours: 22 }),
 				},
 			],
 		});
@@ -527,8 +532,8 @@ describe("ScheduleViews.rosterScheduleData", () => {
 
 	test("cuts a commitment out of the reported availability", async () => {
 		const slot = {
-			startsAt: currentWeekStartsAt() + 18 * HOUR,
-			endsAt: currentWeekStartsAt() + 22 * HOUR,
+			startsAt: currentWeekStartsAt().add({ hours: 18 }),
+			endsAt: currentWeekStartsAt().add({ hours: 22 }),
 		};
 		await AvailabilityWeekFactory.create({
 			userId: memberId(),
@@ -543,15 +548,15 @@ describe("ScheduleViews.rosterScheduleData", () => {
 			teamId: team.id,
 			authorId: memberId(),
 			name: "VoD review",
-			startsAt: slot.startsAt + HOUR,
-			endsAt: slot.startsAt + 2 * HOUR,
+			startsAt: slot.startsAt.add({ hours: 1 }),
+			endsAt: slot.startsAt.add({ hours: 2 }),
 		});
 
 		const member = await memberOf(memberId());
 
 		expect(member?.ranges).toEqual([
-			{ startsAt: slot.startsAt, endsAt: slot.startsAt + HOUR },
-			{ startsAt: slot.startsAt + 2 * HOUR, endsAt: slot.endsAt },
+			{ startsAt: slot.startsAt, endsAt: slot.startsAt.add({ hours: 1 }) },
+			{ startsAt: slot.startsAt.add({ hours: 2 }), endsAt: slot.endsAt },
 		]);
 	});
 
@@ -567,8 +572,8 @@ describe("ScheduleViews.rosterScheduleData", () => {
 describe("ScheduleViews.windowSchedules", () => {
 	const window = (id: number, from: number, to: number) => ({
 		id,
-		startsAt: currentWeekStartsAt() + from * HOUR,
-		endsAt: currentWeekStartsAt() + to * HOUR,
+		startsAt: currentWeekStartsAt().add({ hours: from }),
+		endsAt: currentWeekStartsAt().add({ hours: to }),
 	});
 
 	const schedulesOf = async (
@@ -588,8 +593,8 @@ describe("ScheduleViews.windowSchedules", () => {
 			timezone: HELSINKI,
 			slots: [
 				{
-					startsAt: currentWeekStartsAt() + 18 * HOUR,
-					endsAt: currentWeekStartsAt() + 22 * HOUR,
+					startsAt: currentWeekStartsAt().add({ hours: 18 }),
+					endsAt: currentWeekStartsAt().add({ hours: 22 }),
 				},
 			],
 		});
@@ -602,8 +607,8 @@ describe("ScheduleViews.windowSchedules", () => {
 				reported: true,
 				ranges: [
 					{
-						startsAt: currentWeekStartsAt() + 20 * HOUR,
-						endsAt: currentWeekStartsAt() + 22 * HOUR,
+						startsAt: currentWeekStartsAt().add({ hours: 20 }),
+						endsAt: currentWeekStartsAt().add({ hours: 22 }),
 					},
 				],
 				busy: [],
@@ -618,8 +623,8 @@ describe("ScheduleViews.windowSchedules", () => {
 			timezone: HELSINKI,
 			slots: [
 				{
-					startsAt: currentWeekStartsAt() + 18 * HOUR,
-					endsAt: currentWeekStartsAt() + 22 * HOUR,
+					startsAt: currentWeekStartsAt().add({ hours: 18 }),
+					endsAt: currentWeekStartsAt().add({ hours: 22 }),
 				},
 			],
 		});
@@ -641,8 +646,8 @@ describe("ScheduleViews.windowSchedules", () => {
 			timezone: HELSINKI,
 			slots: [
 				{
-					startsAt: currentWeekStartsAt() + 18 * HOUR,
-					endsAt: currentWeekStartsAt() + 22 * HOUR,
+					startsAt: currentWeekStartsAt().add({ hours: 18 }),
+					endsAt: currentWeekStartsAt().add({ hours: 22 }),
 				},
 			],
 		});
@@ -653,20 +658,20 @@ describe("ScheduleViews.windowSchedules", () => {
 			teamId: team.id,
 			authorId: memberId(),
 			name: "VoD review",
-			startsAt: currentWeekStartsAt() + 19 * HOUR,
-			endsAt: currentWeekStartsAt() + 20 * HOUR,
+			startsAt: currentWeekStartsAt().add({ hours: 19 }),
+			endsAt: currentWeekStartsAt().add({ hours: 20 }),
 		});
 
 		const [schedules] = await schedulesOf([window(1, 18, 22)]);
 
 		expect(schedules.members[0].ranges).toEqual([
 			{
-				startsAt: currentWeekStartsAt() + 18 * HOUR,
-				endsAt: currentWeekStartsAt() + 19 * HOUR,
+				startsAt: currentWeekStartsAt().add({ hours: 18 }),
+				endsAt: currentWeekStartsAt().add({ hours: 19 }),
 			},
 			{
-				startsAt: currentWeekStartsAt() + 20 * HOUR,
-				endsAt: currentWeekStartsAt() + 22 * HOUR,
+				startsAt: currentWeekStartsAt().add({ hours: 20 }),
+				endsAt: currentWeekStartsAt().add({ hours: 22 }),
 			},
 		]);
 		expect(schedules.members[0].busy).toHaveLength(1);
@@ -682,8 +687,8 @@ describe("ScheduleViews.windowSchedules", () => {
 		await createSundayNightIntoMondayWeeks(memberId());
 		const mondayWindow = {
 			id: 1,
-			startsAt: weekStartsAtIn(1) + 2 * HOUR,
-			endsAt: weekStartsAtIn(1) + 3.5 * HOUR,
+			startsAt: weekStartsAtIn(1).add({ hours: 2 }),
+			endsAt: weekStartsAtIn(1).add({ hours: 3, minutes: 30 }),
 		};
 
 		const [schedules] = await schedulesOf([mondayWindow]);
@@ -702,7 +707,7 @@ describe("ScheduleViews.windowSchedules", () => {
 
 function weekStartsAtIn(weeksFromNow: number) {
 	return Availability.weekStartsAt(
-		addWeeks(new Date(), weeksFromNow),
+		timeFromNow({ weeks: weeksFromNow }),
 		TIMEZONE,
 	);
 }
@@ -718,8 +723,8 @@ async function createSundayNightIntoMondayWeeks(userId: number) {
 		timezone: TIMEZONE,
 		slots: [
 			{
-				startsAt: thisWeek + 6 * DAY + 22 * HOUR,
-				endsAt: nextWeek + 6 * HOUR,
+				startsAt: thisWeek.add({ hours: 6 * DAY_HOURS + 22 }),
+				endsAt: nextWeek.add({ hours: 6 }),
 			},
 		],
 	});
@@ -729,17 +734,17 @@ async function createSundayNightIntoMondayWeeks(userId: number) {
 		timezone: TIMEZONE,
 		slots: [
 			{
-				startsAt: nextWeek + DAY + 18 * HOUR,
-				endsAt: nextWeek + DAY + 22 * HOUR,
+				startsAt: nextWeek.add({ hours: DAY_HOURS + 18 }),
+				endsAt: nextWeek.add({ hours: DAY_HOURS + 22 }),
 			},
 		],
 	});
 }
 
-function daysOfWeekStarting(weekStartsAt: number, timezone: string) {
+function daysOfWeekStarting(weekStartsAt: Temporal.Instant, timezone: string) {
 	return R.range(0, 7).map((dayIndex) => ({
 		date: Availability.dateInTimezone(
-			weekStartsAt + dayIndex * DAY + DAY / 2,
+			weekStartsAt.add({ hours: dayIndex * DAY_HOURS + 12 }),
 			timezone,
 		),
 		ranges: [] as Array<{ start: number; end: number }>,

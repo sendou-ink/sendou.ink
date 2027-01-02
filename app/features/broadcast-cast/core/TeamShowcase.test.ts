@@ -55,8 +55,8 @@ describe("TeamShowcase.resolve", () => {
 });
 
 describe("TeamShowcase.bestResults", () => {
-	const NOW = new Date(Date.UTC(2026, 10, 1));
-	const daysAgo = (days: number) => NOW.getTime() - days * 24 * 60 * 60 * 1000;
+	const NOW = Temporal.Instant.from("2026-11-01T00:00:00Z").epochMilliseconds;
+	const daysAgo = (days: number) => NOW - days * 24 * 60 * 60 * 1000;
 
 	/** One row per member on the result. */
 	const result = ({

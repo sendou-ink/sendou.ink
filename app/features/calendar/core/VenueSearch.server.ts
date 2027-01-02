@@ -5,7 +5,6 @@
  * so it is cached and rate limited to stay within its fair use.
  */
 import tzLookup from "@photostructure/tz-lookup";
-import { minutesToMilliseconds } from "date-fns";
 import * as R from "remeda";
 import * as v from "valibot";
 import { LRUCache } from "~/modules/cache";
@@ -17,7 +16,7 @@ const PHOTON_API_URL = "https://photon.komoot.io/api/";
 const RESULT_LIMIT = 6;
 /** Queries whose results are kept, for as long as the server runs as places rarely change. */
 const MAX_CACHED_QUERIES = 5_000;
-const RATE_LIMIT_WINDOW_MS = minutesToMilliseconds(1);
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 /** Requests one user may make per window, cached or not. */
 const MAX_REQUESTS_PER_USER = 30;
 /** Requests reaching Photon per window, across all users, to stay within its fair use. */
@@ -233,7 +232,7 @@ function selectableTimezone(timezone: string) {
 }
 
 function consumeUserRequest(userId: number) {
-	const now = Date.now();
+	const now = performance.now();
 	const entry = userRequests.get(userId);
 
 	if (!entry || now - entry.windowStart >= RATE_LIMIT_WINDOW_MS) {
@@ -257,7 +256,7 @@ function pruneUserRequests(now: number) {
 }
 
 function consumePhotonRequest() {
-	const now = Date.now();
+	const now = performance.now();
 
 	if (now - photonRequests.windowStart >= RATE_LIMIT_WINDOW_MS) {
 		photonRequests.windowStart = now;

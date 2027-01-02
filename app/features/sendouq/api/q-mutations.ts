@@ -186,7 +186,7 @@ export const addFriendCode = defineFormMutation(
 		if (isTakenFriendCode) {
 			await AdminRepository.banUser({
 				userId: user.id,
-				banned: 1,
+				bannedUntil: null,
 				bannedReason:
 					"[automatic ban] This friend code is already in use by some other account. Please contact staff on our Discord helpdesk for resolution including merging accounts.",
 				bannedByUserId: null,

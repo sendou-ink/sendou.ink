@@ -1,4 +1,3 @@
-import { add } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as SkillFactory from "~/db/seed/factories/SkillFactory";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
@@ -10,14 +9,20 @@ import * as Seasons from "./core/Seasons";
 import * as SkillRepository from "./SkillRepository.server";
 
 const SEASON = Seasons.currentOrPrevious()!.nth;
-const DAY = add(Seasons.nthToDateRange(SEASON).starts, { hours: 1 });
+const DAY = Seasons.nthToDateRange(SEASON).starts.add({ hours: 1 });
 
 const users = UserFactory.pool();
 const playerId = () => users.id(1);
 const otherIds = () => users.ids().slice(1);
 
 /** Alpha always wins a concluded match, so the player's side decides the result. */
-const playSet = ({ isWin, createdAt }: { isWin: boolean; createdAt: Date }) =>
+const playSet = ({
+	isWin,
+	createdAt,
+}: {
+	isWin: boolean;
+	createdAt: Temporal.Instant;
+}) =>
 	SQMatchFactory.create(
 		isWin
 			? {
@@ -55,7 +60,7 @@ describe("SkillRepository.findSeasonProgressionByUserId", () => {
 		await playSet({ isWin: true, createdAt: DAY });
 		const loss = await playSet({
 			isWin: false,
-			createdAt: add(DAY, { minutes: 30 }),
+			createdAt: DAY.add({ minutes: 30 }),
 		});
 
 		const progression = await SkillRepository.findSeasonProgressionByUserId({
@@ -72,7 +77,7 @@ describe("SkillRepository.findSeasonProgressionByUserId", () => {
 		const firstDaySet = await playSet({ isWin: true, createdAt: DAY });
 		const secondDaySet = await playSet({
 			isWin: false,
-			createdAt: add(DAY, { days: 1 }),
+			createdAt: DAY.add({ hours: 24 }),
 		});
 
 		const progression = await SkillRepository.findSeasonProgressionByUserId({
@@ -98,7 +103,7 @@ describe("SkillRepository.findSeasonPeakOrdinalByUserId", () => {
 			{ matchesCount: MATCHES_COUNT_NEEDED_FOR_LEADERBOARD },
 		);
 		const win = await playSet({ isWin: true, createdAt: DAY });
-		await playSet({ isWin: false, createdAt: add(DAY, { minutes: 30 }) });
+		await playSet({ isWin: false, createdAt: DAY.add({ minutes: 30 }) });
 
 		const peak = await SkillRepository.findSeasonPeakOrdinalByUserId({
 			userId: playerId(),

@@ -1,9 +1,9 @@
-import { sub } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as LiveStreamFactory from "~/db/seed/factories/LiveStreamFactory";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
+import { timeAgo } from "~/utils/dates";
 import * as QStreamsRepository from "./QStreamsRepository.server";
 
 const TWITCH_ACCOUNT = "streamer";
@@ -28,7 +28,7 @@ const twitchAccountOf = (index: number) => {
 	return null;
 };
 
-const createMatch = (options: { createdAt?: Date } = {}) =>
+const createMatch = (options: { createdAt?: Temporal.Instant } = {}) =>
 	SQMatchFactory.create(
 		{ alphaUserIds: alphaUserIds(), bravoUserIds: bravoUserIds() },
 		options,
@@ -78,7 +78,7 @@ describe("QStreamsRepository.findAllActiveMatchPlayers", () => {
 	});
 
 	test("returns no stream of a match older than an hour", async () => {
-		await createMatch({ createdAt: sub(new Date(), { hours: 2 }) });
+		await createMatch({ createdAt: timeAgo({ hours: 2 }) });
 		await LiveStreamFactory.replaceAll([
 			{ userId: streamerId(), account: TWITCH_ACCOUNT },
 		]);

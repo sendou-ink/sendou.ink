@@ -452,7 +452,7 @@ function createNetwork() {
 			sender.handleMessage({
 				kind: "hello",
 				peer: self,
-				now: Date.now(),
+				now: Temporal.Now.instant().epochMilliseconds,
 				broadcast: BROADCAST,
 				v: 1,
 				build: "",
@@ -498,7 +498,7 @@ function createNetwork() {
 			receiver.handleMessage({
 				kind: "hello",
 				peer: OVERLAY,
-				now: Date.now(),
+				now: Temporal.Now.instant().epochMilliseconds,
 				broadcast: BROADCAST,
 				v: 1,
 				build: "",
@@ -528,7 +528,7 @@ function createNetwork() {
 					receiver.handleMessage({
 						kind: "hello",
 						peer: OVERLAY,
-						now: Date.now(),
+						now: Temporal.Now.instant().epochMilliseconds,
 						broadcast,
 						v: 1,
 						build: "",

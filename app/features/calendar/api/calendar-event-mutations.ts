@@ -22,7 +22,6 @@ import {
 	requirePermission,
 	requireRole,
 } from "~/modules/permissions/guards.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	badRequestIfFalsy,
 	forbidden,
@@ -169,9 +168,8 @@ export const saveEvent = defineFormMutation(
 		}
 		const venue = venueFromFormValues(data);
 
-		const dates =
+		const startTimes =
 			isAddingTournament && data.startTime ? [data.startTime] : data.date;
-		const startTimes = dates.map((date) => dateToDatabaseTimestamp(date));
 		const commonArgs = {
 			authorId: user.id,
 			organizationId,
@@ -221,9 +219,8 @@ export const saveEvent = defineFormMutation(
 			},
 			tournamentToCopyId: data.tournamentToCopyId,
 			regClosesAt:
-				isAddingTournament && !data.isInvitational && data.regClosesAt
-					? dateToDatabaseTimestamp(data.regClosesAt)
-					: undefined,
+				(isAddingTournament && !data.isInvitational && data.regClosesAt) ||
+				undefined,
 		};
 		errorToastIfFalsy(
 			!commonArgs.toToolsEnabled || commonArgs.bracketProgression,
@@ -370,7 +367,7 @@ function sortedTagsOrNull(tags: Array<CalendarEventTag>) {
 /** Bracket progression from the `brackets` + `progression` fields, already validated by the schema's refine. */
 function bracketProgressionFromFormData(data: {
 	toToolsEnabled: boolean;
-	startTime?: Date | null;
+	startTime?: Temporal.Instant | null;
 	brackets: Parameters<typeof formValuesToInputBrackets>[0];
 	progression: Parameters<typeof formValuesToInputBrackets>[1];
 }) {

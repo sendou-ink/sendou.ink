@@ -2,42 +2,33 @@ import { createSignal, flush } from "solid-js";
 import { describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "~/utils/test-render";
-import { SendouDatePicker } from "./DatePicker";
+import { SendouDatePicker, SendouDateTimePicker } from "./DatePicker";
+
+const FEBRUARY_15 = Temporal.PlainDate.from("2024-02-15");
 
 describe("SendouDatePicker", () => {
-	test.each([
-		{
-			why: "date only, read as local time",
-			granularity: "day",
-			input: "2024-02-15",
-			expected: new Date(2024, 1, 15),
-		},
-		{
-			why: "date and time",
-			granularity: "minute",
-			input: "2024-02-15T10:30",
-			expected: new Date(2024, 1, 15, 10, 30),
-		},
-		{
-			why: "a year below 100 is not read as 19xx",
-			granularity: "day",
-			input: "0099-01-15",
-			expected: new Date("0099-01-15T00:00:00"),
-		},
-	] as const)("parses $why", async ({ granularity, input, expected }) => {
+	test.each(["2024-02-15", "0099-01-15"])("parses %s", async (input) => {
 		const onChange = vi.fn();
 		const screen = await render(() => (
-			<SendouDatePicker
-				aria-label="When"
-				granularity={granularity}
-				value={null}
-				onChange={onChange}
-			/>
+			<SendouDatePicker aria-label="When" value={null} onChange={onChange} />
 		));
 
 		await screen.getByLabelText("When").fill(input);
 
-		expect(onChange).toHaveBeenLastCalledWith(expected, { isBadInput: false });
+		expect(onChange).toHaveBeenLastCalledWith(Temporal.PlainDate.from(input), {
+			isBadInput: false,
+		});
+	});
+
+	test("a year of five digits is a bad input", async () => {
+		const onChange = vi.fn();
+		const screen = await render(() => (
+			<SendouDatePicker aria-label="When" value={null} onChange={onChange} />
+		));
+
+		await screen.getByLabelText("When").fill("20240-02-15");
+
+		expect(onChange).toHaveBeenLastCalledWith(null, { isBadInput: true });
 	});
 
 	test("clearing the input reports null", async () => {
@@ -45,8 +36,7 @@ describe("SendouDatePicker", () => {
 		const screen = await render(() => (
 			<SendouDatePicker
 				aria-label="When"
-				granularity="day"
-				value={new Date(2024, 1, 15)}
+				value={FEBRUARY_15}
 				onChange={onChange}
 			/>
 		));
@@ -54,29 +44,6 @@ describe("SendouDatePicker", () => {
 		await screen.getByLabelText("When").fill("");
 
 		expect(onChange).toHaveBeenLastCalledWith(null, { isBadInput: false });
-	});
-
-	test("reads and writes the value in the given zone", async () => {
-		const onChange = vi.fn();
-		const screen = await render(() => (
-			<SendouDatePicker
-				aria-label="When"
-				value={new Date("2026-03-29T03:30:00.000Z")}
-				onChange={onChange}
-				timeZone="UTC"
-			/>
-		));
-
-		await expect
-			.element(screen.getByLabelText("When"))
-			.toHaveValue("2026-03-29T03:30");
-
-		await screen.getByLabelText("When").fill("2026-03-29T02:15");
-
-		expect(onChange).toHaveBeenLastCalledWith(
-			new Date("2026-03-29T02:15:00.000Z"),
-			{ isBadInput: false },
-		);
 	});
 
 	test.each(["invalid", "disabled"] as const)(
@@ -110,7 +77,7 @@ describe("SendouDatePicker", () => {
 		const { input, setValue } = await renderWithAttributes();
 		await userEvent.fill(input, "2024-03-01");
 
-		setValue(new Date(2025, 5, 1));
+		setValue(Temporal.PlainDate.from("2025-06-01"));
 		expect(input.value).toBe("2025-06-01");
 
 		setValue(null);
@@ -118,16 +85,41 @@ describe("SendouDatePicker", () => {
 	});
 });
 
+describe("SendouDateTimePicker", () => {
+	test("shows and reports the date and time to the minute", async () => {
+		const onChange = vi.fn();
+		const screen = await render(() => (
+			<SendouDateTimePicker
+				aria-label="When"
+				value={Temporal.PlainDateTime.from("2026-03-29T03:30:45.123")}
+				onChange={onChange}
+			/>
+		));
+
+		await expect
+			.element(screen.getByLabelText("When"))
+			.toHaveValue("2026-03-29T03:30");
+
+		await screen.getByLabelText("When").fill("2026-03-29T02:15");
+
+		expect(onChange).toHaveBeenLastCalledWith(
+			Temporal.PlainDateTime.from("2026-03-29T02:15"),
+			{ isBadInput: false },
+		);
+	});
+});
+
 async function renderWithAttributes() {
 	const onChange = vi.fn();
-	const [value, setValue] = createSignal<Date | null>(new Date(2024, 1, 15));
+	const [value, setValue] = createSignal<Temporal.PlainDate | null>(
+		FEBRUARY_15,
+	);
 	const [attribute, setAttribute] = createSignal<"invalid" | "disabled" | null>(
 		null,
 	);
 	const screen = await render(() => (
 		<SendouDatePicker
 			aria-label="When"
-			granularity="day"
 			value={value()}
 			onChange={(newValue, meta) => {
 				setValue(newValue);
@@ -141,7 +133,7 @@ async function renderWithAttributes() {
 	return {
 		input: screen.getByLabelText("When").element() as HTMLInputElement,
 		onChange,
-		setValue: (newValue: Date | null) => {
+		setValue: (newValue: Temporal.PlainDate | null) => {
 			setValue(newValue);
 			flush();
 		},

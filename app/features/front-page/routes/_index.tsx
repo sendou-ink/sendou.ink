@@ -1,5 +1,4 @@
 import { defineFileRoute } from "@solidjs/router/fs";
-import { subMonths } from "date-fns";
 import { createMemo, For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
@@ -19,7 +18,7 @@ import { leaderboardsPage } from "~/features/leaderboards/leaderboards-urls";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "~/styles/front.module.css";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
 import {
 	CALENDAR_PAGE,
 	LUTI_PAGE,
@@ -57,7 +56,8 @@ function useSeasonData() {
 	const season = Seasons.next() ?? Seasons.currentOrPrevious()!;
 	const previousSeason = Seasons.previous();
 
-	const isInFuture = new Date() < season.starts;
+	const isInFuture =
+		Temporal.Instant.compare(season.starts, Temporal.Now.instant()) > 0;
 	const isShowingPreviousSeason = previousSeason?.nth === season.nth;
 
 	return { season, isInFuture, isShowingPreviousSeason };
@@ -146,8 +146,8 @@ function WelcomeBanner() {
 	const isShown = () => {
 		const createdAt = user()?.createdAt;
 		const isNewUser =
-			typeof createdAt === "number" &&
-			databaseTimestampToDate(createdAt) > subMonths(new Date(), 6);
+			createdAt &&
+			Temporal.Instant.compare(createdAt, timeAgo({ months: 6 })) > 0;
 
 		return !user() || isNewUser;
 	};

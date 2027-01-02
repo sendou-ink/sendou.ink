@@ -46,6 +46,16 @@ describe("saveWeekSchema", () => {
 	});
 
 	test.each([
+		{ why: "a day that is not in the calendar", date: "2027-02-31" },
+		{ why: "text that is not a date", date: "tomorrow" },
+	])("rejects $why", ({ date }) => {
+		const week = weekWith([]);
+		week.days[0].date = date;
+
+		expect(v.safeParse(saveWeekSchema, week).success).toBe(false);
+	});
+
+	test.each([
 		{ why: "an unknown timezone", timezone: "Not/AZone" },
 		{ why: "an empty timezone", timezone: "" },
 	])("rejects $why", ({ timezone }) => {
@@ -67,10 +77,10 @@ describe("addTeamEventSchema", () => {
 		}
 	});
 
-	const eventStartingAt = (startsAt: Date) => ({
+	const eventStartingAt = (startsAt: string) => ({
 		customUrl: "team-1",
 		name: "Practice",
-		startsAt: startsAt.getTime(),
+		startsAt: Temporal.Instant.from(startsAt),
 		duration: "60",
 		participants: "ALL",
 		participantUserIds: [],
@@ -99,8 +109,8 @@ describe("addTeamEventSchema", () => {
 		"accepts an event next week on the server once the client's week rolled over ($why)",
 		({ clientTimezone, now, nextWeekSaturdayEvening }) => {
 			vi.useFakeTimers();
-			vi.setSystemTime(new Date(now));
-			const event = eventStartingAt(new Date(nextWeekSaturdayEvening));
+			vi.setSystemTime(now);
+			const event = eventStartingAt(nextWeekSaturdayEvening);
 
 			process.env.TZ = clientTimezone;
 			expect(v.safeParse(addTeamEventSchema, event).success).toBe(true);

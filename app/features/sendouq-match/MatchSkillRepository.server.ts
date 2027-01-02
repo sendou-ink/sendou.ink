@@ -2,7 +2,6 @@ import type { Transaction } from "kysely";
 import { ordinal } from "openskill";
 import { db } from "~/db/sql";
 import type { DB, Tables } from "~/db/tables";
-import { databaseTimestampNow } from "~/utils/dates";
 
 type InsertMatchSkills = Pick<
 	Tables["Skill"],
@@ -19,7 +18,7 @@ export async function insertMatchSkills(
 			.execute((newTrx) => insertMatchSkills(skills, newTrx));
 	}
 
-	const createdAt = databaseTimestampNow();
+	const createdAt = Temporal.Now.instant();
 
 	for (const skill of skills) {
 		await trx

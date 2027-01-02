@@ -1,4 +1,3 @@
-import { add, addWeeks, startOfWeek, sub } from "date-fns";
 import * as v from "valibot";
 import { teamCustomUrlSchema } from "~/features/team/team-schemas";
 import { ianaTimezone } from "~/features/timezone/timezone-cookie";
@@ -11,9 +10,11 @@ import {
 	select,
 	textField,
 } from "~/form/fields";
+import { localTimeZone } from "~/utils/dates";
 import { id, superRefine, type ValidationCtx } from "~/utils/schema";
 import { resolvedTimezoneName } from "~/utils/timezones";
 import { AVAILABILITY } from "./availability-constants";
+import * as Availability from "./core/Availability";
 
 const DAY_MINUTES = 24 * 60;
 const MAX_RANGES_PER_DAY = 24;
@@ -42,7 +43,11 @@ const dayTimeRangeSchema = v.pipe(
 );
 
 const editorDaySchema = v.object({
-	date: v.pipe(v.string(), v.isoDate()),
+	date: v.pipe(
+		v.string(),
+		v.isoDate(),
+		v.check(isInCalendar, "No such day in the calendar"),
+	),
 	ranges: v.pipe(v.array(dayTimeRangeSchema), v.maxLength(MAX_RANGES_PER_DAY)),
 	note: v.pipe(
 		v.string(),
@@ -83,20 +88,15 @@ const teamEventFields = {
 	}),
 	startsAt: datetime({
 		label: "labels.start",
-		min: () => sub(new Date(), { hours: 1 }),
+		min: () => Temporal.Now.instant().subtract({ hours: 1 }),
 		// end of the next week, the furthest the schedule shows, plus hours of slack for server-side
 		// validation running in another timezone than the viewer's (whose week may already have rolled over)
 		max: () =>
-			add(
-				startOfWeek(
-					addWeeks(
-						add(new Date(), { hours: MAX_UTC_OFFSET_HOURS }),
-						AVAILABILITY.WEEK_HORIZON,
-					),
-					{ weekStartsOn: 1 },
-				),
-				{ hours: MAX_UTC_OFFSET_HOURS },
-			),
+			Availability.weekStartsAt(
+				Temporal.Now.instant().add({ hours: MAX_UTC_OFFSET_HOURS }),
+				localTimeZone(),
+				AVAILABILITY.WEEK_HORIZON,
+			).add({ hours: MAX_UTC_OFFSET_HOURS }),
 		minMessage: "errors.dateInPast",
 		maxMessage: "errors.dateTooFarAway",
 	}),
@@ -155,3 +155,13 @@ export const deleteTeamEventSchema = v.object({
 	customUrl: teamCustomUrlSchema,
 	eventId: id,
 });
+
+/** `v.isoDate()` lets through days like `2027-02-31`. */
+function isInCalendar(date: string) {
+	try {
+		Temporal.PlainDate.from(date);
+		return true;
+	} catch {
+		return false;
+	}
+}

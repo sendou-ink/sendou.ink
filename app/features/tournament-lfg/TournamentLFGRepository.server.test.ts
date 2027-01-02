@@ -1,11 +1,10 @@
-import { addMinutes } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
+import { instantToSeconds } from "~/db/database-time";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentLFGTeamFactory from "~/db/seed/factories/TournamentLFGTeamFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import * as TournamentLFGRepository from "./TournamentLFGRepository.server";
 
@@ -531,7 +530,7 @@ describe("mergeTeams", () => {
 		// biome-ignore lint/plugin: no production write sets the timestamp
 		await db
 			.updateTable("TournamentTeamMember")
-			.set({ createdAt: 1000 })
+			.set({ createdAt: Temporal.Instant.fromEpochMilliseconds(1000 * 1000) })
 			.where("tournamentTeamId", "=", team2.id)
 			.where("userId", "=", users.id(2))
 			.execute();
@@ -549,7 +548,7 @@ describe("mergeTeams", () => {
 			.where("userId", "=", users.id(2))
 			.executeTakeFirstOrThrow();
 
-		expect(mergedMember.createdAt).toBeGreaterThan(1000);
+		expect(instantToSeconds(mergedMember.createdAt)).toBeGreaterThan(1000);
 	});
 });
 
@@ -813,7 +812,7 @@ describe("findAllOpenLfgStartingBetween", () => {
 
 	const viewerId = () => users.id(3);
 	const inMinutes = (minutes: number) =>
-		dateToDatabaseTimestamp(addMinutes(new Date(), minutes));
+		Temporal.Now.instant().add({ minutes });
 
 	const tournamentWithLookingGroup = async (
 		overrides: Partial<Parameters<typeof TournamentFactory.create>[0]> = {},

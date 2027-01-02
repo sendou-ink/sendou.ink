@@ -1,8 +1,7 @@
 import { type CacheEntry, cachified } from "@epic-web/cachified";
-import { minutesToMilliseconds } from "date-fns";
-import * as R from "remeda";
 import type { Tables } from "~/db/tables";
 import { cache, ttl } from "~/utils/cache.server";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "../leaderboards/leaderboards-constants";
 import { USER_SKILLS_CACHE_KEY } from "../sendouq/q-constants";
 import {
@@ -81,7 +80,7 @@ export function userSkills(season: number, { forceFresh = false } = {}) {
 			const value = await freshUserSkills(season);
 
 			if (Object.keys(value.userSkills).length === 0) {
-				context.metadata.ttl = ttl(minutesToMilliseconds(30));
+				context.metadata.ttl = ttl(30 * 60 * 1000);
 			}
 
 			return value;
@@ -237,7 +236,7 @@ function withChangedPoints(
 	for (const userId of userIds) {
 		delete tieredSkills[userId];
 	}
-	const pointsToRetier = R.isDeepEqual(intervals, previous.intervals)
+	const pointsToRetier = isDeepEqual(intervals, previous.intervals)
 		? changedPoints
 		: orderedPoints;
 	for (const point of pointsToRetier) {

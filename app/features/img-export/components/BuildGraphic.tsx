@@ -69,7 +69,7 @@ export function BuildGraphic(props: {
 			? buildToAbilityPoints(props.build.abilities)
 			: null,
 	);
-	const patch = () => Patches.ofTimestamp(props.build.updatedAt);
+	const patch = () => Patches.currentAt(props.build.updatedAt);
 	const mainWeapon = () => props.build.weapons[0];
 	const otherWeapons = () => props.build.weapons.slice(1);
 

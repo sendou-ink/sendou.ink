@@ -1,6 +1,5 @@
 import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { isDeepEqual } from "remeda";
 import {
 	type Accessor,
 	createContext,
@@ -26,6 +25,7 @@ import { useHydrated } from "~/hooks/useHydrated";
 import { useLayoutSize } from "~/hooks/useLayoutSize";
 import { useMatches } from "~/modules/page-routes/matches";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import { isDeepEqual } from "~/utils/deep-equal";
 import {
 	type ChatSnapshot,
 	chatClient,

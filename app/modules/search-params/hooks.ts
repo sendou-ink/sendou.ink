@@ -8,7 +8,6 @@ import {
 	useNavigate,
 } from "@solidjs/router";
 import { isServer } from "@solidjs/web";
-import { isDeepEqual } from "remeda";
 import {
 	type Accessor,
 	createMemo,
@@ -19,6 +18,7 @@ import {
 	snapshot,
 	untrack,
 } from "solid-js";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { IS_DEV_BUILD } from "~/utils/dev-build";
 import type {
 	ParamDef,

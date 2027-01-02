@@ -1,3 +1,4 @@
+import { sql } from "kysely";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as SkillFactory from "~/db/seed/factories/SkillFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
@@ -42,18 +43,17 @@ describe("getDefaultMapWeights()", () => {
 	});
 
 	test("uses previous season when current season is less than 7 days old", async () => {
-		const yesterday = new Date();
-		yesterday.setDate(yesterday.getDate() - 1);
+		const yesterday = Temporal.Now.instant().subtract({ hours: 24 });
 
 		mockSeasonCurrent.mockReturnValue({
 			nth: 2,
 			starts: yesterday,
-			ends: new Date("2030-12-31"),
+			ends: Temporal.Instant.from("2030-12-31T00:00:00Z"),
 		});
 		mockSeasonPrevious.mockReturnValue({
 			nth: 1,
-			starts: new Date("2023-01-01"),
-			ends: new Date("2023-12-31"),
+			starts: Temporal.Instant.from("2023-01-01T00:00:00Z"),
+			ends: Temporal.Instant.from("2023-12-31T00:00:00Z"),
 		});
 
 		await createUsersWithPreferences({
@@ -72,18 +72,17 @@ describe("getDefaultMapWeights()", () => {
 	});
 
 	test("uses current season when it is 7 or more days old", async () => {
-		const eightDaysAgo = new Date();
-		eightDaysAgo.setDate(eightDaysAgo.getDate() - 8);
+		const eightDaysAgo = Temporal.Now.instant().subtract({ hours: 24 * 8 });
 
 		mockSeasonCurrent.mockReturnValue({
 			nth: 2,
 			starts: eightDaysAgo,
-			ends: new Date("2030-12-31"),
+			ends: Temporal.Instant.from("2030-12-31T00:00:00Z"),
 		});
 		mockSeasonPrevious.mockReturnValue({
 			nth: 1,
-			starts: new Date("2023-01-01"),
-			ends: new Date("2023-12-31"),
+			starts: Temporal.Instant.from("2023-01-01T00:00:00Z"),
+			ends: Temporal.Instant.from("2023-12-31T00:00:00Z"),
 		});
 
 		await createUsersWithPreferences({
@@ -105,8 +104,8 @@ describe("getDefaultMapWeights()", () => {
 		mockSeasonCurrent.mockReturnValue(null);
 		mockSeasonPrevious.mockReturnValue({
 			nth: 1,
-			starts: new Date("2023-01-01"),
-			ends: new Date("2023-12-31"),
+			starts: Temporal.Instant.from("2023-01-01T00:00:00Z"),
+			ends: Temporal.Instant.from("2023-12-31T00:00:00Z"),
 		});
 
 		await createUsersWithPreferences({
@@ -127,8 +126,8 @@ describe("getDefaultMapWeights()", () => {
 	test("returns weights for top 7 maps per mode", async () => {
 		mockSeasonCurrent.mockReturnValue({
 			nth: 1,
-			starts: new Date("2023-01-01"),
-			ends: new Date("2023-12-31"),
+			starts: Temporal.Instant.from("2023-01-01T00:00:00Z"),
+			ends: Temporal.Instant.from("2023-12-31T00:00:00Z"),
 		});
 
 		await createUsersWithPreferences({
@@ -167,8 +166,8 @@ describe("getDefaultMapWeights()", () => {
 	test("assigns weight of -SENDOUQ_BEST_OF to all selected maps", async () => {
 		mockSeasonCurrent.mockReturnValue({
 			nth: 1,
-			starts: new Date("2023-01-01"),
-			ends: new Date("2023-12-31"),
+			starts: Temporal.Instant.from("2023-01-01T00:00:00Z"),
+			ends: Temporal.Instant.from("2023-12-31T00:00:00Z"),
 		});
 
 		await createUsersWithPreferences({
@@ -191,8 +190,8 @@ describe("getDefaultMapWeights()", () => {
 	test("does not count users with only a seeded skill of the season", async () => {
 		mockSeasonCurrent.mockReturnValue({
 			nth: 1,
-			starts: new Date("2023-01-01"),
-			ends: new Date("2023-12-31"),
+			starts: Temporal.Instant.from("2023-01-01T00:00:00Z"),
+			ends: Temporal.Instant.from("2023-12-31T00:00:00Z"),
 		});
 
 		await createUsersWithPreferences({
@@ -209,8 +208,8 @@ describe("getDefaultMapWeights()", () => {
 	test("does not count preferences for avoided modes", async () => {
 		mockSeasonCurrent.mockReturnValue({
 			nth: 1,
-			starts: new Date("2023-01-01"),
-			ends: new Date("2023-12-31"),
+			starts: Temporal.Instant.from("2023-01-01T00:00:00Z"),
+			ends: Temporal.Instant.from("2023-12-31T00:00:00Z"),
 		});
 
 		await createUsersWithPreferences({
@@ -256,8 +255,8 @@ describe("getDefaultMapWeights()", () => {
 	test("handles users with no pool preferences", async () => {
 		mockSeasonCurrent.mockReturnValue({
 			nth: 1,
-			starts: new Date("2023-01-01"),
-			ends: new Date("2023-12-31"),
+			starts: Temporal.Instant.from("2023-01-01T00:00:00Z"),
+			ends: Temporal.Instant.from("2023-12-31T00:00:00Z"),
 		});
 
 		await createUserWithPoollessPreferences(1);
@@ -279,8 +278,8 @@ describe("getDefaultMapWeights()", () => {
 	test("selects most popular maps across users", async () => {
 		mockSeasonCurrent.mockReturnValue({
 			nth: 1,
-			starts: new Date("2023-01-01"),
-			ends: new Date("2023-12-31"),
+			starts: Temporal.Instant.from("2023-01-01T00:00:00Z"),
+			ends: Temporal.Instant.from("2023-12-31T00:00:00Z"),
 		});
 
 		const FROM_ZERO_TO_SIX = Array.from({ length: 7 }, (_, i) => i as StageId);
@@ -325,18 +324,17 @@ describe("getDefaultMapWeights()", () => {
 	});
 
 	test("recalculates weights when the resolved season changes (day 7 switch from previous to current season)", async () => {
-		const yesterday = new Date();
-		yesterday.setDate(yesterday.getDate() - 1);
+		const yesterday = Temporal.Now.instant().subtract({ hours: 24 });
 
 		mockSeasonCurrent.mockReturnValue({
 			nth: 2,
 			starts: yesterday,
-			ends: new Date("2030-12-31"),
+			ends: Temporal.Instant.from("2030-12-31T00:00:00Z"),
 		});
 		mockSeasonPrevious.mockReturnValue({
 			nth: 1,
-			starts: new Date("2023-01-01"),
-			ends: new Date("2023-12-31"),
+			starts: Temporal.Instant.from("2023-01-01T00:00:00Z"),
+			ends: Temporal.Instant.from("2023-12-31T00:00:00Z"),
 		});
 
 		await createUsersWithPreferences({
@@ -362,12 +360,11 @@ describe("getDefaultMapWeights()", () => {
 		expect(weightsBeforeDaySeven.has("SZ-0")).toBe(true);
 		expect(weightsBeforeDaySeven.has("SZ-1")).toBe(false);
 
-		const eightDaysAgo = new Date();
-		eightDaysAgo.setDate(eightDaysAgo.getDate() - 8);
+		const eightDaysAgo = Temporal.Now.instant().subtract({ hours: 24 * 8 });
 		mockSeasonCurrent.mockReturnValue({
 			nth: 2,
 			starts: eightDaysAgo,
-			ends: new Date("2030-12-31"),
+			ends: Temporal.Instant.from("2030-12-31T00:00:00Z"),
 		});
 
 		const weightsAfterDaySeven = await getDefaultMapWeights();
@@ -378,8 +375,8 @@ describe("getDefaultMapWeights()", () => {
 	test("handles empty preferences array", async () => {
 		mockSeasonCurrent.mockReturnValue({
 			nth: 1,
-			starts: new Date("2023-01-01"),
-			ends: new Date("2023-12-31"),
+			starts: Temporal.Instant.from("2023-01-01T00:00:00Z"),
+			ends: Temporal.Instant.from("2023-12-31T00:00:00Z"),
 		});
 
 		const result = await getDefaultMapWeights();
@@ -391,8 +388,8 @@ describe("getDefaultMapWeights()", () => {
 	test("processes all ranked modes (SZ, TC, RM, CB)", async () => {
 		mockSeasonCurrent.mockReturnValue({
 			nth: 1,
-			starts: new Date("2023-01-01"),
-			ends: new Date("2023-12-31"),
+			starts: Temporal.Instant.from("2023-01-01T00:00:00Z"),
+			ends: Temporal.Instant.from("2023-12-31T00:00:00Z"),
 		});
 
 		await createUsersWithPreferences({
@@ -455,7 +452,9 @@ async function createUserWithPoollessPreferences(seasonNth: number) {
 	// biome-ignore lint/plugin: no production write leaves out the pool
 	await db
 		.updateTable("User")
-		.set({ mapModePreferences: JSON.stringify({ modes: [] }) })
+		.set({
+			mapModePreferences: sql<UserMapModePreferences>`'{"modes":[]}'`,
+		})
 		.where("id", "=", user.id)
 		.execute();
 

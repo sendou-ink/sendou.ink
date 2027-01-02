@@ -1,4 +1,3 @@
-import { addMinutes } from "date-fns";
 import { sql } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
@@ -23,7 +22,6 @@ import * as TournamentMatchRepository from "~/features/tournament-match/Tourname
 import type { StreamQueuePair } from "~/features/tournament-stream-queue/core/StreamQueue";
 import * as StreamQueueBoard from "~/features/tournament-stream-queue/core/StreamQueueBoard";
 import * as TournamentStreamQueueRepository from "~/features/tournament-stream-queue/TournamentStreamQueueRepository.server";
-import { databaseTimestampNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { actAs } from "../core/actAs";
 import { backdate } from "../core/backdate";
@@ -83,7 +81,7 @@ type Options = {
 type StartBracketArgs = {
 	bracketIdx?: number;
 	maps?: RoundMaps | ((round: { number: number }) => RoundMaps);
-	isPlayableAt?: (roundNumber: number) => number | null;
+	isPlayableAt?: (roundNumber: number) => Temporal.Instant | null;
 	/** Leagues: the bracket is played in real time, its sets are not scheduled. */
 	isRealtime?: boolean;
 };
@@ -128,7 +126,7 @@ export const { create } = defineFactory({
 			await db
 				.updateTable("Tournament")
 				.set({
-					settings: sql<string>`json_set(settings, '$.isLeague', json('true'))`,
+					settings: sql<TournamentSettings>`json_set(settings, '$.isLeague', json('true'))`,
 				})
 				.where("id", "=", tournament.id)
 				.execute();
@@ -712,7 +710,7 @@ export async function backdateMatch({
 	playedAt,
 }: {
 	matchId: number;
-	playedAt: Date;
+	playedAt: Temporal.Instant;
 }) {
 	const match = await findMatch(matchId);
 	await backdate("TournamentMatch", matchId, {
@@ -723,7 +721,7 @@ export async function backdateMatch({
 	const results = await TournamentMatchRepository.findResultsByMatchId(matchId);
 	for (const [index, result] of results.entries()) {
 		await backdate("TournamentMatchGameResult", result.id, {
-			createdAt: addMinutes(playedAt, (index + 1) * MINUTES_PER_GAME),
+			createdAt: playedAt.add({ minutes: (index + 1) * MINUTES_PER_GAME }),
 		});
 	}
 }
@@ -764,7 +762,7 @@ async function agreeOnTimeOfLeagueSet(
 
 	await TournamentMatchScheduleFactory.schedule({
 		matchId,
-		scheduledAt: databaseTimestampNow(),
+		scheduledAt: Temporal.Now.instant(),
 	});
 }
 

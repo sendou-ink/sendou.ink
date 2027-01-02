@@ -14,11 +14,7 @@ import type {
 	StageId,
 	SubWeaponId,
 } from "~/modules/in-game-lists/types";
-import {
-	dayMonthYearToLocalDate,
-	localDateToDayMonthYear,
-} from "~/utils/dates";
-import type { AnySyncSchema, DayMonthYear } from "~/utils/schema";
+import type { AnySyncSchema } from "~/utils/schema";
 import { formRegistry } from "./fields";
 import { AddressSearchFormField } from "./fields/AddressSearchFormField";
 import { ArrayFormField } from "./fields/ArrayFormField";
@@ -67,12 +63,7 @@ import type {
 	TrophyOption,
 	UserSearchFieldOptions,
 } from "./types";
-import {
-	fieldsetDefaults,
-	getNestedSchema,
-	getNestedValue,
-	validateField,
-} from "./utils";
+import { fieldsetDefaults, getNestedSchema, getNestedValue } from "./utils";
 
 // keeps the trophies field's WebGL renderer out of every form-rendering page's eager bundle
 const TrophiesFormField = lazy(() => import("./fields/TrophiesFormField"), {
@@ -192,12 +183,6 @@ export function FormField(props: FormFieldProps) {
 			context?.serverErrors()[name()] ?? context?.state.clientErrors[name()],
 	);
 
-	const runValidation = (val: unknown) => {
-		if (!context) return;
-		const validationError = validateField(context.schema, name(), val);
-		context.setClientError(name(), validationError);
-	};
-
 	// after the first submit array appends don't revalidate (a fresh empty item shouldn't error at once),
 	// so blur is where such an item's error surfaces
 	const handleBlur = (blurredValue?: unknown) => {
@@ -206,7 +191,7 @@ export function FormField(props: FormFieldProps) {
 			context.revalidateAll(context.state.latest.values);
 			return;
 		}
-		runValidation(blurredValue ?? value());
+		context.validateValue(name(), blurredValue ?? value());
 	};
 
 	const handleChange = (newValue: unknown) => {
@@ -220,7 +205,7 @@ export function FormField(props: FormFieldProps) {
 			}
 		} else if (context.state.latest.clientErrors[name()]) {
 			// not left for the blur: the submit button would move up from under the click as the error goes
-			runValidation(newValue);
+			context.validateValue(name(), newValue);
 		}
 		context.onFieldChange(name(), newValue);
 		props.onValueChange?.(newValue);
@@ -402,23 +387,17 @@ const FIELD_CONTROLS: {
 			{...props.common}
 			onChange={props.onChange}
 			disabled={props.isDisabled}
-			value={props.value as Date | undefined}
+			value={props.value as Temporal.PlainDateTime | undefined}
 		/>
 	),
 	date: (props) => (
 		<DatetimeFormField
 			{...props.settings}
 			{...props.common}
-			onChange={(date: Date | undefined) =>
-				props.onChange(date ? localDateToDayMonthYear(date) : undefined)
-			}
+			onChange={props.onChange}
 			disabled={props.isDisabled}
 			granularity="day"
-			value={
-				props.value
-					? dayMonthYearToLocalDate(props.value as DayMonthYear)
-					: undefined
-			}
+			value={props.value as Temporal.PlainDate | undefined}
 		/>
 	),
 	"time-range": (props) => (

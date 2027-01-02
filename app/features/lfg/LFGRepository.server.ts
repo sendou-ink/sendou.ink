@@ -5,7 +5,6 @@
  * plus tier, the things the board shows and filters by.
  */
 
-import { sub } from "date-fns";
 import {
 	type Expression,
 	type ExpressionBuilder,
@@ -21,7 +20,7 @@ import { actorId, actorIdOrNull } from "~/features/auth/core/user.server";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { kitSiblingIds } from "~/modules/in-game-lists/weapon-ids";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
 import {
 	commonUserSelect,
 	jsonArrayFrom,
@@ -175,7 +174,7 @@ export function updatePost(
 ) {
 	return db
 		.updateTable("LFGPost")
-		.set({ ...args, updatedAt: databaseTimestampNow() })
+		.set({ ...args, updatedAt: Temporal.Now.instant() })
 		.where("id", "=", postId)
 		.execute();
 }
@@ -184,7 +183,7 @@ export function updatePost(
 export function bumpPost(postId: number) {
 	return db
 		.updateTable("LFGPost")
-		.set({ updatedAt: databaseTimestampNow() })
+		.set({ updatedAt: Temporal.Now.instant() })
 		.where("id", "=", postId)
 		.execute();
 }
@@ -294,7 +293,7 @@ function isVisibleTo(
 	const fresh = eb(
 		"LFGPost.updatedAt",
 		">",
-		dateToDatabaseTimestamp(sub(new Date(), { days: LFG.POST_FRESHNESS_DAYS })),
+		timeAgo({ days: LFG.POST_FRESHNESS_DAYS }),
 	);
 	const unrestricted = eb("LFGPost.plusTierVisibility", "is", null);
 

@@ -144,7 +144,7 @@ export function getMemberRoleType(member: {
 
 /** Participants of the result who were neither a current member nor a member at the time of the result. */
 export function subsOfResult<T extends { id: number }>(
-	result: { participants: Array<T>; startsAt: number },
+	result: { participants: Array<T>; startsAt: Temporal.Instant },
 	members: Array<Pick<Tables["TeamMember"], "userId" | "createdAt" | "leftAt">>,
 ) {
 	const currentMembers = members.filter((member) => !member.leftAt);
@@ -156,9 +156,9 @@ export function subsOfResult<T extends { id: number }>(
 			pastMembers.some(
 				(member) =>
 					member.userId === cur.id &&
-					member.createdAt < result.startsAt &&
+					Temporal.Instant.compare(member.createdAt, result.startsAt) < 0 &&
 					member.leftAt &&
-					member.leftAt > result.startsAt,
+					Temporal.Instant.compare(member.leftAt, result.startsAt) > 0,
 			)
 		) {
 			return acc;

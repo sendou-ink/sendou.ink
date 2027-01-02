@@ -10,7 +10,10 @@ export type DevServerConsoleResponse = ReturnType<typeof GET>;
 export const GET = ({ request }: HandlerArgs) => {
 	requireDevTools(request);
 
-	return { entries: ServerConsole.recent(), now: Date.now() };
+	return {
+		entries: ServerConsole.recent(),
+		now: Temporal.Now.instant().epochMilliseconds,
+	};
 };
 
 export const POST = defineHandler(async ({ request }) => {

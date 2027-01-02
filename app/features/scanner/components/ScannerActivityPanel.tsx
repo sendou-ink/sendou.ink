@@ -243,10 +243,13 @@ function Preview(props: { stream: MediaStream }) {
 }
 
 function Elapsed(props: { since: number }) {
-	const [now, setNow] = createSignal(Date.now());
+	const [now, setNow] = createSignal(Temporal.Now.instant().epochMilliseconds);
 
 	onSettled(() => {
-		const timer = setInterval(() => setNow(Date.now()), 1000);
+		const timer = setInterval(
+			() => setNow(Temporal.Now.instant().epochMilliseconds),
+			1000,
+		);
 		return () => clearInterval(timer);
 	});
 

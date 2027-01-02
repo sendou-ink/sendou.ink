@@ -14,10 +14,17 @@ import type {
 } from "kysely/helpers/sqlite";
 import { Config } from "~/config";
 import {
-	jsonValuedNode,
-	jsonValuedSelection,
+	isJsonExpression,
+	jsonOutputNames,
 	selectionOutputName,
-} from "~/db/json-selections";
+} from "~/db/computed-columns";
+import {
+	type JsonField,
+	jsonArrayOfRowsSql,
+	jsonObjectOfRowSql,
+	jsonObjectSql,
+	notTimestamp,
+} from "~/db/marked-sql";
 import { db } from "~/db/sql";
 import type { DB, DBBoolean, Tables } from "~/db/tables";
 import type { CustomTheme } from "~/db/tables-json";
@@ -25,22 +32,27 @@ import * as AvatarAccessory from "~/features/avatar-accessory/core/AvatarAccesso
 import * as Seasons from "~/features/mmr/core/Seasons";
 import type { TournamentStatus } from "~/features/tournament/tournament-urls";
 import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
-import { dateToDatabaseTimestamp, utcOffsetPeriods } from "./dates";
+import { utcOffsetPeriods } from "./dates";
 import { safeNumberParse } from "./number";
 import { errorIsSqliteForeignKeyConstraintFailure } from "./sql";
 import { USER_SUBMITTED_IMAGE_ROOT } from "./urls";
+
+export { asTimestamp, notTimestamp } from "~/db/marked-sql";
 
 // LIKE folds ASCII case only, but it's much cheaper than calling `unicode_lower` for every row
 const NON_ASCII_CASED_LETTER_REGEX = /(?=\P{ASCII})\p{Cased}/u;
 const NON_ASCII_REGEX = /\P{ASCII}/u;
 
-/** The `yyyy-MM-dd` date a database timestamp falls on in `timeZone`, exact for timestamps `during` the given range. */
+/** The `yyyy-MM-dd` date a time falls on in `timeZone`, exact for times `during` the given range. */
 export function dateInTimeZoneSql(
-	timestamp: Expression<number | null>,
+	timestamp: Expression<Temporal.Instant | null>,
 	{
 		timeZone,
 		during,
-	}: { timeZone: string; during: { starts: Date; ends: Date } },
+	}: {
+		timeZone: string;
+		during: { starts: Temporal.Instant; ends: Temporal.Instant };
+	},
 ) {
 	const periods = utcOffsetPeriods(timeZone, during);
 	const lastPeriod = periods[periods.length - 1];
@@ -57,7 +69,9 @@ export function dateInTimeZoneSql(
 					sql` `,
 				)} else ${lastPeriod.offsetSeconds} end`;
 
-	return sql<string>`date(${timestamp} + ${offsetSeconds}, 'unixepoch')`;
+	return notTimestamp(
+		sql<string>`date(${timestamp} + ${offsetSeconds}, 'unixepoch')`,
+	);
 }
 
 /** The values of a list given as one JSON parameter, for an `in` whose SQL doesn't change with the length of the list (see `precompileSelect`). An empty list matches nothing. */
@@ -104,7 +118,7 @@ export function peakXpOverallSql<T extends number | null = number | null>() {
 export function groupMemberOfSeasonSql(nth: number) {
 	const { starts, ends } = Seasons.nthToGroupMembershipDateRange(nth);
 
-	return sql<SqlBool>`"GroupMember"."createdAt" between ${dateToDatabaseTimestamp(starts)} and ${dateToDatabaseTimestamp(ends)}`;
+	return sql<SqlBool>`"GroupMember"."createdAt" between ${starts} and ${ends}`;
 }
 
 type CommonUserSelectOptions = {
@@ -199,7 +213,11 @@ export function userAvatar(
 		)
 		.select("UserSubmittedImage.url")
 		.whereRef("UserAvatarAccessory.userId", "=", sql.ref(`${alias}.id`))
-		.where("UserAvatarAccessory.expiresAt", ">", sql<number>`unixepoch()`)
+		.where(
+			"UserAvatarAccessory.expiresAt",
+			">",
+			sql<Temporal.Instant>`unixepoch()`,
+		)
 		.where((inner) =>
 			inner("UserAvatarAccessory.baseImgId", "=", userAvatarImgId(eb, alias)),
 		)
@@ -216,7 +234,7 @@ let avatarAccessorySeasonWhileBuilding: boolean | undefined;
 export function isAvatarAccessorySeason() {
 	return (
 		avatarAccessorySeasonWhileBuilding ??
-		AvatarAccessory.availableAt(new Date()).length > 0
+		AvatarAccessory.availableAt(Temporal.Now.instant()).length > 0
 	);
 }
 
@@ -381,7 +399,7 @@ export function calendarEventStartTime(
 ) {
 	return eb
 		.selectFrom("CalendarEventDate")
-		.select((eb2) => eb2.fn.min<number>("startsAt").as("startsAt"))
+		.select((eb2) => eb2.fn.min("startsAt").as("startsAt"))
 		.whereRef("CalendarEventDate.eventId", "=", "CalendarEvent.id");
 }
 
@@ -742,7 +760,7 @@ export function visibleTo({
 }: {
 	entity: VisibilityEntity;
 	viewerId: number | null;
-	now: number;
+	now: Temporal.Instant;
 }) {
 	const visibilityRows = visibilityRowsOf(entity, now);
 
@@ -778,7 +796,7 @@ export function isPublicNow({
 	now,
 }: {
 	entity: VisibilityEntity;
-	now: number;
+	now: Temporal.Instant;
 }) {
 	return visibleTo({ entity, viewerId: null, now });
 }
@@ -799,15 +817,20 @@ export function mentionsAssociation({
 }
 
 /** `"ContentVisibility" where ...` of the entity's rows in effect at `now`, to be continued with `and`. */
-function visibilityRowsOf(entity: VisibilityEntity, now: number) {
+function visibilityRowsOf(entity: VisibilityEntity, now: Temporal.Instant) {
 	return sql`"ContentVisibility"
 		where "ContentVisibility".${sql.ref(VISIBILITY_ENTITY_COLUMN[entity])} = ${sql.ref(`${entity}.id`)}
 			and "ContentVisibility"."visibleFrom" <= ${now}`;
 }
 
-export type JSONColumnTypeNullable<
-	SelectType extends object | string | number | null,
-> = ColumnType<SelectType | null, string | null, string | null>;
+/** A JSON column: written as the value itself, never as `JSON.stringify` of it, the dialect does that. */
+export type JSONColumnType<T extends object> = ColumnType<T, T, T>;
+
+export type JSONColumnTypeNullable<T extends object> = ColumnType<
+	T | null,
+	T | null,
+	T | null
+>;
 
 const TEN_STAR_CASE = sql<number>`case when "TenStarWeapon"."weaponSplId" is not null then 1 else 0 end`;
 
@@ -874,16 +897,15 @@ type SelectQueryBuilderExpression<O> = Parameters<
 
 /**
  * Drop-in replacement for kysely's sqlite `jsonArrayFrom` that wraps JSON-valued selections
- * (per {@link jsonValuedSelection}) in `json(...)`. SQLite's JSON subtype doesn't survive a
+ * (per {@link jsonOutputNames}) in `json(...)`. SQLite's JSON subtype doesn't survive a
  * subquery boundary, so without it nested documents would arrive as strings; the dialect parses
- * each result column exactly once. Always use this over the kysely one.
+ * each result column exactly once. Always use this over the kysely one. A JSON column of a CTE or
+ * subquery outside of `expr` can't be told and arrives as a string.
  */
 export function jsonArrayFrom<O>(
 	expr: SelectQueryBuilderExpression<O>,
 ): ReturnType<typeof sqliteJsonArrayFrom<O>> {
-	return sql`(select coalesce(json_group_array(json_object(${sql.join(
-		jsonObjectArgs(expr, "agg"),
-	)})), '[]') from ${expr} as agg)` as ReturnType<
+	return jsonArrayOfRowsSql(expr, fieldsOfRow(expr, "agg")) as ReturnType<
 		typeof sqliteJsonArrayFrom<O>
 	>;
 }
@@ -892,23 +914,21 @@ export function jsonArrayFrom<O>(
 export function jsonObjectFrom<O>(
 	expr: SelectQueryBuilderExpression<O>,
 ): ReturnType<typeof sqliteJsonObjectFrom<O>> {
-	return sql`(select json_object(${sql.join(
-		jsonObjectArgs(expr, "obj"),
-	)}) from ${expr} as obj)` as ReturnType<typeof sqliteJsonObjectFrom<O>>;
+	return jsonObjectOfRowSql(expr, fieldsOfRow(expr, "obj")) as ReturnType<
+		typeof sqliteJsonObjectFrom<O>
+	>;
 }
 
 /** Drop-in replacement for kysely's sqlite `jsonBuildObject`, see {@link jsonArrayFrom}. */
 export function jsonBuildObject<O extends Record<string, Expression<unknown>>>(
 	obj: O,
 ): ReturnType<typeof sqliteJsonBuildObject<O>> {
-	return sql`json_object(${sql.join(
-		Object.keys(obj).flatMap((key) => [
-			sql.lit(key),
-			jsonValuedNode(obj[key].toOperationNode())
-				? sql`json(${obj[key]})`
-				: obj[key],
+	return jsonObjectSql(
+		Object.entries(obj).map(([name, value]) => [
+			name,
+			isJsonExpression(value.toOperationNode()) ? asJson(value) : value,
 		]),
-	)})` as ReturnType<typeof sqliteJsonBuildObject<O>>;
+	) as ReturnType<typeof sqliteJsonBuildObject<O>>;
 }
 
 /**
@@ -919,13 +939,14 @@ function asJson<T>(expr: Expression<T>): RawBuilder<T> {
 	return sql<T>`json(${expr})`;
 }
 
-function jsonObjectArgs(
-	expr: SelectQueryBuilderExpression<unknown>,
-	table: string,
-) {
-	const args: Expression<unknown>[] = [];
+function fieldsOfRow(
+	row: SelectQueryBuilderExpression<unknown>,
+	alias: string,
+): JsonField[] {
+	const select = row.toOperationNode();
+	const jsonNames = jsonOutputNames(select);
 
-	for (const { selection } of expr.toOperationNode().selections ?? []) {
+	return (select.selections ?? []).map(({ selection }) => {
 		const name = selectionOutputName(selection);
 		if (!name) {
 			throw new Error(
@@ -933,15 +954,10 @@ function jsonObjectArgs(
 			);
 		}
 
-		const ref = sql.ref(`${table}.${name}`);
+		const ref = sql.ref(`${alias}.${name}`);
 
-		args.push(
-			sql.lit(name),
-			jsonValuedSelection(selection) ? sql`json(${ref})` : ref,
-		);
-	}
-
-	return args;
+		return [name, jsonNames.has(name) ? asJson(ref) : ref];
+	});
 }
 
 /**

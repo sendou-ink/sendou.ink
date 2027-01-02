@@ -23,7 +23,7 @@ vi.mock("./api/user-card-queries", () => ({
 
 afterEach(() => {
 	userCardsServer.calls = [];
-	vi.restoreAllMocks();
+	vi.useRealTimers();
 });
 
 describe("UserCardsProvider", () => {
@@ -52,8 +52,10 @@ describe("UserCardsProvider", () => {
 		const store = await renderStore();
 		store.request([1]);
 		await expect.poll(() => store.card(1)).toBeDefined();
-		const loadedAt = Date.now();
-		vi.spyOn(Date, "now").mockReturnValue(loadedAt + 10 * 60 * 1000);
+		vi.useFakeTimers({
+			toFake: ["Date"],
+			now: Temporal.Now.instant().add({ minutes: 10 }).epochMilliseconds,
+		});
 
 		store.request([1]);
 

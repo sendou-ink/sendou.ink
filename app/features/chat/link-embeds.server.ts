@@ -23,7 +23,6 @@ import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import * as VodRepository from "~/features/vods/VodRepository.server";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import type { CommonUser } from "~/utils/kysely.server";
 import type { LinkEmbedData } from "./chat-types";
 import type * as LinkEmbeds from "./core/LinkEmbeds";
@@ -93,7 +92,7 @@ export async function resolveLinkEmbed({
 				type: "tournament",
 				name: tournament.ctx.name,
 				logoUrl: tournament.ctx.logoUrl,
-				startsAt: dateToDatabaseTimestamp(tournament.ctx.startsAt),
+				startsAt: tournament.ctx.startsAt,
 				teamsCount: tournament.ctx.teams.length,
 				status: tournament.status,
 			};
@@ -429,7 +428,7 @@ async function resolveScrim({
 		startsAt: post.startsAt,
 		status: post.canceled
 			? "CANCELED"
-			: post.startsAt < databaseTimestampNow()
+			: Temporal.Instant.compare(post.startsAt, Temporal.Now.instant()) < 0
 				? "PLAYED"
 				: "BOOKED",
 		sides: [sideOf(post), sideOf(acceptedRequest)],
@@ -459,7 +458,7 @@ async function resolveLobby({
 		roomSize: lobby.roomSize,
 		status: lobby.endedAt
 			? "FINISHED"
-			: lobby.startsAt > databaseTimestampNow()
+			: Temporal.Instant.compare(lobby.startsAt, Temporal.Now.instant()) > 0
 				? "UPCOMING"
 				: "ONGOING",
 	};

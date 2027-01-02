@@ -27,18 +27,12 @@ export default function PlusVotingResultsPage() {
 			<h2 class="text-center">
 				Voting results for{" "}
 				<LocaleTime
-					date={
-						new Date(
-							data().lastCompletedVoting.year,
-							data().lastCompletedVoting.month,
-						)
-					}
+					date={data().votingMonth}
 					options={{
 						month: "numeric",
 						year: "numeric",
 					}}
 					inline
-					wallClock
 				/>
 			</h2>
 			{data().ownScores.length > 0 ? (

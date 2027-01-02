@@ -20,7 +20,6 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
-import { localTimeZone } from "~/utils/dates";
 import { ogPageImage } from "~/utils/meta-tags";
 import { selectableTimezone, TIMEZONES } from "~/utils/timezones";
 import { LFG_PAGE, navIconUrl } from "~/utils/urls";
@@ -112,8 +111,7 @@ export default function LFGNewPostPage() {
 							postId: data().postToEdit?.id,
 							type: data().postToEdit?.type ?? availableTypes()[0],
 							timezone:
-								data().postToEdit?.timezone ??
-								selectableTimezone(timeZone() ?? localTimeZone()),
+								data().postToEdit?.timezone ?? selectableTimezone(timeZone()),
 							postText: data().postToEdit?.text ?? "",
 							teamMemberIds: defaultTeamMemberIds(data(), user()?.id),
 							plusTierVisibility: data().postToEdit?.plusTierVisibility

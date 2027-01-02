@@ -25,7 +25,6 @@ import { tournamentMatchChannel } from "~/features/tournament-match/tournament-m
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import { streamQueueBoardData } from "~/features/tournament-stream-queue/tournament-stream-queue-utils.server";
 import { modesShort } from "~/modules/in-game-lists/modes";
-import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
 import { avatarUrl } from "~/utils/urls";
 import * as BroadcastCastRepository from "../BroadcastCastRepository.server";
 import {
@@ -362,7 +361,7 @@ async function otherMatches({
 		];
 	});
 
-	const now = Date.now();
+	const now = Temporal.Now.instant().epochMilliseconds;
 	const candidates = candidatesByBracket.flat();
 	const lastReportedAts =
 		await BroadcastCastRepository.findAllLastGameReportedAtByMatchIds(
@@ -372,8 +371,7 @@ async function otherMatches({
 	const finished = lastReportedAts.map((row) => ({
 		matchId: row.matchId,
 		leavesAt:
-			databaseTimestampToJavascriptTimestamp(row.lastReportedAt) +
-			BROADCAST_FINISHED_SET_SHOWN_MS,
+			row.lastReportedAt.epochMilliseconds + BROADCAST_FINISHED_SET_SHOWN_MS,
 	}));
 	const recent = finished.filter((set) => set.leavesAt > now);
 	const fillCount = Math.max(
@@ -474,7 +472,8 @@ async function teamSpotlight({
 
 	const brackets = R.sortBy(
 		tournament.brackets.filter((bracket) => !bracket.preview),
-		(bracket) => bracket.createdAt ?? Number.POSITIVE_INFINITY,
+		(bracket) =>
+			bracket.createdAt?.epochMilliseconds ?? Number.POSITIVE_INFINITY,
 		(bracket) => bracket.idx,
 	);
 	const matchIds = brackets.flatMap((bracket) =>
@@ -545,7 +544,7 @@ async function teamShowcase({
 			seriesName: series.name,
 			results: TeamShowcase.bestResults({
 				userIds,
-				now: new Date(),
+				now: Temporal.Now.instant().epochMilliseconds,
 				weighsTier: false,
 				results: await BroadcastCastRepository.findAllSeriesResultsByUserIds({
 					userIds,
@@ -577,7 +576,7 @@ async function teamShowcase({
 		type: "highlightedResults",
 		results: TeamShowcase.bestResults({
 			userIds,
-			now: new Date(),
+			now: Temporal.Now.instant().epochMilliseconds,
 			weighsTier: true,
 			results: await BroadcastCastRepository.findAllHighlightedResultsByUserIds(
 				{

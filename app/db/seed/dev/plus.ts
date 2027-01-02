@@ -1,4 +1,4 @@
-import { lastCompletedVoting } from "~/features/plus-voting/core/voting-time";
+import { lastCompletedVotingMonth } from "~/features/plus-voting/core/voting-time";
 import {
 	PLUS_DOWNVOTE,
 	PLUS_UPVOTE,
@@ -57,7 +57,7 @@ async function seedLastMonthsVoting(users: SeededUsers) {
 }
 
 async function seedSuggestions(users: SeededUsers, memberIds: number[]) {
-	const { month, year } = lastCompletedVoting(new Date());
+	const lastVotingMonth = lastCompletedVotingMonth();
 	const suggestableIds = users.crowdIds.slice(100, 100 + SUGGESTED_COUNT * 2);
 
 	for (let i = 0; i < SUGGESTED_COUNT; i++) {
@@ -69,7 +69,7 @@ async function seedSuggestions(users: SeededUsers, memberIds: number[]) {
 			authorId: suggesterId,
 			suggestedId,
 			tier: faker.helpers.arrayElement([1, 2, 3]),
-			...(isLastMonths ? { month, year } : {}),
+			...(isLastMonths ? { votingMonth: lastVotingMonth } : {}),
 		});
 	}
 }

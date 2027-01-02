@@ -1,8 +1,8 @@
 import { type Navigator, query, useNavigate } from "@solidjs/router";
-import { isDeepEqual } from "remeda";
 import { createMemo } from "solid-js";
 import * as v from "valibot";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { renderRoutes } from "~/utils/test-render";
 import {
 	useLocationSearchParams,

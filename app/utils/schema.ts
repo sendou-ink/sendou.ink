@@ -515,16 +515,6 @@ export function actualNumber(value: unknown) {
 	return Number.isNaN(parsed) ? undefined : parsed;
 }
 
-export function date(value: unknown) {
-	if (typeof value === "string" || typeof value === "number") {
-		const valueAsNumber = Number(value);
-
-		return new Date(Number.isNaN(valueAsNumber) ? value : valueAsNumber);
-	}
-
-	return value;
-}
-
 export function noDuplicates(arr: (number | string)[]) {
 	return new Set(arr).size === arr.length;
 }
@@ -560,11 +550,3 @@ export function numericEnum<TValues extends readonly number[]>(
 		),
 	) as unknown as v.GenericSchema<number, TValues[number]>;
 }
-
-export const dayMonthYear = v.object({
-	day: v.pipe(coerceNumber(), v.integer(), v.minValue(1), v.maxValue(31)),
-	month: v.pipe(coerceNumber(), v.integer(), v.minValue(0), v.maxValue(11)),
-	year: v.pipe(coerceNumber(), v.integer(), v.minValue(2015), v.maxValue(2100)),
-});
-
-export type DayMonthYear = v.InferOutput<typeof dayMonthYear>;

@@ -4,16 +4,15 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import * as AvatarAccessoryRepository from "./AvatarAccessoryRepository.server";
 import * as AvatarAccessory from "./core/AvatarAccessory";
 
-const IN_SEASON = new Date("2026-12-10T12:00:00Z");
-const OFF_SEASON = new Date("2026-06-10T12:00:00Z");
+const IN_SEASON = Temporal.Instant.from("2026-12-10T12:00:00Z");
+const OFF_SEASON = Temporal.Instant.from("2026-06-10T12:00:00Z");
 // expiry is checked against SQLite's own clock, which fake timers don't move
-const FAR_FUTURE = new Date("2999-01-01T00:00:00Z");
-const LONG_AGO = new Date("2000-01-01T00:00:00Z");
+const FAR_FUTURE = Temporal.Instant.from("2999-01-01T00:00:00Z");
+const LONG_AGO = Temporal.Instant.from("2000-01-01T00:00:00Z");
 
 const PLACEMENT = AvatarAccessory.defaultPlacement("SANTA_HAT");
 
@@ -23,7 +22,7 @@ const otherId = () => users.id(2);
 
 beforeEach(async () => {
 	vi.useFakeTimers({ toFake: ["Date"] });
-	vi.setSystemTime(IN_SEASON);
+	vi.setSystemTime(IN_SEASON.epochMilliseconds);
 	await users.create(2, { discordAvatar: "hash" });
 });
 
@@ -43,7 +42,7 @@ describe("userAvatar with an accessory", () => {
 		await putOnHat(wearerId(), "hat.webp");
 		expect(await avatarOf(wearerId())).toBe("hat.webp");
 
-		vi.setSystemTime(OFF_SEASON);
+		vi.setSystemTime(OFF_SEASON.epochMilliseconds);
 
 		expect(await avatarOf(wearerId())).toBe(`avatar-${wearerId()}-hash.webp`);
 	});
@@ -158,7 +157,7 @@ async function putOnHat(
 			placement: PLACEMENT,
 			fileName,
 			baseImgId: syncedAvatarImgId,
-			expiresAt: dateToDatabaseTimestamp(expiresAt),
+			expiresAt,
 		}),
 	);
 }

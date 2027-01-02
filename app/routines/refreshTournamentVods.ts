@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import * as R from "remeda";
 import * as TournamentMatchVodRepository from "~/features/tournament-bracket/TournamentMatchVodRepository.server";
 import { hasTwitchEnvVars } from "~/modules/twitch/utils.server";
@@ -6,7 +5,7 @@ import {
 	getVideosByIds,
 	MAX_VIDEO_IDS_PER_REQUEST,
 } from "~/modules/twitch/vods";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeFromNow } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import { Routine } from "./routine.server";
 
@@ -57,9 +56,7 @@ async function refreshTournamentVods() {
 		await TournamentMatchVodRepository.saveTwitchVideoCheck({
 			removedVideoIds,
 			foundVideos,
-			nextCheckAfter: dateToDatabaseTimestamp(
-				addDays(new Date(), RECHECK_INTERVAL_DAYS),
-			),
+			nextCheckAfter: timeFromNow({ days: RECHECK_INTERVAL_DAYS }),
 		});
 
 		removedCount += removedVideoIds.length;

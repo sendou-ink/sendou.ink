@@ -14,7 +14,6 @@ import {
 import { resolveMatchMapList } from "~/features/tournament-match/core/mapList.server";
 import { reportScore } from "~/features/tournament-match/core/reportScore.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
-import { databaseTimestampNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import * as BracketRepository from "./BracketRepository.server";
 import * as Engine from "./core/engine";
@@ -276,7 +275,7 @@ describe("BracketRepository league chat room expiry", () => {
 		);
 		await TournamentMatchScheduleFactory.schedule({
 			matchId: setup.matchId,
-			scheduledAt: databaseTimestampNow(),
+			scheduledAt: Temporal.Now.instant(),
 		});
 
 		return setup;
@@ -438,7 +437,9 @@ describe("BracketRepository.findByTournamentId", () => {
 
 const roomLifespanDays = async (id: number) =>
 	Math.round(
-		((await roomById(id)).expiresAt - databaseTimestampNow()) / (24 * 60 * 60),
+		Temporal.Now.instant()
+			.until((await roomById(id)).expiresAt)
+			.total("hours") / 24,
 	);
 
 const roomById = (id: number) =>

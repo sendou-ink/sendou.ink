@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, test } from "vitest";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	formatFlexTimeDisplay,
 	generateTimeOptions,
@@ -37,128 +36,174 @@ describe("parseLutiSeasonFromName", () => {
 
 describe("generateTimeOptions", () => {
 	test("includes both start and end times", () => {
-		const start = new Date("2025-01-15T14:15:00Z");
-		const end = new Date("2025-01-15T16:45:00Z");
+		const start = Temporal.Instant.from("2025-01-15T14:15:00Z");
+		const end = Temporal.Instant.from("2025-01-15T16:45:00Z");
 
 		const result = generateTimeOptions(start, end);
 
-		expect(result).toContain(start.getTime());
-		expect(result).toContain(end.getTime());
+		expect(result).toContainEqual(start);
+		expect(result).toContainEqual(end);
 	});
 
 	test("includes all :00 and :30 times in range", () => {
-		const start = new Date("2025-01-15T14:00:00Z");
-		const end = new Date("2025-01-15T16:00:00Z");
+		const start = Temporal.Instant.from("2025-01-15T14:00:00Z");
+		const end = Temporal.Instant.from("2025-01-15T16:00:00Z");
 
 		const result = generateTimeOptions(start, end);
 
-		expect(result).toContain(new Date("2025-01-15T14:00:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T14:30:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T15:00:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T15:30:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T16:00:00Z").getTime());
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T14:00:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T14:30:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T15:00:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T15:30:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T16:00:00Z"),
+		);
 	});
 
 	test("clears seconds and milliseconds from all times", () => {
-		const start = new Date("2025-01-15T14:15:23.456Z");
-		const end = new Date("2025-01-15T15:45:59.999Z");
+		const start = Temporal.Instant.from("2025-01-15T14:15:23.456Z");
+		const end = Temporal.Instant.from("2025-01-15T15:45:59.999Z");
 
 		const result = generateTimeOptions(start, end);
 
-		for (const timestamp of result) {
-			const date = new Date(timestamp);
-			expect(date.getSeconds()).toBe(0);
-			expect(date.getMilliseconds()).toBe(0);
+		for (const time of result) {
+			expect(time.epochMilliseconds % 60_000).toBe(0);
 		}
 	});
 
 	test("returns sorted timestamps", () => {
-		const start = new Date("2025-01-15T14:15:00Z");
-		const end = new Date("2025-01-15T16:45:00Z");
+		const start = Temporal.Instant.from("2025-01-15T14:15:00Z");
+		const end = Temporal.Instant.from("2025-01-15T16:45:00Z");
 
 		const result = generateTimeOptions(start, end);
 
 		for (let i = 1; i < result.length; i++) {
-			expect(result[i]).toBeGreaterThan(result[i - 1]);
+			expect(Temporal.Instant.compare(result[i], result[i - 1]) > 0).toBe(true);
 		}
 	});
 
 	test("handles start time between :00 and :30", () => {
-		const start = new Date("2025-01-15T14:10:00Z");
-		const end = new Date("2025-01-15T15:00:00Z");
+		const start = Temporal.Instant.from("2025-01-15T14:10:00Z");
+		const end = Temporal.Instant.from("2025-01-15T15:00:00Z");
 
 		const result = generateTimeOptions(start, end);
 
-		expect(result).toContain(new Date("2025-01-15T14:10:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T14:30:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T15:00:00Z").getTime());
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T14:10:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T14:30:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T15:00:00Z"),
+		);
 	});
 
 	test("handles start time between :30 and :00", () => {
-		const start = new Date("2025-01-15T14:45:00Z");
-		const end = new Date("2025-01-15T16:00:00Z");
+		const start = Temporal.Instant.from("2025-01-15T14:45:00Z");
+		const end = Temporal.Instant.from("2025-01-15T16:00:00Z");
 
 		const result = generateTimeOptions(start, end);
 
-		expect(result).toContain(new Date("2025-01-15T14:45:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T15:00:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T15:30:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T16:00:00Z").getTime());
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T14:45:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T15:00:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T15:30:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T16:00:00Z"),
+		);
 	});
 
 	test("handles range less than 30 minutes", () => {
-		const start = new Date("2025-01-15T14:15:00Z");
-		const end = new Date("2025-01-15T14:25:00Z");
+		const start = Temporal.Instant.from("2025-01-15T14:15:00Z");
+		const end = Temporal.Instant.from("2025-01-15T14:25:00Z");
 
 		const result = generateTimeOptions(start, end);
 
 		expect(result).toEqual([
-			new Date("2025-01-15T14:15:00Z").getTime(),
-			new Date("2025-01-15T14:25:00Z").getTime(),
+			Temporal.Instant.from("2025-01-15T14:15:00Z"),
+			Temporal.Instant.from("2025-01-15T14:25:00Z"),
 		]);
 	});
 
 	test("handles exact hour boundaries", () => {
-		const start = new Date("2025-01-15T14:00:00Z");
-		const end = new Date("2025-01-15T17:00:00Z");
+		const start = Temporal.Instant.from("2025-01-15T14:00:00Z");
+		const end = Temporal.Instant.from("2025-01-15T17:00:00Z");
 
 		const result = generateTimeOptions(start, end);
 
-		expect(result).toContain(new Date("2025-01-15T14:00:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T14:30:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T15:00:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T15:30:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T16:00:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T16:30:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T17:00:00Z").getTime());
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T14:00:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T14:30:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T15:00:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T15:30:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T16:00:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T16:30:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T17:00:00Z"),
+		);
 	});
 
 	test("handles exact half-hour boundaries", () => {
-		const start = new Date("2025-01-15T14:30:00Z");
-		const end = new Date("2025-01-15T16:30:00Z");
+		const start = Temporal.Instant.from("2025-01-15T14:30:00Z");
+		const end = Temporal.Instant.from("2025-01-15T16:30:00Z");
 
 		const result = generateTimeOptions(start, end);
 
-		expect(result).toContain(new Date("2025-01-15T14:30:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T15:00:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T15:30:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T16:00:00Z").getTime());
-		expect(result).toContain(new Date("2025-01-15T16:30:00Z").getTime());
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T14:30:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T15:00:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T15:30:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T16:00:00Z"),
+		);
+		expect(result).toContainEqual(
+			Temporal.Instant.from("2025-01-15T16:30:00Z"),
+		);
 	});
 
 	test("does not include duplicate times", () => {
-		const start = new Date("2025-01-15T14:00:00Z");
-		const end = new Date("2025-01-15T15:00:00Z");
+		const start = Temporal.Instant.from("2025-01-15T14:00:00Z");
+		const end = Temporal.Instant.from("2025-01-15T15:00:00Z");
 
 		const result = generateTimeOptions(start, end);
 
-		const uniqueValues = new Set(result);
+		const uniqueValues = new Set(result.map(String));
 		expect(result.length).toBe(uniqueValues.size);
 	});
 
 	test("handles maximum 3-hour range", () => {
-		const start = new Date("2025-01-15T14:00:00Z");
-		const end = new Date("2025-01-15T17:00:00Z");
+		const start = Temporal.Instant.from("2025-01-15T14:00:00Z");
+		const end = Temporal.Instant.from("2025-01-15T17:00:00Z");
 
 		const result = generateTimeOptions(start, end);
 
@@ -176,8 +221,8 @@ describe("generateTimeOptions", () => {
 
 		// the request dialog generates the options in the browser, the mutation re-generates them on the server to validate the pick
 		test("offers the same start times in a browser at a :45 UTC offset as the server accepts", () => {
-			const start = new Date("2026-10-30T19:00:00Z");
-			const end = new Date("2026-10-30T20:00:00Z");
+			const start = Temporal.Instant.from("2026-10-30T19:00:00Z");
+			const end = Temporal.Instant.from("2026-10-30T20:00:00Z");
 
 			process.env.TZ = "Asia/Kathmandu";
 			const offeredInBrowser = generateTimeOptions(start, end);
@@ -185,8 +230,8 @@ describe("generateTimeOptions", () => {
 			process.env.TZ = "UTC";
 			const acceptedOnServer = generateTimeOptions(start, end);
 
-			expect(offeredInBrowser.map((t) => new Date(t).toISOString())).toEqual(
-				acceptedOnServer.map((t) => new Date(t).toISOString()),
+			expect(offeredInBrowser.map(String)).toEqual(
+				acceptedOnServer.map(String),
 			);
 		});
 	});
@@ -194,7 +239,7 @@ describe("generateTimeOptions", () => {
 
 describe("formatFlexTimeDisplay", () => {
 	test("returns null when totalMinutes is 0", () => {
-		const timestamp = dateToDatabaseTimestamp(new Date("2025-01-15T14:00:00Z"));
+		const timestamp = Temporal.Instant.from("2025-01-15T14:00:00Z");
 
 		const result = formatFlexTimeDisplay(timestamp, timestamp);
 
@@ -202,8 +247,8 @@ describe("formatFlexTimeDisplay", () => {
 	});
 
 	test("returns null when endTimestamp is before startTimestamp", () => {
-		const start = dateToDatabaseTimestamp(new Date("2025-01-15T14:00:00Z"));
-		const end = dateToDatabaseTimestamp(new Date("2025-01-15T13:00:00Z"));
+		const start = Temporal.Instant.from("2025-01-15T14:00:00Z");
+		const end = Temporal.Instant.from("2025-01-15T13:00:00Z");
 
 		const result = formatFlexTimeDisplay(start, end);
 
@@ -211,8 +256,8 @@ describe("formatFlexTimeDisplay", () => {
 	});
 
 	test("returns formatted minutes when only minutes (no hours)", () => {
-		const start = dateToDatabaseTimestamp(new Date("2025-01-15T14:00:00Z"));
-		const end = dateToDatabaseTimestamp(new Date("2025-01-15T14:45:00Z"));
+		const start = Temporal.Instant.from("2025-01-15T14:00:00Z");
+		const end = Temporal.Instant.from("2025-01-15T14:45:00Z");
 
 		const result = formatFlexTimeDisplay(start, end);
 
@@ -220,8 +265,8 @@ describe("formatFlexTimeDisplay", () => {
 	});
 
 	test("returns formatted hours when exactly on the hour", () => {
-		const start = dateToDatabaseTimestamp(new Date("2025-01-15T14:00:00Z"));
-		const end = dateToDatabaseTimestamp(new Date("2025-01-15T16:00:00Z"));
+		const start = Temporal.Instant.from("2025-01-15T14:00:00Z");
+		const end = Temporal.Instant.from("2025-01-15T16:00:00Z");
 
 		const result = formatFlexTimeDisplay(start, end);
 
@@ -229,8 +274,8 @@ describe("formatFlexTimeDisplay", () => {
 	});
 
 	test("returns formatted hours and minutes when both present", () => {
-		const start = dateToDatabaseTimestamp(new Date("2025-01-15T14:00:00Z"));
-		const end = dateToDatabaseTimestamp(new Date("2025-01-15T15:30:00Z"));
+		const start = Temporal.Instant.from("2025-01-15T14:00:00Z");
+		const end = Temporal.Instant.from("2025-01-15T15:30:00Z");
 
 		const result = formatFlexTimeDisplay(start, end);
 
@@ -238,8 +283,8 @@ describe("formatFlexTimeDisplay", () => {
 	});
 
 	test("handles 1 minute difference", () => {
-		const start = dateToDatabaseTimestamp(new Date("2025-01-15T14:00:00Z"));
-		const end = dateToDatabaseTimestamp(new Date("2025-01-15T14:01:00Z"));
+		const start = Temporal.Instant.from("2025-01-15T14:00:00Z");
+		const end = Temporal.Instant.from("2025-01-15T14:01:00Z");
 
 		const result = formatFlexTimeDisplay(start, end);
 
@@ -247,8 +292,8 @@ describe("formatFlexTimeDisplay", () => {
 	});
 
 	test("handles 1 hour difference", () => {
-		const start = dateToDatabaseTimestamp(new Date("2025-01-15T14:00:00Z"));
-		const end = dateToDatabaseTimestamp(new Date("2025-01-15T15:00:00Z"));
+		const start = Temporal.Instant.from("2025-01-15T14:00:00Z");
+		const end = Temporal.Instant.from("2025-01-15T15:00:00Z");
 
 		const result = formatFlexTimeDisplay(start, end);
 
@@ -256,8 +301,8 @@ describe("formatFlexTimeDisplay", () => {
 	});
 
 	test("handles multiple hours and minutes", () => {
-		const start = dateToDatabaseTimestamp(new Date("2025-01-15T14:00:00Z"));
-		const end = dateToDatabaseTimestamp(new Date("2025-01-15T17:25:00Z"));
+		const start = Temporal.Instant.from("2025-01-15T14:00:00Z");
+		const end = Temporal.Instant.from("2025-01-15T17:25:00Z");
 
 		const result = formatFlexTimeDisplay(start, end);
 
@@ -265,8 +310,8 @@ describe("formatFlexTimeDisplay", () => {
 	});
 
 	test("handles 59 minutes", () => {
-		const start = dateToDatabaseTimestamp(new Date("2025-01-15T14:00:00Z"));
-		const end = dateToDatabaseTimestamp(new Date("2025-01-15T14:59:00Z"));
+		const start = Temporal.Instant.from("2025-01-15T14:00:00Z");
+		const end = Temporal.Instant.from("2025-01-15T14:59:00Z");
 
 		const result = formatFlexTimeDisplay(start, end);
 
@@ -274,8 +319,8 @@ describe("formatFlexTimeDisplay", () => {
 	});
 
 	test("handles exactly 60 minutes as 1 hour", () => {
-		const start = dateToDatabaseTimestamp(new Date("2025-01-15T14:00:00Z"));
-		const end = dateToDatabaseTimestamp(new Date("2025-01-15T15:00:00Z"));
+		const start = Temporal.Instant.from("2025-01-15T14:00:00Z");
+		const end = Temporal.Instant.from("2025-01-15T15:00:00Z");
 
 		const result = formatFlexTimeDisplay(start, end);
 
@@ -283,8 +328,8 @@ describe("formatFlexTimeDisplay", () => {
 	});
 
 	test("handles 61 minutes as 1 hour 1 minute", () => {
-		const start = dateToDatabaseTimestamp(new Date("2025-01-15T14:00:00Z"));
-		const end = dateToDatabaseTimestamp(new Date("2025-01-15T15:01:00Z"));
+		const start = Temporal.Instant.from("2025-01-15T14:00:00Z");
+		const end = Temporal.Instant.from("2025-01-15T15:01:00Z");
 
 		const result = formatFlexTimeDisplay(start, end);
 
@@ -293,8 +338,7 @@ describe("formatFlexTimeDisplay", () => {
 });
 
 describe("requestStarts", () => {
-	const at = (time: string) =>
-		dateToDatabaseTimestamp(new Date(`2025-01-15T${time}:00Z`));
+	const at = (time: string) => Temporal.Instant.from(`2025-01-15T${time}:00Z`);
 	const post = { startsAt: at("19:00"), rangeEndsAt: at("20:30") };
 
 	test("offers every half hour of the post's flexibility", () => {
@@ -333,8 +377,7 @@ describe("requestStarts", () => {
 });
 
 describe("relistedTimes", () => {
-	const at = (time: string) =>
-		dateToDatabaseTimestamp(new Date(`2025-01-15T${time}:00Z`));
+	const at = (time: string) => Temporal.Instant.from(`2025-01-15T${time}Z`);
 
 	test.each([
 		{
@@ -379,8 +422,7 @@ describe("relistedTimes", () => {
 });
 
 describe("postSpan", () => {
-	const at = (time: string) =>
-		dateToDatabaseTimestamp(new Date(`2025-01-15T${time}:00Z`));
+	const at = (time: string) => Temporal.Instant.from(`2025-01-15T${time}:00Z`);
 
 	test("reaches from the earliest start to the end of a scrim from the latest", () => {
 		expect(

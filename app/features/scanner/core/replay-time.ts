@@ -1,3 +1,5 @@
+import { localTimeZone } from "~/utils/dates";
+
 /**
  * Turns the replay browser's on-screen recording timestamp (console-locale
  * formatted: "3/7/2026 22:28", "7.3.2026 22:28", "2026/3/7 22:28",
@@ -22,7 +24,7 @@ type Ymd = { year: number; month: number; day: number };
 
 /**
  * Parses a replay timestamp into UTC epoch ms, or null when invalid. `now`
- * (default `Date.now()`) anchors the recency disambiguation — pass the moment
+ * (default: the current time) anchors the recency disambiguation — pass the moment
  * the replay screen was on-screen, not the send time.
  */
 export function parseReplayTimestamp(
@@ -57,7 +59,7 @@ export function parseReplayTimestamp(
 
 	if (resolved.swapped) {
 		const swapped = toEpoch(resolved.swapped, hours, minutes);
-		const ref = now ?? Date.now();
+		const ref = now ?? Temporal.Now.instant().epochMilliseconds;
 		if (
 			swapped !== null &&
 			isRecent(swapped, ref) &&
@@ -78,16 +80,13 @@ function toEpoch(
 	hours: number,
 	minutes: number,
 ): number | null {
-	const date = new Date(year, month - 1, day, hours, minutes);
-	// the Date constructor rolls invalid dates over (31/2 → 2/3); reject those
-	if (
-		date.getFullYear() !== year ||
-		date.getMonth() !== month - 1 ||
-		date.getDate() !== day
-	) {
-		return null;
-	}
-	return date.getTime();
+	const date = Temporal.PlainDate.from({ year, month, day });
+	// a day the month doesn't have becomes its last one (31/2 → 28/2); reject those
+	if (date.day !== day) return null;
+	return date.toZonedDateTime({
+		timeZone: localTimeZone(),
+		plainTime: { hour: hours, minute: minutes },
+	}).epochMilliseconds;
 }
 
 /**
@@ -136,9 +135,7 @@ function resolveDateParts(
 }
 
 function dayBeforeMonth(locale: string | undefined): boolean {
-	const parts = new Intl.DateTimeFormat(locale).formatToParts(
-		new Date(2000, 0, 2),
-	);
+	const parts = new Intl.DateTimeFormat(locale).formatToParts();
 	const dayIndex = parts.findIndex((p) => p.type === "day");
 	const monthIndex = parts.findIndex((p) => p.type === "month");
 	return dayIndex !== -1 && monthIndex !== -1 && dayIndex < monthIndex;

@@ -9,7 +9,6 @@ import {
 	requirePermission,
 	requireRole,
 } from "~/modules/permissions/guards.server";
-import { databaseTimestampNow } from "~/utils/dates";
 import { badRequestIfFalsy } from "~/utils/http-errors.server";
 import { logger } from "~/utils/logger";
 import { id } from "~/utils/schema";
@@ -71,7 +70,7 @@ export const saveArt = defineFormMutation(
 				description: values.description,
 				url: await uploadArtImage(values.img),
 				validatedAt: user.roles.includes("SUPPORTER")
-					? databaseTimestampNow()
+					? Temporal.Now.instant()
 					: null,
 				linkedUsers,
 				tags: values.tags,

@@ -1,4 +1,3 @@
-import { TZDate } from "@date-fns/tz";
 import type { RouteProps } from "@solidjs/router";
 import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
@@ -58,7 +57,6 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
-import { databaseTimestampToDate } from "~/utils/dates";
 import {
 	BLANK_IMAGE_URL,
 	calendarEventPage,
@@ -740,28 +738,25 @@ function EventsList(props: { showYear?: boolean; filteredByMonth?: boolean }) {
 	const page = useOrganizationPage();
 	const { timeZone } = useUserIntlPreference();
 
-	const startMonth = (startsAt: number) => {
-		const zone = timeZone();
-
-		return (
-			zone
-				? new TZDate(startsAt * 1000, zone)
-				: databaseTimestampToDate(startsAt)
-		).getMonth();
-	};
-
 	const events = () =>
 		props.filteredByMonth
-			? page
-					.events()
-					.events.filter(
-						(event) => startMonth(event.startsAt) === page.events().month,
-					)
+			? page.events().events.filter(
+					(event) =>
+						// the page's month counts from 0
+						event.startsAt.toZonedDateTimeISO(timeZone()).month - 1 ===
+						page.events().month,
+				)
 			: page.events().events;
 	const pastEvents = () =>
-		events().filter((event) => event.startsAt < page.events().now);
+		events().filter(
+			(event) =>
+				Temporal.Instant.compare(event.startsAt, page.events().now) < 0,
+		);
 	const upcomingEvents = () =>
-		events().filter((event) => event.startsAt >= page.events().now);
+		events().filter(
+			(event) =>
+				Temporal.Instant.compare(event.startsAt, page.events().now) >= 0,
+		);
 
 	return (
 		<div class="w-full stack xs">

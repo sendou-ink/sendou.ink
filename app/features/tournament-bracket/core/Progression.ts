@@ -2,10 +2,7 @@ import * as R from "remeda";
 import type { Tables } from "~/db/tables";
 import type { TournamentStageSettings } from "~/db/tables-json";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { invariant } from "../../../utils/invariant";
 import { isEliminationType } from "../tournament-bracket-utils";
 import * as SkippedRounds from "./SkippedRounds";
@@ -35,14 +32,14 @@ interface BracketBase {
 export interface InputBracket extends BracketBase {
 	id: string;
 	sources?: EditableSource[];
-	startTime?: Date;
+	startTime?: Temporal.Instant;
 	/** Already underway */
 	disabled?: boolean;
 }
 
 export interface ParsedBracket extends BracketBase {
 	sources?: DBSource[];
-	startTime?: number;
+	startTime?: Temporal.Instant;
 }
 
 export type ValidationError =
@@ -222,9 +219,7 @@ export function validatedBracketsToInputFormat(
 			settings: bracket.settings ?? {},
 			type: bracket.type,
 			requiresCheckIn: bracket.requiresCheckIn ?? false,
-			startTime: bracket.startTime
-				? databaseTimestampToDate(bracket.startTime)
-				: undefined,
+			startTime: bracket.startTime,
 			sources: bracket.sources?.map((source) => ({
 				bracketId: String(source.bracketIdx),
 				placements:
@@ -339,9 +334,7 @@ function toOutputBracketFormat(brackets: InputBracket[]): ParsedBracket[] {
 			settings: bracket.settings,
 			name: bracket.name,
 			requiresCheckIn: bracket.requiresCheckIn,
-			startTime: bracket.startTime
-				? dateToDatabaseTimestamp(bracket.startTime)
-				: undefined,
+			startTime: bracket.startTime,
 			sources: bracket.sources?.map((source) => {
 				const parsed = parsePlacements(source.placements);
 				const sourceBracketIdx = brackets.findIndex(
@@ -887,7 +880,7 @@ export function changedBracketProgression(
 		const oldBracket = oldProgression[i];
 		const newBracket = newProgression.at(i);
 
-		if (!newBracket || !R.isDeepEqual(oldBracket, newBracket)) {
+		if (!newBracket || !isDeepEqual(oldBracket, newBracket)) {
 			changed.push(i);
 		}
 	}
@@ -932,7 +925,7 @@ export function hasSameFormatSettings(
 	a: ParsedBracket["settings"] | null | undefined,
 	b: ParsedBracket["settings"] | null | undefined,
 ): boolean {
-	return R.isDeepEqual(
+	return isDeepEqual(
 		R.omit(a ?? {}, ["tiebreakers"]),
 		R.omit(b ?? {}, ["tiebreakers"]),
 	);
@@ -942,7 +935,7 @@ export function changedStartingBrackets(
 	oldProgression: ParsedBracket[],
 	newProgression: ParsedBracket[],
 ): boolean {
-	return !R.isDeepEqual(
+	return !isDeepEqual(
 		startingBrackets(oldProgression),
 		startingBrackets(newProgression),
 	);
@@ -1196,7 +1189,7 @@ export function isBracketOrder(
 	bracketOrder: number[],
 	progression: ParsedBracket[],
 ): boolean {
-	return R.isDeepEqual(
+	return isDeepEqual(
 		R.sortBy(bracketOrder, (idx) => idx),
 		R.range(0, progression.length),
 	);

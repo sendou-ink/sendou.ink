@@ -2,9 +2,9 @@ import { describe, expect, test, vi } from "vitest";
 import * as DailyCounterRepository from "../DailyCounterRepository.server";
 import * as DailyCounters from "./DailyCounters.server";
 
-const DAY = new Date("2026-12-16T12:00:00Z");
-const PREVIOUS_DAY = new Date("2026-12-15T12:00:00Z");
-const NEXT_DAY = new Date("2026-12-17T00:30:00Z");
+const DAY = Temporal.PlainDate.from("2026-12-16");
+const PREVIOUS_DAY = Temporal.PlainDate.from("2026-12-15");
+const NEXT_DAY = Temporal.PlainDate.from("2026-12-17");
 
 describe("DailyCounters.flush", () => {
 	test("adds the counts to the ones already stored", async () => {
@@ -22,7 +22,7 @@ describe("DailyCounters.flush", () => {
 		});
 	});
 
-	test("stores each count under the UTC day it happened on", async () => {
+	test("stores each count under the day it happened on", async () => {
 		DailyCounters.increment("views:/a", DAY);
 		DailyCounters.increment("views:/a", NEXT_DAY);
 		await DailyCounters.flush();

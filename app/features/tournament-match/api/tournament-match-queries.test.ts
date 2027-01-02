@@ -105,7 +105,7 @@ describe("tournamentMatchDetails", () => {
 			// biome-ignore lint/plugin: a state the surrounding bracket produces
 			await db
 				.updateTable("TournamentMatch")
-				.set({ opponentTwo: JSON.stringify({ id: null }) })
+				.set({ opponentTwo: { id: null } })
 				.where("id", "=", page.matchId)
 				.execute();
 
@@ -293,7 +293,9 @@ describe("tournamentMatchDetails", () => {
 			// first in the station's queue, no countdown to it
 			expect(first.eta).toBeNull();
 			// played after the first semifinal on the lone station
-			expect(second.eta!.earliest).toBeGreaterThan(Date.now());
+			expect(second.eta!.earliest).toBeGreaterThan(
+				Temporal.Now.instant().epochMilliseconds,
+			);
 		});
 
 		test("tells the stream station playing the queue the match is in, and whether it plays the match now", async () => {

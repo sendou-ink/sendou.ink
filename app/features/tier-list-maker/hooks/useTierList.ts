@@ -164,7 +164,9 @@ export function useTierList() {
 	};
 
 	const handleAddTier = () => {
-		setParams((draft) => draft.state.addTier(`tier-${Date.now()}`));
+		setParams((draft) =>
+			draft.state.addTier(`tier-${Temporal.Now.instant().epochMilliseconds}`),
+		);
 	};
 
 	const handleRemoveTier = (tierId: string) => {

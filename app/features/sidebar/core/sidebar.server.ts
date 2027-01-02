@@ -1,5 +1,4 @@
 import { cachified } from "@epic-web/cachified";
-import { addDays } from "date-fns";
 import * as R from "remeda";
 import * as ExternalStreamRepository from "~/features/admin/ExternalStreamRepository.server";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
@@ -37,7 +36,6 @@ import {
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
 import { cache, ttl } from "~/utils/cache.server";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import type { CommonUser } from "~/utils/kysely.server";
 import { avatarUrl, BLANK_IMAGE_URL, teamPage, userPage } from "~/utils/urls";
 import * as StreamRanking from "./StreamRanking";
@@ -152,7 +150,7 @@ async function showScheduleNudge(user: AuthenticatedUser | undefined) {
 	if (!user) return false;
 
 	const timezone = getViewerTimezone() ?? "UTC";
-	const now = new Date();
+	const now = Temporal.Now.instant();
 
 	if (!Availability.isLastDayOfWeek(now, timezone)) return false;
 
@@ -272,7 +270,7 @@ async function combinedStreams(): Promise<SidebarStream[]> {
 				imageUrl: row.avatar ? avatarUrl(row.avatar, "sm") : BLANK_IMAGE_URL,
 				url: LiveStream.url(row),
 				subtitle: "",
-				startsAt: databaseTimestampNow(),
+				startsAt: Temporal.Now.instant(),
 				tier: null,
 				peakXp: row.peakXp ?? undefined,
 			},
@@ -280,15 +278,15 @@ async function combinedStreams(): Promise<SidebarStream[]> {
 		});
 	}
 
-	const nowTimestamp = databaseTimestampNow();
-	const threeDaysFromNow = dateToDatabaseTimestamp(
-		addDays(new Date(), UPCOMING_TOURNAMENT_WINDOW_DAYS),
-	);
+	const now = Temporal.Now.instant();
+	const windowEndsAt = now.add({
+		hours: 24 * UPCOMING_TOURNAMENT_WINDOW_DAYS,
+	});
 	for (const event of upcomingTournaments) {
 		const effectiveTier = event.tier ?? event.tentativeTier;
 		if (effectiveTier === null) continue;
-		if (event.startsAt < nowTimestamp) continue;
-		if (event.startsAt > threeDaysFromNow) continue;
+		if (Temporal.Instant.compare(event.startsAt, now) < 0) continue;
+		if (Temporal.Instant.compare(event.startsAt, windowEndsAt) > 0) continue;
 		if (event.hidden) continue;
 
 		const membersPerTeam = event.minMembersPerTeam ?? 4;

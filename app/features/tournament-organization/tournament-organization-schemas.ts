@@ -149,7 +149,7 @@ export const banUserFormSchema = v.object({
 	expiresAt: datetimeOptional({
 		label: "labels.banUserExpiresAt",
 		bottomText: "bottomTexts.banUserExpiresAtHelp",
-		min: () => new Date(),
+		min: () => Temporal.Now.instant(),
 		minMessage: "errors.dateInPast",
 	}),
 });

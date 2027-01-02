@@ -1,13 +1,12 @@
 import { flush } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { render } from "~/utils/test-render";
 import { useShowUnseenDot } from "./notifications-hooks";
 
 const GRACE_MS = 10_000;
 
 function UnseenDot(props: {
-	notifications: Array<{ createdAt: number; seen: number }>;
+	notifications: Array<{ createdAt: Temporal.Instant; seen: number }>;
 }) {
 	const showDot = useShowUnseenDot(() => props.notifications);
 
@@ -17,9 +16,11 @@ function UnseenDot(props: {
 const dotStatus = (screen: Awaited<ReturnType<typeof render>>) =>
 	screen.getByTestId("dot").element().textContent;
 
-/** Database timestamp (seconds) for a moment relative to the fake clock. */
+/** A moment relative to the fake clock, in whole seconds like the database has them. */
 const createdAt = (offsetMs: number) =>
-	dateToDatabaseTimestamp(new Date(Date.now() + offsetMs));
+	Temporal.Now.instant()
+		.add({ milliseconds: offsetMs })
+		.round({ smallestUnit: "second", roundingMode: "floor" });
 
 const advanceTimers = async (ms: number) => {
 	await vi.advanceTimersByTimeAsync(ms);

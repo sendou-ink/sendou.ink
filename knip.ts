@@ -52,6 +52,7 @@ const config = {
 		"!vite-css-plugins.ts!",
 		"!vite-file-routes.ts!",
 		"!vite-i18n-plugin.ts!",
+		"!vite-temporal-polyfill-plugin.ts!",
 		"!app/utils/test-render.tsx!",
 		"!docs/site/src/plugins/**!",
 		// linked from html fixtures, which knip doesn't read

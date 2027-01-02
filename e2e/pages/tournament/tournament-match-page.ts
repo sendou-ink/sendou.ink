@@ -90,7 +90,7 @@ export class TournamentMatchPage {
 	}
 
 	/** Puts one candidate time on the set's board from the schedule tab's form. */
-	async proposeTime(date: Date) {
+	async proposeTime(date: Temporal.Instant) {
 		await expect(this.locators.scheduleTab).toBeVisible();
 		await fillDateTimeField({
 			scope: this.locators.scheduleTab,
@@ -111,7 +111,7 @@ export class TournamentMatchPage {
 	}
 
 	/** The organizer's final say on the set's time, from the admin tab. */
-	async organizerSetTime(date: Date) {
+	async organizerSetTime(date: Temporal.Instant) {
 		await fillDateTimeField({
 			scope: this.page.getByRole("tabpanel", { name: TAB_LABELS.admin }),
 			label: "Set time",

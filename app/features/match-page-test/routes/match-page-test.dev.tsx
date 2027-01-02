@@ -484,7 +484,9 @@ export default function MatchPageTestRoute() {
 							{
 								stageId: 1,
 								mode: "SZ",
-								timestamp: 1712855000,
+								timestamp: Temporal.Instant.fromEpochMilliseconds(
+									1712855000 * 1000,
+								),
 								winner: "ALPHA",
 								weapons: {
 									alpha: [40, 10, 1100, 3040],
@@ -548,7 +550,9 @@ export default function MatchPageTestRoute() {
 							{
 								stageId: 4,
 								mode: "TC",
-								timestamp: 1712855600,
+								timestamp: Temporal.Instant.fromEpochMilliseconds(
+									1712855600 * 1000,
+								),
 								winner: "ALPHA",
 								weapons: {
 									alpha: [40, 10, 1100, 3040],
@@ -612,7 +616,9 @@ export default function MatchPageTestRoute() {
 							{
 								stageId: 2,
 								mode: "RM",
-								timestamp: 1712856200,
+								timestamp: Temporal.Instant.fromEpochMilliseconds(
+									1712856200 * 1000,
+								),
 								winner: "ALPHA",
 								ko: true,
 								weapons: {

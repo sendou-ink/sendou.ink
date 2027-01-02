@@ -4,13 +4,13 @@ import type {
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
-import { dayMonthYearToDatabaseTimestamp } from "~/utils/dates";
 import { formatDuration } from "~/utils/duration";
 import type { Vod } from "./vods-types";
 import {
 	extractYoutubeIdFromVideoUrl,
 	generateYoutubeTimestamps,
 	hoursMinutesSecondsStringToSeconds,
+	publishedAtFromDate,
 	vodToVideoBeingAdded,
 } from "./vods-utils";
 
@@ -231,21 +231,21 @@ describe("vodToVideoBeingAdded", () => {
 		}
 	});
 
-	test("round-trips the stored day/month/year regardless of server timezone", () => {
-		const date = { day: 5, month: 0, year: 2024 };
+	test("round-trips the stored day regardless of server timezone", () => {
+		const date = Temporal.PlainDate.from("2024-01-05");
 		const vod: Vod = {
 			id: 1,
 			title: "Test VOD",
 			type: "TOURNAMENT",
 			youtubeId: "dQw4w9WgXcQ",
-			youtubePublishedAt: dayMonthYearToDatabaseTimestamp(date),
+			youtubePublishedAt: publishedAtFromDate(date),
 			submitterUserId: 1,
 			matches: [],
 		};
 
 		const result = vodToVideoBeingAdded(vod);
 
-		expect(result.date).toEqual(date);
+		expect(result.date.toString()).toBe(date.toString());
 	});
 
 	test.each([
@@ -258,11 +258,9 @@ describe("vodToVideoBeingAdded", () => {
 			title: "Test cast",
 			type: "CAST",
 			youtubeId: "dQw4w9WgXcQ",
-			youtubePublishedAt: dayMonthYearToDatabaseTimestamp({
-				day: 5,
-				month: 0,
-				year: 2024,
-			}),
+			youtubePublishedAt: publishedAtFromDate(
+				Temporal.PlainDate.from("2024-01-05"),
+			),
 			submitterUserId: 1,
 			matches: [
 				{

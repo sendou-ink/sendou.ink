@@ -3,7 +3,7 @@ import * as R from "remeda";
 import { createMemo, For } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
-import { LineChart } from "~/components/LineChart";
+import { dayToX, LineChart } from "~/components/LineChart";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { UserLink } from "~/components/UserLink";
@@ -267,7 +267,7 @@ function Adoption(props: { adoption: queries.VoiceDashboardData["adoption"] }) {
 			([type, rows]) => ({
 				label: type,
 				points: rows.map((row) => ({
-					x: new Date(`${row.day}T00:00:00Z`).getTime(),
+					x: dayToX(Temporal.PlainDate.from(row.day)),
 					y: Math.round((row.voiceRoomCount / row.roomCount) * 100),
 				})),
 			}),
@@ -334,7 +334,7 @@ function PlayerAdoption(props: {
 				label: type,
 				points: Object.entries(R.groupBy(rows, (row) => row.day)).map(
 					([day, dayRows]) => ({
-						x: new Date(`${day}T00:00:00Z`).getTime(),
+						x: dayToX(Temporal.PlainDate.from(day)),
 						y: Math.round(
 							(R.sumBy(dayRows, (row) => row.connectedCount) /
 								R.sumBy(dayRows, (row) => row.playerCount)) *

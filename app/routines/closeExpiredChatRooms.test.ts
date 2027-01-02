@@ -1,16 +1,16 @@
-import { add } from "date-fns";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as ChatRoomFactory from "~/db/seed/factories/ChatRoomFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
+import { timeFromNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { CloseExpiredChatRoomsRoutine } from "./closeExpiredChatRooms";
 
 const users = UserFactory.pool();
 
 /** Creates a group whose chat room expires 12h from now, then jumps to `travelTo`. */
-const setupGroupChatRoom = async (travelTo: Date) => {
+const setupGroupChatRoom = async (travelTo: Temporal.Instant) => {
 	const group = await SQGroupFactory.create({ memberUserIds: [users.id(1)] });
 
 	const { chatRoomId } = await db
@@ -20,7 +20,7 @@ const setupGroupChatRoom = async (travelTo: Date) => {
 		.executeTakeFirstOrThrow();
 	invariant(chatRoomId, "Group has no chat room");
 
-	vi.setSystemTime(travelTo);
+	vi.setSystemTime(travelTo.epochMilliseconds);
 
 	return chatRoomId;
 };
@@ -31,7 +31,7 @@ const roomById = (id: number) =>
 describe("CloseExpiredChatRoomsRoutine", () => {
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		vi.setSystemTime(new Date("2026-01-15T12:00:00Z"));
+		vi.setSystemTime("2026-01-15T12:00:00Z");
 
 		await users.create(1);
 	});
@@ -41,7 +41,7 @@ describe("CloseExpiredChatRoomsRoutine", () => {
 	});
 
 	test("closes a room that expired over a month ago, keeping its messages", async () => {
-		const chatRoomId = await setupGroupChatRoom(add(new Date(), { months: 2 }));
+		const chatRoomId = await setupGroupChatRoom(timeFromNow({ months: 2 }));
 
 		await CloseExpiredChatRoomsRoutine.run();
 
@@ -49,7 +49,7 @@ describe("CloseExpiredChatRoomsRoutine", () => {
 	});
 
 	test("leaves a room that expired under a month ago open", async () => {
-		const chatRoomId = await setupGroupChatRoom(add(new Date(), { days: 7 }));
+		const chatRoomId = await setupGroupChatRoom(timeFromNow({ days: 7 }));
 
 		await CloseExpiredChatRoomsRoutine.run();
 

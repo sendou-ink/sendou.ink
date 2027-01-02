@@ -28,7 +28,7 @@ export interface CreateBracketArgs {
 	name: string;
 	teamsPendingCheckIn?: number[];
 	tournament: Tournament;
-	createdAt?: number | null;
+	createdAt?: Temporal.Instant | null;
 	sources?: {
 		bracketIdx: number;
 		placements: number[];
@@ -36,7 +36,7 @@ export interface CreateBracketArgs {
 	previewSeeding?: number[];
 	settings: TournamentStageSettings | null;
 	requiresCheckIn: boolean;
-	startTime: Date | null;
+	startTime: Temporal.Instant | null;
 }
 
 export interface Standing {
@@ -149,7 +149,11 @@ export abstract class Bracket {
 	/** Evaluated on access as it depends on the current time and a bracket can be built (and cached) long before its start time. */
 	get canBeStarted() {
 		if (!this.participantsReady) return false;
-		if (this.startTime && this.startTime > new Date()) return false;
+		if (
+			this.startTime &&
+			Temporal.Instant.compare(this.startTime, Temporal.Now.instant()) > 0
+		)
+			return false;
 		if (this.sources) return true;
 
 		return this.tournament.regularCheckInHasEnded;

@@ -1,8 +1,8 @@
-import { add } from "date-fns";
 import * as Seasons from "../features/mmr/core/Seasons";
 import { userSkills } from "../features/mmr/tiered.server";
 import { notify } from "../features/notifications/core/notify.server";
 import * as NotificationRepository from "../features/notifications/NotificationRepository.server";
+import { timeAgo } from "../utils/dates";
 import { Routine } from "./routine.server";
 
 export const NotifySeasonEndRoutine = new Routine({
@@ -11,7 +11,10 @@ export const NotifySeasonEndRoutine = new Routine({
 		const season = Seasons.previous();
 
 		// old notifications get deleted after 14 days, make sure we don't send the same notification twice
-		if (!season || add(season.ends, { days: 7 }) < new Date()) {
+		if (
+			!season ||
+			Temporal.Instant.compare(season.ends, timeAgo({ days: 7 })) < 0
+		) {
 			return;
 		}
 

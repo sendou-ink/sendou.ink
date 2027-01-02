@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import * as BroadcastRepository from "~/features/broadcast/BroadcastRepository.server";
 import type {
 	BroadcastAdvance,
@@ -27,7 +26,7 @@ export const { create } = defineFactory({
 	defaults: ({ seq }) => ({
 		channel: { platform: "TWITCH" as const, account: `broadcast_${seq}` },
 		rules: CAST_PRODUCER_RULES,
-		expiresAt: addDays(new Date(), 7),
+		expiresAt: Temporal.Now.instant().add({ hours: 24 * 7 }),
 	}),
 	insert: (args: InsertArgs) =>
 		BroadcastRepository.insertChatRoomIfMissing(args),
@@ -70,7 +69,7 @@ export function take({
 				Producer.editItem(CAST_PRODUCER_RULES, state, state.next.id, next)!,
 				{
 					liveResults,
-					now: Date.now(),
+					now: Temporal.Now.instant().epochMilliseconds,
 					hasMatch: liveResults !== null,
 					by,
 				},

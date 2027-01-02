@@ -1,4 +1,3 @@
-import { differenceInCalendarDays } from "date-fns";
 import type { BuildAbilitiesTupleWithUnknown } from "~/modules/in-game-lists/types";
 import { publicCacheControl } from "~/utils/cache-control";
 
@@ -55,7 +54,7 @@ const RECENT_PATCH_MAX_AGE_IN_DAYS = 365;
 /** {@link PATCHES} from roughly the last year, keeping the builds date filter dropdown short. */
 export const RECENT_PATCHES: Array<Patch> = PATCHES.filter(
 	({ date }) =>
-		differenceInCalendarDays(new Date(PATCHES[0].date), new Date(date)) <=
+		Temporal.PlainDate.from(date).until(PATCHES[0].date).days <=
 		RECENT_PATCH_MAX_AGE_IN_DAYS,
 );
 

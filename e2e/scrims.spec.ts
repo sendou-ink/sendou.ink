@@ -1,19 +1,12 @@
-import {
-	addDays,
-	addHours,
-	addWeeks,
-	setHours,
-	setMinutes,
-	startOfHour,
-} from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import * as Availability from "~/features/availability/core/Availability";
 import { serializeLutiDiv } from "~/features/scrims/scrims-utils";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeFromNow } from "~/utils/dates";
 import { toDBBoolean } from "~/utils/sql";
 import { scrimPage } from "~/utils/urls";
+import { upcomingTime } from "./helpers/calendar-slot";
 import type { Factories } from "./helpers/factories";
 import {
 	datetimeLocalValue,
@@ -40,7 +33,6 @@ const ASSOCIATION_NAME = "Inkling Alliance";
 const PICKUP_NAMES = ["Pickup One", "Pickup Two", "Pickup Three"];
 const REQUEST_MESSAGE = "Ready to scrim! Let's do this.";
 const GROUP_SIZE = 4;
-const DAY_SECONDS = 24 * 60 * 60;
 const WEDNESDAY = 2;
 const TOURNAMENT_MAP_POOL: Array<{ mode: ModeShort; stageId: StageId }> = [
 	{ mode: "SZ", stageId: 1 },
@@ -200,8 +192,8 @@ test.describe("Scrims", () => {
 			const at = tomorrowEvening();
 			await factories.ScrimPostFactory.create({
 				users: await createGroup(factories, ADMIN_ID),
-				startsAt: dateToDatabaseTimestamp(at),
-				rangeEndsAt: dateToDatabaseTimestamp(addHours(at, 2)),
+				startsAt: at,
+				rangeEndsAt: at.add({ hours: 2 }),
 				isScheduledForFuture: true,
 			});
 			await createNamedUsers(factories, PICKUP_NAMES);
@@ -305,9 +297,9 @@ test.describe("Scrims", () => {
 
 			const bookedAt = tomorrowEvening();
 			// within ±1h of the booked time
-			const overlappingAt = setMinutes(bookedAt, 30);
+			const overlappingAt = bookedAt.add({ minutes: 30 });
 			// outside the ±1h window
-			const farAwayAt = setHours(bookedAt, 22);
+			const farAwayAt = bookedAt.add({ hours: 4 });
 
 			await impersonate(page, ADMIN_ID);
 
@@ -356,7 +348,7 @@ test.describe("Scrims", () => {
 		}) => {
 			await createPostWithRequest(factories, {
 				ownerUserId: ADMIN_ID,
-				at: addHours(new Date(), 4),
+				at: timeFromNow({ hours: 4 }),
 			});
 
 			await impersonate(page, ADMIN_ID);
@@ -688,14 +680,14 @@ function createTournament(factories: Factories) {
 	return factories.TournamentFactory.create({
 		authorId: ADMIN_ID,
 		name: TOURNAMENT_NAME,
-		startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 1))],
+		startTimes: [Temporal.Now.instant().add({ hours: 24 })],
 		mapPoolMaps: TOURNAMENT_MAP_POOL,
 	});
 }
 
 /** 18:00 tomorrow, a start always ahead of "now". */
 function tomorrowEvening() {
-	return startOfHour(setHours(addDays(new Date(), 1), 18));
+	return upcomingTime({ inDays: 1, hour: 18 });
 }
 
 async function createTeamFor(factories: Factories, userId: number) {
@@ -707,22 +699,23 @@ async function createTeamFor(factories: Factories, userId: number) {
 }
 
 function nextWeek() {
-	return Availability.weekRange(addWeeks(new Date(), 1), MACHINE_TIMEZONE);
+	return Availability.weekRange(timeFromNow({ weeks: 1 }), MACHINE_TIMEZONE);
 }
 
 /** Wall-clock range on a day of the week, next week's being always ahead of "now". */
 function weekSlot(
-	week: { startsAt: number },
+	week: { startsAt: Temporal.Instant },
 	dayIndex: number,
 	start: string,
 	end: string,
 ) {
-	const date = Availability.dateInTimezone(
-		week.startsAt + dayIndex * DAY_SECONDS + DAY_SECONDS / 2,
-		MACHINE_TIMEZONE,
-	);
+	const date = week.startsAt
+		.toZonedDateTimeISO(MACHINE_TIMEZONE)
+		.toPlainDate()
+		.add({ days: dayIndex })
+		.toString();
 	const at = (time: string) =>
-		Availability.localToTimestamp({ date, time, timezone: MACHINE_TIMEZONE });
+		Availability.localToInstant({ date, time, timezone: MACHINE_TIMEZONE });
 
 	return { startsAt: at(start), endsAt: at(end) };
 }
@@ -753,7 +746,7 @@ async function createPostWithRequest(
 	}: {
 		ownerUserId: number;
 		requesterUserId?: number;
-		at?: Date;
+		at?: Temporal.Instant;
 		mapsTournamentId?: number;
 		isAccepted?: boolean;
 	},
@@ -764,7 +757,7 @@ async function createPostWithRequest(
 	return factories.ScrimPostFactory.create(
 		{
 			users,
-			startsAt: dateToDatabaseTimestamp(at ?? new Date()),
+			startsAt: at ?? Temporal.Now.instant(),
 			isScheduledForFuture: Boolean(at),
 			mapsTournamentId: mapsTournamentId ?? null,
 		},

@@ -1,4 +1,3 @@
-import { addHours } from "date-fns";
 import * as R from "remeda";
 import type * as v from "valibot";
 import * as Visibility from "~/features/associations/core/Visibility";
@@ -6,7 +5,6 @@ import { CHANNEL_PREFIX } from "~/features/events/events-types";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { modesShort, rankedModesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort, ModeWithStage } from "~/modules/in-game-lists/types";
-import { databaseTimestampToDate } from "~/utils/dates";
 import { assertUnreachable } from "~/utils/types";
 import { lobbyPage, newLobbyPage, SENDOU_INK_BASE_URL } from "~/utils/urls";
 import type { LobbySetWithGames } from "./LobbyMatchRepository.server";
@@ -64,8 +62,8 @@ export const editLobbyPage = (lobbyId: number) =>
 	newLobbySearchParams.href(newLobbyPage(), { lobbyId });
 
 /** When the lobby's chat rooms, its own and its sets' team chats, expire. */
-export const lobbyChatRoomExpiresAt = (startsAt: number) =>
-	addHours(databaseTimestampToDate(startsAt), CHAT_ROOM_LIFESPAN_HOURS);
+export const lobbyChatRoomExpiresAt = (startsAt: Temporal.Instant) =>
+	startsAt.add({ hours: CHAT_ROOM_LIFESPAN_HOURS });
 
 /** The lobby's visibility, as `LobbyRepository.insert` takes it, from the values of its visibility fields. */
 export function visibilityFromForm(

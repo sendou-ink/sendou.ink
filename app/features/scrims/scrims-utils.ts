@@ -1,19 +1,14 @@
-import { differenceInMinutes, sub } from "date-fns";
 import * as R from "remeda";
 import { AVAILABILITY } from "~/features/availability/availability-constants";
 import type { TimeRange } from "~/features/availability/availability-types";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
 import * as Scrim from "./core/Scrim";
 import { LUTI_DIVS, SCRIM } from "./scrims-constants";
 import type { LutiDiv, ScrimPost } from "./scrims-types";
 
 export function listedPostsCutoff() {
-	return dateToDatabaseTimestamp(
-		sub(new Date(), { hours: SCRIM.LISTED_HOURS_AFTER_START }),
-	);
+	return Temporal.Now.instant().subtract({
+		hours: SCRIM.LISTED_HOURS_AFTER_START,
+	});
 }
 
 export const getPostRequestCensor =
@@ -95,17 +90,18 @@ export function requestStarts({
 	now,
 }: {
 	post: Pick<ScrimPost, "startsAt" | "rangeEndsAt">;
-	now: number;
-}): Array<number> {
+	now: Temporal.Instant;
+}): Array<Temporal.Instant> {
 	if (!post.rangeEndsAt) {
-		return post.startsAt >= now ? [post.startsAt] : [now];
+		return Temporal.Instant.compare(post.startsAt, now) < 0
+			? [now]
+			: [post.startsAt];
 	}
 
-	const starts = generateTimeOptions(
-		databaseTimestampToDate(post.startsAt),
-		databaseTimestampToDate(post.rangeEndsAt),
-	).map((timestamp) => dateToDatabaseTimestamp(new Date(timestamp)));
-	const upcoming = starts.filter((startsAt) => startsAt >= now);
+	const starts = generateTimeOptions(post.startsAt, post.rangeEndsAt);
+	const upcoming = starts.filter(
+		(startsAt) => Temporal.Instant.compare(startsAt, now) >= 0,
+	);
 
 	return upcoming.length > 0 ? upcoming : starts;
 }
@@ -116,21 +112,24 @@ export function relistedTimes({
 	now,
 }: {
 	post: Pick<ScrimPost, "startsAt" | "rangeEndsAt">;
-	now: number;
+	now: Temporal.Instant;
 }): Pick<ScrimPost, "startsAt" | "rangeEndsAt"> | null {
-	if (post.startsAt >= now) {
+	if (Temporal.Instant.compare(post.startsAt, now) >= 0) {
 		return { startsAt: post.startsAt, rangeEndsAt: post.rangeEndsAt };
 	}
 	if (!post.rangeEndsAt) return null;
 
 	const firstUpcoming = requestStarts({ post, now }).find(
-		(startsAt) => startsAt >= now,
+		(startsAt) => Temporal.Instant.compare(startsAt, now) >= 0,
 	);
 	if (firstUpcoming === undefined) return null;
 
 	return {
 		startsAt: firstUpcoming,
-		rangeEndsAt: firstUpcoming < post.rangeEndsAt ? post.rangeEndsAt : null,
+		rangeEndsAt:
+			Temporal.Instant.compare(firstUpcoming, post.rangeEndsAt) < 0
+				? post.rangeEndsAt
+				: null,
 	};
 }
 
@@ -140,65 +139,58 @@ export function postSpan({
 	now,
 }: {
 	post: Pick<ScrimPost, "startsAt" | "rangeEndsAt">;
-	now: number;
+	now: Temporal.Instant;
 }): TimeRange {
 	const starts = requestStarts({ post, now });
 
 	return {
 		startsAt: starts[0],
-		endsAt: starts[starts.length - 1] + AVAILABILITY.SCRIM_COMMITMENT_SECONDS,
+		endsAt: starts[starts.length - 1].add({
+			seconds: AVAILABILITY.SCRIM_COMMITMENT_SECONDS,
+		}),
 	};
 }
 
 /** @internal */
-export function generateTimeOptions(startDate: Date, endDate: Date): number[] {
-	const timestamps = new Set<number>();
+export function generateTimeOptions(
+	from: Temporal.Instant,
+	to: Temporal.Instant,
+): Array<Temporal.Instant> {
+	const toMinute = (time: Temporal.Instant) =>
+		time.round({ smallestUnit: "minute", roundingMode: "floor" });
 
-	const clearSubMinutes = (date: Date) => {
-		const cleared = new Date(date);
-		cleared.setUTCSeconds(0, 0);
-		return cleared;
-	};
-
-	timestamps.add(clearSubMinutes(startDate).getTime());
-	timestamps.add(clearSubMinutes(endDate).getTime());
-
-	const currentDate = clearSubMinutes(startDate);
-	const minutes = currentDate.getUTCMinutes();
-
-	if (minutes > 0 && minutes < 30) {
-		currentDate.setUTCMinutes(30, 0, 0);
-	} else if (minutes > 30) {
-		currentDate.setUTCHours(currentDate.getUTCHours() + 1, 0, 0, 0);
+	const halfHours: Array<Temporal.Instant> = [];
+	let halfHour = toMinute(from).round({
+		smallestUnit: "minute",
+		roundingIncrement: 30,
+		roundingMode: "ceil",
+	});
+	while (Temporal.Instant.compare(halfHour, to) <= 0) {
+		halfHours.push(halfHour);
+		halfHour = halfHour.add({ minutes: 30 });
 	}
 
-	while (currentDate <= endDate) {
-		timestamps.add(currentDate.getTime());
-		currentDate.setUTCMinutes(currentDate.getUTCMinutes() + 30);
-	}
-
-	return Array.from(timestamps).sort((a, b) => a - b);
+	return R.pipe(
+		[toMinute(from), ...halfHours, toMinute(to)],
+		R.uniqueBy((time) => time.epochMilliseconds),
+		R.sort(Temporal.Instant.compare),
+	);
 }
 
 export function formatFlexTimeDisplay(
-	startTimestamp: number,
-	endTimestamp: number,
+	startsAt: Temporal.Instant,
+	endsAt: Temporal.Instant,
 ): string | null {
-	const totalMinutes = differenceInMinutes(
-		databaseTimestampToDate(endTimestamp),
-		databaseTimestampToDate(startTimestamp),
-	);
-	const hours = Math.floor(totalMinutes / 60);
-	const remainingMinutes = totalMinutes % 60;
+	const { hours, minutes } = startsAt.until(endsAt, { largestUnit: "hour" });
 
-	if (hours > 0 && remainingMinutes > 0) {
-		return `+${hours}h ${remainingMinutes}m`;
+	if (hours > 0 && minutes > 0) {
+		return `+${hours}h ${minutes}m`;
 	}
 	if (hours > 0) {
 		return `+${hours}h`;
 	}
-	if (totalMinutes > 0) {
-		return `+${totalMinutes}m`;
+	if (minutes > 0) {
+		return `+${minutes}m`;
 	}
 
 	return null;

@@ -1,4 +1,3 @@
-import { add, sub } from "date-fns";
 import * as v from "valibot";
 import {
 	datetime,
@@ -11,6 +10,7 @@ import {
 	toggle,
 	tournamentSearchOptional,
 } from "~/form/fields";
+import { timeFromNow } from "~/utils/dates";
 import {
 	id,
 	superRefine,
@@ -134,8 +134,8 @@ export const newLobbySchema = v.pipe(
 		startsAt: datetime({
 			label: "labels.start",
 			bottomText: "bottomTexts.lobbyStart",
-			min: () => sub(new Date(), { minutes: 30 }),
-			max: () => add(new Date(), { days: 14 }),
+			min: () => Temporal.Now.instant().subtract({ minutes: 30 }),
+			max: () => timeFromNow({ days: 14 }),
 			minMessage: "errors.dateInPast",
 			maxMessage: "errors.dateTooFarInFuture",
 		}),

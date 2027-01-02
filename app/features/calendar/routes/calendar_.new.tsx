@@ -1,6 +1,5 @@
 import { useIsRouting, useLocation, useNavigate } from "@solidjs/router";
 import { defineFileRoute } from "@solidjs/router/fs";
-import { addMilliseconds, roundToNearestHours } from "date-fns";
 import { isShallowEqual } from "remeda";
 import {
 	createEffect,
@@ -47,7 +46,6 @@ import {
 	useFormFieldContext,
 	useFormSteps,
 	useFormValue,
-	useFormWallClockZone,
 } from "~/form/SendouForm";
 import type { AddressSearchFieldOptions, SelectOption } from "~/form/types";
 import { errorMessageId } from "~/form/utils";
@@ -59,11 +57,7 @@ import { rankedModesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
-import {
-	databaseTimestampToDate,
-	localTimeZone,
-	zonesReadSameClock,
-} from "~/utils/dates";
+import { localTimeZone, nextFullHour, zonesReadSameClock } from "~/utils/dates";
 import { TIMEZONES } from "~/utils/timezones";
 import {
 	CALENDAR_NEW_PAGE,
@@ -90,8 +84,8 @@ import {
 	venueTimeZoneFromFormValues,
 } from "../calendar-new-schemas";
 import {
-	type BracketFormValue,
 	defaultBracketsFormValues,
+	type OpenBracketFormValue,
 	progressionToFormValues,
 	shiftBracketStartTimes,
 } from "../calendar-progression-form";
@@ -382,7 +376,7 @@ function TournamentSteps() {
 			previousStartTime,
 			newStartTime,
 			regClosesAt: values.regClosesAt,
-			brackets: values.brackets as BracketFormValue[],
+			brackets: values.brackets as OpenBracketFormValue[],
 		});
 		previousStartTime = newStartTime;
 		if (!moved) return;
@@ -502,7 +496,7 @@ function useOrganizationOptions() {
 			.map((org) => ({ value: String(org.id), label: org.name }));
 }
 
-type ReviewItem = string | { startTime: Date };
+type ReviewItem = string | { startTime: Temporal.PlainDateTime };
 
 type FieldName = keyof typeof calendarNewBaseSchema.entries;
 
@@ -511,7 +505,6 @@ function TournamentReview() {
 	const { t } = useTranslation(["calendar", "forms", "common"]);
 	const data = useEventForm();
 	const { steps, goToStep } = useFormSteps();
-	const wallClockZone = useFormWallClockZone();
 	const organizationOptions = useOrganizationOptions();
 	const name = useFormValue("name");
 	const startTime = useFormValue("startTime");
@@ -543,7 +536,9 @@ function TournamentReview() {
 
 			return [
 				(name() as string) || t("calendar:newTournament.review.noName"),
-				startsAt instanceof Date ? { startTime: startsAt } : null,
+				startsAt instanceof Temporal.PlainDateTime
+					? { startTime: startsAt }
+					: null,
 				organizationOptions().find(
 					(option) => option.value === organizationId(),
 				)?.label ?? null,
@@ -577,7 +572,7 @@ function TournamentReview() {
 				: null,
 		]),
 		format: summaryMemo(() =>
-			(brackets() as BracketFormValue[]).map(
+			(brackets() as OpenBracketFormValue[]).map(
 				(bracket) => bracket.name || t("calendar:builder.unnamed"),
 			),
 		),
@@ -596,7 +591,7 @@ function TournamentReview() {
 										<For each={summary()} keyed={false}>
 											{(item) => (
 												<span class={styles.reviewValue}>
-													{reviewItemContent(item(), wallClockZone())}
+													{reviewItemContent(item())}
 												</span>
 											)}
 										</For>
@@ -625,10 +620,7 @@ function summaryMemo(items: () => Array<ReviewItem | null>) {
 	);
 }
 
-function reviewItemContent(
-	item: ReviewItem,
-	wallClockZone: string | undefined,
-) {
+function reviewItemContent(item: ReviewItem) {
 	if (typeof item === "string") return item;
 
 	return (
@@ -639,7 +631,6 @@ function reviewItemContent(
 				month: "short",
 				hour: "numeric",
 				minute: "numeric",
-				timeZone: wallClockZone,
 			}}
 		/>
 	);
@@ -1203,9 +1194,7 @@ function defaultValuesOf(data: EventFormData) {
 		: "";
 
 	const startTime = data.isAddingTournament
-		? data.eventToEdit?.startTimes?.[0]
-			? databaseTimestampToDate(data.eventToEdit.startTimes[0])
-			: roundToNearestHours(new Date(), { roundingMethod: "ceil" })
+		? (data.eventToEdit?.startTimes[0] ?? nextFullHour())
 		: null;
 
 	const bracketProgressionValues = settings?.bracketProgression
@@ -1214,22 +1203,21 @@ function defaultValuesOf(data: EventFormData) {
 			? defaultBracketsFormValues()
 			: { brackets: [], progression: [] };
 	// a copy starts at a new time, follow-up brackets and registration closing keep their distance to it
-	const copyOffsetMs =
+	const copyMovedBy =
 		data.eventToCopy && tournamentCtx && startTime
-			? startTime.getTime() -
-				databaseTimestampToDate(tournamentCtx.startsAt).getTime()
-			: 0;
+			? tournamentCtx.startsAt.until(startTime)
+			: new Temporal.Duration();
 	const brackets = shiftBracketStartTimes(
 		bracketProgressionValues.brackets,
-		copyOffsetMs,
+		copyMovedBy,
 	);
 
+	const baseRegClosesAt = settings?.regClosesAt;
 	const regClosesAt =
-		settings?.regClosesAt && settings.regClosesAt !== tournamentCtx?.startsAt
-			? addMilliseconds(
-					databaseTimestampToDate(settings.regClosesAt),
-					copyOffsetMs,
-				)
+		baseRegClosesAt &&
+		tournamentCtx &&
+		!baseRegClosesAt.equals(tournamentCtx.startsAt)
+			? baseRegClosesAt.add(copyMovedBy)
 			: null;
 
 	return {
@@ -1256,9 +1244,7 @@ function defaultValuesOf(data: EventFormData) {
 		venueTimezone: baseEvent?.venue?.timezone ?? null,
 		date: data.isAddingTournament
 			? []
-			: (data.eventToEdit?.startTimes?.map((t) =>
-					databaseTimestampToDate(t),
-				) ?? [roundToNearestHours(new Date(), { roundingMethod: "ceil" })]),
+			: (data.eventToEdit?.startTimes ?? [nextFullHour()]),
 		startTime,
 		// tournaments hide this field, the mutation coalesces the empty value to the default
 		bracketUrl: data.isAddingTournament

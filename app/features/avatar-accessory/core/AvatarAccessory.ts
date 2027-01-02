@@ -57,23 +57,32 @@ const ACCESSORIES: Record<
 /** Side of the coordinate space {@link layerSvg} draws in. */
 const LAYER_SIZE = 1000;
 
-export function availableAt(date: Date): AvatarAccessoryId[] {
+export function availableAt(time: Temporal.Instant): AvatarAccessoryId[] {
+	const date = utcDate(time);
+
 	return AVATAR_ACCESSORY_IDS.filter((id) =>
 		isWithinWindow(ACCESSORIES[id].window, date),
 	);
 }
 
-/** When an accessory put on at `date` stops showing: the end of its availability window that `date` is in. */
-export function expiresAt(id: AvatarAccessoryId, date: Date): Date {
+/** When an accessory put on at `time` stops showing: the end of its availability window that `time` is in. */
+export function expiresAt(
+	id: AvatarAccessoryId,
+	time: Temporal.Instant,
+): Temporal.Instant {
+	const date = utcDate(time);
 	const { from, until } = ACCESSORIES[id].window;
-	const year = date.getUTCFullYear();
 	const spansNewYear = monthDayValue(from) > monthDayValue(until);
 	const endsNextYear =
-		spansNewYear && monthDayValue(dateMonthDay(date)) >= monthDayValue(from);
+		spansNewYear && monthDayValue(date) >= monthDayValue(from);
 
-	return new Date(
-		Date.UTC(endsNextYear ? year + 1 : year, until.month - 1, until.day + 1),
-	);
+	return Temporal.PlainDate.from({
+		year: endsNextYear ? date.year + 1 : date.year,
+		...until,
+	})
+		.add({ days: 1 })
+		.toZonedDateTime("UTC")
+		.toInstant();
 }
 
 /** Starting placement of an accessory in the editor, roughly on top of a centered head. */
@@ -142,8 +151,11 @@ export function layerSvg({
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${LAYER_SIZE} ${LAYER_SIZE}" width="${sizePx}" height="${sizePx}"><image href="${imageHref}" x="${round(box.left * LAYER_SIZE)}" y="${round(box.top * LAYER_SIZE)}" width="${round(box.width * LAYER_SIZE)}" height="${round(box.height * LAYER_SIZE)}" preserveAspectRatio="none" transform="${transform}"/></svg>`;
 }
 
-function isWithinWindow({ from, until }: YearlyWindow, date: Date) {
-	const value = monthDayValue(dateMonthDay(date));
+function isWithinWindow(
+	{ from, until }: YearlyWindow,
+	date: Temporal.PlainDate,
+) {
+	const value = monthDayValue(date);
 	const fromValue = monthDayValue(from);
 	const untilValue = monthDayValue(until);
 
@@ -154,8 +166,8 @@ function isWithinWindow({ from, until }: YearlyWindow, date: Date) {
 	return value >= fromValue || value <= untilValue;
 }
 
-function dateMonthDay(date: Date) {
-	return { month: date.getUTCMonth() + 1, day: date.getUTCDate() };
+function utcDate(time: Temporal.Instant) {
+	return time.toZonedDateTimeISO("UTC").toPlainDate();
 }
 
 function monthDayValue({ month, day }: { month: number; day: number }) {

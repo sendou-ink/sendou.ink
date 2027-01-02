@@ -1,4 +1,3 @@
-import { add, sub } from "date-fns";
 import * as v from "valibot";
 import {
 	customField,
@@ -17,8 +16,8 @@ import {
 	tournamentSearchOptional,
 } from "~/form/fields";
 import { modesShort } from "~/modules/in-game-lists/modes";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import {
-	date,
 	falsyToNull,
 	filterOutNullishMembers,
 	id,
@@ -49,6 +48,19 @@ export const fromSchema = v.union([
 	v.object({ mode: v.literal("TEAM"), teamId: id }),
 ]);
 
+/** The values of a select are strings, see `scrimRequestFormSchema`. */
+const instantOfOption = v.pipe(
+	v.string(),
+	v.rawTransform(({ dataset, addIssue, NEVER }) => {
+		try {
+			return Temporal.Instant.from(dataset.value);
+		} catch {
+			addIssue();
+			return NEVER;
+		}
+	}),
+);
+
 export const newRequestSchema = v.object({
 	scrimPostId: id,
 	from: fromSchema,
@@ -61,7 +73,7 @@ export const newRequestSchema = v.object({
 		),
 		null,
 	),
-	at: v.nullish(preprocess(date, v.date())),
+	at: v.nullish(instantOfOption),
 });
 
 export const cancelScrimFormSchema = v.object({
@@ -192,8 +204,8 @@ export const scrimsNewFormSchema = v.pipe(
 		at: datetime({
 			label: "labels.start",
 			bottomText: "bottomTexts.scrimStart",
-			min: () => sub(new Date(), { hours: SCRIM.LISTED_HOURS_AFTER_START }),
-			max: () => add(new Date(), { days: 15 }),
+			min: () => timeAgo({ hours: SCRIM.LISTED_HOURS_AFTER_START }),
+			max: () => timeFromNow({ days: 15 }),
 			minMessage: "errors.dateInPast",
 			maxMessage: "errors.dateTooFarInFuture",
 		}),

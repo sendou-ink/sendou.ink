@@ -1,10 +1,10 @@
-import { addDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { CAST_PRODUCER_RULES } from "~/features/broadcast-cast/broadcast-cast-constants";
 import type { CastBroadcastSettings } from "~/features/broadcast-cast/broadcast-cast-types";
+import { timeFromNow } from "~/utils/dates";
 import * as BroadcastRepository from "./BroadcastRepository.server";
 import { DEFAULT_BROADCAST_SETTINGS } from "./broadcast-constants";
 import * as Producer from "./core/Producer";
@@ -144,7 +144,7 @@ describe("BroadcastRepository new broadcast settings", () => {
 		const next = await createBroadcastKey({ organizationId });
 		await BroadcastRepository.insertChatRoomIfMissing({
 			...next,
-			expiresAt: addDays(new Date(), 7),
+			expiresAt: timeFromNow({ days: 7 }),
 		});
 
 		expect((await BroadcastRepository.findByChannel(next))?.settings).toEqual({
@@ -188,7 +188,7 @@ describe("BroadcastRepository new broadcast settings", () => {
 		const key = await createBroadcastKey({ organizationId });
 		await BroadcastRepository.insertChatRoomIfMissing({
 			...key,
-			expiresAt: addDays(new Date(), 7),
+			expiresAt: timeFromNow({ days: 7 }),
 		});
 
 		expect((await BroadcastRepository.findByChannel(key))?.settings).toEqual(
@@ -251,7 +251,7 @@ describe("BroadcastRepository.insertChatRoomIfMissing", () => {
 		await users.create(1);
 	});
 
-	const expiresAt = addDays(new Date(), 7);
+	const expiresAt = timeFromNow({ days: 7 });
 
 	test("creates the room once per channel", async () => {
 		const key = await createBroadcastKey();
@@ -274,7 +274,10 @@ describe("BroadcastRepository.insertChatRoomIfMissing", () => {
 		await cutToNext(key);
 
 		const { chatRoomId, isCreated } =
-			await BroadcastRepository.insertChatRoomIfMissing({ ...key, expiresAt });
+			await BroadcastRepository.insertChatRoomIfMissing({
+				...key,
+				expiresAt,
+			});
 
 		expect(isCreated).toBe(true);
 		const [owner] = await BroadcastRepository.findAllByChatRoomIds([

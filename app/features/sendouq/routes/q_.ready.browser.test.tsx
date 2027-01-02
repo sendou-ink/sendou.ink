@@ -1,8 +1,6 @@
-import { subSeconds } from "date-fns";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { LoggedInUser } from "~/features/auth/core/user";
 import { type LazyRouteModule, page } from "~/modules/page-routes/page";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { renderRoutes } from "~/utils/test-render";
 import QReadyPage from "./q_.ready";
 
@@ -35,7 +33,7 @@ describe("QReadyPage", () => {
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
 
 		// the device clock is ahead: the server keeps returning the ready check
-		const expiresAt = dateToDatabaseTimestamp(subSeconds(new Date(), 1));
+		const expiresAt = Temporal.Now.instant().subtract({ seconds: 1 });
 		const loader = vi.fn(async () => {
 			await new Promise((resolve) => setTimeout(resolve, ROUND_TRIP_MS));
 			return {

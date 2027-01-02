@@ -1,6 +1,5 @@
-import { subDays, subMonths } from "date-fns";
 import { describe, expect, test } from "vitest";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
 import * as SendouQMatch from "./SendouQMatch";
 
 const ALPHA_ID = 1;
@@ -76,8 +75,8 @@ describe("SendouQMatch.currentGameNumber()", () => {
 });
 
 describe("SendouQMatch.canSeeFriendCodes()", () => {
-	const recent = dateToDatabaseTimestamp(subDays(new Date(), 1));
-	const old = dateToDatabaseTimestamp(subMonths(new Date(), 2));
+	const recent = Temporal.Now.instant().subtract({ hours: 24 * 7 });
+	const old = timeAgo({ months: 2 });
 
 	test.each([
 		{

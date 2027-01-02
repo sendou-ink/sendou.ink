@@ -78,6 +78,10 @@ export default function QPage() {
 	}));
 
 	const queueJoinStatus = () => data().queueJoinStatus;
+	const canJoinQueueAt = () => {
+		const status = queueJoinStatus();
+		return status === "NOW" ? null : status;
+	};
 	const isInvitedToFullGroup = () =>
 		(data().groupInvitedTo?.members.length ?? 0) >= FULL_GROUP_SIZE;
 	const invitedToNotFullGroup = () => {
@@ -151,17 +155,15 @@ export default function QPage() {
 									{t("q:front.actions.joinSolo")}
 								</SendouButton>
 							</div>
-							{typeof queueJoinStatus() === "number" ? (
-								<div class="text-lighter text-xs text-center text-warning">
-									{t("q:front.freshAccountWait", {
-										time:
-											joinTimeFormatter().format(queueJoinStatus() as number) ??
-											"",
-									})}
-								</div>
-							) : (
-								<PreviewQueueButton />
-							)}
+							<Show when={canJoinQueueAt()} fallback={<PreviewQueueButton />}>
+								{(time) => (
+									<div class="text-lighter text-xs text-center text-warning">
+										{t("q:front.freshAccountWait", {
+											time: joinTimeFormatter().format(time()),
+										})}
+									</div>
+								)}
+							</Show>
 						</div>
 					) : user() ? (
 						<div class="stack md items-center">
@@ -288,8 +290,8 @@ function ActiveSeasonInfo(props: { season: SeasonData }) {
 			{t("q:front.seasonOpen", { nth: props.season.nth })}{" "}
 			<b>
 				<LocaleTimeRange
-					from={new Date(props.season.starts)}
-					to={new Date(props.season.ends)}
+					from={props.season.starts}
+					to={props.season.ends}
 					options={dateOptions}
 					inline
 				/>
@@ -382,7 +384,7 @@ function UpcomingSeasonInfo(props: { season: SeasonData }) {
 			<br />
 			{t("q:front.upcomingSeason.date", {
 				nth: props.season.nth,
-				date: formatter().format(new Date(props.season.starts)) ?? "",
+				date: formatter().format(props.season.starts) ?? "",
 			})}
 		</div>
 	);

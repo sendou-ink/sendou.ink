@@ -147,7 +147,10 @@ export const SAMPLE_NOTIFICATIONS: {
 			...SAMPLE_OPPONENT,
 		},
 	},
-	SCRIM_AUTO_DELETED: { type: "SCRIM_AUTO_DELETED", meta: { at: Date.now() } },
+	SCRIM_AUTO_DELETED: {
+		type: "SCRIM_AUTO_DELETED",
+		meta: { at: Temporal.Now.instant().epochMilliseconds },
+	},
 	SCRIM_RELISTED: { type: "SCRIM_RELISTED", meta: { id: 1 } },
 	COMMISSIONS_CLOSED: { type: "COMMISSIONS_CLOSED" },
 	NO_SCREEN_REENABLE: { type: "NO_SCREEN_REENABLE" },

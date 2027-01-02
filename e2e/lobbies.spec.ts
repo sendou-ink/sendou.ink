@@ -1,11 +1,4 @@
 import type { Page } from "@playwright/test";
-import {
-	addDays,
-	addMinutes,
-	addSeconds,
-	subHours,
-	subMinutes,
-} from "date-fns";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import {
 	CHECK_IN_LEAD_MINUTES,
@@ -16,7 +9,6 @@ import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { ModeWithStage } from "~/modules/in-game-lists/types";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	CHAT_ROOMS_DATA_ROUTE,
@@ -117,7 +109,7 @@ test.describe("Lobbies", () => {
 					hostUserId: host.id,
 					name: LOBBY_NAME,
 					roomSize: ROOM_SIZE,
-					startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+					startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 				},
 				{ signedUpUserIds: idsOf(others) },
 			);
@@ -154,7 +146,7 @@ test.describe("Lobbies", () => {
 			factories,
 		}) => {
 			const { signedUp } = await fullLobby(factories, {
-				startsAt: dateToDatabaseTimestamp(addMinutes(new Date(), 5)),
+				startsAt: Temporal.Now.instant().add({ minutes: 5 }),
 			});
 
 			await impersonate(page, signedUp.id);
@@ -172,9 +164,10 @@ test.describe("Lobbies", () => {
 			factories,
 		}) => {
 			const { lobby, signedUp } = await fullLobby(factories, {
-				startsAt: dateToDatabaseTimestamp(
-					addSeconds(addMinutes(new Date(), CHECK_IN_LEAD_MINUTES), 10),
-				),
+				startsAt: Temporal.Now.instant().add({
+					minutes: CHECK_IN_LEAD_MINUTES,
+					seconds: 10,
+				}),
 			});
 			const lobbyPage = new LobbyPage(page);
 
@@ -367,8 +360,8 @@ test.describe("Lobbies", () => {
 			const lobby = await factories.LobbyFactory.create(
 				{
 					hostUserId: host.id,
-					startsAt: dateToDatabaseTimestamp(addMinutes(new Date(), 5)),
-					checkInOpenedAt: dateToDatabaseTimestamp(new Date()),
+					startsAt: Temporal.Now.instant().add({ minutes: 5 }),
+					checkInOpenedAt: Temporal.Now.instant(),
 				},
 				{ signedUpUserIds: [inSendouQ.id] },
 			);
@@ -389,7 +382,7 @@ test.describe("Lobbies", () => {
 		}) => {
 			const [host, otherHost, player] =
 				await factories.UserFactory.createMany(3);
-			const startsSoon = dateToDatabaseTimestamp(addMinutes(new Date(), 5));
+			const startsSoon = Temporal.Now.instant().add({ minutes: 5 });
 			await factories.LobbyFactory.create(
 				{ hostUserId: otherHost.id, startsAt: startsSoon },
 				{ signedUpUserIds: [player.id], checkedInUserIds: [player.id] },
@@ -398,7 +391,7 @@ test.describe("Lobbies", () => {
 				{
 					hostUserId: host.id,
 					startsAt: startsSoon,
-					checkInOpenedAt: dateToDatabaseTimestamp(new Date()),
+					checkInOpenedAt: Temporal.Now.instant(),
 				},
 				{ signedUpUserIds: [player.id] },
 			);
@@ -600,7 +593,7 @@ test.describe("Lobbies", () => {
 			await factories.LobbyFactory.create({
 				hostUserId: runningHost.id,
 				name: "Running 8s",
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 30)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 30 }),
 			});
 			await factories.LobbyFactory.create(
 				{ hostUserId: upcomingHost.id, name: "Upcoming 8s" },
@@ -1682,7 +1675,7 @@ test.describe("Lobbies", () => {
 			const tournament = await factories.TournamentFactory.create({
 				authorId: ADMIN_ID,
 				name: MAPS_TOURNAMENT_NAME,
-				startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 1))],
+				startTimes: [Temporal.Now.instant().add({ hours: 24 })],
 				mapPoolMaps: LOBBY_MAP_POOL.stageModePairs,
 			});
 			await impersonate(page, ADMIN_ID);
@@ -2199,10 +2192,10 @@ test.describe("Lobbies", () => {
 				{
 					hostUserId: host.id,
 					name: LOBBY_NAME,
-					startsAt: dateToDatabaseTimestamp(subHours(new Date(), 3)),
-					pendingSince: dateToDatabaseTimestamp(
-						subMinutes(new Date(), 2 * 60 + 1),
-					),
+					startsAt: Temporal.Now.instant().subtract({ hours: 3 }),
+					pendingSince: Temporal.Now.instant().subtract({
+						minutes: 2 * 60 + 1,
+					}),
 				},
 				{
 					signedUpUserIds: others.map((user) => user.id),
@@ -2258,7 +2251,7 @@ async function fullLobby(
 	{
 		waitlistedUserIds = [],
 		startsAt,
-	}: { waitlistedUserIds?: number[]; startsAt?: number } = {},
+	}: { waitlistedUserIds?: number[]; startsAt?: Temporal.Instant } = {},
 ) {
 	const [host, signedUp, ...others] =
 		await factories.UserFactory.createMany(ROOM_SIZE);
@@ -2293,7 +2286,7 @@ async function startingLobby(factories: Factories) {
 		{
 			hostUserId: host.id,
 			roomSize: ROOM_SIZE,
-			startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+			startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 		},
 		{
 			signedUpUserIds: [...others, waitlisted].map((user) => user.id),
@@ -2399,7 +2392,7 @@ async function checkedInLobby(
 			hostUserId: players[0].id,
 			name: LOBBY_NAME,
 			roomSize,
-			startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+			startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			bestOf: BEST_OF,
 			weaponRandomizer,
 			mapPool: mapPool ?? null,

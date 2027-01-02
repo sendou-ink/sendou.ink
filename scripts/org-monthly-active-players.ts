@@ -1,16 +1,14 @@
 // org stats for the last 6 finished months, deciding which orgs are "established":
 // 150 average monthly active players to gain it, dropping below 100 loses it
 
+import * as R from "remeda";
 import { db } from "~/db/sql";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 
 interface MonthData {
-	year: number;
-	month: number;
 	label: string;
-	startTimestamp: number;
-	endTimestamp: number;
+	startsAt: Temporal.Instant;
+	endsAt: Temporal.Instant;
 }
 
 interface OrgMonthlyData {
@@ -22,39 +20,29 @@ interface OrgMonthlyData {
 }
 
 function getLastSixFinishedMonths(): MonthData[] {
-	const now = new Date();
-	const currentYear = now.getFullYear();
-	const currentMonth = now.getMonth();
+	const currentMonth = Temporal.Now.plainDateISO("UTC").toPlainYearMonth();
 
-	const months: MonthData[] = [];
+	return R.range(1, 7).map((monthsAgo) => {
+		const month = currentMonth.subtract({ months: monthsAgo });
 
-	for (let i = 1; i <= 6; i++) {
-		const date = new Date(currentYear, currentMonth - i, 1);
-		const year = date.getFullYear();
-		const month = date.getMonth();
+		return {
+			label: month
+				.toPlainDate({ day: 1 })
+				.toLocaleString("en-US", { year: "numeric", month: "short" }),
+			startsAt: startOfMonth(month),
+			endsAt: startOfMonth(month.add({ months: 1 })),
+		};
+	});
+}
 
-		const startTimestamp = dateToDatabaseTimestamp(new Date(year, month, 1));
-		const endTimestamp = dateToDatabaseTimestamp(new Date(year, month + 1, 1));
-
-		months.push({
-			year,
-			month,
-			label: date.toLocaleDateString("en-US", {
-				year: "numeric",
-				month: "short",
-			}),
-			startTimestamp,
-			endTimestamp,
-		});
-	}
-
-	return months;
+function startOfMonth(month: Temporal.PlainYearMonth) {
+	return month.toPlainDate({ day: 1 }).toZonedDateTime("UTC").toInstant();
 }
 
 async function getParticipantsForOrgInMonth(
 	organizationId: number,
-	startTimestamp: number,
-	endTimestamp: number,
+	startsAt: Temporal.Instant,
+	endsAt: Temporal.Instant,
 ): Promise<number> {
 	const result = await db
 		.selectFrom("CalendarEvent as ce")
@@ -73,8 +61,8 @@ async function getParticipantsForOrgInMonth(
 		)
 		.select(({ fn }) => fn.count<number>("tmgrp.userId").distinct().as("count"))
 		.where("ce.organizationId", "=", organizationId)
-		.where("ced.startsAt", ">=", startTimestamp)
-		.where("ced.startsAt", "<", endTimestamp)
+		.where("ced.startsAt", ">=", startsAt)
+		.where("ced.startsAt", "<", endsAt)
 		.where("ttci.checkedInAt", "is not", null)
 		.where("ttci.isCheckOut", "=", 0)
 		.executeTakeFirst();
@@ -85,7 +73,7 @@ async function getParticipantsForOrgInMonth(
 async function getOrgsWithRecentTournaments(
 	months: MonthData[],
 ): Promise<number[]> {
-	const earliestTimestamp = months[months.length - 1].startTimestamp;
+	const earliestStartsAt = months[months.length - 1].startsAt;
 
 	const orgs = await db
 		.selectFrom("CalendarEvent as ce")
@@ -93,7 +81,7 @@ async function getOrgsWithRecentTournaments(
 		.select("ce.organizationId")
 		.distinct()
 		.where("ce.organizationId", "is not", null)
-		.where("ced.startsAt", ">=", earliestTimestamp)
+		.where("ced.startsAt", ">=", earliestStartsAt)
 		.execute();
 
 	return orgs.map((org) => org.organizationId!);
@@ -126,8 +114,8 @@ async function main() {
 		for (const month of months) {
 			const count = await getParticipantsForOrgInMonth(
 				orgId,
-				month.startTimestamp,
-				month.endTimestamp,
+				month.startsAt,
+				month.endsAt,
 			);
 			monthlyParticipants.push(count);
 		}

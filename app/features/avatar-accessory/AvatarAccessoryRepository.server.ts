@@ -10,7 +10,6 @@ import type { DB, Tables } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
 import type * as AvatarAccessory from "~/features/avatar-accessory/core/AvatarAccessory";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
-import { databaseTimestampNow } from "~/utils/dates";
 import { userAvatar, userAvatarImgId } from "~/utils/kysely.server";
 
 /**
@@ -49,7 +48,8 @@ export async function findOwn() {
 						placement: row.placement,
 						fileName: row.fileName,
 						isShown:
-							row.expiresAt > databaseTimestampNow() &&
+							Temporal.Instant.compare(row.expiresAt, Temporal.Now.instant()) >
+								0 &&
 							row.baseImgId !== null &&
 							row.baseImgId === row.avatarImgId,
 					}
@@ -82,14 +82,14 @@ export function upsertOwn(
 			{
 				submitterUserId: userId,
 				url: args.fileName,
-				validatedAt: databaseTimestampNow(),
+				validatedAt: Temporal.Now.instant(),
 			},
 			trx,
 		);
 
 		const values = {
 			accessory: args.accessory,
-			placement: JSON.stringify(args.placement),
+			placement: args.placement,
 			imgId: image.id,
 			baseImgId: args.baseImgId,
 			expiresAt: args.expiresAt,
@@ -122,7 +122,7 @@ export async function deleteExpired() {
 	const expired = await db
 		.selectFrom("UserAvatarAccessory")
 		.select("UserAvatarAccessory.userId")
-		.where("UserAvatarAccessory.expiresAt", "<=", databaseTimestampNow())
+		.where("UserAvatarAccessory.expiresAt", "<=", Temporal.Now.instant())
 		.execute();
 
 	return deleteByUserIds(expired.map((row) => row.userId));

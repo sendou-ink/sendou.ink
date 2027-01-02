@@ -211,7 +211,7 @@ async function writeMontageManifest() {
 	const manifest: MontageManifest = {
 		tournamentId,
 		name: tournament.ctx.name,
-		startsAt: tournament.ctx.startsAt.getTime(),
+		startsAt: tournament.ctx.startsAt.epochMilliseconds,
 		logo: await downloadImage(tournament.ctx.logoUrl, "logo"),
 		tier: tournament.ctx.tier ?? null,
 		organization: tournament.ctx.organization
@@ -337,8 +337,8 @@ function parseTournamentId(arg: string | undefined) {
 function matchSection(
 	vod: Parameters<typeof vodTimestampOffsetSeconds>[0] & {
 		timestampSeconds: number;
-		startedAt: number | null;
-		lastGameReportedAt: number | null;
+		startedAt: Temporal.Instant | null;
+		lastGameReportedAt: Temporal.Instant | null;
 	},
 ) {
 	if (vod.startedAt === null || vod.lastGameReportedAt === null) return null;
@@ -349,7 +349,7 @@ function matchSection(
 		start: vod.timestampSeconds,
 		end:
 			matchStartInVod +
-			(vod.lastGameReportedAt - vod.startedAt) +
+			vod.startedAt.until(vod.lastGameReportedAt).total("seconds") +
 			SECONDS_AFTER_LAST_REPORT,
 	};
 }

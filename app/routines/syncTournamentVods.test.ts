@@ -6,6 +6,7 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import type { TournamentSettings } from "~/db/tables-json";
 import type { StreamPlatform } from "~/features/live-streams/live-streams-constants";
+import { isoString } from "~/utils/dates";
 
 const { mockGetUsersByLogin, mockGetArchiveVideos, mockFindRecentLiveStreams } =
 	vi.hoisted(() => ({
@@ -45,8 +46,8 @@ const DOUBLE_ELIMINATION: TournamentSettings["bracketProgression"] = [
 ];
 
 const TEAM_COUNT = 4;
-const MATCH_START_SECONDS = 1700000000;
-const SECOND_MATCH_START_SECONDS = MATCH_START_SECONDS + 1800;
+const MATCH_STARTED_AT = Temporal.Instant.from("2023-11-14T22:13:20Z");
+const SECOND_MATCH_STARTED_AT = MATCH_STARTED_AT.add({ minutes: 30 });
 
 const users = UserFactory.pool();
 
@@ -105,8 +106,10 @@ describe("syncTournamentVods", () => {
 			await runProcessOneTournament();
 
 			const [vod] = await findAllVods();
-			expect(vod.checkAfter).toBe(
-				MATCH_START_SECONDS - 600 + retentionDays * 24 * 60 * 60,
+			expect(vod.checkAfter).toEqual(
+				MATCH_STARTED_AT.subtract({ minutes: 10 }).add({
+					hours: retentionDays * 24,
+				}),
 			);
 		},
 	);
@@ -175,7 +178,7 @@ describe("syncTournamentVods", () => {
 		// video ends well before match started
 		mockGetArchiveVideos.mockResolvedValue([
 			twitchVideo({
-				createdAt: new Date((MATCH_START_SECONDS - 50000) * 1000).toISOString(),
+				createdAt: isoString(MATCH_STARTED_AT.subtract({ hours: 14 })),
 				duration: "1h0m0s",
 			}),
 		]);
@@ -418,7 +421,7 @@ describe("vodTimestampOffsetSeconds", () => {
 
 function twitchVideo({
 	id = "video1",
-	createdAt = new Date((MATCH_START_SECONDS - 600) * 1000).toISOString(),
+	createdAt = isoString(MATCH_STARTED_AT.subtract({ minutes: 10 })),
 	duration = "2h0m0s",
 	viewCount = 100,
 } = {}) {
@@ -432,8 +435,8 @@ function twitchVideo({
 
 function youtubeStream({
 	videoId = "yt-video1",
-	startedAt = new Date((MATCH_START_SECONDS - 600) * 1000),
-	endedAt = new Date((MATCH_START_SECONDS + 2 * 60 * 60) * 1000) as Date | null,
+	startedAt = MATCH_STARTED_AT.subtract({ minutes: 10 }),
+	endedAt = MATCH_STARTED_AT.add({ hours: 2 }) as Temporal.Instant | null,
 	viewCount = 50,
 } = {}) {
 	return { videoId, startedAt, endedAt, viewCount };
@@ -465,10 +468,10 @@ async function seedTournamentWithMatches({
 	[firstMatch, secondMatch] = tournament.matches;
 
 	await backdate("TournamentMatch", firstMatch.id, {
-		startedAt: new Date(MATCH_START_SECONDS * 1000),
+		startedAt: MATCH_STARTED_AT,
 	});
 	await backdate("TournamentMatch", secondMatch.id, {
-		startedAt: new Date(SECOND_MATCH_START_SECONDS * 1000),
+		startedAt: SECOND_MATCH_STARTED_AT,
 	});
 
 	if (castedOn) {

@@ -2,19 +2,21 @@ import type { TablesInsertable } from "~/db/tables";
 import * as SplatoonRotationRepository from "~/features/splatoon-rotations/SplatoonRotationRepository.server";
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
-import { databaseTimestampNow } from "~/utils/dates";
 import { faker } from "../core/faker";
 
 type Rotation = Omit<TablesInsertable["SplatoonRotation"], "id">;
 
 const ROTATION_TYPES = ["SERIES", "OPEN", "X"] as const;
 const ROTATIONS_PER_TYPE = 12;
-const TWO_HOURS = 2 * 60 * 60;
+const SLOT_HOURS = 2;
 
 /** Schedule starting from the current two-hour slot, same write as the rotation sync routine. */
 export function replaceAll() {
-	const nowUnix = databaseTimestampNow();
-	const currentSlotStartsAt = nowUnix - (nowUnix % TWO_HOURS);
+	const currentSlotStartsAt = Temporal.Now.instant().round({
+		smallestUnit: "hour",
+		roundingIncrement: SLOT_HOURS,
+		roundingMode: "floor",
+	});
 
 	const rotations: Rotation[] = ROTATION_TYPES.flatMap((type) =>
 		Array.from({ length: ROTATIONS_PER_TYPE }, (_, slot) => {
@@ -25,8 +27,8 @@ export function replaceAll() {
 				mode: faker.helpers.arrayElement(rankedModesShort),
 				stageId1,
 				stageId2,
-				startsAt: currentSlotStartsAt + slot * TWO_HOURS,
-				endsAt: currentSlotStartsAt + (slot + 1) * TWO_HOURS,
+				startsAt: currentSlotStartsAt.add({ hours: slot * SLOT_HOURS }),
+				endsAt: currentSlotStartsAt.add({ hours: (slot + 1) * SLOT_HOURS }),
 			};
 		}),
 	);

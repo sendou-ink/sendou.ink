@@ -1,7 +1,6 @@
-import { addDays, addWeeks, subMonths } from "date-fns";
 import type { TimeRange } from "~/features/availability/availability-types";
 import * as Availability from "~/features/availability/core/Availability";
-import { dateToYYYYMMDD } from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
 import * as AvailabilityWeekFactory from "../factories/AvailabilityWeekFactory";
 import * as TeamEventFactory from "../factories/TeamEventFactory";
 import type { SeededMisc } from "./misc";
@@ -10,7 +9,6 @@ import type { SeededTeams } from "./teams";
 import type { SeededTournaments } from "./tournaments";
 import type { SeededUsers } from "./users";
 
-const HOUR = 60 * 60;
 /** How long ago the week seeded for the cleanup routine to delete ended. */
 const OLD_WEEK_MONTHS = 4;
 /** A showcase user who is neither a teammate nor a friend of the admin, so their availability must show up nowhere. */
@@ -109,7 +107,7 @@ export async function seedAvailability({
 	scrims: SeededScrims;
 	misc: SeededMisc;
 }) {
-	const now = new Date();
+	const now = Temporal.Now.instant();
 	const [, multiRangeId, crossMidnightId, unavailableId, weekendId] =
 		teams.allianceRogue.playerUserIds;
 
@@ -117,24 +115,24 @@ export async function seedAvailability({
 	const commitments = [
 		{
 			userId: users.adminId,
-			startsAt: scrims.accepted.startsAt - HOUR,
-			endsAt: scrims.accepted.startsAt + 2 * HOUR,
+			startsAt: scrims.accepted.startsAt.subtract({ hours: 1 }),
+			endsAt: scrims.accepted.startsAt.add({ hours: 2 }),
 		},
 		// reg open tournament: fully available, available from an hour in, not available at all
 		{
 			userId: users.adminId,
-			startsAt: tournaments.regOpen.startsAt - HOUR,
-			endsAt: tournaments.regOpen.startsAt + 4 * HOUR,
+			startsAt: tournaments.regOpen.startsAt.subtract({ hours: 1 }),
+			endsAt: tournaments.regOpen.startsAt.add({ hours: 4 }),
 		},
 		{
 			userId: multiRangeId,
-			startsAt: tournaments.regOpen.startsAt - HOUR,
-			endsAt: tournaments.regOpen.startsAt + 4 * HOUR,
+			startsAt: tournaments.regOpen.startsAt.subtract({ hours: 1 }),
+			endsAt: tournaments.regOpen.startsAt.add({ hours: 4 }),
 		},
 		{
 			userId: weekendId,
-			startsAt: tournaments.regOpen.startsAt + HOUR,
-			endsAt: tournaments.regOpen.startsAt + 4 * HOUR,
+			startsAt: tournaments.regOpen.startsAt.add({ hours: 1 }),
+			endsAt: tournaments.regOpen.startsAt.add({ hours: 4 }),
 		},
 	];
 
@@ -246,13 +244,15 @@ export async function seedAvailability({
 	for (const friendId of misc.adminFriendIds.slice(0, 2)) {
 		commitments.push({
 			userId: friendId,
-			startsAt: tournaments.regOpen.startsAt - HOUR,
-			endsAt: tournaments.regOpen.startsAt + 4 * HOUR,
+			startsAt: tournaments.regOpen.startsAt.subtract({ hours: 1 }),
+			endsAt: tournaments.regOpen.startsAt.add({ hours: 4 }),
 		});
 	}
 
 	for (const schedule of schedules) {
-		const dates = schedule.fillsNextWeek ? [now, addWeeks(now, 1)] : [now];
+		const dates = schedule.fillsNextWeek
+			? [now, now.add({ hours: 7 * 24 })]
+			: [now];
 
 		for (const date of dates) {
 			await seedWeek({ schedule, date, commitments });
@@ -266,7 +266,7 @@ export async function seedAvailability({
 			timezone: "Europe/Stockholm",
 			weekly: EVENINGS,
 		},
-		date: subMonths(now, OLD_WEEK_MONTHS),
+		date: timeAgo({ months: OLD_WEEK_MONTHS }),
 		commitments: [],
 	});
 
@@ -279,7 +279,7 @@ async function seedWeek({
 	commitments,
 }: {
 	schedule: SeededSchedule;
-	date: Date;
+	date: Temporal.Instant;
 	commitments: Array<TimeRange & { userId: number }>;
 }) {
 	const { startsAt: weekStartsAt, endsAt: weekEndsAt } = Availability.weekRange(
@@ -290,12 +290,12 @@ async function seedWeek({
 
 	const slots = schedule.weekly.flatMap((day, dayIndex) =>
 		day.map(([start, end]) => ({
-			startsAt: Availability.localToTimestamp({
+			startsAt: Availability.localToInstant({
 				date: dates[dayIndex],
 				time: start,
 				timezone: schedule.timezone,
 			}),
-			endsAt: Availability.localToTimestamp({
+			endsAt: Availability.localToInstant({
 				date: end <= start ? dates[dayIndex + 1] : dates[dayIndex],
 				time: end,
 				timezone: schedule.timezone,
@@ -306,8 +306,8 @@ async function seedWeek({
 	const commitmentSlots = commitments.filter(
 		(commitment) =>
 			commitment.userId === schedule.userId &&
-			commitment.startsAt >= weekStartsAt &&
-			commitment.startsAt < weekEndsAt,
+			Temporal.Instant.compare(commitment.startsAt, weekStartsAt) >= 0 &&
+			Temporal.Instant.compare(commitment.startsAt, weekEndsAt) < 0,
 	);
 
 	await AvailabilityWeekFactory.create({
@@ -329,7 +329,7 @@ async function seedTeamEvents({
 }: {
 	users: SeededUsers;
 	teams: SeededTeams;
-	now: Date;
+	now: Temporal.Instant;
 }) {
 	const timezone = "Europe/Helsinki";
 	const events = [
@@ -341,7 +341,7 @@ async function seedTeamEvents({
 			end: "21:30",
 		},
 		{
-			date: addWeeks(now, 1),
+			date: now.add({ hours: 7 * 24 }),
 			name: "Team meeting",
 			day: 2,
 			start: "19:00",
@@ -361,12 +361,12 @@ async function seedTeamEvents({
 			// N-ZAP owns the team, so they are who can add an event to it
 			authorId: users.nzapId,
 			name: event.name,
-			startsAt: Availability.localToTimestamp({
+			startsAt: Availability.localToInstant({
 				date: dates[event.day],
 				time: event.start,
 				timezone,
 			}),
-			endsAt: Availability.localToTimestamp({
+			endsAt: Availability.localToInstant({
 				date: dates[event.day],
 				time: event.end,
 				timezone,
@@ -376,12 +376,10 @@ async function seedTeamEvents({
 }
 
 /** The eight dates a week's days can fall on, the Monday after it included so that a range crossing midnight has one. */
-function datesOfWeek(weekStartsAt: number, timezone: string) {
-	const monday = new Date(
-		`${Availability.dateInTimezone(weekStartsAt + 12 * HOUR, timezone)}T12:00:00Z`,
-	);
+function datesOfWeek(weekStartsAt: Temporal.Instant, timezone: string) {
+	const monday = weekStartsAt.toZonedDateTimeISO(timezone).toPlainDate();
 
 	return Array.from({ length: 8 }, (_, index) =>
-		dateToYYYYMMDD(addDays(monday, index)),
+		monday.add({ days: index }).toString(),
 	);
 }

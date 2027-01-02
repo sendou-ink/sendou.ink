@@ -1,4 +1,3 @@
-import { add } from "date-fns";
 import * as R from "remeda";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
@@ -13,7 +12,6 @@ import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamR
 import { RunningTournaments } from "~/features/tournament-bracket/core/RunningTournaments.server";
 import { testTournament } from "~/features/tournament-bracket/core/tests/test-utils";
 import { cache } from "~/utils/cache.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import { SyncLiveStreamsRoutine } from "./syncLiveStreams";
 
@@ -105,15 +103,14 @@ async function addRunningTournament({
 	return tournament;
 }
 
-let timeOffset = 0;
+let minutesAdvanced = 0;
 
 // every test moves the clock past the tournament stream sync throttle, whatever order they run in
 beforeEach(() => {
 	vi.useFakeTimers();
-	vi.setSystemTime(
-		add(new Date("2025-01-15T12:00:00Z"), { minutes: timeOffset }),
-	);
-	timeOffset += 31;
+	vi.setSystemTime("2025-01-15T12:00:00Z");
+	vi.advanceTimersByTime(minutesAdvanced * 60_000);
+	minutesAdvanced += 31;
 });
 
 afterEach(() => {
@@ -355,7 +352,10 @@ describe("syncLiveStreams tournament stream viewer counts", () => {
 
 		await SyncLiveStreamsRoutine.run();
 
-		const timestamp = dateToDatabaseTimestamp(new Date());
+		const timestamp = Temporal.Now.instant().round({
+			smallestUnit: "second",
+			roundingMode: "floor",
+		});
 		expect(
 			sortByAccount(await findAllViewerCounts()).map(R.omit(["id"])),
 		).toEqual([
@@ -474,7 +474,7 @@ describe("syncLiveStreams streams caches", () => {
 			for (const key of [COMBINED_STREAMS_KEY, SENDOUQ_STREAMS_KEY]) {
 				cache.set(key, {
 					value: ["outdated"],
-					metadata: { createdTime: Date.now() },
+					metadata: { createdTime: Temporal.Now.instant().epochMilliseconds },
 				});
 			}
 

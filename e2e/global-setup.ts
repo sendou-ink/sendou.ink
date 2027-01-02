@@ -28,6 +28,7 @@ const BUILD_INPUTS = [
 	"vite-css-plugins.ts",
 	"vite-file-routes.ts",
 	"vite-i18n-plugin.ts",
+	"vite-temporal-polyfill-plugin.ts",
 ];
 /** What the command line of a worker's server contains, telling a leftover of an earlier run from anything else on the ports. */
 const SERVER_ENTRY = "./dist/server/node.js";
@@ -54,8 +55,8 @@ async function isSeaweedfsReady(): Promise<boolean> {
 }
 
 async function waitForSeaweedfs(timeout = 60000): Promise<boolean> {
-	const start = Date.now();
-	while (Date.now() - start < timeout) {
+	const start = performance.now();
+	while (performance.now() - start < timeout) {
 		if (await isSeaweedfsReady()) {
 			return true;
 		}
@@ -143,8 +144,8 @@ async function waitForServer({
 	logPath: string;
 	timeout?: number;
 }): Promise<void> {
-	const start = Date.now();
-	while (Date.now() - start < timeout) {
+	const start = performance.now();
+	while (performance.now() - start < timeout) {
 		if (serverProcess.exitCode !== null) {
 			throw new Error(
 				`Server on port ${port} exited with code ${serverProcess.exitCode} while starting\n${logTail(logPath)}`,

@@ -168,7 +168,7 @@ function DayHeader(props: { summary: SeasonResultsDay["summary"] }) {
 	return (
 		<div class={styles.dayHeader}>
 			<LocaleTime
-				date={props.summary.date}
+				date={Temporal.PlainDate.from(props.summary.date)}
 				options={{
 					weekday: "long",
 					month: "short",
@@ -235,7 +235,7 @@ function groupMatchOutcome(match: SeasonGroupMatch, userId: number) {
 
 function GroupMatchResult(props: {
 	match: SeasonGroupMatch;
-	createdAt: number;
+	createdAt: Temporal.Instant;
 	userId: number;
 }) {
 	const { t } = useTranslation(["user"]);

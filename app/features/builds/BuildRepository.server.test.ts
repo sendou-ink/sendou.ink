@@ -1,4 +1,3 @@
-import { subDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as BuildFactory from "~/db/seed/factories/BuildFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
@@ -9,6 +8,7 @@ import type {
 	BuildAbilitiesTuple,
 	MainWeaponId,
 } from "~/modules/in-game-lists/types";
+import { timeAgo } from "~/utils/dates";
 import * as BuildRepository from "./BuildRepository.server";
 import { BUILDS_PAGE_SIZE } from "./builds-constants";
 import type { AbilityFilter } from "./builds-types";
@@ -382,7 +382,10 @@ describe("BuildRepository.findNewestBuildPerOwnerByWeaponId", () => {
 
 	test("returns only each owner's newest build", async () => {
 		const olderBuild = await createBuild({ ownerId: users.id(1) });
-		await BuildFactory.backdate(olderBuild.id, new Date("2024-01-01"));
+		await BuildFactory.backdate(
+			olderBuild.id,
+			Temporal.Instant.from("2024-01-01T00:00:00Z"),
+		);
 		await createBuild({ ownerId: users.id(1), abilities: SS_ABILITIES });
 
 		const builds = await newestBuilds(SPLATTERSHOT);
@@ -410,7 +413,10 @@ describe("BuildRepository.findNewestBuildPerOwnerByWeaponId", () => {
 
 	test("leaves out owners whose newest build was updated before the date", async () => {
 		const oldBuild = await createBuild({ ownerId: users.id(1) });
-		await BuildFactory.backdate(oldBuild.id, new Date("2024-01-01"));
+		await BuildFactory.backdate(
+			oldBuild.id,
+			Temporal.Instant.from("2024-01-01T00:00:00Z"),
+		);
 		await createBuild({ ownerId: users.id(2) });
 
 		expect(await newestBuilds(SPLATTERSHOT, "2025-01-01")).toHaveLength(1);
@@ -472,7 +478,10 @@ describe("BuildRepository.findAbilityPointCountsByWeaponIds", () => {
 
 	test("only counts builds updated after the date", async () => {
 		const oldBuild = await createBuild({ ownerId: users.id(1) });
-		await BuildFactory.backdate(oldBuild.id, new Date("2024-01-01"));
+		await BuildFactory.backdate(
+			oldBuild.id,
+			Temporal.Instant.from("2024-01-01T00:00:00Z"),
+		);
 		await createBuild({ ownerId: users.id(2) });
 
 		const { buildCounts } = await abilityPointCounts("2025-01-01");
@@ -512,7 +521,10 @@ describe("BuildRepository.findAllAbilityPointSums", () => {
 
 	test("only sums builds updated after the date", async () => {
 		const oldBuild = await createBuild({ ownerId: users.id(1) });
-		await BuildFactory.backdate(oldBuild.id, new Date("2024-01-01"));
+		await BuildFactory.backdate(
+			oldBuild.id,
+			Temporal.Instant.from("2024-01-01T00:00:00Z"),
+		);
 		await createBuild({ ownerId: users.id(2) });
 
 		expect((await abilityPointSums("2025-01-01")).buildsCount).toBe(1);
@@ -611,9 +623,15 @@ describe("BuildRepository.findPageByWeaponId", () => {
 
 	test("keeps an author's builds together, after their newest", async () => {
 		const oldest = await createBuild({ ownerId: users.id(1) });
-		await BuildFactory.backdate(oldest.id, new Date("2024-01-01"));
+		await BuildFactory.backdate(
+			oldest.id,
+			Temporal.Instant.from("2024-01-01T00:00:00Z"),
+		);
 		const older = await createBuild({ ownerId: users.id(2) });
-		await BuildFactory.backdate(older.id, new Date("2025-01-01"));
+		await BuildFactory.backdate(
+			older.id,
+			Temporal.Instant.from("2025-01-01T00:00:00Z"),
+		);
 		const newest = await createBuild({ ownerId: users.id(1) });
 
 		const result = await weaponBuilds(SPLATTERSHOT);
@@ -624,7 +642,10 @@ describe("BuildRepository.findPageByWeaponId", () => {
 	test("ranks authors by their best ranked build", async () => {
 		await makeTop500(users.id(2), SPLATTERSHOT);
 		const older = await createBuild({ ownerId: users.id(2) });
-		await BuildFactory.backdate(older.id, new Date("2025-01-01"));
+		await BuildFactory.backdate(
+			older.id,
+			Temporal.Instant.from("2025-01-01T00:00:00Z"),
+		);
 		const newest = await createBuild({ ownerId: users.id(1) });
 
 		const result = await weaponBuilds(SPLATTERSHOT);
@@ -687,7 +708,10 @@ describe("BuildRepository.findPageByWeaponId", () => {
 	test("filters by the date the build was last updated after", async () => {
 		const recent = await createBuild({ ownerId: users.id(1) });
 		const old = await createBuild({ ownerId: users.id(2) });
-		await BuildFactory.backdate(old.id, new Date("2025-01-01"));
+		await BuildFactory.backdate(
+			old.id,
+			Temporal.Instant.from("2025-01-01T00:00:00Z"),
+		);
 
 		const result = await weaponBuilds(SPLATTERSHOT, {
 			filters: { ...NO_FILTERS, date: "2026-01-28" },
@@ -828,7 +852,10 @@ describe("BuildRepository.findPageByUserId", () => {
 		test("sorts by UPDATED_AT, newest first", async () => {
 			const oldest = await createTitled("Oldest");
 			await createTitled("Newest");
-			await BuildFactory.backdate(oldest.id, new Date("2025-01-01"));
+			await BuildFactory.backdate(
+				oldest.id,
+				Temporal.Instant.from("2025-01-01T00:00:00Z"),
+			);
 
 			expect(
 				await sortedTitles({ buildSorting: ["UPDATED_AT"], weaponPool: [] }),
@@ -922,7 +949,10 @@ describe("BuildRepository.findPageByUserId", () => {
 			const olderB = await createTitled("B");
 			await createTitled("A");
 			await createTitled("B");
-			await BuildFactory.backdate(olderB.id, new Date("2025-01-01"));
+			await BuildFactory.backdate(
+				olderB.id,
+				Temporal.Instant.from("2025-01-01T00:00:00Z"),
+			);
 
 			const result = await userBuilds({
 				sorting: {
@@ -943,7 +973,10 @@ describe("BuildRepository.findPageByUserId", () => {
 			const olderInPool = await createTitled("Older in pool");
 			await createTitled("Not in pool", { weaponSplIds: [1000] });
 			await createTitled("Newer in pool");
-			await BuildFactory.backdate(olderInPool.id, new Date("2025-01-01"));
+			await BuildFactory.backdate(
+				olderInPool.id,
+				Temporal.Instant.from("2025-01-01T00:00:00Z"),
+			);
 
 			expect(
 				await sortedTitles({ buildSorting: null, weaponPool: [SPLATTERSHOT] }),
@@ -1008,7 +1041,7 @@ describe("BuildRepository.findAllByUserId", () => {
 		const older = await createBuild({ ownerId: users.id(1) });
 		const newer = await createBuild({ ownerId: users.id(1) });
 		await createBuild({ ownerId: users.id(2) });
-		await BuildFactory.backdate(older.id, subDays(new Date(), 1));
+		await BuildFactory.backdate(older.id, timeAgo({ days: 1 }));
 
 		const builds = await BuildRepository.findAllByUserId(users.id(1));
 

@@ -3,7 +3,6 @@
  * tier, optionally widening at a later time when nobody was found. Stored as `ContentVisibility` rows.
  */
 import type { Tables } from "~/db/tables";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import type {
 	AssociationIdentifier,
 	AssociationVirtualIdentifier,
@@ -23,7 +22,7 @@ export type VisibilityRow = Pick<
  */
 export function toRows(
 	visibility: AssociationVisibility | null,
-	{ createdAt, ownerId }: { createdAt: number; ownerId: number },
+	{ createdAt, ownerId }: { createdAt: Temporal.Instant; ownerId: number },
 ): VisibilityRow[] {
 	if (!visibility) {
 		return [audienceRow({ identifier: null, visibleFrom: createdAt, ownerId })];
@@ -51,7 +50,7 @@ function audienceRow({
 	ownerId,
 }: {
 	identifier: AssociationIdentifier | null;
-	visibleFrom: number;
+	visibleFrom: Temporal.Instant;
 	ownerId: number;
 }): VisibilityRow {
 	const row: VisibilityRow = {
@@ -80,7 +79,7 @@ export function fromForm({
 }: {
 	baseVisibility: FormAssociationIdentifier;
 	notFoundVisibility: {
-		at?: Date | null;
+		at?: Temporal.Instant | null;
 		forAssociation: FormAssociationIdentifier;
 	};
 }): AssociationVisibility | null {
@@ -91,7 +90,7 @@ export function fromForm({
 		notFoundInstructions: notFoundVisibility.at
 			? [
 					{
-						at: dateToDatabaseTimestamp(notFoundVisibility.at),
+						at: notFoundVisibility.at,
 						forAssociation:
 							notFoundVisibility.forAssociation !== "PUBLIC"
 								? notFoundVisibility.forAssociation
@@ -104,13 +103,13 @@ export function fromForm({
 
 /**
  * Maps stored `ContentVisibility` rows, in the order they come into effect, back to the values of the
- * visibility form fields: the inverse of `toRows` after `fromForm`. The "not found" step's `at` is a database
- * timestamp. Rows of content seen only through its share link (none) can't be told apart here.
+ * visibility form fields: the inverse of `toRows` after `fromForm`. Rows of content seen only
+ * through its share link (none) can't be told apart here.
  */
 export function toForm(rows: VisibilityRow[]): {
 	baseVisibility: FormAssociationIdentifier;
 	notFoundVisibility: {
-		at: number | null;
+		at: Temporal.Instant | null;
 		forAssociation: FormAssociationIdentifier;
 	};
 } {
@@ -135,7 +134,7 @@ export function formIssues(
 	values: {
 		baseVisibility: FormAssociationIdentifier | "LINK_ONLY";
 		notFoundVisibility: {
-			at?: Date | null;
+			at?: Temporal.Instant | null;
 			forAssociation: FormAssociationIdentifier;
 		};
 	},
@@ -147,7 +146,7 @@ export function formIssues(
 			startingNow: "forms:errors.canNotSetIfLookingNow",
 		},
 	}: {
-		startsAt: Date;
+		startsAt: Temporal.Instant;
 		isEdit?: boolean;
 		messages?: { afterStart: string; startingNow: string };
 	},
@@ -172,11 +171,13 @@ export function formIssues(
 		issues.push(issue("forms:errors.visibilityNotAllowedWhenPublic"));
 	}
 
-	if (at && at > startsAt) {
+	if (at && Temporal.Instant.compare(at, startsAt) > 0) {
 		issues.push(issue(messages.afterStart));
 	}
 
-	if (at && !isEdit && startsAt < new Date()) {
+	const hasStarted =
+		Temporal.Instant.compare(startsAt, Temporal.Now.instant()) < 0;
+	if (at && !isEdit && hasStarted) {
 		issues.push(issue(messages.startingNow));
 	}
 

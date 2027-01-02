@@ -2,9 +2,9 @@
  * Points a rendered page at the client compiled for its language
  * (`vite-i18n-plugin.ts`): the default language's chunks live in `assets/`, every other language's copies of
  * the translated chunks in `assets/<language>/`. An import map points the client's imports of in-game names at the
- * ones of the game language. The ones the page's routes use and the language's date-fns locale are preloaded so the
- * client doesn't wait for them before hydrating. In development the page carries its languages' catalog instead.
- * The font is preloaded here too, as only here its place in the finished head can be picked.
+ * ones of the game language. The ones the page's routes use are preloaded so the client doesn't wait for them
+ * before hydrating. In development the page carries its languages' catalog instead. The font is preloaded here
+ * too, as only here its place in the finished head can be picked.
  */
 
 import { buildInfo } from "virtual:i18n-build";
@@ -21,16 +21,6 @@ import {
 	languageChain,
 } from "./config";
 import { resources } from "./resources.server";
-
-/** The date-fns locale `loadDateFnsLocale()` imports for a site language before hydrating (see `~/utils/dates`). */
-const DATE_FNS_LOCALES: Partial<Record<string, string>> = {
-	de: "de",
-	"es-ES": "es",
-	"es-US": "es",
-	"fr-EU": "fr",
-	ja: "ja",
-	zh: "zh-CN",
-};
 
 const FONT_PRELOAD = `<link rel="preload" href="${lexendLatinUrl}" as="font" type="font/woff2" crossorigin="anonymous">`;
 const FIRST_MODULE = /<link rel="modulepreload"|<script type="module"/;
@@ -64,11 +54,7 @@ export const compiledTranslationsMiddleware: StartMiddleware = async (
 		const gameLanguage = (htmlAttribute(head, "data-game-language") ??
 			DEFAULT_LANGUAGE) as GameLanguageCode;
 		const tags = buildInfo.compiled
-			? modulePreloads(
-					language,
-					gameLanguage,
-					event.locals.preloadedGameNamespaces ?? [],
-				)
+			? modulePreloads(gameLanguage, event.locals.preloadedGameNamespaces ?? [])
 			: devTranslationsScript(language, gameLanguage);
 		// at the end of the head, where the server render adds the client entry: hydration walks the nodes before it
 		const withTags = insertBeforeModules(
@@ -225,17 +211,13 @@ function pointAtLanguageCopies(html: string, language: string) {
 }
 
 function modulePreloads(
-	language: string,
 	gameLanguage: GameLanguageCode,
 	gameNamespaces: GameNamespace[],
 ) {
 	const gameModuleUrls = gameModuleUrlsOf(gameLanguage);
-	const dateFnsLocale = DATE_FNS_LOCALES[language];
 
-	return [
-		...gameNamespaces.map((namespace) => gameModuleUrls[namespace]),
-		dateFnsLocale ? buildInfo.dateFnsLocaleUrls[dateFnsLocale] : undefined,
-	]
+	return gameNamespaces
+		.map((namespace) => gameModuleUrls[namespace])
 		.filter((url) => url !== undefined)
 		.map((url) => `<link rel="modulepreload" href="${url}">`)
 		.join("");

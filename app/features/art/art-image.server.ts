@@ -25,7 +25,7 @@ export async function uploadArtImage({
 		"Art image and its thumbnail are of a different format",
 	);
 
-	const fileName = `art-${Date.now()}-${shortNanoid()}.${image.extension}`;
+	const fileName = `art-${Temporal.Now.instant().epochMilliseconds}-${shortNanoid()}.${image.extension}`;
 	const contentType = `image/${image.extension}`;
 
 	await Promise.all([

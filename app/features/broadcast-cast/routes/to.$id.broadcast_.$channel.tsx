@@ -1267,7 +1267,10 @@ function LastUpdate(props: { at: number }) {
 	return (
 		<span class="text-xs text-warning" data-testid="broadcast-last-update">
 			{t("broadcast:dashboard.connection.lastUpdate", {
-				seconds: Math.max(0, Math.round((now().getTime() - props.at) / 1000)),
+				seconds: Math.max(
+					0,
+					Math.round((now().epochMilliseconds - props.at) / 1000),
+				),
 			})}
 		</span>
 	);

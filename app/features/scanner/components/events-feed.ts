@@ -121,7 +121,7 @@ export function refreshFeed(
 				pendingIds.clear();
 				covered = waiters;
 				waiters = [];
-				const startedAt = Date.now();
+				const startedAt = Temporal.Now.instant().epochMilliseconds;
 				const [loaded, reread, loadedCompacted] = await Promise.all([
 					listEvents(from),
 					getEvents(ids),
@@ -197,7 +197,7 @@ const subscribe = subscribeFeed;
 /** The session a detection right now would join: the newest, unless the gap has closed it. */
 export function currentSession(
 	feed: FeedSnapshot,
-	now = Date.now(),
+	now = Temporal.Now.instant().epochMilliseconds,
 ): LiveSession | null {
 	const newest = feed.sessions.at(-1);
 	if (!newest || now - newest.endedAt >= SESSION_GAP_MS) return null;
@@ -228,7 +228,7 @@ export function sessionClips(
 /** Whether the session's newest game is still gathering events: no winner yet and the session's last event under a minute old. */
 export function isReadingGame(
 	session: LiveSession | null,
-	now = Date.now(),
+	now = Temporal.Now.instant().epochMilliseconds,
 ): boolean {
 	const newest = session?.built.at(-1);
 	return (
@@ -244,7 +244,7 @@ export function isReadingGame(
  * this pass compacts, then the compacted ones retention keeps.
  */
 async function toSessions(): Promise<LiveSession[]> {
-	const now = Date.now();
+	const now = Temporal.Now.instant().epochMilliseconds;
 	const raw = await rawSessions(rawEvents);
 	const ripe = raw.filter(
 		(session) => now - session.endedAt > SESSION_COMPACT_AFTER_MS,

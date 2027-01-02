@@ -33,7 +33,7 @@ export async function uploadCustomChatImage({
 		`${kind === "EMOTE" ? "Emote" : "Sticker"} image is too large`,
 	);
 
-	const fileName = `chat-${kind === "EMOTE" ? "emote" : "sticker"}-${userId}-${Date.now()}-${shortNanoid()}.${extension}`;
+	const fileName = `chat-${kind === "EMOTE" ? "emote" : "sticker"}-${userId}-${Temporal.Now.instant().epochMilliseconds}-${shortNanoid()}.${extension}`;
 	await uploadImmutableToS3({
 		key: fileName,
 		body: buffer,

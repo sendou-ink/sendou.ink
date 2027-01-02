@@ -24,7 +24,7 @@ export function useHasSqGroupExpired(
 	createEffect(expiresAt, (expiry) => {
 		if (expiry === undefined) return;
 
-		const msLeft = expiry - Date.now();
+		const msLeft = Temporal.Now.instant().until(expiry).total("milliseconds");
 		if (msLeft <= 0) {
 			setHasExpired(true);
 			return;

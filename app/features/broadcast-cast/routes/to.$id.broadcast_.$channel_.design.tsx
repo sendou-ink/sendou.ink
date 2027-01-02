@@ -141,7 +141,7 @@ export default function BroadcastDesignPage(
 	const [weaponImages, setWeaponImages] = createSeededSignal(
 		() => data().settings.weaponImages,
 	);
-	const takenAt = Date.now();
+	const takenAt = Temporal.Now.instant().epochMilliseconds;
 	const [rehearsals, setRehearsals] = createSignal(0);
 	const updateTheme = useMutation(mutations.updateTheme);
 

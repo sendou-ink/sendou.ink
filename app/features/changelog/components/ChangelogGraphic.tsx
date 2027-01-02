@@ -24,7 +24,7 @@ export interface ChangelogGraphicEntry {
 }
 
 export function ChangelogGraphic(props: {
-	date: Date;
+	date: Temporal.PlainDate;
 	entries: ChangelogGraphicEntry[];
 }) {
 	const longFeatures = () =>

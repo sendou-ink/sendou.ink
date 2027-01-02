@@ -1,6 +1,4 @@
-import { add } from "date-fns";
 import * as DiscordTokenRepository from "~/features/discord/DiscordTokenRepository.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { defineFactory } from "../core/defineFactory";
 
 type InsertArgs = Parameters<typeof DiscordTokenRepository.upsert>[0];
@@ -10,7 +8,7 @@ export const { create } = defineFactory({
 	defaults: ({ seq }) => ({
 		accessToken: `access-token-${seq}`,
 		refreshToken: `refresh-token-${seq}`,
-		expiresAt: dateToDatabaseTimestamp(add(new Date(), { days: 7 })),
+		expiresAt: Temporal.Now.instant().add({ hours: 24 * 7 }),
 	}),
 	insert: async (args: InsertArgs) => {
 		await DiscordTokenRepository.upsert(args);

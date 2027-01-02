@@ -1,15 +1,15 @@
-import { differenceInMinutes } from "date-fns";
 import * as v from "valibot";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { logger } from "~/utils/logger";
 import { twitchFetch } from "./fetch";
 import { type RawStream, type StreamsResponse, streamsSchema } from "./schemas";
 
-const FAILED_FETCH_FALLBACK_MAX_AGE_MINS = 12;
+const FAILED_FETCH_FALLBACK_MAX_AGE_MS = 12 * 60 * 1000;
 
 let lastFetched: {
 	streams: ReturnType<typeof mapRawStream>[];
-	fetchedAt: Date;
+	/** `performance.now()` */
+	fetchedAt: number;
 } | null = null;
 
 /** Live Splatoon 3 streams, most viewers first. When Twitch can't be reached the last fetched ones, unless they are too old. */
@@ -18,7 +18,7 @@ export async function getStreams() {
 		const streams = (await getAllStreams())
 			.map(mapRawStream)
 			.sort((a, b) => b.viewerCount - a.viewerCount);
-		lastFetched = { streams, fetchedAt: new Date() };
+		lastFetched = { streams, fetchedAt: performance.now() };
 
 		return streams;
 	} catch (e) {
@@ -26,8 +26,8 @@ export async function getStreams() {
 
 		if (
 			!lastFetched ||
-			differenceInMinutes(new Date(), lastFetched.fetchedAt) >=
-				FAILED_FETCH_FALLBACK_MAX_AGE_MINS
+			performance.now() - lastFetched.fetchedAt >=
+				FAILED_FETCH_FALLBACK_MAX_AGE_MS
 		) {
 			return [];
 		}

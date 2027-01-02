@@ -1,4 +1,3 @@
-import { TZDate } from "@date-fns/tz";
 import { type Accessor, createMemo, For, Show } from "solid-js";
 import type { SidebarEvent } from "~/features/calendar/core/UserEvents.server";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
@@ -41,16 +40,11 @@ export function EventsList(props: { events: SidebarEvent[] }) {
 		</ListLink>
 	);
 
-	const getDayKey = (timestamp: number) => {
-		const zone = timeZone();
-		const date = zone
-			? new TZDate(timestamp * 1000, zone)
-			: new Date(timestamp * 1000);
-		return date.toDateString();
-	};
+	const getDayKey = (time: Temporal.Instant) =>
+		time.toZonedDateTimeISO(timeZone()).toPlainDate().toString();
 
-	const formatDayHeader = (date: Date) =>
-		relativeDayLabel(date) ?? dateFormatter().format(date);
+	const formatDayHeader = (time: Temporal.Instant) =>
+		relativeDayLabel(time) ?? dateFormatter().format(time);
 
 	const days = createMemo(() => {
 		const groupedEvents = props.events.reduce<Record<string, SidebarEvent[]>>(
@@ -67,7 +61,7 @@ export function EventsList(props: { events: SidebarEvent[] }) {
 
 		return Object.entries(groupedEvents).map(([key, dayEvents]) => ({
 			key,
-			firstDate: new Date(dayEvents[0].startsAt * 1000),
+			firstStartsAt: dayEvents[0].startsAt,
 			events: dayEvents,
 		}));
 	});
@@ -93,7 +87,7 @@ export function EventsList(props: { events: SidebarEvent[] }) {
 					{(day) => (
 						<div>
 							<div class={styles.dayHeader}>
-								{formatDayHeader(day().firstDate)}
+								{formatDayHeader(day().firstStartsAt)}
 							</div>
 							<For each={day().events} keyed={eventKey}>
 								{eventLink}

@@ -1,5 +1,4 @@
 import type { Page } from "@playwright/test";
-import { sub } from "date-fns";
 import { SENDOUQ_MAP_POOL } from "~/features/match-profile/banned-maps";
 import { AMOUNT_OF_MAPS_IN_POOL_PER_MODE } from "~/features/match-profile/match-profile-constants";
 import {
@@ -7,6 +6,7 @@ import {
 	SENDOUQ,
 	SENDOUQ_BEST_OF,
 } from "~/features/sendouq/q-constants";
+import { timeAgo } from "~/utils/dates";
 import {
 	SENDOUQ_LOOKING_PAGE,
 	SENDOUQ_PAGE,
@@ -215,7 +215,7 @@ test.describe("SendouQ", () => {
 
 		// the least recently active group sorts last, so the suggestion has somewhere to move it from
 		await factories.backdate("Group", suggestedGroup.id, {
-			latestActionAt: sub(new Date(), { minutes: 10 }),
+			latestActionAt: timeAgo({ minutes: 10 }),
 		});
 
 		await impersonate(page, owner.id);
@@ -271,7 +271,7 @@ test.describe("SendouQ", () => {
 				// the least recently active group sorts last, giving the suggestion
 				// the whole page to move the card up
 				await factories.backdate("Group", group.id, {
-					latestActionAt: sub(new Date(), { minutes: index }),
+					latestActionAt: timeAgo({ minutes: index }),
 				});
 			}
 
@@ -483,7 +483,7 @@ test.describe("SendouQ", () => {
 			groups,
 		);
 		await factories.backdate("GroupReadyCheck", readyCheck.id, {
-			createdAt: sub(new Date(), { minutes: SENDOUQ.READY_CHECK_MINUTES + 1 }),
+			createdAt: timeAgo({ minutes: SENDOUQ.READY_CHECK_MINUTES + 1 }),
 		});
 
 		await runRoutine(page, "ExpireReadyChecks");

@@ -7,8 +7,8 @@
  * between tabs on the same map is animated (see `BoardView`).
  */
 
-import * as R from "remeda";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { stageMinimapImageUrlWithEnding } from "~/utils/urls";
 import * as PlanCamera from "../core/PlanCamera";
 import * as PlanCommands from "../core/PlanCommands";
@@ -298,7 +298,7 @@ export function create({
 		const key = PlanMap.keyOfPlan(document);
 		const shouldRefit =
 			(previous && previous.stageId !== document.stageId) ||
-			!R.isDeepEqual(PlanMap.boundsOf(key), PlanMap.boundsOf(mapKey));
+			!isDeepEqual(PlanMap.boundsOf(key), PlanMap.boundsOf(mapKey));
 		mapKey = key;
 		loadMap();
 		if (shouldRefit) setCamera(PlanCamera.fit(viewport()));

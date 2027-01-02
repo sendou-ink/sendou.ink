@@ -63,7 +63,9 @@ export const POST = defineHandler(async ({ request }) => {
 			dailySessionId: event.payload.session_id,
 			durationSeconds: Math.round(event.payload.duration),
 			networkQualityState: event.payload.networkQualityState ?? null,
-			leftAt: Math.round(event.payload.joined_at + event.payload.duration),
+			leftAt: Temporal.Instant.fromEpochMilliseconds(
+				Math.round(event.payload.joined_at + event.payload.duration) * 1000,
+			),
 		});
 	}
 

@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as SavedCalendarEventFactory from "~/db/seed/factories/SavedCalendarEventFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
@@ -6,7 +5,6 @@ import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOr
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as UserEvents from "./UserEvents.server";
 
 type ByCategory = Awaited<ReturnType<typeof UserEvents.byCategory>>;
@@ -21,7 +19,7 @@ describe("UserEvents.byCategory", () => {
 	});
 
 	const inDays = (days: number) => [
-		dateToDatabaseTimestamp(addDays(new Date(), days)),
+		Temporal.Now.instant().add({ hours: 24 * days }),
 	];
 
 	const byCategoryOfViewer = () => {
@@ -164,9 +162,25 @@ describe("UserEvents.flatten", () => {
 	test("sorts by start time across views", () => {
 		const events = UserEvents.flatten(
 			byCategory({
-				registered: [makeEvent({ id: 1, startsAt: 300 })],
-				hosting: [makeEvent({ id: 2, startsAt: 100 })],
-				team: [makeEvent({ id: 3, type: "teamEvent", startsAt: 200 })],
+				registered: [
+					makeEvent({
+						id: 1,
+						startsAt: Temporal.Instant.fromEpochMilliseconds(300 * 1000),
+					}),
+				],
+				hosting: [
+					makeEvent({
+						id: 2,
+						startsAt: Temporal.Instant.fromEpochMilliseconds(100 * 1000),
+					}),
+				],
+				team: [
+					makeEvent({
+						id: 3,
+						type: "teamEvent",
+						startsAt: Temporal.Instant.fromEpochMilliseconds(200 * 1000),
+					}),
+				],
 			}),
 			{ unbookedScrims: false },
 		);
@@ -196,7 +210,7 @@ function makeEvent(
 		url: "/",
 		logoUrl: null,
 		user: null,
-		startsAt: 100,
+		startsAt: Temporal.Instant.fromEpochMilliseconds(100 * 1000),
 		type: "tournament",
 		...overrides,
 	};

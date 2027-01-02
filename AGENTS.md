@@ -14,7 +14,7 @@
 
 ## Commands
 
-- `pnpm run checks` ([scripts/checks.ts](./scripts/checks.ts)) first runs the steps that write files (biome:fix without the GritQL plugins, translation json format), then in parallel: unit tests, typecheck (app and scripts, started already next to the writing steps), knip, the Biome GritQL plugins (only over the files that changed since they last passed, [scripts/check-biome-plugins.ts](./scripts/check-biome-plugins.ts)), the translation checks (plural collapse, sync with English, unused keys), the CSS checks (custom properties, [scripts/check-css-rules.ts](./scripts/check-css-rules.ts), class names missing from the global stylesheets). `pnpm run checks:push` runs the slow ones it leaves out, the full Biome lint (which also reports suppression comments without an effect), the browser tests, the docs site build (with its internal link check) and type check and [scripts/check-falsy-zero-ids.ts](./scripts/check-falsy-zero-ids.ts) (weapon and stage ids can be 0, so no truthiness tests of them), and writes no tracked file; `pnpm run checks:all` runs both sets, which is what CI covers. Only a failing check's output is printed — knip means unused exports fail checks, so remove exports nothing imports. It also runs in production mode (`knip --production`, test code left out): an export only tests use is reported too, so delete it if production code doesn't need it, or tag it `@internal` in its JSDoc if it is a helper exported for testing (on a line of its own: `/** @internal */`, or ` * @internal` as the last line of a multi-line block)
+- `pnpm run checks` ([scripts/checks.ts](./scripts/checks.ts)) first runs the steps that write files (biome:fix without the GritQL plugins, translation json format), then in parallel: unit tests, typecheck (app and scripts, started already next to the writing steps), knip, the Biome GritQL plugins (only over the files that changed since they last passed, [scripts/check-biome-plugins.ts](./scripts/check-biome-plugins.ts)), the translation checks (plural collapse, sync with English, unused keys), the CSS checks (custom properties, [scripts/check-css-rules.ts](./scripts/check-css-rules.ts), class names missing from the global stylesheets). `pnpm run checks:push` runs the slow ones it leaves out, the full Biome lint (which also reports suppression comments without an effect), the browser tests, the docs site build (with its internal link check) and type check and [scripts/check-falsy-zero-ids.ts](./scripts/check-falsy-zero-ids.ts) (weapon and stage ids can be 0, so no truthiness tests of them) and [scripts/check-temporal-comparisons.ts](./scripts/check-temporal-comparisons.ts) (`<`, `===`, sorts and `Map`/`Set` keys that don't go by the time of a Temporal value), and writes no tracked file; `pnpm run checks:all` runs both sets, which is what CI covers. Only a failing check's output is printed — knip means unused exports fail checks, so remove exports nothing imports. It also runs in production mode (`knip --production`, test code left out): an export only tests use is reported too, so delete it if production code doesn't need it, or tag it `@internal` in its JSDoc if it is a helper exported for testing (on a line of its own: `/** @internal */`, or ` * @internal` as the last line of a multi-line block)
 - `pnpm run dev:docs` serves the docs site (`docs/site/`, Astro Starlight, live at https://docs.sendou.ink): the MDX docs of `docs/site/src/content/docs/` plus the living docs generated from the core modules, e2e specs and routes; `pnpm run docs:capture` refreshes its route coverage and screenshots from an e2e run, see [living-docs.mdx](./docs/site/src/content/docs/dev/living-docs.mdx)
 - `pnpm run typecheck` runs TypeScript type checking, `*.module.css` files included (`css-modules-content-mapper` in `tsconfig.json`)
 - `pnpm run biome:fix` runs Biome code formatter and linter
@@ -33,8 +33,10 @@
 ## Typescript
 
 - always use named exports
-- Remeda is the utility library of choice
-- date-fns should be used for date related logic
+- Remeda is the utility library of choice, except for `isDeepEqual`, which comes from `~/utils/deep-equal` (Remeda's says any two Temporal objects are equal; enforced by the `no-remeda-is-deep-equal` Biome plugin)
+- dates and times are Temporal objects (`Temporal.Instant` for a point in time, `Temporal.PlainDate` for a calendar date), never `Date` (enforced by the `no-date` Biome plugin; a library or browser API that needs one is suppressed with the reason). Common calculations are in `~/utils/dates`
+- Temporal objects are compared with `Temporal.Instant.compare(a, b)` and `a.equals(b)`, never `<`, `===` or as a `Map`/`Set` key, which all type check. `Instant.add` takes hours at most: for days and months `timeAgo`/`timeFromNow`, or a `ZonedDateTime` with an explicit zone
+- elapsed time is measured with `performance.now()`, not with points in time (except a wait in the browser that can span the device sleeping)
 - do not use `forEach`, prefer `for...of`
 
 ## Solid
@@ -57,7 +59,7 @@
 - links are plain `<a href>` with an absolute path from a URL builder; `rel="external"` forces a document load
 - all texts should be provided translations via the `t` function of `useTranslation` (`~/modules/i18n/useTranslation`), called in JSX or a memo
 - instead of `&&` operator for conditional rendering, use the ternary operator; enforced by the `no-and-conditional-rendering` Biome plugin
-- for localized user-readable time strings use `<LocaleTime />`, `<LocaleTimeRange>` or `useFormatDistanceToNow`. If needed use `useDateTimeFormat` directly. NEVER use e.g. `toLocaleString` directly as it does not include users' language selection.
+- for localized user-readable time strings use `<LocaleTime />`, `<LocaleTimeRange>` or `useFormatDistanceToNow`, which take Temporal objects only. If needed use `useDateTimeFormat` directly. NEVER use e.g. `toLocaleString` directly as it does not include users' language selection.
 
 ## Showing a user
 
@@ -93,7 +95,7 @@
 
 ## Web storage
 
-- all `localStorage` / `sessionStorage` access goes through `app/modules/persisted-state/`: declare the value once with `PersistedState.define` (or `defineMap` for a keyed family), typically in a `<feature>-persisted.ts` file, and use `usePersistedState` / `PersistedState.read` / `write`. Enforced by the `no-raw-web-storage` Biome plugin
+- all `localStorage` / `sessionStorage` access goes through `app/modules/persisted-state/`: declare the value once with `PersistedState.define` (or `defineMap` for a keyed family), typically in a `<feature>-persisted.ts` file (a time in its schema is `v.instance(Temporal.Instant)`), and use `usePersistedState` / `PersistedState.read` / `write`. Enforced by the `no-raw-web-storage` Biome plugin
 - every definition gets a round-trip test via `assertRoundTrips` from `persisted-state-test-utils.ts`
 
 ## Styling

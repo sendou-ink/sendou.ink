@@ -17,7 +17,7 @@ import * as StreamQueueBoard from "./core/StreamQueueBoard";
  * estimated from now, plus the event topics whose events change them.
  */
 export async function streamQueueBoardData(tournament: Tournament) {
-	const now = Date.now();
+	const now = Temporal.Now.instant().epochMilliseconds;
 	const stationsState = await tournamentStationsState(tournament);
 
 	return {

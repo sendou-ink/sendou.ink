@@ -35,7 +35,7 @@ const streamingUserIds = globalThis.__presenceStreamingUserIds;
 export function connect(
 	userId: number,
 	choice: PresenceChoice,
-	now = Date.now(),
+	now = performance.now(),
 ): PresenceChange | null {
 	let entry = entries.get(userId);
 	if (!entry) {
@@ -59,7 +59,7 @@ export function connect(
 /** Registers a closed connection of the user. Their last one closing starts the grace period before they go offline. */
 export function disconnect(
 	userId: number,
-	now = Date.now(),
+	now = performance.now(),
 ): PresenceChange | null {
 	const entry = entries.get(userId);
 	if (!entry || entry.connectionCount === 0) return null;
@@ -75,7 +75,7 @@ export function disconnect(
 /** Registers input from the user on a visible tab. Ignored while they have no connection registered. */
 export function recordActivity(
 	userId: number,
-	now = Date.now(),
+	now = performance.now(),
 ): PresenceChange | null {
 	const entry = entries.get(userId);
 	if (!entry) return null;
@@ -92,7 +92,7 @@ export function recordActivity(
 export function setChoice(
 	userId: number,
 	choice: PresenceChoice,
-	now = Date.now(),
+	now = performance.now(),
 ): PresenceChange | null {
 	const entry = entries.get(userId);
 	if (!entry) return null;
@@ -105,7 +105,7 @@ export function setChoice(
 
 export function setStreaming(
 	userIds: Iterable<number>,
-	now = Date.now(),
+	now = performance.now(),
 ): PresenceChange[] {
 	const next = new Set(userIds);
 	const affectedUserIds = new Set([...streamingUserIds, ...next]);
@@ -150,7 +150,7 @@ export function ownPresenceOf(
  * Recomputes every user's status, moving them to idle or offline as time passes, and forgets the
  * users who went offline.
  */
-export function sweep(now = Date.now()): PresenceChange[] {
+export function sweep(now = performance.now()): PresenceChange[] {
 	const changes: PresenceChange[] = [];
 
 	for (const [userId, entry] of entries) {

@@ -14,7 +14,6 @@ import type { TournamentRoundMaps } from "~/db/tables-json";
 import { actorId } from "~/features/auth/core/user.server";
 import type { Side } from "~/features/tournament-bracket/core/engine/types";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
-import { databaseTimestampNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	commonUserJsonObject,
@@ -36,8 +35,8 @@ const opponentTwoScore = sql<
 >`"TournamentMatch"."opponentTwo" ->> '$.score'`;
 
 interface TimeWindow {
-	startsAt: number;
-	endsAt: number;
+	startsAt: Temporal.Instant;
+	endsAt: Temporal.Instant;
 }
 
 export async function findAllByChatRoomIds(chatRoomIds: number[]) {
@@ -737,7 +736,7 @@ interface ScheduleProposalsArgs {
 	matchId: number;
 	tournamentTeamId: number;
 	authorId: number;
-	proposedAts: Array<number>;
+	proposedAts: Array<Temporal.Instant>;
 }
 
 /**
@@ -808,7 +807,7 @@ export function scheduleMatch({
 	setByOrganizer,
 }: {
 	matchId: number;
-	scheduledAt: number;
+	scheduledAt: Temporal.Instant;
 	setByOrganizer: boolean;
 }) {
 	return db.transaction().execute(async (trx) => {
@@ -852,7 +851,7 @@ export async function insertToRequest({
 export async function clearOpenToRequestByMatchId(matchId: number) {
 	const result = await db
 		.updateTable("TournamentMatchToRequest")
-		.set({ clearedAt: databaseTimestampNow(), clearedByUserId: actorId() })
+		.set({ clearedAt: Temporal.Now.instant(), clearedByUserId: actorId() })
 		.where("TournamentMatchToRequest.matchId", "=", matchId)
 		.where("TournamentMatchToRequest.clearedAt", "is", null)
 		.executeTakeFirst();
@@ -867,7 +866,7 @@ export async function clearOpenToRequestsByMatchIds(
 ) {
 	await trx
 		.updateTable("TournamentMatchToRequest")
-		.set({ clearedAt: databaseTimestampNow() })
+		.set({ clearedAt: Temporal.Now.instant() })
 		.where("TournamentMatchToRequest.matchId", "in", matchIds)
 		.where("TournamentMatchToRequest.clearedAt", "is", null)
 		.execute();

@@ -6,7 +6,7 @@ import type {
 	StageData,
 } from "../types";
 
-/** Working copy of BracketData: rows handed out are live references into the clone, so mutating a row is the write. Callers report mutated match rows for the delta. */
+/** Working copy of BracketData: match rows handed out are live references into the copy, so mutating one is the write. Callers report mutated match rows for the delta. The other rows are not copied, never mutate them. */
 export class Store {
 	readonly data: BracketData;
 	private readonly stagesById: Map<number, StageData>;
@@ -17,7 +17,7 @@ export class Store {
 	private readonly changedMatchIds = new Set<number>();
 
 	constructor(data: BracketData) {
-		this.data = structuredClone(data);
+		this.data = { ...data, match: data.match.map(copyMatch) };
 
 		this.stagesById = indexById(this.data.stage);
 		this.roundsById = indexById(this.data.round);
@@ -79,6 +79,14 @@ export class Store {
 			this.changedMatchIds.has(match.id),
 		);
 	}
+}
+
+function copyMatch(match: MatchData): MatchData {
+	return {
+		...match,
+		opponent1: match.opponent1 && { ...match.opponent1 },
+		opponent2: match.opponent2 && { ...match.opponent2 },
+	};
 }
 
 function sectionKey(groupId: number, section: RoundSection | null) {

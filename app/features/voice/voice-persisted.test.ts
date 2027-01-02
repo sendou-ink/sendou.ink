@@ -36,8 +36,16 @@ describe("callToRejoinPersisted", () => {
 	test("round-trips", () => {
 		assertRoundTrips(callToRejoinPersisted, [
 			null,
-			{ roomId: 1, at: 1_700_000_000_000, kind: "CLOSED" },
-			{ roomId: 2, at: 1_700_000_000_000, kind: "HIDDEN" },
+			{
+				roomId: 1,
+				at: Temporal.Instant.from("2027-01-01T12:00:00Z"),
+				kind: "CLOSED",
+			},
+			{
+				roomId: 2,
+				at: Temporal.Instant.from("2027-01-01T12:00:00Z"),
+				kind: "HIDDEN",
+			},
 		]);
 	});
 

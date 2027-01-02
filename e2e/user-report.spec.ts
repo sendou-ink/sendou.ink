@@ -1,6 +1,6 @@
-import { subDays } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
+import { timeAgo } from "~/utils/dates";
 import { openNzapUserCard } from "./helpers/lfg-user-card";
 import { expect, impersonate, test } from "./helpers/playwright";
 import { SendouQMatchPage } from "./pages/sendouq/sendouq-match-page";
@@ -19,7 +19,7 @@ test.describe("User report", () => {
 					reporterUserId: earlierReporter.id,
 					reportedUserId: NZAP_TEST_ID,
 				},
-				{ createdAt: subDays(new Date(), 1) },
+				{ createdAt: timeAgo({ days: 1 }) },
 			);
 		}
 

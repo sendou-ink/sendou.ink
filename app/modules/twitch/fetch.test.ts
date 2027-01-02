@@ -93,6 +93,10 @@ describe("twitchFetch", () => {
 function rateLimitedResponse() {
 	return new Response(null, {
 		status: 429,
-		headers: { "Ratelimit-Reset": String(Math.floor(Date.now() / 1000)) },
+		headers: {
+			"Ratelimit-Reset": String(
+				Math.floor(Temporal.Now.instant().epochMilliseconds / 1000),
+			),
+		},
 	});
 }

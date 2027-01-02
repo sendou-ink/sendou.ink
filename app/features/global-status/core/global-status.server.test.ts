@@ -1,4 +1,3 @@
-import { addHours, addMinutes, subHours, subMinutes } from "date-fns";
 import * as R from "remeda";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { backdate } from "~/db/seed/core/backdate";
@@ -25,10 +24,7 @@ import {
 } from "~/features/tournament-bracket/core/tests/test-utils";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import { createStartedLanTournament } from "~/features/tournament-stations/tests/fixtures";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import {
 	lobbyPage,
 	SENDOUQ_LOOKING_PAGE,
@@ -42,8 +38,8 @@ import { resolveGlobalStatus } from "./global-status.server";
 const { mockSeasonCurrentOrPrevious } = vi.hoisted(() => ({
 	mockSeasonCurrentOrPrevious: vi.fn(() => ({
 		nth: 1,
-		starts: new Date("2023-01-01"),
-		ends: new Date("2030-12-31"),
+		starts: Temporal.Instant.from("2023-01-01T00:00:00Z"),
+		ends: Temporal.Instant.from("2030-12-31T00:00:00Z"),
 	})),
 }));
 
@@ -67,7 +63,9 @@ const runningTournamentWithOpenCheckIn = ({
 	testTournament({
 		ctx: {
 			id: tournamentId,
-			startsAt: dateToDatabaseTimestamp(new Date(Date.now() + 30 * 60 * 1000)),
+			startsAt: Temporal.Now.instant().add({
+				milliseconds: 30 * 60 * 1000,
+			}),
 			teams: [
 				tournamentCtxTeam(1, { memberUserIds: teamUserIds, checkIns: [] }),
 			],
@@ -88,7 +86,7 @@ describe("resolveGlobalStatus", () => {
 	}: {
 		isCheckedIn?: boolean;
 	} = {}) => {
-		const startsAt = dateToDatabaseTimestamp(addMinutes(new Date(), 30));
+		const startsAt = Temporal.Now.instant().add({ minutes: 30 });
 		const { id: tournamentId } = await TournamentFactory.create({
 			authorId: users.id(8),
 			name: "Pending Cup",
@@ -136,7 +134,7 @@ describe("resolveGlobalStatus", () => {
 			groupSize: { members: 2, max: 4 },
 			count: 1,
 			groupId: group.id,
-			expiresAt: expect.any(Number),
+			expiresAt: expect.any(Temporal.Instant),
 		});
 	});
 
@@ -149,7 +147,7 @@ describe("resolveGlobalStatus", () => {
 			{ likedByGroupIds: [likerGroup.id] },
 		);
 		await backdate("Group", likerGroup.id, {
-			latestActionAt: subMinutes(new Date(), 45),
+			latestActionAt: timeAgo({ minutes: 45 }),
 		});
 		await refreshSendouQInstance();
 
@@ -164,7 +162,7 @@ describe("resolveGlobalStatus", () => {
 			memberUserIds: userIds([1, 2]),
 		});
 		await backdate("Group", group.id, {
-			latestActionAt: subHours(new Date(), 2),
+			latestActionAt: timeAgo({ hours: 2 }),
 		});
 		await refreshSendouQInstance();
 
@@ -252,7 +250,10 @@ describe("resolveGlobalStatus", () => {
 			url: tournamentRegisterPage(tournamentId),
 			logoUrl: expect.any(String),
 			tournamentName: "Pending Cup",
-			checkInClosesAt: databaseTimestampToDate(startsAt).getTime(),
+			checkInClosesAt: startsAt.round({
+				smallestUnit: "second",
+				roundingMode: "floor",
+			}),
 		});
 	});
 
@@ -265,7 +266,7 @@ describe("resolveGlobalStatus", () => {
 	test("resolves nothing for a solo player looking for a team", async () => {
 		const { id: tournamentId } = await TournamentFactory.create({
 			authorId: users.id(8),
-			startTimes: [dateToDatabaseTimestamp(addMinutes(new Date(), 30))],
+			startTimes: [Temporal.Now.instant().add({ minutes: 30 })],
 		});
 		await TournamentLFGTeamFactory.create({
 			tournamentId,
@@ -279,7 +280,7 @@ describe("resolveGlobalStatus", () => {
 		const { id: tournamentId } = await TournamentFactory.create(
 			{
 				authorId: users.id(8),
-				startTimes: [dateToDatabaseTimestamp(addMinutes(new Date(), 30))],
+				startTimes: [Temporal.Now.instant().add({ minutes: 30 })],
 			},
 			{ isLeague: true },
 		);
@@ -294,7 +295,7 @@ describe("resolveGlobalStatus", () => {
 	test("resolves nothing while check-in has yet to open", async () => {
 		const { id: tournamentId } = await TournamentFactory.create({
 			authorId: users.id(8),
-			startTimes: [dateToDatabaseTimestamp(addHours(new Date(), 5))],
+			startTimes: [Temporal.Now.instant().add({ hours: 5 })],
 		});
 		await TournamentTeamFactory.create({
 			tournamentId,
@@ -405,7 +406,7 @@ describe("resolveGlobalStatus", () => {
 		expect(status?.state).toBe("TO_CHECKIN");
 		expect(status?.url).toBe(tournamentRegisterPage(1));
 		expect(status?.tournamentName).toBe("test");
-		expect(status?.checkInClosesAt).toBe(tournament.ctx.startsAt.getTime());
+		expect(status?.checkInClosesAt).toEqual(tournament.ctx.startsAt);
 	});
 
 	test("ignores leagues", async () => {
@@ -444,7 +445,7 @@ describe("resolveGlobalStatus", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: users.id(1),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			},
 			{
 				signedUpUserIds: userIds([2, 3, 4, 5, 6, 7, 8]),
@@ -563,7 +564,9 @@ describe("resolveGlobalStatus in a LAN tournament", () => {
 		expect(status?.state).toBe("TO_WAITING_FOR_STATION");
 		expect(status?.station).toBeUndefined();
 		// the lone station plays the other semifinal first
-		expect(status?.eta?.earliest).toBeGreaterThan(Date.now());
+		expect(status?.eta?.earliest).toBeGreaterThan(
+			Temporal.Now.instant().epochMilliseconds,
+		);
 	});
 
 	test("resolves a match held in Waiting by hand as waiting for a station", async () => {
@@ -586,7 +589,9 @@ describe("resolveGlobalStatus in a LAN tournament", () => {
 
 		expect(status?.state).toBe("TO_MATCH");
 		expect(status?.station).toEqual({ name: "Station 1", locationNote: null });
-		expect(status?.eta?.earliest).toBeGreaterThan(Date.now());
+		expect(status?.eta?.earliest).toBeGreaterThan(
+			Temporal.Now.instant().epochMilliseconds,
+		);
 	});
 
 	test("resolves a playable match as an ongoing one when the LAN has no stations", async () => {
@@ -624,12 +629,12 @@ describe("resolveGlobalStatus waiting for a follow-up bracket", () => {
 	const groupsPlayedOutWaitingForTopCut = async ({
 		topCutStartsAt,
 	}: {
-		topCutStartsAt?: Date;
+		topCutStartsAt?: Temporal.Instant;
 	}) => {
 		const { id: tournamentId } = await TournamentFactory.create({
 			authorId: followUpUsers.id(1),
 			name: "Groups Cup",
-			startTimes: [dateToDatabaseTimestamp(subHours(new Date(), 1))],
+			startTimes: [Temporal.Now.instant().subtract({ hours: 1 })],
 			bracketProgression: [
 				{
 					name: "Groups",
@@ -643,9 +648,7 @@ describe("resolveGlobalStatus waiting for a follow-up bracket", () => {
 					requiresCheckIn: false,
 					settings: {},
 					sources: [{ bracketIdx: 0, placements: [1, 2] }],
-					startTime: topCutStartsAt
-						? dateToDatabaseTimestamp(topCutStartsAt)
-						: undefined,
+					startTime: topCutStartsAt ? topCutStartsAt : undefined,
 				},
 			],
 		});
@@ -684,7 +687,7 @@ describe("resolveGlobalStatus waiting for a follow-up bracket", () => {
 	});
 
 	test("resolves waiting for a follow-up bracket starting later the same day, with its start time", async () => {
-		const topCutStartsAt = addHours(new Date(), 3);
+		const topCutStartsAt = timeFromNow({ hours: 3 });
 		const { topCutPlayerId } = await groupsPlayedOutWaitingForTopCut({
 			topCutStartsAt,
 		});
@@ -692,16 +695,14 @@ describe("resolveGlobalStatus waiting for a follow-up bracket", () => {
 		const status = await resolveGlobalStatus(topCutPlayerId);
 
 		expect(status?.state).toBe("TO_WAITING_FOR_BRACKET");
-		expect(status?.bracketStartsAt).toBe(
-			databaseTimestampToDate(
-				dateToDatabaseTimestamp(topCutStartsAt),
-			).getTime(),
+		expect(status?.bracketStartsAt).toEqual(
+			topCutStartsAt.round({ smallestUnit: "second", roundingMode: "floor" }),
 		);
 	});
 
 	test("resolves nothing while waiting for a follow-up bracket of the next day", async () => {
 		const { topCutPlayerId } = await groupsPlayedOutWaitingForTopCut({
-			topCutStartsAt: addHours(new Date(), 22),
+			topCutStartsAt: timeFromNow({ hours: 22 }),
 		});
 
 		expect(await resolveGlobalStatus(topCutPlayerId)).toBeNull();

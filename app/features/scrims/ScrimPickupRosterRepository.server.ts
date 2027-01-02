@@ -1,8 +1,8 @@
-import { sub } from "date-fns";
 import * as R from "remeda";
 import { db } from "~/db/sql";
 import { actorId } from "~/features/auth/core/user.server";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { commonUserSelect, jsonArrayFrom } from "~/utils/kysely.server";
 import { SCRIM } from "./scrims-constants";
 
@@ -58,7 +58,7 @@ export function upsertOwn(memberUserIds: number[]) {
 
 		const sortedMemberUserIds = sortedIds(memberUserIds);
 		const identicalRoster = existingRosters.find((roster) =>
-			R.isDeepEqual(
+			isDeepEqual(
 				sortedIds(roster.users.map((user) => user.userId)),
 				sortedMemberUserIds,
 			),
@@ -67,7 +67,7 @@ export function upsertOwn(memberUserIds: number[]) {
 		if (identicalRoster) {
 			await trx
 				.updateTable("ScrimPickupRoster")
-				.set({ usedAt: databaseTimestampNow() })
+				.set({ usedAt: Temporal.Now.instant() })
 				.where("ScrimPickupRoster.id", "=", identicalRoster.id)
 				.execute();
 
@@ -76,7 +76,7 @@ export function upsertOwn(memberUserIds: number[]) {
 
 		const insertedRoster = await trx
 			.insertInto("ScrimPickupRoster")
-			.values({ userId: ownerId, usedAt: databaseTimestampNow() })
+			.values({ userId: ownerId, usedAt: Temporal.Now.instant() })
 			.returning("id")
 			.executeTakeFirstOrThrow();
 
@@ -106,16 +106,14 @@ export function upsertOwn(memberUserIds: number[]) {
 export function deleteOld() {
 	return db
 		.deleteFrom("ScrimPickupRoster")
-		.where("ScrimPickupRoster.usedAt", "<", expiryCutoffTimestamp())
+		.where(
+			"ScrimPickupRoster.usedAt",
+			"<",
+			timeAgo({ months: SCRIM.PICKUP_ROSTER_EXPIRES_IN_MONTHS }),
+		)
 		.executeTakeFirst();
 }
 
 function sortedIds(ids: number[]) {
 	return R.sort(ids, (a, b) => a - b);
-}
-
-function expiryCutoffTimestamp() {
-	return dateToDatabaseTimestamp(
-		sub(new Date(), { months: SCRIM.PICKUP_ROSTER_EXPIRES_IN_MONTHS }),
-	);
 }

@@ -1,8 +1,6 @@
-import { subMinutes } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import * as LobbyProgression from "./core/LobbyProgression.server";
 import * as LobbySet from "./core/LobbySet";
@@ -24,7 +22,7 @@ describe("LobbyMatchRepository.findAllTeamChatsByChatRoomIds", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			},
 			{
 				signedUpUserIds: users.ids(8).slice(1),
@@ -60,7 +58,7 @@ describe("LobbyMatchRepository.findAllTeamChatsByChatRoomIds", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			},
 			{
 				signedUpUserIds: users.ids(8).slice(1),
@@ -374,7 +372,7 @@ async function currentSetOfStartedLobby(
 	const lobby = await LobbyFactory.create(
 		{
 			hostUserId: hostId(),
-			startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+			startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 		},
 		{
 			signedUpUserIds: users.ids(8).slice(1),

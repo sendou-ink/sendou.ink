@@ -1,4 +1,3 @@
-import { addHours, subHours } from "date-fns";
 import * as v from "valibot";
 import { describe, expect, test } from "vitest";
 import type { TeamPickSettings } from "~/db/tables-json";
@@ -142,7 +141,7 @@ describe("calendarNewSchema organizer picked map pool", () => {
 			issuesOf(
 				calendarNewFormValues({
 					toToolsEnabled: false,
-					date: [new Date(2027, 0, 15)],
+					date: [Temporal.Instant.from("2027-01-15T00:00Z")],
 					bracketUrl: "https://sendou.ink",
 					pool: "",
 				}),
@@ -152,9 +151,9 @@ describe("calendarNewSchema organizer picked map pool", () => {
 });
 
 describe("calendarNewSchema bracket start times", () => {
-	const tournamentStartTime = new Date(2027, 0, 15, 17, 0);
+	const tournamentStartTime = Temporal.Instant.from("2027-01-15T17:00Z");
 
-	const withFollowUpStartingAt = (followUpStartTime: Date) => {
+	const withFollowUpStartingAt = (followUpStartTime: Temporal.Instant) => {
 		const defaults = defaultBracketsFormValues();
 
 		return calendarNewFormValues({
@@ -180,13 +179,15 @@ describe("calendarNewSchema bracket start times", () => {
 
 	test("accepts a follow-up bracket starting after the tournament", () => {
 		expect(
-			issuesOf(withFollowUpStartingAt(addHours(tournamentStartTime, 3))),
+			issuesOf(withFollowUpStartingAt(tournamentStartTime.add({ hours: 3 }))),
 		).toEqual([]);
 	});
 
 	test("rejects a follow-up bracket starting before the tournament", () => {
 		expect(
-			issuesOf(withFollowUpStartingAt(subHours(tournamentStartTime, 1))),
+			issuesOf(
+				withFollowUpStartingAt(tournamentStartTime.subtract({ hours: 1 })),
+			),
 		).toContainEqual({
 			path: "brackets.1.startTime",
 			message: "forms:errors.bracketStartBeforeTournamentStart",
@@ -248,27 +249,27 @@ describe("customTeamPickPool", () => {
 });
 
 describe("valuesMovedWithStartTime", () => {
-	const previousStartTime = new Date("2026-01-10T18:00:00Z");
-	const newStartTime = addHours(previousStartTime, 7 * 24);
+	const previousStartTime = Temporal.PlainDateTime.from("2026-01-10T18:00");
+	const newStartTime = previousStartTime.add({ weeks: 1 });
 
 	test("keeps registration closing and follow-up brackets the same distance from the moved start", () => {
 		const moved = valuesMovedWithStartTime({
 			previousStartTime,
 			newStartTime,
-			regClosesAt: subHours(previousStartTime, 1),
+			regClosesAt: previousStartTime.subtract({ hours: 1 }),
 			brackets: [
 				newBracketFormValue(),
 				{
 					...newBracketFormValue(),
-					startTime: addHours(previousStartTime, 24),
+					startTime: previousStartTime.add({ days: 1 }),
 				},
 			],
 		});
 
-		expect(moved?.regClosesAt).toEqual(subHours(newStartTime, 1));
+		expect(moved?.regClosesAt).toEqual(newStartTime.subtract({ hours: 1 }));
 		expect(moved?.brackets.map((bracket) => bracket.startTime)).toEqual([
 			null,
-			addHours(newStartTime, 24),
+			newStartTime.add({ days: 1 }),
 		]);
 	});
 
@@ -284,7 +285,7 @@ describe("valuesMovedWithStartTime", () => {
 			valuesMovedWithStartTime({
 				previousStartTime: from,
 				newStartTime: to,
-				regClosesAt: subHours(previousStartTime, 1),
+				regClosesAt: previousStartTime.subtract({ hours: 1 }),
 				brackets: [newBracketFormValue()],
 			}),
 		).toBeNull();

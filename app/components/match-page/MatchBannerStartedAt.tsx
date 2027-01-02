@@ -13,9 +13,9 @@ const FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
 const CLASS_NAME = "text-lighter font-semi-bold";
 
 interface MatchBannerStartedAtProps {
-	time: Date;
+	time: Temporal.Instant;
 	/** shown as a range together with the start time */
-	endTime?: Date | null;
+	endTime?: Temporal.Instant | null;
 }
 
 export function MatchBannerStartedAt(props: MatchBannerStartedAtProps) {

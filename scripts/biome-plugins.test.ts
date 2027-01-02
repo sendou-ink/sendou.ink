@@ -35,15 +35,12 @@ const PLUGINS_WITHOUT_SNIPPETS = [
 const SNIPPETS: Record<string, { flagged: string[]; allowed: string[] }> = {
 	"no-raw-date-formatting": {
 		flagged: [
-			"<LocaleTime date={new Date(article.date)} />;",
-			"<LocaleTime date={new Date(patchDate)} />;",
 			`date.toLocaleDateString("en-US", { month: "short" });`,
 			"vod.viewCount.toLocaleString();",
 			"new Intl.DateTimeFormat(i18n.language).format(date);",
 		],
 		allowed: [
 			"<LocaleTime date={article.date} />;",
-			"<LocaleTime date={new Date(map.timestamp)} />;",
 			"formatter.format(date);",
 			"new Intl.NumberFormat(i18n.language).format(count);",
 		],
@@ -105,6 +102,46 @@ const SNIPPETS: Record<string, { flagged: string[]; allowed: string[] }> = {
 			"if (teams.some((team) => team.checkedIn)) run();",
 			"const b = isOpen ? teams.filter((team) => team.checkedIn) : [];",
 			"const c = !set.has(teams.map((team) => team.id));",
+		],
+	},
+	"no-remeda-is-deep-equal": {
+		flagged: [
+			"if (R.isDeepEqual(previous, next)) close();",
+			"createMemo(() => props.user, { equals: R.isDeepEqual });",
+			`import { isDeepEqual } from "remeda";`,
+			`import { isDeepEqual, omit } from "remeda";`,
+			`import { isDeepEqual as isSame } from "remeda";`,
+		],
+		allowed: [
+			"if (isDeepEqual(previous, next)) close();",
+			`import { isDeepEqual } from "~/utils/deep-equal";`,
+			`import { isShallowEqual, omit } from "remeda";`,
+		],
+	},
+	"no-date": {
+		flagged: [
+			"const now = new Date();",
+			"const now = Date.now();",
+			"const noon = Date.UTC(2027, 0, 1, 12);",
+			"const now = globalThis.Date.now();",
+			"const isDate = value instanceof Date;",
+			`vi.spyOn(Date, "now");`,
+			"const schema = v.object({ at: v.nullable(v.date()) });",
+			"const schema = v.instance(Date);",
+			"let startsAt: Date | null;",
+			"function days(from: Temporal.Instant): Array<Date> {}",
+			"type DateConstructor = typeof Date;",
+		],
+		allowed: [
+			"const now = Temporal.Now.instant();",
+			`const day = Temporal.PlainDate.from("2027-01-01");`,
+			"let day: Temporal.PlainDate;",
+			`import { DatePicker } from "./DatePicker";`,
+			"<DatePicker date={event.date} />;",
+			"const day = row.date();",
+			"const schema = v.isoDate();",
+			"const labels = { Date: 1, date: 2 };",
+			`vi.useFakeTimers({ toFake: ["Date"] });`,
 		],
 	},
 	"no-unasserted-locator-state": {

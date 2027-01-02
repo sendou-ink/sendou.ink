@@ -483,7 +483,23 @@ type TournamentBracketSource = {
 	rest?: boolean;
 };
 
-type TournamentBracketData = BracketData;
+/** Times are in seconds since the Unix epoch. */
+type TournamentBracketData = Pick<BracketData, "group"> & {
+	stage: Array<WithTimesInSeconds<BracketData["stage"][number], "createdAt">>;
+	round: Array<
+		WithTimesInSeconds<BracketData["round"][number], "isPlayableAt">
+	>;
+	match: Array<
+		WithTimesInSeconds<
+			BracketData["match"][number],
+			"startedAt" | "scheduledAt"
+		>
+	>;
+};
+
+type WithTimesInSeconds<T, K extends keyof T> = Omit<T, K> & {
+	[P in K]?: number | null;
+};
 
 /** POST /api/tournament/{id}/seeds */
 

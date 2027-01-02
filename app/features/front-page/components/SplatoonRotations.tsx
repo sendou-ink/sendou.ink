@@ -1,4 +1,3 @@
-import { differenceInMinutes, differenceInSeconds } from "date-fns";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import {
 	SendouChipRadio,
@@ -11,10 +10,6 @@ import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { shortStageName } from "~/modules/in-game-lists/stage-ids";
 import type { StageId } from "~/modules/in-game-lists/types";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
 import { SPLATOON_3_INK } from "~/utils/urls";
 import type { SplatoonRotationsData } from "../api/front-page-queries";
 import * as queries from "../api/front-page-queries";
@@ -41,11 +36,13 @@ export function SplatoonRotations() {
 	const [activeFilter, setActiveFilter] =
 		createSignal<RotationModeFilter>("ALL");
 
-	const nowUnixLive = useNowUnix(() => data().now);
+	const now = useNow(() => data().now);
 
 	const isShown = () =>
 		data().rotations.length > 0 &&
-		!data().rotations.every((rotation) => rotation.endsAt <= nowUnixLive());
+		!data().rotations.every(
+			(rotation) => Temporal.Instant.compare(rotation.endsAt, now()) <= 0,
+		);
 
 	const sortedEntries = createMemo(() => {
 		const rotationsByType = new Map<
@@ -63,8 +60,9 @@ export function SplatoonRotations() {
 			}
 
 			const isCurrent =
-				rotation.startsAt <= nowUnixLive() && rotation.endsAt > nowUnixLive();
-			const isNext = rotation.startsAt > nowUnixLive();
+				Temporal.Instant.compare(rotation.startsAt, now()) <= 0 &&
+				Temporal.Instant.compare(rotation.endsAt, now()) > 0;
+			const isNext = Temporal.Instant.compare(rotation.startsAt, now()) > 0;
 
 			if (!isCurrent && !isNext) continue;
 
@@ -103,7 +101,7 @@ export function SplatoonRotations() {
 									current={entry()[1].current}
 									next={entry()[1].next}
 									nextAfter={entry()[1].nextAfter}
-									now={databaseTimestampToDate(nowUnixLive())}
+									now={now()}
 								/>
 							</Show>
 						)}
@@ -133,29 +131,26 @@ export function SplatoonRotations() {
 	);
 }
 
-function useNowUnix(initialNow: () => number) {
-	const now = useAutoRerender("minute", () => ({
-		alignTo: databaseTimestampToDate(initialNow()),
-	}));
+function useNow(initialNow: () => Temporal.Instant) {
+	const now = useAutoRerender("minute", () => ({ alignTo: initialNow() }));
 	// the first tick renders the query's time, the same on the server and in the hydration render
-	let firstNowMs: number | undefined;
+	let firstNow: Temporal.Instant | undefined;
 
 	return createMemo(() => {
-		const nowMs = now().getTime();
-		firstNowMs ??= nowMs;
+		firstNow ??= now();
 
-		if (nowMs === firstNowMs) return initialNow();
-
-		return dateToDatabaseTimestamp(new Date(nowMs));
+		return now().equals(firstNow) ? initialNow() : now();
 	});
 }
 
-function rotationProgress(now: Date, start: Date, end: Date) {
-	const remainingSeconds = differenceInSeconds(end, now);
-	if (remainingSeconds <= 0) return null;
+function rotationProgress(
+	now: Temporal.Instant,
+	{ startsAt, endsAt }: RotationFromLoader,
+) {
+	if (Temporal.Instant.compare(endsAt, now) <= 0) return null;
 
-	const totalSeconds = differenceInSeconds(end, start);
-	const elapsedSeconds = differenceInSeconds(now, start);
+	const totalSeconds = startsAt.until(endsAt).total("seconds");
+	const elapsedSeconds = startsAt.until(now).total("seconds");
 	return totalSeconds > 0
 		? Math.min(1, Math.max(0, elapsedSeconds / totalSeconds))
 		: 0;
@@ -166,18 +161,12 @@ function RotationCard(props: {
 	current: RotationFromLoader | undefined;
 	next: RotationFromLoader | undefined;
 	nextAfter: RotationFromLoader | undefined;
-	now: Date;
+	now: Temporal.Instant;
 }) {
 	const { t } = useTranslation(["front", "game-misc"]);
 	const formatDistanceToNow = useFormatDistanceToNow();
 	const progress = () =>
-		props.current
-			? rotationProgress(
-					props.now,
-					databaseTimestampToDate(props.current.startsAt),
-					databaseTimestampToDate(props.current.endsAt),
-				)
-			: null;
+		props.current ? rotationProgress(props.now, props.current) : null;
 	const shownNext = () => (props.current ? props.next : props.nextAfter);
 
 	return (
@@ -207,10 +196,7 @@ function RotationCard(props: {
 							]}
 						>
 							<span class={styles.rotationCardProgressText}>
-								<NextLabel
-									startTime={databaseTimestampToDate(props.next.startsAt)}
-									now={props.now}
-								/>
+								<NextLabel startTime={props.next.startsAt} now={props.now} />
 							</span>
 						</div>
 					) : null}
@@ -234,11 +220,12 @@ function RotationCard(props: {
 						<Show when={shownNext()}>
 							{(next) => (
 								<div class={styles.rotationCardNextInfo}>
-									{props.current && next().startsAt === props.current.endsAt ? (
+									{props.current &&
+									next().startsAt.equals(props.current.endsAt) ? (
 										t("front:rotations.nextLabel")
 									) : (
 										<NextLabel
-											startTime={databaseTimestampToDate(next().startsAt)}
+											startTime={next().startsAt}
 											now={props.now}
 											compact
 										/>
@@ -261,7 +248,11 @@ function RotationCard(props: {
 	);
 }
 
-function NextLabel(props: { startTime: Date; now: Date; compact?: boolean }) {
+function NextLabel(props: {
+	startTime: Temporal.Instant;
+	now: Temporal.Instant;
+	compact?: boolean;
+}) {
 	const { t } = useTranslation(["front"]);
 	const { formatter: timeFormatter } = useDateTimeFormat({
 		hour: "numeric",
@@ -270,10 +261,10 @@ function NextLabel(props: { startTime: Date; now: Date; compact?: boolean }) {
 	const formatDistanceToNow = useFormatDistanceToNow();
 
 	const label = () => {
-		const minutesUntilStart = differenceInMinutes(props.startTime, props.now);
-		if (minutesUntilStart <= 0) return null;
+		const minutesUntilStart = props.now.until(props.startTime).total("minutes");
+		if (minutesUntilStart < 1) return null;
 
-		const withinCutoff = minutesUntilStart <= RELATIVE_TIME_CUTOFF_MINUTES;
+		const withinCutoff = minutesUntilStart < RELATIVE_TIME_CUTOFF_MINUTES + 1;
 		const relativeText = withinCutoff
 			? formatDistanceToNow(props.startTime, { addSuffix: true })
 			: timeFormatter().format(props.startTime);

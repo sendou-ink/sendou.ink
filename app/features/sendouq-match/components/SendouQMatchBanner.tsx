@@ -1,4 +1,3 @@
-import { differenceInMinutes } from "date-fns";
 import { Show } from "solid-js";
 import { Ban } from "~/components/icons/lucide";
 import {
@@ -18,7 +17,6 @@ import { useUser } from "~/features/auth/core/user";
 import { SENDOUQ_BEST_OF } from "~/features/sendouq/q-constants";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToDate } from "~/utils/dates";
 import { resolveGroupNames } from "../core/match-timeline";
 import * as SendouQMatch from "../core/SendouQMatch";
 import { useSendouQMatch } from "../q-match-hooks";
@@ -139,18 +137,14 @@ function SendouQMatchBannerTopRow(props: { awaitingConfirmation: boolean }) {
 	const match = () => data.match;
 	const score = () => SendouQMatch.score(match());
 
-	const startedAt = () => databaseTimestampToDate(match().createdAt);
-
+	const startedAt = () => match().createdAt;
 	const lastMapReportedAt = () =>
-		match().mapList.reduce<number | null>(
-			(acc, m) =>
-				m.reportedAt && (!acc || m.reportedAt > acc) ? m.reportedAt : acc,
-			null,
-		);
-	const lastReportAt = () => {
-		const reportedAt = lastMapReportedAt();
-		return reportedAt ? databaseTimestampToDate(reportedAt) : startedAt();
-	};
+		match()
+			.mapList.flatMap((map) => map.reportedAt ?? [])
+			.toSorted(Temporal.Instant.compare)
+			.at(-1) ?? null;
+	const minutesSince = (time: Temporal.Instant) =>
+		Math.max(0, time.until(now(), { largestUnit: "minute" }).minutes);
 
 	return (
 		<MatchBannerTopRow
@@ -165,20 +159,13 @@ function SendouQMatchBannerTopRow(props: { awaitingConfirmation: boolean }) {
 			{match().isLocked || props.awaitingConfirmation ? (
 				<MatchBannerStartedAt
 					time={startedAt()}
-					endTime={
-						lastMapReportedAt()
-							? databaseTimestampToDate(lastMapReportedAt()!)
-							: null
-					}
+					endTime={lastMapReportedAt()}
 				/>
 			) : (
 				<MatchBannerTimer
 					time={{
-						currentMinutes: Math.max(
-							0,
-							differenceInMinutes(now(), lastReportAt()),
-						),
-						totalMinutes: Math.max(0, differenceInMinutes(now(), startedAt())),
+						currentMinutes: minutesSince(lastMapReportedAt() ?? startedAt()),
+						totalMinutes: minutesSince(startedAt()),
 					}}
 				/>
 			)}

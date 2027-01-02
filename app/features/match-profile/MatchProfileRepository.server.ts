@@ -1,4 +1,3 @@
-import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { Tables } from "~/db/tables";
 import type { UserMapModePreferences } from "~/db/tables-json";
@@ -6,6 +5,7 @@ import { actorId } from "~/features/auth/core/user.server";
 import type { WeaponPoolItem } from "~/form/fields/WeaponPoolFormField";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import { modesShort } from "~/modules/in-game-lists/modes";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { avoidsScreen, matchProfileWeapons } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
 import { preferencesFromRaw } from "./banned-maps";
@@ -114,7 +114,7 @@ export async function updateOwnMatchProfile({
 		),
 	};
 
-	const mapModePreferencesChanged = !R.isDeepEqual(
+	const mapModePreferencesChanged = !isDeepEqual(
 		preferencesFromRaw(newMapModePreferences),
 		preferencesFromRaw(currentPreferences),
 	);
@@ -140,9 +140,9 @@ export async function updateOwnMatchProfile({
 		await trx
 			.updateTable("User")
 			.set({
-				mapModePreferences: JSON.stringify(newMapModePreferences),
+				mapModePreferences: newMapModePreferences,
 				vc,
-				languages: languages.length > 0 ? JSON.stringify(languages) : null,
+				languages: languages.length > 0 ? languages : null,
 			})
 			.where("id", "=", userId)
 			.execute();

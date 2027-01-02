@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { LogEvent } from "kysely";
+import { toSqlValue } from "~/db/database-time";
 
 const MAX_REQUESTS = 100;
 const MAX_QUERIES_PER_REQUEST = 500;
@@ -65,7 +66,7 @@ export async function track(
 		path: description?.path ?? displayPath(url),
 		kind: description?.kind ?? requestKind(request),
 		status: null,
-		startedAt: Date.now(),
+		startedAt: Temporal.Now.instant().epochMilliseconds,
 		durationMs: null,
 		queries: [],
 		droppedQueryCount: 0,
@@ -96,7 +97,9 @@ export function recordQuery(event: LogEvent) {
 
 	entry.queries.push({
 		sql: event.query.sql,
-		parameters: event.query.parameters.map(serializableParameter),
+		parameters: event.query.parameters.map((parameter) =>
+			serializableParameter(toSqlValue(parameter)),
+		),
 		durationMs: event.queryDurationMillis,
 		error: event.level === "error" ? String(event.error) : null,
 	});

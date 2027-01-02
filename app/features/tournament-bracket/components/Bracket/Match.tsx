@@ -15,7 +15,6 @@ import { matchEndedEarly } from "~/features/tournament-bracket/core/engine";
 import { useMatchStation } from "~/features/tournament-stations/match-stations-context";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToDate } from "~/utils/dates";
 import type { Unpacked } from "~/utils/types";
 import {
 	tournamentMatchPage,
@@ -623,17 +622,16 @@ function MatchTimer(props: Pick<MatchProps, "match" | "bracket">) {
 }
 
 interface MatchTimerInnerProps {
-	startedAt: number;
+	startedAt: Temporal.Instant;
 	gamesCompleted: number;
 	bestOf: number;
 }
 
 function MatchTimerInner(props: MatchTimerInnerProps) {
-	const startedAtDate = () => databaseTimestampToDate(props.startedAt);
-	const now = useAutoRerender("minute", () => ({ alignTo: startedAtDate() }));
+	const now = useAutoRerender("minute", () => ({ alignTo: props.startedAt }));
 
 	const elapsedMinutes = () =>
-		Math.floor((now().getTime() - startedAtDate().getTime()) / 60_000);
+		props.startedAt.until(now(), { largestUnit: "minute" }).minutes;
 	const status = () =>
 		Deadline.matchStatus({
 			elapsedMinutes: elapsedMinutes(),

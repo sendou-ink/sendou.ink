@@ -1,4 +1,3 @@
-import { differenceInMinutes } from "date-fns";
 import { Match, Show, Switch } from "solid-js";
 import { Flag, Hourglass, Users } from "~/components/icons/lucide";
 import {
@@ -15,7 +14,6 @@ import { MatchBannerTimer } from "~/components/match-page/MatchBannerTimer";
 import { MatchBannerTopRow } from "~/components/match-page/MatchBannerTopRow";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToDate } from "~/utils/dates";
 import * as LobbySet from "../core/LobbySet";
 import { PLAYERS_PER_SET } from "../lobbies-constants";
 import { type LobbySetData, useLobbyView } from "../lobbies-hooks";
@@ -134,18 +132,14 @@ function SetTopRow(props: { set: LobbySetData }) {
 
 	const score = () => LobbySet.score(props.set);
 	const isDecided = () => LobbySet.winnerSide(props.set) !== null;
-	const startedAt = () => databaseTimestampToDate(props.set.createdAt);
-	const lastReportedAt = () => {
-		const timestamp = props.set.games.reduce<number | null>(
-			(latest, game) =>
-				game.reportedAt && (!latest || game.reportedAt > latest)
-					? game.reportedAt
-					: latest,
-			null,
-		);
-
-		return timestamp ? databaseTimestampToDate(timestamp) : null;
-	};
+	const startedAt = () => props.set.createdAt;
+	const lastReportedAt = () =>
+		props.set.games
+			.flatMap((game) => game.reportedAt ?? [])
+			.toSorted(Temporal.Instant.compare)
+			.at(-1) ?? null;
+	const minutesSince = (time: Temporal.Instant) =>
+		Math.max(0, time.until(now(), { largestUnit: "minute" }).minutes);
 
 	return (
 		<MatchBannerTopRow
@@ -162,11 +156,8 @@ function SetTopRow(props: { set: LobbySetData }) {
 			) : (
 				<MatchBannerTimer
 					time={{
-						currentMinutes: Math.max(
-							0,
-							differenceInMinutes(now(), lastReportedAt() ?? startedAt()),
-						),
-						totalMinutes: Math.max(0, differenceInMinutes(now(), startedAt())),
+						currentMinutes: minutesSince(lastReportedAt() ?? startedAt()),
+						totalMinutes: minutesSince(startedAt()),
 					}}
 				/>
 			)}

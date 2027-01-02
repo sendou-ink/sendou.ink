@@ -17,7 +17,6 @@ import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
 import { requireRole } from "~/modules/permissions/guards.server";
 import { isAdmin, isDev, isStaff } from "~/modules/permissions/utils";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { notFoundIfNullish } from "~/utils/http-errors.server";
 import { id, normalizeFriendCode } from "~/utils/schema";
 import { errorIsSqliteForeignKeyConstraintFailure } from "~/utils/sql";
@@ -165,7 +164,7 @@ export const forcePatron = defineFormMutation(
 
 		await AdminRepository.forcePatron({
 			id: userId,
-			patronStartedAt: new Date(),
+			patronStartedAt: Temporal.Now.instant(),
 			patronTier: Number(patronTier),
 			patronExpiresAt,
 		});
@@ -174,7 +173,7 @@ export const forcePatron = defineFormMutation(
 			targetUserId: userId,
 			metadata: {
 				patronTier: Number(patronTier),
-				expiresAt: dateToDatabaseTimestamp(patronExpiresAt),
+				expiresAt: patronExpiresAt,
 			},
 		});
 
@@ -297,7 +296,7 @@ export const banUser = defineFormMutation(
 		await AdminRepository.banUser({
 			bannedReason: reason ?? null,
 			userId,
-			banned: expiresAt ?? 1,
+			bannedUntil: expiresAt ?? null,
 			bannedByUserId: user.id,
 		});
 		await ModActionLogRepository.insert({
@@ -305,7 +304,7 @@ export const banUser = defineFormMutation(
 			targetUserId: userId,
 			metadata: {
 				reason: reason ?? null,
-				expiresAt: expiresAt ? dateToDatabaseTimestamp(expiresAt) : null,
+				expiresAt: expiresAt ?? null,
 			},
 		});
 

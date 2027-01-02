@@ -34,13 +34,16 @@ export async function postGameSignal({
 	seenAt: number;
 	isTargetKept: () => boolean;
 }): Promise<string | null> {
-	const giveUpAt = Date.now() + RETRY_FOR_MS;
+	const giveUpAt = Temporal.Now.instant().epochMilliseconds + RETRY_FOR_MS;
 
 	while (true) {
 		const signal: BroadcastGameSignal = {
 			...event,
 			gameId,
-			ageMs: Math.max(0, Math.round(Date.now() - seenAt)),
+			ageMs: Math.max(
+				0,
+				Math.round(Temporal.Now.instant().epochMilliseconds - seenAt),
+			),
 		};
 		let error: string;
 		let isRetried = true;
@@ -62,7 +65,7 @@ export async function postGameSignal({
 		if (
 			!isRetried ||
 			!isTargetKept() ||
-			Date.now() + RETRY_DELAY_MS >= giveUpAt
+			Temporal.Now.instant().epochMilliseconds + RETRY_DELAY_MS >= giveUpAt
 		) {
 			return error;
 		}

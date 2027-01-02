@@ -1,3 +1,4 @@
+import { timeAgo } from "./dates";
 import { logger } from "./logger";
 
 const longUrlRegExp = /(https:\/\/)?sendou\.ink\/u\/([^/?#]+)/;
@@ -38,13 +39,14 @@ export function queryToUserIdentifier(
 // snowflake logic from https://github.dev/vegeta897/snow-stamp/blob/main/src/util.js
 const DISCORD_EPOCH = 1420070400000;
 
-export function convertSnowflakeToDate(snowflake: string) {
+export function snowflakeToInstant(snowflake: string) {
 	// https://discord.com/developers/docs/reference#snowflakes
 	const milliseconds = BigInt(snowflake) >> 22n;
-	return new Date(Number(milliseconds) + DISCORD_EPOCH);
+	return Temporal.Instant.fromEpochMilliseconds(
+		Number(milliseconds) + DISCORD_EPOCH,
+	);
 }
 
-const AGED_CRITERIA = 1000 * 60 * 60 * 24 * 30 * 3; // 3 months
 export function userDiscordIdIsAged(user: { discordId: string | null }) {
 	if (user.discordId === null) return false;
 
@@ -56,13 +58,19 @@ export function userDiscordIdIsAged(user: { discordId: string | null }) {
 		return false;
 	}
 
-	const timestamp = convertSnowflakeToDate(user.discordId).getTime();
-
-	return Date.now() - timestamp > AGED_CRITERIA;
+	return (
+		Temporal.Instant.compare(
+			snowflakeToInstant(user.discordId),
+			timeAgo({ days: 90 }),
+		) < 0
+	);
 }
 
 export function accountCreatedInTheLastSixMonths(discordId: string) {
-	const timestamp = convertSnowflakeToDate(discordId).getTime();
-
-	return Date.now() - timestamp < 1000 * 60 * 60 * 24 * 30 * 6;
+	return (
+		Temporal.Instant.compare(
+			snowflakeToInstant(discordId),
+			timeAgo({ days: 180 }),
+		) > 0
+	);
 }

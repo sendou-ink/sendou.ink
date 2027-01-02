@@ -1,5 +1,4 @@
 import * as LiveStreamRepository from "~/features/live-streams/LiveStreamRepository.server";
-import { databaseTimestampNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { defineFactory } from "../core/defineFactory";
 
@@ -13,7 +12,7 @@ export const { create } = defineFactory({
 		account: `streamer_${seq}`,
 		userId: null,
 		viewerCount: 10,
-		timestamp: databaseTimestampNow(),
+		timestamp: Temporal.Now.instant(),
 	}),
 	insert: async (args: InsertArgs) => {
 		const [row] = await LiveStreamRepository.insertTournamentStreamViewerCounts(

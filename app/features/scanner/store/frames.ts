@@ -42,9 +42,11 @@ interface FrameEntry {
 /** Drops the frames past the age limit or the size budget, oldest first. */
 export function trimFrames(maxBytes = MAX_FRAME_BYTES): Promise<void> {
 	return readwrite(FRAME_STORES, (transaction) => {
-		retainFrames(transaction, maxBytes, Date.now()).catch(() =>
-			transaction.abort(),
-		);
+		retainFrames(
+			transaction,
+			maxBytes,
+			Temporal.Now.instant().epochMilliseconds,
+		).catch(() => transaction.abort());
 	});
 }
 

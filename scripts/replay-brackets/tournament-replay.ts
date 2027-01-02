@@ -59,7 +59,10 @@ export async function replayTournament(
 	for (const game of games) {
 		reportedAtByMatchId.set(
 			game.matchId,
-			Math.max(reportedAtByMatchId.get(game.matchId) ?? 0, game.createdAt),
+			Math.max(
+				reportedAtByMatchId.get(game.matchId) ?? 0,
+				game.createdAt.epochMilliseconds,
+			),
 		);
 	}
 	const abDivisionByTeamId = new Map(

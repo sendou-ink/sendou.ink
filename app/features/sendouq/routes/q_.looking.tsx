@@ -197,9 +197,7 @@ function InfoText(props: { data: LookingData }) {
 					<span class="text-xxs">
 						{isHydrated()
 							? t("q:looking.lastUpdatedAt", {
-									time:
-										timeFormatter().format(new Date(props.data.lastUpdated)) ??
-										"",
+									time: timeFormatter().format(props.data.lastUpdated),
 								})
 							: "Placeholder"}
 					</span>
@@ -370,7 +368,7 @@ function Groups(props: { data: LookingData }) {
 
 	return (
 		<LookingColumns
-			flipKey={props.data.lastUpdated}
+			flipKey={props.data.lastUpdated.epochMilliseconds}
 			isFullGroup={isFullGroup()}
 			own={
 				hasOwnGroup()
@@ -387,7 +385,7 @@ function Groups(props: { data: LookingData }) {
 				isOtherActivitiesShown() ? (
 					<OtherActivities
 						activities={props.data.otherActivities}
-						now={Math.floor(props.data.lastUpdated / 1000)}
+						now={props.data.lastUpdated}
 						onDismiss={otherActivitiesVisibility.dismiss}
 					/>
 				) : null

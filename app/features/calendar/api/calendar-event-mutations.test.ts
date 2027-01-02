@@ -1,4 +1,3 @@
-import { addDays, subDays } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { REGULAR_USER_TEST_ID } from "~/db/seed/constants";
 import * as BadgeFactory from "~/db/seed/factories/BadgeFactory";
@@ -23,7 +22,6 @@ import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.
 import * as organizationQueries from "~/features/tournament-organization/api/organization-queries";
 import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
 import * as XpTrophy from "~/features/trophies/core/XpTrophy";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	assertResponseErrored,
@@ -78,7 +76,7 @@ const deleteAs = (user: TestUser, eventId: number) =>
 /** What the form holds for a calendar event in a week instead of a tournament. */
 const calendarEventFields = {
 	toToolsEnabled: false,
-	date: [addDays(new Date(), 7).toISOString() as never],
+	date: [Temporal.Now.instant().add({ hours: 7 * 24 })],
 	startTime: null,
 	bracketUrl: "https://example.com",
 };
@@ -927,7 +925,7 @@ describe("saveEvent and deleteEvent: the sidebar's events", () => {
 		TournamentFactory.create({
 			authorId: REGULAR_USER_TEST_ID,
 			name: "Low Ink",
-			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 1))],
+			startTimes: [Temporal.Now.instant().add({ hours: 24 })],
 		});
 
 	test("are refreshed with the tournament added", async () => {
@@ -996,7 +994,7 @@ describe("deleteEvent", () => {
 		const regular = await UserFactory.createRegular();
 		const tournament = await TournamentFactory.create({
 			authorId: regular.id,
-			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 7))],
+			startTimes: [Temporal.Now.instant().add({ hours: 24 * 7 })],
 		});
 
 		await deleteAs("regular", tournament.eventId);
@@ -1010,7 +1008,7 @@ describe("deleteEvent", () => {
 		const regular = await UserFactory.createRegular();
 		const tournament = await TournamentFactory.create({
 			authorId: regular.id,
-			startTimes: [dateToDatabaseTimestamp(subDays(new Date(), 2))],
+			startTimes: [Temporal.Now.instant().subtract({ hours: 24 * 2 })],
 		});
 
 		await deleteAs("regular", tournament.eventId);
@@ -1026,7 +1024,7 @@ describe("deleteEvent", () => {
 		const scrimGuest = await UserFactory.create();
 		const tournament = await TournamentFactory.create({
 			authorId: regular.id,
-			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 7))],
+			startTimes: [Temporal.Now.instant().add({ hours: 24 * 7 })],
 		});
 		const scrimPost = await ScrimPostFactory.create(
 			{ users: [{ userId: scrimHost.id, isOwner: 1 }] },

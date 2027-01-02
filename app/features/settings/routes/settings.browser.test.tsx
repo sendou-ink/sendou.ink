@@ -1,5 +1,5 @@
 import { query } from "@solidjs/router";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { LoggedInUser } from "~/features/auth/core/user";
 import { renderRoutes } from "~/utils/test-render";
@@ -37,6 +37,10 @@ const SUPPORTER = {
 const PAST_PRELOAD_TIMEOUT_MS = 6_000;
 
 describe("SettingsPage", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
 	test("a tab first opened long after the page loaded has its data ready", async () => {
 		await page.viewport(1280, 800);
 		await renderRoutes(
@@ -58,8 +62,10 @@ describe("SettingsPage", () => {
 			.element(page.getByRole("tab", { name: "Sounds" }))
 			.toHaveAttribute("aria-selected", "true");
 
-		const later = Date.now() + PAST_PRELOAD_TIMEOUT_MS;
-		vi.spyOn(Date, "now").mockReturnValue(later);
+		vi.useFakeTimers({
+			toFake: ["Date"],
+			now: Temporal.Now.instant().epochMilliseconds + PAST_PRELOAD_TIMEOUT_MS,
+		});
 		(page.getByRole("tab", { name: "Chat" }).element() as HTMLElement).click();
 
 		await expect.element(page.getByText("Booyah wow")).toBeInTheDocument();

@@ -38,7 +38,7 @@ describe("apiAuthMiddleware", () => {
 	beforeEach(async () => {
 		await users.create(2, null, { roles: ["API_ACCESSER"] });
 		await UserFactory.grant(bannedUserId(), {
-			ban: { banned: 1, bannedReason: null, bannedByUserId: null },
+			ban: { bannedUntil: null, bannedReason: null, bannedByUserId: null },
 		});
 		await Bans.refresh();
 	});

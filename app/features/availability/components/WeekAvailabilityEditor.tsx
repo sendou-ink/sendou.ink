@@ -8,6 +8,7 @@ import { Label } from "~/components/Label";
 import { TimeRangeFormField } from "~/form/fields/TimeRangeFormField";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { AVAILABILITY } from "../availability-constants";
 import type {
 	AvailabilityEditorDay,
@@ -90,20 +91,14 @@ export function WeekAvailabilityEditor(props: {
 	onPendingDraftChange?: (hasPendingDraft: boolean) => void;
 }) {
 	const { t, i18n } = useTranslation(["schedule", "common"]);
-	const { formatter: dayFormatter } = useDateTimeFormat(
-		{
-			weekday: "short",
-			day: "numeric",
-		},
-		{ wallClock: true },
-	);
-	const { formatter: timeFormatter } = useDateTimeFormat(
-		{
-			hour: "numeric",
-			minute: "2-digit",
-		},
-		{ wallClock: true },
-	);
+	const { formatter: dayFormatter } = useDateTimeFormat({
+		weekday: "short",
+		day: "numeric",
+	});
+	const { formatter: timeFormatter } = useDateTimeFormat({
+		hour: "numeric",
+		minute: "2-digit",
+	});
 
 	const commitments = () => props.commitments ?? [];
 	const notSharedWith = () => props.notSharedWith ?? [];
@@ -140,11 +135,8 @@ export function WeekAvailabilityEditor(props: {
 			.filter((commitment) => commitment.date === date)
 			.map((commitment) => commitment.range);
 
-	const dateAt = (date: string, minutes: number) => {
-		const [year, month, day] = date.split("-").map(Number);
-
-		return new Date(year, month - 1, day, 0, minutes);
-	};
+	const dateAt = (date: string, minutes: number) =>
+		Temporal.PlainDate.from(date).toPlainDateTime().add({ minutes });
 
 	const dayLabelText = (day: AvailabilityEditorDay) =>
 		dayFormatter().format(dateAt(day.date, 12 * 60));
@@ -467,7 +459,6 @@ export function WeekAvailabilityEditor(props: {
 					<ClockAxis
 						clockWindow={clockWindow}
 						dayStartsAt={dateAt(props.value[0].date, 0)}
-						wallClock
 					/>
 					<For each={props.value} keyed={false}>
 						{(day, dayIndex) => {
@@ -747,7 +738,7 @@ export function WeekAvailabilityEditor(props: {
 								const current = openDay();
 								props.onPendingDraftChange?.(
 									current
-										? !R.isDeepEqual(dayFromDraft(current, draft), current)
+										? !isDeepEqual(dayFromDraft(current, draft), current)
 										: false,
 								);
 							}}

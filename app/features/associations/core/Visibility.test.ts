@@ -1,8 +1,8 @@
-import { add, sub } from "date-fns";
 import { describe, expect, test } from "vitest";
 import * as Visibility from "./Visibility";
 
-const CREATED_AT = 100;
+const CREATED_AT = Temporal.Instant.fromEpochMilliseconds(0);
+const WIDENS_AT = CREATED_AT.add({ hours: 1 });
 const OWNER_ID = 7;
 
 const row = (
@@ -38,11 +38,11 @@ describe("Visibility.toRows", () => {
 			why: "staged, then public",
 			visibility: {
 				forAssociation: 3,
-				notFoundInstructions: [{ at: 500, forAssociation: null }],
+				notFoundInstructions: [{ at: WIDENS_AT, forAssociation: null }],
 			},
 			expected: [
 				row({ associationId: 3 }),
-				row({ visibleFrom: 500, isPublic: 1 }),
+				row({ visibleFrom: WIDENS_AT, isPublic: 1 }),
 			],
 		},
 	])("$why", ({ visibility, expected }) => {
@@ -56,7 +56,7 @@ describe("Visibility.toRows", () => {
 });
 
 describe("Visibility.fromForm", () => {
-	const at = new Date(1_000_000);
+	const at = WIDENS_AT;
 
 	test.each([
 		{
@@ -83,7 +83,7 @@ describe("Visibility.fromForm", () => {
 			},
 			expected: {
 				forAssociation: 3,
-				notFoundInstructions: [{ at: 1000, forAssociation: null }],
+				notFoundInstructions: [{ at, forAssociation: null }],
 			},
 		},
 		{
@@ -94,7 +94,7 @@ describe("Visibility.fromForm", () => {
 			},
 			expected: {
 				forAssociation: "FRIENDS",
-				notFoundInstructions: [{ at: 1000, forAssociation: "+2" }],
+				notFoundInstructions: [{ at, forAssociation: "+2" }],
 			},
 		},
 	])("$why", ({ form, expected }) => {
@@ -122,10 +122,13 @@ describe("Visibility.toForm", () => {
 		},
 		{
 			why: "association widening to a plus tier",
-			rows: [row({ associationId: 3 }), row({ visibleFrom: 500, plusTier: 2 })],
+			rows: [
+				row({ associationId: 3 }),
+				row({ visibleFrom: WIDENS_AT, plusTier: 2 }),
+			],
 			expected: {
 				baseVisibility: 3,
-				notFoundVisibility: { at: 500, forAssociation: "+2" },
+				notFoundVisibility: { at: WIDENS_AT, forAssociation: "+2" },
 			},
 		},
 	])("$why", ({ rows, expected }) => {
@@ -135,7 +138,7 @@ describe("Visibility.toForm", () => {
 	test("round-trips toRows", () => {
 		const visibility = {
 			forAssociation: "+1" as const,
-			notFoundInstructions: [{ at: 500, forAssociation: 4 }],
+			notFoundInstructions: [{ at: WIDENS_AT, forAssociation: 4 }],
 		};
 
 		const form = Visibility.toForm(
@@ -145,15 +148,7 @@ describe("Visibility.toForm", () => {
 			}),
 		);
 
-		expect(
-			Visibility.fromForm({
-				...form,
-				notFoundVisibility: {
-					...form.notFoundVisibility,
-					at: new Date(500_000),
-				},
-			}),
-		).toEqual(visibility);
+		expect(Visibility.fromForm(form)).toEqual(visibility);
 	});
 });
 
@@ -167,7 +162,10 @@ describe("Visibility.withAudiencesOf", () => {
 		expect(
 			Visibility.withAudiencesOf(
 				{ virtual: ["FRIENDS"], actual: [{ id: 1, name: "Early birds" }] },
-				[named({ associationId: 3 }), named({ visibleFrom: 500, plusTier: 1 })],
+				[
+					named({ associationId: 3 }),
+					named({ visibleFrom: WIDENS_AT, plusTier: 1 }),
+				],
 			),
 		).toEqual({
 			virtual: ["FRIENDS", "+1"],
@@ -187,19 +185,19 @@ describe("Visibility.withAudiencesOf", () => {
 		expect(
 			Visibility.withAudiencesOf(associations, [
 				named({ associationId: 3 }),
-				named({ visibleFrom: 500, friendsOfUserId: OWNER_ID }),
+				named({ visibleFrom: WIDENS_AT, friendsOfUserId: OWNER_ID }),
 			]),
 		).toEqual(associations);
 	});
 });
 
 describe("Visibility.formIssues", () => {
-	const startsAt = add(new Date(), { days: 2 });
-	const notFoundAt = add(new Date(), { days: 1 });
+	const startsAt = Temporal.Now.instant().add({ hours: 48 });
+	const notFoundAt = Temporal.Now.instant().add({ hours: 24 });
 
 	const messagesOf = (
 		values: Parameters<typeof Visibility.formIssues>[0],
-		options: { startsAt?: Date; isEdit?: boolean } = {},
+		options: { startsAt?: Temporal.Instant; isEdit?: boolean } = {},
 	) =>
 		Visibility.formIssues(values, { startsAt, ...options }).map(
 			(issue) => issue.message,
@@ -253,7 +251,7 @@ describe("Visibility.formIssues", () => {
 			values: {
 				baseVisibility: 3,
 				notFoundVisibility: {
-					at: add(startsAt, { hours: 1 }),
+					at: startsAt.add({ hours: 1 }),
 					forAssociation: "PUBLIC" as const,
 				},
 			},
@@ -264,14 +262,14 @@ describe("Visibility.formIssues", () => {
 	});
 
 	test("content starting right away can't get a step when made", () => {
-		const startedAt = sub(new Date(), { minutes: 5 });
+		const startedAt = Temporal.Now.instant().subtract({ minutes: 5 });
 
 		expect(
 			messagesOf(
 				{
 					baseVisibility: 3,
 					notFoundVisibility: {
-						at: sub(startedAt, { minutes: 5 }),
+						at: startedAt.subtract({ minutes: 5 }),
 						forAssociation: "PUBLIC",
 					},
 				},
@@ -281,14 +279,14 @@ describe("Visibility.formIssues", () => {
 	});
 
 	test("content already started keeps its step when edited", () => {
-		const startedAt = sub(new Date(), { minutes: 5 });
+		const startedAt = Temporal.Now.instant().subtract({ minutes: 5 });
 
 		expect(
 			messagesOf(
 				{
 					baseVisibility: 3,
 					notFoundVisibility: {
-						at: sub(startedAt, { minutes: 5 }),
+						at: startedAt.subtract({ minutes: 5 }),
 						forAssociation: "PUBLIC",
 					},
 				},
@@ -303,7 +301,7 @@ describe("Visibility.formIssues", () => {
 				{
 					baseVisibility: 3,
 					notFoundVisibility: {
-						at: add(startsAt, { hours: 1 }),
+						at: startsAt.add({ hours: 1 }),
 						forAssociation: "PUBLIC",
 					},
 				},
@@ -321,7 +319,7 @@ describe("Visibility.isOffered", () => {
 		virtual: ["FRIENDS" as const, "+2" as const, "+3" as const],
 		actual: [{ id: 3 }],
 	};
-	const later = add(new Date(), { hours: 1 });
+	const later = Temporal.Now.instant().add({ hours: 1 });
 
 	test.each([
 		{ why: "public", base: "PUBLIC", notFound: null, expected: true },

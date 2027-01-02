@@ -1,11 +1,9 @@
-import { differenceInMinutes } from "date-fns";
 import { type Accessor, createMemo } from "solid-js";
 import { LocaleTime } from "~/components/LocaleTime";
 import type { TournamentRoundMaps } from "~/db/tables-json";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { leagueRoundPlayableAt } from "~/features/tournament/tournament-utils";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
-import { databaseTimestampToDate } from "~/utils/dates";
 import type { Unpacked } from "~/utils/types";
 import * as Deadline from "../../core/Deadline";
 import type { TournamentData } from "../../core/Tournament.server";
@@ -18,7 +16,7 @@ export function RoundHeader(props: {
 	bestOf?: number;
 	showInfos?: boolean;
 	maps?: TournamentRoundMaps | null;
-	roundStartedAt?: number | null;
+	roundStartedAt?: Temporal.Instant | null;
 	matches?: Array<Unpacked<TournamentData["data"]["match"]>>;
 }) {
 	const tournament = useTournament();
@@ -67,7 +65,7 @@ export function RoundHeader(props: {
 	);
 }
 
-function LeagueRoundStartDate(props: { date: Date }) {
+function LeagueRoundStartDate(props: { date: Temporal.PlainDate }) {
 	return (
 		<div class={styles.elimRoundHeaderInfos}>
 			<div>
@@ -78,7 +76,6 @@ function LeagueRoundStartDate(props: { date: Date }) {
 						day: "numeric",
 					}}
 					inline
-					wallClock
 				/>{" "}
 				→
 			</div>
@@ -87,30 +84,26 @@ function LeagueRoundStartDate(props: { date: Date }) {
 }
 
 function RoundTimer(props: {
-	startedAt: number;
+	startedAt: Temporal.Instant;
 	bestOf: number;
 	matches: Array<Unpacked<TournamentData["data"]["match"]>>;
 }) {
-	const now = useAutoRerender("minute", () => ({
-		alignTo: databaseTimestampToDate(props.startedAt),
-	}));
+	const now = useAutoRerender("minute", () => ({ alignTo: props.startedAt }));
 
 	const elapsedMinutes = () =>
-		differenceInMinutes(now(), databaseTimestampToDate(props.startedAt));
+		props.startedAt.until(now(), { largestUnit: "minute" }).minutes;
 
 	const worstStatus = () => {
 		const matchStatuses = props.matches
 			.filter((match) => match.startedAt)
 			.map((match) => {
-				const matchElapsedMinutes = differenceInMinutes(
-					now(),
-					databaseTimestampToDate(match.startedAt!),
-				);
 				const gamesCompleted =
 					(match.opponent1?.score ?? 0) + (match.opponent2?.score ?? 0);
 
 				return Deadline.matchStatus({
-					elapsedMinutes: matchElapsedMinutes,
+					elapsedMinutes: match.startedAt!.until(now(), {
+						largestUnit: "minute",
+					}).minutes,
 					gamesCompleted,
 					maxGamesCount: props.bestOf,
 				});

@@ -1,5 +1,5 @@
-import { sub } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
+import { timeAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { sendouQMatchPage } from "~/utils/urls";
 import {
@@ -557,7 +557,7 @@ test.describe("Chat", () => {
 		);
 
 		await factories.backdate("ChatRoom", match.chatRoomId, {
-			expiresAt: sub(new Date(), { months: 2 }),
+			expiresAt: timeAgo({ months: 2 }),
 		});
 		await runRoutine(page, "CloseExpiredChatRooms");
 

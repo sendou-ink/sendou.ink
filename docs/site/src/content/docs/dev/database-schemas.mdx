@@ -25,7 +25,7 @@ Converting to one:
 
 Reading is just truthiness (`if (build.isPrivate)`); convert to a real boolean with `Boolean()` when the value crosses into a domain type.
 
-Counter-examples that look like booleans but aren't: `User.banned` (`1` = permaban, otherwise a timestamp), `TournamentTeam.abDivision` (0 = A, 1 = B).
+Counter-examples that look like booleans but aren't: `TournamentTeam.abDivision` (0 = A, 1 = B).
 
 ## Generated vs. GeneratedAlways
 
@@ -37,13 +37,17 @@ Pick by what the DB allows, not by what app code happens to do today: if the col
 
 ## Timestamps
 
-Unix seconds as `number`, named `*At`. Never ISO strings, never milliseconds.
+Stored as integer Unix seconds, typed `Temporal.Instant`, named `*At`. Never ISO strings, never milliseconds.
 
 Name every instant with an `*At` suffix, including future ones: `startsAt`, `endsAt`, `expiresAt`, `becomesValidAt`. Not `startTime`, `youtubeDate` or a bare `at`. Domain objects and repository return shapes that carry a column's value keep the column's name; form fields, query range bounds and external API payloads are free to use their own names.
 
-Every `createdAt` gets `default (strftime('%s', 'now'))` and is typed `Generated<number>`. The two nullable ones (`User`, `Skill`) predate the column existing and have no backfillable value — JSDoc says so on each. Other nullable `*At` columns double as markers (`deletedAt`, `validatedAt`, `leftAt`) — document that meaning in JSDoc too.
+Every `createdAt` gets `default (strftime('%s', 'now'))` and is typed `Generated<Temporal.Instant>`. The two nullable ones (`User`, `Skill`) predate the column existing and have no backfillable value — JSDoc says so on each. Other nullable `*At` columns double as markers (`deletedAt`, `validatedAt`, `leftAt`) — document that meaning in JSDoc too.
 
-Convert with `~/utils/dates`: `dateToDatabaseTimestamp`, `databaseTimestampToDate`, `databaseTimestampNow`.
+The Kysely dialect converts both ways: an `Instant` parameter is written as seconds, rounded down, and the columns listed in `TIMESTAMP_COLUMNS` (`app/db/timestamp-columns.ts`) are read as Instants. The type checker keeps the list in sync with `tables.ts`. Values computed from a time in a query sometimes have to be marked, see "Times" in [repositories.md](/dev/repositories/).
+
+- Now has nanoseconds and the column seconds, so a value read back is not equal to the one written. Round to seconds before comparing the two.
+- Where the seconds themselves are needed (a public API response, a Discord timestamp), use `instantToSeconds` (`~/db/database-time`).
+- Columns holding a length or an offset (`VideoMatch.startsAt`, seconds into the video) are plain numbers and not in the list.
 
 ## IDs
 
@@ -65,9 +69,9 @@ Every delete of a parent row looks up its children by the foreign key column (al
 
 ## JSON columns
 
-Stored as text, typed with `JSONColumnType<T>` (not null, from `kysely`) or `JSONColumnTypeNullable<T>` (nullable, from `~/utils/kysely.server`). Both serialize to `string` on insert, so pass `JSON.stringify(...)`.
+Stored as text, typed with `JSONColumnType<T>` (not null) or `JSONColumnTypeNullable<T>` (nullable), both from `~/utils/kysely.server`. Both are written as the value itself, the dialect makes it JSON: `JSON.stringify(...)` is a type error. Times inside are stored as seconds and read as Instants, `TIMESTAMP_COLUMNS` lists where in the document they are.
 
-Register every JSON column in `JSON_COLUMNS` of `app/db/json-columns.ts`, it is what makes the dialect parse the column on read. `json-columns.test.ts` keeps it in sync with `tables.ts`.
+Register every JSON column in `JSON_COLUMNS` of `app/db/json-columns.ts`, it is what makes the dialect parse the column on read. The type checker keeps it in sync with `tables.ts`: a missing or extra column is a type error.
 
 The payload type lives with its feature and is imported by `tables.ts`. Only payloads with no natural feature home go in `app/db/tables-json.ts`.
 

@@ -9,7 +9,6 @@ import {
 	type Page,
 	type Request,
 } from "@playwright/test";
-import { format } from "date-fns";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import {
 	assertFlushed,
@@ -523,12 +522,16 @@ export async function selectTournament({
 	await item.first().click();
 }
 
-export function datetimeLocalValue(date: Date) {
-	return format(date, "yyyy-MM-dd'T'HH:mm");
-}
+/** What a `datetime-local` input takes: an instant as it reads on the test machine's clock, or a wall-clock time as is. */
+export function datetimeLocalValue(
+	time: Temporal.Instant | Temporal.PlainDateTime,
+) {
+	const local =
+		time instanceof Temporal.Instant
+			? time.toZonedDateTimeISO(MACHINE_TIMEZONE).toPlainDateTime()
+			: time;
 
-export function dateInputValue(date: Date) {
-	return format(date, "yyyy-MM-dd");
+	return local.toString({ smallestUnit: "minute" });
 }
 
 export async function fillDateTimeField({
@@ -538,7 +541,7 @@ export async function fillDateTimeField({
 }: {
 	scope: Locator;
 	label: string;
-	date: Date;
+	date: Temporal.Instant;
 }) {
 	await scope
 		.getByLabel(new RegExp(`^${label} *\\*?$`))
@@ -996,8 +999,7 @@ export async function clickNavTab(page: Page, testId: string) {
 }
 
 /** The IANA timezone of the machine running the tests, the one fixture times should be computed in. */
-export const MACHINE_TIMEZONE =
-	Intl.DateTimeFormat().resolvedOptions().timeZone;
+export const MACHINE_TIMEZONE = Temporal.Now.timeZoneId();
 
 /** Pre-writes the timezone cookie so the first document request already renders in the timezone (default: the machine's). */
 export function setTimezoneCookie(page: Page, timezone = MACHINE_TIMEZONE) {

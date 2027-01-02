@@ -371,7 +371,11 @@ function IntroGraphic(props: {
 				}
 				subtitle={
 					<div class={styles.introSubtitle}>
-						<GraphicDateSubtitle date={new Date(props.manifest.startsAt)} />
+						<GraphicDateSubtitle
+							date={Temporal.Instant.fromEpochMilliseconds(
+								props.manifest.startsAt,
+							)}
+						/>
 						<Show when={props.manifest.organization}>
 							{(organization) => (
 								<>
@@ -645,7 +649,9 @@ function Header(props: { manifest: MontageManifest }) {
 	return (
 		<TournamentGraphicHeader
 			tournamentName={props.manifest.name}
-			startTime={new Date(props.manifest.startsAt)}
+			startTime={Temporal.Instant.fromEpochMilliseconds(
+				props.manifest.startsAt,
+			)}
 			logoUrl={montageImageUrl(props.manifest.logo)}
 			tier={props.manifest.tier ?? undefined}
 			organization={

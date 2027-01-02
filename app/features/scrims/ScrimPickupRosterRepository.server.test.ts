@@ -1,6 +1,6 @@
-import { sub } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import { timeAgo } from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import * as ScrimPickupRosterRepository from "./ScrimPickupRosterRepository.server";
 import { SCRIM } from "./scrims-constants";
@@ -58,17 +58,17 @@ describe("ScrimPickupRosterRepository", () => {
 	});
 
 	test("returns the rosters newest first, reuse counting as new", async () => {
-		const now = new Date();
+		const now = Temporal.Now.instant();
 		vi.useFakeTimers();
 
-		vi.setSystemTime(sub(now, { days: 3 }));
+		vi.setSystemTime(now.subtract({ hours: 24 * 3 }).epochMilliseconds);
 		await upsert([2, 3, 4]);
 		const [firstUsedRoster] = await findAllRecent();
 
-		vi.setSystemTime(sub(now, { days: 2 }));
+		vi.setSystemTime(now.subtract({ hours: 24 * 2 }).epochMilliseconds);
 		await upsert([2, 3, 5]);
 
-		vi.setSystemTime(now);
+		vi.setSystemTime(now.epochMilliseconds);
 		await upsert([2, 3, 4]);
 
 		const rosters = await findAllRecent();
@@ -95,14 +95,12 @@ describe("ScrimPickupRosterRepository", () => {
 	});
 
 	test("deletes expired rosters only", async () => {
-		const now = new Date();
+		const longAgo = timeAgo({
+			months: SCRIM.PICKUP_ROSTER_EXPIRES_IN_MONTHS,
+			days: 1,
+		});
 		vi.useFakeTimers();
-		vi.setSystemTime(
-			sub(now, {
-				months: SCRIM.PICKUP_ROSTER_EXPIRES_IN_MONTHS,
-				days: 1,
-			}),
-		);
+		vi.setSystemTime(longAgo.epochMilliseconds);
 		await upsert([2, 3, 4]);
 		vi.useRealTimers();
 

@@ -17,7 +17,6 @@ vi.mock("virtual:i18n-build", () => ({
 			en: gameModuleUrls("en"),
 			ja: gameModuleUrls("ja"),
 		},
-		dateFnsLocaleUrls: {},
 	},
 }));
 

@@ -71,8 +71,7 @@ export interface ChatMessageWithAuthor {
 	type: SystemMessageType | null;
 	contents: string | null;
 	publicId: string;
-	/** databaseTimestamp */
-	createdAt: number;
+	createdAt: Temporal.Instant;
 	author: ChatMessageAuthor | null;
 	/** The custom sticker of a message with a `<sticker-<id>>` token, resolved whether its owner deleted it or not. Absent when its id is unknown. */
 	customSticker?: MessageCustomImage;
@@ -102,8 +101,7 @@ export type LinkEmbedData =
 			type: "tournament";
 			name: string;
 			logoUrl: string;
-			/** databaseTimestamp */
-			startsAt: number;
+			startsAt: Temporal.Instant;
 			teamsCount: number;
 			status: TournamentStatus;
 	  }
@@ -161,8 +159,7 @@ export type LinkEmbedData =
 				eventName: string;
 				placement: number;
 				participantCount: number | null;
-				/** databaseTimestamp */
-				startsAt: number;
+				startsAt: Temporal.Instant;
 				logoUrl: string | null;
 			}>;
 	  }
@@ -175,23 +172,20 @@ export type LinkEmbedData =
 				tournamentId: number | null;
 				tournamentStatus: TournamentStatus | null;
 				eventId: number;
-				/** databaseTimestamp */
-				startsAt: number;
+				startsAt: Temporal.Instant;
 				logoUrl: string;
 			} | null;
 	  }
 	| {
 			type: "sendouqMatch";
 			matchId: number;
-			/** databaseTimestamp */
-			createdAt: number;
+			createdAt: Temporal.Instant;
 			status: "ONGOING" | "REPORTED" | "CONFIRMED" | "CANCELED";
 			groups: [LinkEmbedSendouQGroup, LinkEmbedSendouQGroup];
 	  }
 	| {
 			type: "scrim";
-			/** databaseTimestamp */
-			startsAt: number;
+			startsAt: Temporal.Instant;
 			status: "BOOKED" | "PLAYED" | "CANCELED";
 			sides: [LinkEmbedScrimSide, LinkEmbedScrimSide];
 	  }
@@ -201,8 +195,7 @@ export type LinkEmbedData =
 			hostUsername: string;
 			label: Tables["Lobby"]["label"];
 			modes: ModeShort[];
-			/** databaseTimestamp */
-			startsAt: number;
+			startsAt: Temporal.Instant;
 			playerCount: number;
 			roomSize: number;
 			status: TournamentStatus;
@@ -211,8 +204,7 @@ export type LinkEmbedData =
 			type: "vod";
 			title: string;
 			youtubeId: string;
-			/** databaseTimestamp */
-			publishedAt: number;
+			publishedAt: Temporal.Instant;
 			pov: CommonUser | string | null;
 			weapons: MainWeaponId[];
 	  }
@@ -279,16 +271,14 @@ export interface ChatRoomListItem {
 	noteSentimentByUserId: Record<number, Tables["PrivateUserNote"]["sentiment"]>;
 	/** Role labels (e.g. "TO", "Stream") shown next to non-participant authors, keyed by user id. */
 	labelByUserId: Record<number, string>;
-	/** databaseTimestamp */
-	expiresAt: number;
+	expiresAt: Temporal.Instant;
 	/** Whether the owner's activity has concluded (e.g. the match was finalized). */
 	inactive: boolean;
 	/** Whether the viewer may post: false for an observer reading a private room, and once the room has expired or closed. */
 	canPost: boolean;
 	unreadCount: number;
 	latestMessageId: number | null;
-	/** databaseTimestamp */
-	latestMessageAt: number | null;
+	latestMessageAt: Temporal.Instant | null;
 	/** Whether the viewer could join a voice call in the room when it was listed, until the voice client loads the room. */
 	voiceJoinable: boolean;
 }

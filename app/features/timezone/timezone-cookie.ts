@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { localTimeZone } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 
 const COOKIE_NAME = "timezone";
@@ -54,8 +55,7 @@ export function viewerTimezoneFromCookieHeader(
 
 async function writeCookie() {
 	try {
-		const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-		if (!timezone) return;
+		const timezone = localTimeZone();
 
 		if (typeof cookieStore === "undefined") {
 			// biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is only available in WebKit from iOS/Safari 18.4; this fallback keeps older iPhones working
@@ -69,7 +69,7 @@ async function writeCookie() {
 			name: COOKIE_NAME,
 			value: timezone,
 			path: "/",
-			expires: Date.now() + TEN_YEARS_IN_MS,
+			expires: Temporal.Now.instant().epochMilliseconds + TEN_YEARS_IN_MS,
 			sameSite: "lax",
 		});
 	} catch (error) {

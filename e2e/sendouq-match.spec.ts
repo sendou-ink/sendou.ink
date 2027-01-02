@@ -1,6 +1,6 @@
 import type { JSHandle, Page } from "@playwright/test";
-import { sub } from "date-fns";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
+import { timeAgo } from "~/utils/dates";
 import { BUILDS_PAGE, SENDOUQ_LOOKING_PAGE } from "~/utils/urls";
 import { expect, impersonate, runRoutine, test } from "./helpers/playwright";
 import { createSendouQMatch } from "./helpers/sendouq";
@@ -185,7 +185,7 @@ test.describe("SendouQ match page", () => {
 		factories,
 	}) => {
 		const { match: sqMatch, alpha } = await createSendouQMatch(factories, {
-			createdAt: sub(new Date(), { hours: 25 }),
+			createdAt: timeAgo({ hours: 25 }),
 		});
 
 		await impersonate(page, alpha[0].id);
@@ -203,7 +203,7 @@ test.describe("SendouQ match page", () => {
 	}) => {
 		const { match: sqMatch, bravo } = await createSendouQMatch(factories, {
 			isReported: true,
-			createdAt: sub(new Date(), { hours: 25 }),
+			createdAt: timeAgo({ hours: 25 }),
 		});
 
 		await impersonate(page, bravo[0].id);

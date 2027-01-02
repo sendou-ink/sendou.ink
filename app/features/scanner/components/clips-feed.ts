@@ -7,6 +7,7 @@ import { useExternalStore } from "~/hooks/useExternalStore";
 import { formatDuration } from "~/utils/duration";
 import { clipTitle } from "../core/labels";
 import { listClips, type ScannerClip } from "../store/clips";
+import { utcDay } from "./format";
 
 const EMPTY: ScannerClip[] = [];
 
@@ -52,7 +53,7 @@ export function clipFileName(clip: ScannerClip): string {
 	const source =
 		clip.source.kind === "vod"
 			? clip.source.name.replace(/\.[^.]+$/, "")
-			: new Date(clip.createdAt).toISOString().slice(0, 10);
+			: utcDay(clip.createdAt);
 	const at = formatDuration(clip.t).replaceAll(":", "-");
 	const shows = clipTitle(clip)
 		.toLowerCase()

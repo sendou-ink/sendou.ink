@@ -5,7 +5,6 @@ import { Main } from "~/components/Main";
 import { LogOutButton } from "~/features/auth/components/LogOutButton";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import * as queries from "../api/suspended-queries";
-import * as BanStatus from "../core/BanStatus";
 
 export const route = defineFileRoute("/suspended", {
 	preload: () => void queries.ownBan(),
@@ -16,25 +15,23 @@ export default function SuspendedPage() {
 
 	useMetaTags(() => ({ title: "Account suspended" }));
 
-	const ends = () => BanStatus.endsAt(ban().banned);
-
 	return (
 		<Main>
 			<h2>Account suspended</h2>
 			{ban().reason ? <div>Reason: {ban().reason}</div> : null}
 			<Show
-				when={ends()}
+				when={ban().until}
 				fallback={
 					<div>
 						Ends: <i>no end time set</i>
 					</div>
 				}
 			>
-				{(endsAt) => (
+				{(until) => (
 					<div>
 						Ends:{" "}
 						<LocaleTime
-							date={endsAt()}
+							date={until()}
 							options={{
 								month: "numeric",
 								day: "numeric",

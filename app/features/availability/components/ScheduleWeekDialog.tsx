@@ -67,7 +67,7 @@ function WeekDays(props: { week: ScheduleWeekView }) {
 
 	return (
 		<ul class={styles.days} data-testid="schedule-week-days">
-			<For each={props.week.days} keyed={(day) => day.noonAt}>
+			<For each={props.week.days} keyed={(day) => day.noonAt.epochMilliseconds}>
 				{(day) => (
 					<li class={styles.day}>
 						<span class={styles.dayLabel}>

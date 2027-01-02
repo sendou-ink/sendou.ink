@@ -21,6 +21,10 @@ import {
 	SqliteIntrospector,
 	SqliteQueryCompiler,
 } from "kysely";
+import { isPlainObject } from "remeda";
+import type { ComputedColumn } from "./computed-columns.ts";
+import { readInstants, toSqlValue } from "./database-time.ts";
+import type { TimestampColumns, TimestampShape } from "./timestamp-columns.ts";
 
 /** Query kinds worth caching a prepared statement for; DDL, raw SQL and `begin`/`commit` are prepared fresh. */
 const CACHEABLE_QUERY_KINDS = new Set([
@@ -51,7 +55,7 @@ const SCHEMA_PRESERVING_RAW_COMMANDS = new Set([
 
 const STATEMENT_CACHE_SIZE = 5000;
 
-const NO_JSON_OUTPUT_NAMES: ReadonlySet<string> = new Set();
+const NO_COMPUTED_COLUMNS: ReadonlyMap<string, ComputedColumn> = new Map();
 
 export interface NodeSqliteDialectConfig {
 	database: DatabaseSync;
@@ -62,12 +66,17 @@ export interface NodeSqliteDialectConfig {
 	 * Origin metadata sees through aliases, views, subqueries and CTEs, so use underlying table names (`AllTeam`, not `Team`).
 	 */
 	jsonColumns?: ReadonlySet<string>;
+	/** Columns read as `Temporal.Instant`, found by origin like {@link jsonColumns}. An `Instant` parameter is always written as seconds. */
+	timestampColumns?: TimestampColumns;
 	/**
-	 * Output names of computed JSON result columns (`jsonArrayFrom`/`jsonObjectFrom` subqueries). SQLite reports no
-	 * origin for computed expressions, so only the AST tells them from a `coalesce(...)` over user text.
-	 * Called once per prepared statement. Requires {@link jsonColumns}.
+	 * Computed result columns that are JSON or have times, by output name. SQLite reports no origin for computed
+	 * expressions, so only the AST tells a `jsonArrayFrom` subquery from a `coalesce(...)` over user text. Called once
+	 * per prepared statement. `"unclassified"` times are reported to {@link onUnclassifiedTimestamp} and read as they are.
 	 */
-	computedJsonColumns?: (query: RootOperationNode) => ReadonlySet<string>;
+	computedColumns?: (
+		query: RootOperationNode,
+	) => ReadonlyMap<string, ComputedColumn>;
+	onUnclassifiedTimestamp?: (outputName: string, sql: string) => void;
 }
 
 /**
@@ -172,10 +181,11 @@ class NodeSqliteDriver implements Driver {
 	}
 }
 
-/** Which result columns of one query hold a JSON document: by column origin, and by output name for the columns that have no origin. */
-interface JsonColumns {
-	byOrigin: ReadonlySet<string>;
-	byOutputName: ReadonlySet<string>;
+/** Which result columns of one query hold a JSON document or a time: by column origin, and by output name for the columns that have no origin. */
+interface ConvertedColumns {
+	jsonByOrigin?: ReadonlySet<string>;
+	timestampsByOrigin?: TimestampColumns;
+	byOutputName: ReadonlyMap<string, ComputedColumn>;
 }
 
 interface PreparedStatement {
@@ -184,29 +194,25 @@ interface PreparedStatement {
 	columnNames: string[];
 	/** Per result column: parse text values as JSON when building rows. */
 	jsonColumnFlags: boolean[];
-	/** Kept for re-deriving the flags when the column list turns out to be stale. */
-	jsonColumns?: JsonColumns;
+	/** Per result column, `null` when none has a time. */
+	timestampShapes: Array<TimestampShape | undefined> | null;
+	/** Kept for re-deriving the above when the column list turns out to be stale. */
+	convertedColumns: ConvertedColumns;
 }
 
 class NodeSqliteConnection implements DatabaseConnection {
-	readonly #database: DatabaseSync;
-	readonly #cacheStatements: boolean;
-	readonly #jsonColumns?: ReadonlySet<string>;
-	readonly #computedJsonColumns?: (
-		query: RootOperationNode,
-	) => ReadonlySet<string>;
+	readonly #config: NodeSqliteDialectConfig;
 	readonly #cache = new Map<string, PreparedStatement>();
 
 	constructor(config: NodeSqliteDialectConfig) {
-		this.#database = config.database;
-		this.#cacheStatements = config.cacheStatements ?? false;
-		this.#jsonColumns = config.jsonColumns;
-		this.#computedJsonColumns = config.computedJsonColumns;
+		this.#config = config;
 	}
 
 	async executeQuery<R>(compiledQuery: CompiledQuery): Promise<QueryResult<R>> {
 		const prepared = this.#preparedStatementFor(compiledQuery);
-		const parameters = compiledQuery.parameters as SQLInputValue[];
+		const parameters = compiledQuery.parameters.map(
+			toSqlValue,
+		) as SQLInputValue[];
 
 		if (prepared.columnNames.length > 0) {
 			return { rows: readRows<R>(prepared, parameters) };
@@ -231,12 +237,10 @@ class NodeSqliteConnection implements DatabaseConnection {
 		}
 
 		// uncached: the cursor stays open across yields, sharing the statement would reset it mid-iteration
-		const prepared = prepare(
-			this.#database,
-			compiledQuery.sql,
-			this.#jsonColumnsFor(compiledQuery.query),
-		);
-		const parameters = compiledQuery.parameters as SQLInputValue[];
+		const prepared = this.#prepare(compiledQuery);
+		const parameters = compiledQuery.parameters.map(
+			toSqlValue,
+		) as SQLInputValue[];
 
 		for (const row of prepared.statement.iterate(...parameters)) {
 			yield {
@@ -252,13 +256,16 @@ class NodeSqliteConnection implements DatabaseConnection {
 	#preparedStatementFor(compiledQuery: CompiledQuery): PreparedStatement {
 		const { sql, query } = compiledQuery;
 
-		if (!this.#cacheStatements || !CACHEABLE_QUERY_KINDS.has(query.kind)) {
+		if (
+			!this.#config.cacheStatements ||
+			!CACHEABLE_QUERY_KINDS.has(query.kind)
+		) {
 			// a schema change invalidates every column list the cache is holding
 			if (query.kind !== "RawNode" || canChangeSchema(sql)) {
 				this.#cache.clear();
 			}
 
-			return prepare(this.#database, sql, this.#jsonColumnsFor(query));
+			return this.#prepare(compiledQuery);
 		}
 
 		const cached = this.#cache.get(sql);
@@ -269,7 +276,7 @@ class NodeSqliteConnection implements DatabaseConnection {
 			return cached;
 		}
 
-		const prepared = prepare(this.#database, sql, this.#jsonColumnsFor(query));
+		const prepared = this.#prepare(compiledQuery);
 
 		if (this.#cache.size >= STATEMENT_CACHE_SIZE) {
 			this.#cache.delete(this.#cache.keys().next().value!);
@@ -279,12 +286,31 @@ class NodeSqliteConnection implements DatabaseConnection {
 		return prepared;
 	}
 
-	#jsonColumnsFor(query: RootOperationNode): JsonColumns | undefined {
-		if (!this.#jsonColumns) return undefined;
+	#prepare({ sql, query }: CompiledQuery): PreparedStatement {
+		const statement = this.#config.database.prepare(sql);
+		statement.setReturnArrays(true);
+
+		const convertedColumns: ConvertedColumns = {
+			jsonByOrigin: this.#config.jsonColumns,
+			timestampsByOrigin: this.#config.timestampColumns,
+			byOutputName:
+				this.#config.computedColumns?.(query) ?? NO_COMPUTED_COLUMNS,
+		};
+
+		const columns = statement.columns();
+		for (const { column, name } of columns) {
+			if (
+				column === null &&
+				convertedColumns.byOutputName.get(name)?.time === "unclassified"
+			) {
+				this.#config.onUnclassifiedTimestamp?.(name, sql);
+			}
+		}
 
 		return {
-			byOrigin: this.#jsonColumns,
-			byOutputName: this.#computedJsonColumns?.(query) ?? NO_JSON_OUTPUT_NAMES,
+			statement,
+			convertedColumns,
+			...columnMetadata(columns, convertedColumns),
 		};
 	}
 }
@@ -298,31 +324,26 @@ function canChangeSchema(sql: string) {
 	return !SCHEMA_PRESERVING_RAW_COMMANDS.has(firstKeyword);
 }
 
-function prepare(
-	database: DatabaseSync,
-	sql: string,
-	jsonColumns: JsonColumns | undefined,
-): PreparedStatement {
-	const statement = database.prepare(sql);
-	statement.setReturnArrays(true);
-
-	return { statement, jsonColumns, ...columnMetadata(statement, jsonColumns) };
-}
-
 function columnMetadata(
-	statement: StatementSync,
-	jsonColumns: JsonColumns | undefined,
+	columns: ReturnType<StatementSync["columns"]>,
+	{ jsonByOrigin, timestampsByOrigin, byOutputName }: ConvertedColumns,
 ) {
-	const columns = statement.columns();
+	// null origin = computed expression (jsonArrayFrom subquery, or a coalesce over user text)
+	const timestampShapes = columns.map((it) => {
+		if (it.column !== null) return timestampsByOrigin?.[it.table!]?.[it.column];
+
+		const time = byOutputName.get(it.name)?.time;
+		return time === "unclassified" ? undefined : time;
+	});
 
 	return {
 		columnNames: columns.map((it) => it.name),
-		jsonColumnFlags: columns.map((it) => {
-			if (!jsonColumns) return false;
-			// null origin = computed expression (jsonArrayFrom subquery, or a coalesce over user text)
-			if (it.column === null) return jsonColumns.byOutputName.has(it.name);
-			return jsonColumns.byOrigin.has(`${it.table}.${it.column}`);
-		}),
+		jsonColumnFlags: columns.map((it) =>
+			it.column === null
+				? Boolean(byOutputName.get(it.name)?.isJson)
+				: Boolean(jsonByOrigin?.has(`${it.table}.${it.column}`)),
+		),
+		timestampShapes: timestampShapes.some(Boolean) ? timestampShapes : null,
 	};
 }
 
@@ -340,7 +361,7 @@ function readRows<R>(
 	if (rawRows[0].length !== prepared.columnNames.length) {
 		Object.assign(
 			prepared,
-			columnMetadata(prepared.statement, prepared.jsonColumns),
+			columnMetadata(prepared.statement.columns(), prepared.convertedColumns),
 		);
 	}
 
@@ -353,15 +374,20 @@ function readRows<R>(
 }
 
 function toRow<R>(prepared: PreparedStatement, rawRow: SQLOutputValue[]): R {
-	const { columnNames, jsonColumnFlags } = prepared;
+	const { columnNames, jsonColumnFlags, timestampShapes } = prepared;
 
 	const row: Record<string, unknown> = {};
 	for (let i = 0; i < columnNames.length; i++) {
-		const value = rawRow[i];
-		row[columnNames[i]] =
-			jsonColumnFlags[i] && typeof value === "string" && maybeJson(value)
-				? parseJsonValue(value)
-				: value;
+		const rawValue = rawRow[i];
+		const value =
+			jsonColumnFlags[i] && typeof rawValue === "string" && maybeJson(rawValue)
+				? parseJsonValue(rawValue)
+				: rawValue;
+		const timestampShape = timestampShapes?.[i];
+
+		row[columnNames[i]] = timestampShape
+			? readInstants(value, timestampShape)
+			: value;
 	}
 
 	return row as R;
@@ -425,13 +451,6 @@ function sanitizeParsedJson(value: unknown) {
 
 		sanitizeParsedJson(child);
 	}
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-	if (typeof value !== "object" || value === null) return false;
-
-	const proto = Object.getPrototypeOf(value);
-	return proto === null || proto === Object.prototype;
 }
 
 function savepointCommand(command: string, savepointName: string) {

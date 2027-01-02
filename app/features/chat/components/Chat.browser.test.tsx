@@ -146,7 +146,7 @@ function createMessage(
 		type: null,
 		contents: "Hello world",
 		publicId: "publicid-1",
-		createdAt: 1700000000,
+		createdAt: Temporal.Instant.fromEpochMilliseconds(1700000000 * 1000),
 		author: ALICE,
 		...overrides,
 	};
@@ -1829,7 +1829,7 @@ describe("Chat", () => {
 							privateNote: {
 								text: "nice",
 								sentiment: "POSITIVE",
-								updatedAt: 1700000000,
+								updatedAt: Temporal.Instant.from("2023-11-14T22:13:20Z"),
 							},
 						}),
 					],
@@ -1995,7 +1995,9 @@ describe("Chat", () => {
 					type: "tournament",
 					name: "Squid Sprint 19",
 					logoUrl: "/static-assets/img/logo.png",
-					startsAt: 1_900_000_000,
+					startsAt: Temporal.Instant.fromEpochMilliseconds(
+						1_900_000_000 * 1000,
+					),
 					teamsCount: 12,
 					status: "UPCOMING",
 				});
@@ -2440,7 +2442,7 @@ describe("Chat", () => {
 					id: 2,
 					publicId: "p2",
 					contents: "unread",
-					createdAt: 1700000060,
+					createdAt: Temporal.Instant.fromEpochMilliseconds(1700000060 * 1000),
 				}),
 			],
 			{ firstUnreadMessageId: 2 },
@@ -2460,13 +2462,13 @@ describe("Chat", () => {
 				id: 2,
 				publicId: "p2",
 				contents: "second",
-				createdAt: 1700000060,
+				createdAt: Temporal.Instant.fromEpochMilliseconds(1700000060 * 1000),
 			}),
 			createMessage({
 				id: 3,
 				publicId: "p3",
 				contents: "after a pause",
-				createdAt: 1700000400,
+				createdAt: Temporal.Instant.fromEpochMilliseconds(1700000400 * 1000),
 			}),
 			createMessage({
 				id: 4,
@@ -2474,7 +2476,7 @@ describe("Chat", () => {
 				authorUserId: 2,
 				author: bob,
 				contents: "someone else",
-				createdAt: 1700000420,
+				createdAt: Temporal.Instant.fromEpochMilliseconds(1700000420 * 1000),
 			}),
 		]);
 

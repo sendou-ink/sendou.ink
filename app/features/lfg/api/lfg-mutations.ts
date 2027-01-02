@@ -41,13 +41,11 @@ export const savePost = defineFormMutation(
 
 		const teamMemberIds =
 			shouldIncludeTeam && team
-				? JSON.stringify(
-						LFGPost.shownTeamMemberIds({
-							authorId: user.id,
-							pickedIds: values.teamMemberIds.map(Number),
-							teamMemberIds: team.members.map((member) => member.id),
-						}),
-					)
+				? LFGPost.shownTeamMemberIds({
+						authorId: user.id,
+						pickedIds: values.teamMemberIds.map(Number),
+						teamMemberIds: team.members.map((member) => member.id),
+					})
 				: null;
 
 		const plusTierVisibility = LFGPost.plusTierVisibility({
@@ -66,8 +64,7 @@ export const savePost = defineFormMutation(
 				teamId: shouldIncludeTeam ? team?.id : null,
 				teamMemberIds,
 				plusTierVisibility,
-				languages:
-					values.languages.length > 0 ? JSON.stringify(values.languages) : null,
+				languages: values.languages.length > 0 ? values.languages : null,
 			});
 		} else {
 			const ownPosts = await LFGRepository.findByAuthorUserId(user.id);
@@ -84,8 +81,7 @@ export const savePost = defineFormMutation(
 				teamMemberIds,
 				authorId: user.id,
 				plusTierVisibility,
-				languages:
-					values.languages.length > 0 ? JSON.stringify(values.languages) : null,
+				languages: values.languages.length > 0 ? values.languages : null,
 			});
 		}
 

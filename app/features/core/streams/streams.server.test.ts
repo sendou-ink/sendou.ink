@@ -11,7 +11,7 @@ import {
 	clearAllTournamentDataCache,
 	tournamentFromDB,
 } from "~/features/tournament-bracket/core/Tournament.server";
-import { databaseTimestampNow } from "~/utils/dates";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import {
 	fetchRunningTournamentStreams,
 	getLiveTournamentStreamAccounts,
@@ -23,9 +23,6 @@ const users = UserFactory.pool();
 const organizerId = () => users.id(1);
 const streamerId = () => users.id(2);
 const opponentId = () => users.id(3);
-
-const HOUR = 60 * 60;
-const DAY = 24 * HOUR;
 
 const ROUND_ROBIN: TournamentSettings["bracketProgression"] = [
 	{
@@ -42,14 +39,14 @@ async function runningLeagueSet({
 	castAccount,
 	isPlayed = false,
 }: {
-	scheduledAt: number;
+	scheduledAt: Temporal.Instant;
 	castAccount?: string;
 	isPlayed?: boolean;
 }) {
 	const league = await TournamentFactory.create(
 		{
 			authorId: organizerId(),
-			startTimes: [databaseTimestampNow() - 7 * DAY],
+			startTimes: [timeAgo({ days: 7 })],
 			bracketProgression: ROUND_ROBIN,
 			minMembersPerTeam: 1,
 		},
@@ -104,7 +101,9 @@ describe("getLiveTournamentStreams", () => {
 	});
 
 	test("a league set inside its live window with a member streaming is one entry", async () => {
-		const scheduledAt = databaseTimestampNow() + 10 * 60;
+		const scheduledAt = Temporal.Now.instant()
+			.add({ minutes: 10 })
+			.round({ smallestUnit: "second", roundingMode: "floor" });
 		const { league, match } = await runningLeagueSet({ scheduledAt });
 
 		const streams = getLiveTournamentStreams(
@@ -115,7 +114,7 @@ describe("getLiveTournamentStreams", () => {
 		expect(streams[0]).toMatchObject({
 			id: `league-match-${match.id}`,
 			url: `/to/${league.id}/matches/${match.id}`,
-			startsAt: scheduledAt - 30 * 60,
+			startsAt: scheduledAt.subtract({ minutes: 30 }),
 			tier: 3,
 		});
 		expect(streams[0].subtitle).toContain("Division 1");
@@ -127,7 +126,7 @@ describe("getLiveTournamentStreams", () => {
 	test("a tournament whose streamers stopped streaming after the registry filled is not live", async () => {
 		const tournament = await TournamentFactory.create({
 			authorId: organizerId(),
-			startTimes: [databaseTimestampNow() - HOUR],
+			startTimes: [Temporal.Now.instant().subtract({ hours: 1 })],
 			bracketProgression: ROUND_ROBIN,
 			minMembersPerTeam: 1,
 		});
@@ -156,7 +155,9 @@ describe("getLiveTournamentStreams", () => {
 	});
 
 	test("a league set outside its live window is not live even with a member streaming", async () => {
-		await runningLeagueSet({ scheduledAt: databaseTimestampNow() + 2 * HOUR });
+		await runningLeagueSet({
+			scheduledAt: Temporal.Now.instant().add({ hours: 2 }),
+		});
 
 		expect(
 			getLiveTournamentStreams(await fetchRunningTournamentStreams()),
@@ -177,7 +178,10 @@ describe("getUpcomingLeagueCastStreams", () => {
 	});
 
 	test("a set marked for cast shows as upcoming at its agreed time", async () => {
-		const scheduledAt = databaseTimestampNow() + DAY;
+		const scheduledAt = timeFromNow({ days: 1 }).round({
+			smallestUnit: "second",
+			roundingMode: "floor",
+		});
 		const { match } = await runningLeagueSet({
 			scheduledAt,
 			castAccount: "league_cast",
@@ -194,7 +198,9 @@ describe("getUpcomingLeagueCastStreams", () => {
 	});
 
 	test("a set nobody marked for cast is not upcoming", async () => {
-		await runningLeagueSet({ scheduledAt: databaseTimestampNow() + DAY });
+		await runningLeagueSet({
+			scheduledAt: timeFromNow({ days: 1 }),
+		});
 
 		expect(
 			getUpcomingLeagueCastStreams(await fetchRunningTournamentStreams()),
@@ -203,7 +209,7 @@ describe("getUpcomingLeagueCastStreams", () => {
 
 	test("a set played before its agreed time is not upcoming", async () => {
 		await runningLeagueSet({
-			scheduledAt: databaseTimestampNow() + DAY,
+			scheduledAt: timeFromNow({ days: 1 }),
 			castAccount: "league_cast",
 			isPlayed: true,
 		});
@@ -215,7 +221,7 @@ describe("getUpcomingLeagueCastStreams", () => {
 
 	test("a set further than three days away is not upcoming yet", async () => {
 		await runningLeagueSet({
-			scheduledAt: databaseTimestampNow() + 4 * DAY,
+			scheduledAt: timeFromNow({ days: 4 }),
 			castAccount: "league_cast",
 		});
 

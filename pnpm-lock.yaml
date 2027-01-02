@@ -25,9 +25,6 @@ importers:
       '@daily-co/daily-js':
         specifier: 0.95.0
         version: 0.95.0
-      '@date-fns/tz':
-        specifier: 1.5.0
-        version: 1.5.0
       '@elgato-stream-deck/webhid':
         specifier: 7.9.0
         version: 7.9.0
@@ -55,9 +52,6 @@ importers:
       compressorjs:
         specifier: 1.4.0
         version: 1.4.0
-      date-fns:
-        specifier: 4.4.0
-        version: 4.4.0
       edmonds-blossom-fixed:
         specifier: 1.0.1
         version: 1.0.1
@@ -212,6 +206,9 @@ importers:
       sql-formatter:
         specifier: 15.10.0
         version: 15.10.0
+      temporal-polyfill:
+        specifier: 1.0.9
+        version: 1.0.9
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -627,9 +624,6 @@ packages:
   '@daily-co/daily-js@0.95.0':
     resolution: {integrity: sha512-uNxJEmpLXginPO9DwVvUlZQpuNlnp+ivmqe7+a5x0AxiQ9/qDQC0+3exE9DEt14vbDyc3sBssZAYd+dCI4LEYQ==}
     engines: {node: '>=22.14.0'}
-
-  '@date-fns/tz@1.5.0':
-    resolution: {integrity: sha512-lwYN/vDPeNRULcepoE/LO2Pgx+7/RV+S9ARfbc9lr2DtGkOD7pAiruHvbR1RX3Qyf6ja47EWJDMsNK5vK08DJg==}
 
   '@elgato-stream-deck/core@7.9.0':
     resolution: {integrity: sha512-E6+ECGL5My4jFhLou2bwpj2WJD5sUebGsNEjy8ga7STS/Atrnj/pR9ydR/CohzUX2j6G/tIokhCYqfSDiYM2BQ==}
@@ -3357,9 +3351,6 @@ packages:
   dagre-d3-es@7.0.14:
     resolution: {integrity: sha512-P4rFMVq9ESWqmOgK+dlXvOtLwYg0i7u0HBGJER0LZDJT2VHIPAMZ/riPxqJceWMStH5+E61QxFra9kIS3AqdMg==}
 
-  date-fns@4.4.0:
-    resolution: {integrity: sha512-+1UMbeh68lH1SegH83CGWwpb6OHHbpSgr3+s5Eww5M4CAgswBpoWS0AjTOfEJ33HiYKz1hdj/KTFprzXHmq/6w==}
-
   dayjs@1.11.23:
     resolution: {integrity: sha512-QDTCU0M0MxR3hQfnlDJfwekQiaanm1ubOD231u73WBckQ/fsamwRLiE2GBz6D3a/xF1NgfiDLJjXBa1hYOYTtQ==}
 
@@ -4557,6 +4548,15 @@ packages:
     engines: {node: '>=16'}
     hasBin: true
 
+  temporal-polyfill@1.0.9:
+    resolution: {integrity: sha512-DPZZyb4Q8fwVUtWCN0Ugj4ZEHC0BfNHJxqRkNKpCSC9A0m7KowVRBz6mq8SjVvafMG+f7y8uioOICCNmj+j84Q==}
+
+  temporal-spec@1.0.1:
+    resolution: {integrity: sha512-wxVoanmDeavXie1vu2JaQ3WIc3JZnWAOYFBsJyATaVsXsycKYUflGsyBmrRSnoCpZJpwPyr38VpgSUlQ8CbFxg==}
+
+  temporal-utils@1.0.5:
+    resolution: {integrity: sha512-8gRTzLbYDO3e4riWZ+wbKQ70Q8A5j8EI7fpSPgni151f/dDg26mPwfin1d/xk0TssDGuPE3hNfUwWsZf9DZi3A==}
+
   tiny-case@1.0.3:
     resolution: {integrity: sha512-Eet/eeMhkO6TX8mnUteS9zgPbUMQa4I6Kkp5ORiBD5476/m+PIRiumP5tmh5ioJpH7k51Kehawy2UDfsnxxY8Q==}
 
@@ -5457,8 +5457,6 @@ snapshots:
       bowser: 2.15.1
       dequal: 2.0.3
       events: 3.3.0
-
-  '@date-fns/tz@1.5.0': {}
 
   '@elgato-stream-deck/core@7.9.0':
     dependencies:
@@ -8035,8 +8033,6 @@ snapshots:
       d3: 7.9.2
       lodash-es: 4.18.1
 
-  date-fns@4.4.0: {}
-
   dayjs@1.11.23: {}
 
   debug@2.6.9:
@@ -9454,6 +9450,15 @@ snapshots:
       csso: 5.0.5
       picocolors: 1.1.1
       sax: 1.6.1
+
+  temporal-polyfill@1.0.9:
+    dependencies:
+      temporal-spec: 1.0.1
+      temporal-utils: 1.0.5
+
+  temporal-spec@1.0.1: {}
+
+  temporal-utils@1.0.5: {}
 
   tiny-case@1.0.3: {}
 

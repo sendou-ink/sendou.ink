@@ -1793,7 +1793,7 @@ describe("Cast badge", () => {
 		startedAt,
 	}: {
 		entry: Pick<QueueEntryStub, "isOnStream" | "isHeld">;
-		startedAt: number | null;
+		startedAt: Temporal.Instant | null;
 	}) => {
 		mockTournament.publicStreamQueueEntryByMatchId.mockImplementation(
 			(matchId) =>
@@ -1819,7 +1819,7 @@ describe("Cast badge", () => {
 		{
 			why: "a queued match",
 			entry: { isOnStream: false, isHeld: false },
-			startedAt: 1,
+			startedAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000),
 			expected: "📺 Cast",
 		},
 		{
@@ -1862,7 +1862,7 @@ describe("Cast badge", () => {
 	test("gives way to the live badge once the on-stream match has started", async () => {
 		const screen = await renderFinals({
 			entry: { isOnStream: true, isHeld: false },
-			startedAt: 1,
+			startedAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000),
 		});
 
 		await expect.element(screen.getByText("Finals")).toBeVisible();

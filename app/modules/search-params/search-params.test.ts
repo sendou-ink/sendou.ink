@@ -187,20 +187,23 @@ describe("SearchParams.define", () => {
 	});
 
 	test("supports SP.custom codecs with total decode", () => {
-		const isoDate = SearchParams.codec(v.date(), {
+		const isoTime = SearchParams.codec(v.instance(Temporal.Instant), {
 			decode: (raw) => {
-				const date = new Date(raw);
-				return Number.isNaN(date.getTime()) ? undefined : date;
+				try {
+					return Temporal.Instant.from(raw);
+				} catch {
+					return undefined;
+				}
 			},
-			encode: (date) => date.toISOString(),
+			encode: (time) => time.toString(),
 		});
 		const customDefinition = SearchParams.define({
-			from: SP.custom(SearchParams.nullableCodec(isoDate), {
+			from: SP.custom(SearchParams.nullableCodec(isoTime), {
 				default: null,
 			}),
 		});
 
-		const value = new Date("2024-05-01T12:00:00.000Z");
+		const value = Temporal.Instant.from("2024-05-01T12:00:00.000Z");
 		expect(
 			customDefinition.parse(
 				new URL(

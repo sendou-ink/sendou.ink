@@ -70,7 +70,7 @@ describe("getUserFromRequest", () => {
 	beforeEach(async () => {
 		await users.create(2);
 		await UserFactory.grant(bannedId(), {
-			ban: { banned: 1, bannedReason: null, bannedByUserId: staffId() },
+			ban: { bannedUntil: null, bannedReason: null, bannedByUserId: staffId() },
 		});
 		await Bans.refresh();
 	});

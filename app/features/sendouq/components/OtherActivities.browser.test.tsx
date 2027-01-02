@@ -12,7 +12,7 @@ import {
 const lobby = (id: number) => ({
 	id,
 	name: `Lobby ${id}`,
-	startsAt: 0,
+	startsAt: Temporal.Instant.fromEpochMilliseconds(0),
 	roomSize: 8 as const,
 	playerCount: 4,
 });
@@ -37,7 +37,7 @@ function Harness(props: { initialLobbyIds: number[] }) {
 			{visibility.isShown() ? (
 				<OtherActivities
 					activities={activities()}
-					now={0}
+					now={Temporal.Instant.fromEpochMilliseconds(0)}
 					onDismiss={visibility.dismiss}
 				/>
 			) : null}

@@ -151,10 +151,10 @@ async function triggerDeploy(config: RenderConfig) {
 }
 
 async function waitForDeployToFinish(config: RenderConfig, deployId: string) {
-	const startedAt = Date.now();
+	const startedAt = performance.now();
 	let lastStatus: string | null = null;
 
-	while (Date.now() - startedAt < DEPLOY_TIMEOUT_MS) {
+	while (performance.now() - startedAt < DEPLOY_TIMEOUT_MS) {
 		try {
 			const deploy = await renderApi(
 				config,
@@ -181,9 +181,9 @@ async function waitForDeployToFinish(config: RenderConfig, deployId: string) {
 }
 
 async function waitForHealthy(sshTarget: string) {
-	const startedAt = Date.now();
+	const startedAt = performance.now();
 
-	while (Date.now() - startedAt < HEALTH_TIMEOUT_MS) {
+	while (performance.now() - startedAt < HEALTH_TIMEOUT_MS) {
 		const result = spawnSync(
 			"ssh",
 			[
@@ -238,7 +238,7 @@ async function renderApi(
 }
 
 function elapsed(startedAt: number) {
-	return `${Math.round((Date.now() - startedAt) / 1000)}s`;
+	return `${Math.round((performance.now() - startedAt) / 1000)}s`;
 }
 
 function log(message: string) {

@@ -5,7 +5,6 @@ import {
 	useTournament,
 } from "~/features/tournament/tournament-context";
 import { testTournament } from "~/features/tournament-bracket/core/tests/test-utils";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { render } from "~/utils/test-render";
 import { TournamentNav } from "./TournamentNav";
 
@@ -15,7 +14,9 @@ const tournamentStartingIn = (ms: number) =>
 	testTournament({
 		ctx: {
 			id: 1,
-			startsAt: dateToDatabaseTimestamp(new Date(Date.now() + ms)),
+			startsAt: Temporal.Now.instant().add({
+				milliseconds: ms,
+			}),
 		},
 	});
 

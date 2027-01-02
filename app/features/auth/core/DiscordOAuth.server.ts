@@ -7,7 +7,6 @@
  * same time don't overwrite each other's state.
  */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { add } from "date-fns";
 import * as v from "valibot";
 import { Config } from "~/config";
 import { ServerConfig } from "~/config.server";
@@ -43,7 +42,7 @@ export interface Flow {
 export interface Tokens {
 	accessToken: string;
 	refreshToken: string;
-	expiresAt: Date;
+	expiresAt: Temporal.Instant;
 }
 
 /** Discord turned the flow down, `code` as Discord gave it (e.g. `access_denied`, `invalid_grant`). */
@@ -245,6 +244,6 @@ async function requestTokens(body: Record<string, string>): Promise<Tokens> {
 	return {
 		accessToken: tokens.access_token,
 		refreshToken: tokens.refresh_token,
-		expiresAt: add(new Date(), { seconds: tokens.expires_in }),
+		expiresAt: Temporal.Now.instant().add({ seconds: tokens.expires_in }),
 	};
 }

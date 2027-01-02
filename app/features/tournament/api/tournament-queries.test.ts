@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import * as R from "remeda";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
@@ -13,7 +12,7 @@ import {
 	CAST_ACCOUNT,
 	createUnstartedTournament,
 } from "~/features/tournament-stream-queue/tests/fixtures";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeFromNow } from "~/utils/dates";
 import { readQuery } from "~/utils/Test";
 import * as queries from "./tournament-queries";
 
@@ -143,7 +142,7 @@ describe("private fields of the rosters", () => {
 			read: async (tournamentId: string, _teamId: string) => {
 				const data = await queries.tournamentTeamList(tournamentId, 1);
 
-				return data.teams;
+				return data.teams.flatMap((team) => team.members);
 			},
 		},
 		{
@@ -151,7 +150,7 @@ describe("private fields of the rosters", () => {
 			read: async (tournamentId: string, teamId: string) => {
 				const data = await queries.tournamentTeamPage(tournamentId, teamId);
 
-				return [data.team];
+				return data.team.members;
 			},
 		},
 	];
@@ -177,7 +176,7 @@ describe("private fields of the rosters", () => {
 
 	beforeEach(async () => {
 		await users.create(3, (index) => ({
-			discordId: UserFactory.discordIdCreatedAt(new Date(), index),
+			discordId: UserFactory.discordIdCreatedAt(Temporal.Now.instant(), index),
 		}));
 	});
 
@@ -203,13 +202,11 @@ describe("private fields of the rosters", () => {
 		async ({ read, user, isOrganizer, isStarted }) => {
 			const { tournamentId, teamId } = await createTournament({ isStarted });
 
-			const teams = await readQuery(() => read(tournamentId, teamId), {
+			const members = await readQuery(() => read(tournamentId, teamId), {
 				user: user(),
 			});
 
-			const player = teams
-				.flatMap((team) => team.members)
-				.find((member) => member.userId === playerId());
+			const player = members.find((member) => member.userId === playerId());
 			expect(player?.isFreshAccount).toBe(isOrganizer);
 			expect(player?.friendCode).toEqual(
 				isOrganizer ? expect.any(String) : null,
@@ -243,13 +240,11 @@ describe("private fields of the rosters", () => {
 				sentiment: "NEGATIVE",
 			});
 
-			const teams = await readQuery(() => read(tournamentId, teamId), {
+			const members = await readQuery(() => read(tournamentId, teamId), {
 				user: user(),
 			});
 
-			const player = teams
-				.flatMap((team) => team.members)
-				.find((member) => member.userId === playerId());
+			const player = members.find((member) => member.userId === playerId());
 			expect(player?.noteSentiment).toBe(sentiment);
 		},
 	);
@@ -305,7 +300,7 @@ describe("tournamentTeamPage subInviteCode", () => {
 	});
 
 	/** Two checked in teams of a tournament, the first the player's. */
-	const createTournamentWithTeams = async (startTimes?: number[]) => {
+	const createTournamentWithTeams = async (startTimes?: Temporal.Instant[]) => {
 		const { id: tournamentId } = await TournamentFactory.create({
 			authorId: organizerId(),
 			...(startTimes ? { startTimes } : {}),
@@ -357,9 +352,7 @@ describe("tournamentTeamPage subInviteCode", () => {
 	);
 
 	test("is left out before the start, even while registration is open", async () => {
-		const teams = await createTournamentWithTeams([
-			dateToDatabaseTimestamp(addDays(new Date(), 7)),
-		]);
+		const teams = await createTournamentWithTeams([timeFromNow({ days: 7 })]);
 
 		expect(await subInviteCodeOf(teams, playerId())).toBeNull();
 	});

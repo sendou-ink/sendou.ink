@@ -21,6 +21,16 @@ export type StoredWidget = {
 		: { settings: v.InferOutput<ExtractSchema<K>> });
 }[WidgetUnion["id"]];
 
+/** What the `UserWidget.widget` column holds: a {@link StoredWidget} with the time of a countdown as an ISO string. */
+export type WidgetJson =
+	| Exclude<StoredWidget, { id: "countdown" }>
+	| {
+			id: "countdown";
+			settings: Omit<ExtractWidgetSettings<"countdown">, "date"> & {
+				date: string;
+			};
+	  };
+
 type InferLoaderReturn<T> = T extends (...args: any[]) => Promise<infer R>
 	? R
 	: never;

@@ -2,14 +2,13 @@ import type { ExpressionBuilder, Transaction } from "kysely";
 import { db } from "~/db/sql";
 import type { DB } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { commonUserSelect, jsonObjectFrom } from "~/utils/kysely.server";
 import type { ModActionLogEntry, ModActionRole } from "./admin-constants";
 
 interface Period {
-	start: Date;
+	start: Temporal.Instant;
 	/** Exclusive, `null` = no end. */
-	end: Date | null;
+	end: Temporal.Instant | null;
 }
 
 export function insert(
@@ -22,7 +21,7 @@ export function insert(
 			type,
 			targetUserId,
 			actorUserId: actorId(),
-			metadata: metadata ? JSON.stringify(metadata) : null,
+			metadata: metadata ?? null,
 		})
 		.returning("id")
 		.executeTakeFirstOrThrow();
@@ -104,15 +103,8 @@ export async function findEarliestCreatedAt() {
 }
 
 function inPeriod(eb: ExpressionBuilder<DB, "ModActionLog">, period: Period) {
-	const start = eb(
-		"ModActionLog.createdAt",
-		">=",
-		dateToDatabaseTimestamp(period.start),
-	);
+	const start = eb("ModActionLog.createdAt", ">=", period.start);
 	if (!period.end) return start;
 
-	return eb.and([
-		start,
-		eb("ModActionLog.createdAt", "<", dateToDatabaseTimestamp(period.end)),
-	]);
+	return eb.and([start, eb("ModActionLog.createdAt", "<", period.end)]);
 }

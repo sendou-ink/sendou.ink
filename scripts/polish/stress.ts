@@ -3,7 +3,6 @@
  * every user-entered text at the longest the site's forms accept (unbroken, wrapping words and minimal variants),
  * mixed in with the dev seed's rows. Runs right after the dev seed and returns the pages showing them, see `build-db.ts`.
  */
-import { addDays, addHours, subDays, subHours, subMinutes } from "date-fns";
 import * as R from "remeda";
 import { resetFaker } from "~/db/seed/core/faker";
 import * as SplatoonFaker from "~/db/seed/core/SplatoonFaker";
@@ -98,7 +97,7 @@ import { USER_REPORT } from "~/features/user-report/user-report-constants";
 import { VOD } from "~/features/vods/vods-constants";
 import { languagesUnified } from "~/modules/i18n/config";
 import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { withoutInfoLogs } from "~/utils/logger";
 import { mySlugify } from "~/utils/slugify";
@@ -209,10 +208,10 @@ const SOCIAL_LINK_BASES = [
 	"https://start.gg/",
 ];
 
-const LONGEST_PRONOUNS = JSON.stringify({
+const LONGEST_PRONOUNS = {
 	subject: longest(SUBJECT_PRONOUNS),
 	object: longest(OBJECT_PRONOUNS),
-});
+};
 const LONGEST_COUNTRY_CODE = longest(COUNTRY_CODES);
 const LONGEST_TIMEZONE = longest(TIMEZONES);
 const ALL_LANGUAGES = languagesUnified.map((language) => language.code);
@@ -731,7 +730,7 @@ async function seedTournaments({
 		rules: longText(CALENDAR_EVENT.RULES_MAX_LENGTH),
 		discordInviteCode: unbroken(CALENDAR_EVENT.DISCORD_INVITE_CODE_MAX_LENGTH),
 		tags: TOURNAMENT_TAGS,
-		startTimes: [dateToDatabaseTimestamp(subHours(new Date(), 1))],
+		startTimes: [Temporal.Now.instant().subtract({ hours: 1 })],
 		bracketProgression: [
 			{
 				type: "single_elimination",
@@ -789,7 +788,7 @@ async function seedTournaments({
 		description: longText(CALENDAR_EVENT.DESCRIPTION_MAX_LENGTH),
 		rules: longText(CALENDAR_EVENT.RULES_MAX_LENGTH),
 		tags: TOURNAMENT_TAGS,
-		startTimes: [dateToDatabaseTimestamp(subDays(new Date(), 3))],
+		startTimes: [Temporal.Now.instant().subtract({ hours: 24 * 3 })],
 		bracketProgression: roundRobinToSingleElimination(),
 		requireInGameNames: true,
 		maxMembersPerTeam: fullTeamSize,
@@ -806,7 +805,7 @@ async function seedTournaments({
 		description: null,
 		tags: null,
 		discordInviteCode: null,
-		startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 2))],
+		startTimes: [Temporal.Now.instant().add({ hours: 24 * 2 })],
 	});
 	const registrationOpenTeams = await registerTeams(
 		registrationOpen.id,
@@ -1037,7 +1036,7 @@ async function seedCalendarEvents(users: StressUsers, targets: StressTarget[]) {
 			"https://challonge.com/",
 			CALENDAR_EVENT.BRACKET_URL_MAX_LENGTH,
 		),
-		startTimes: [dateToDatabaseTimestamp(subHours(new Date(), 2))],
+		startTimes: [Temporal.Now.instant().subtract({ hours: 2 })],
 		hasAvatar: true,
 	});
 	await CalendarEventResultFactory.create({
@@ -1090,7 +1089,7 @@ async function seedCalendarEvents(users: StressUsers, targets: StressTarget[]) {
 			"2",
 		),
 		startTimes: R.range(0, CALENDAR_EVENT.MAX_AMOUNT_OF_DATES).map((i) =>
-			dateToDatabaseTimestamp(addDays(addHours(new Date(), 1), i)),
+			Temporal.Now.instant().add({ hours: 24 * i + 1 }),
 		),
 	});
 
@@ -1100,7 +1099,7 @@ async function seedCalendarEvents(users: StressUsers, targets: StressTarget[]) {
 		description: null,
 		tags: null,
 		discordInviteCode: null,
-		startTimes: [dateToDatabaseTimestamp(addHours(new Date(), 3))],
+		startTimes: [Temporal.Now.instant().add({ hours: 3 })],
 	});
 
 	targets.push(
@@ -1243,7 +1242,7 @@ async function seedLobbies(
 			hostUserId: runningPlayerIds[0],
 			name: words(LOBBY_NAME_MAX_LENGTH),
 			description: longText(LOBBY_DESCRIPTION_MAX_LENGTH),
-			startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 30)),
+			startsAt: Temporal.Now.instant().subtract({ minutes: 30 }),
 			roomSize: PLAYERS_PER_SET as LobbyRoomSize,
 		},
 		{
@@ -1304,7 +1303,7 @@ async function seedScrimsAndLFG(
 			users: pickup(users.unbroken.id, users.unbrokenPool),
 			teamId: teams.unbroken.id,
 			text: longText(SCRIM.POST_TEXT_MAX_LENGTH),
-			startsAt: dateToDatabaseTimestamp(addHours(new Date(), 3)),
+			startsAt: Temporal.Now.instant().add({ hours: 3 }),
 			isScheduledForFuture: true,
 		},
 		{ requests: [{ users: pickup(users.words.id, users.wordsPool) }] },
@@ -1314,7 +1313,7 @@ async function seedScrimsAndLFG(
 			users: pickup(users.words.id, users.wordsPool.slice(8)),
 			teamId: teams.words.id,
 			text: longText(SCRIM.POST_TEXT_MAX_LENGTH),
-			startsAt: dateToDatabaseTimestamp(addHours(new Date(), 5)),
+			startsAt: Temporal.Now.instant().add({ hours: 5 }),
 			isScheduledForFuture: true,
 		},
 		{
@@ -1332,7 +1331,7 @@ async function seedScrimsAndLFG(
 		type: "PLAYER_FOR_TEAM",
 		text: longText(LFG.MAX_TEXT_LENGTH),
 		timezone: LONGEST_TIMEZONE,
-		languages: JSON.stringify(ALL_LANGUAGES),
+		languages: ALL_LANGUAGES,
 	});
 	await LFGPostFactory.create({
 		authorId: users.words.id,
@@ -1340,7 +1339,7 @@ async function seedScrimsAndLFG(
 		teamId: teams.words.id,
 		text: longText(LFG.MAX_TEXT_LENGTH),
 		timezone: LONGEST_TIMEZONE,
-		languages: JSON.stringify(ALL_LANGUAGES),
+		languages: ALL_LANGUAGES,
 	});
 	await LFGPostFactory.create({
 		authorId: users.minimal.id,
@@ -1515,20 +1514,20 @@ async function seedTeamEvents(
 	teams: StressTeams,
 	targets: StressTarget[],
 ) {
-	const tomorrow = addDays(new Date(), 1);
+	const tomorrow = timeFromNow({ days: 1 });
 	const name = words(AVAILABILITY.TEAM_EVENT_NAME_MAX_LENGTH);
 
 	for (const [i, eventName] of [
 		name,
 		unbroken(AVAILABILITY.TEAM_EVENT_NAME_MAX_LENGTH),
 	].entries()) {
-		const startsAt = addHours(tomorrow, i * 3);
+		const startsAt = tomorrow.add({ hours: i * 3 });
 		await TeamEventFactory.create({
 			authorId: users.unbroken.id,
 			teamId: teams.unbroken.id,
 			name: eventName,
-			startsAt: dateToDatabaseTimestamp(startsAt),
-			endsAt: dateToDatabaseTimestamp(addHours(startsAt, 2)),
+			startsAt,
+			endsAt: startsAt.add({ hours: 2 }),
 		});
 	}
 
@@ -1788,7 +1787,7 @@ async function seedNotifications({
 					},
 				],
 			},
-			{ createdAt: subMinutes(new Date(), (notifications.length - i) * 7) },
+			{ createdAt: timeAgo({ minutes: (notifications.length - i) * 7 }) },
 		);
 	}
 
@@ -1863,7 +1862,7 @@ function supporterWidgets(): StoredWidget[] {
 			id: "countdown",
 			settings: {
 				title: unbroken(USER.COUNTDOWN_TITLE_MAX_LENGTH),
-				date: addDays(new Date(), 42),
+				date: Temporal.Now.instant().add({ hours: 42 * 24 }),
 			},
 		},
 		{

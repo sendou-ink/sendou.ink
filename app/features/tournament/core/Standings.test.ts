@@ -781,7 +781,7 @@ function roundRobinWithRedemptionTournament() {
 		stage: merged.stage.map((stage, stageIdx) => ({
 			...stage,
 			name: stageNames[stageIdx],
-			createdAt: stageIdx + 1,
+			createdAt: Temporal.Instant.fromEpochMilliseconds((stageIdx + 1) * 1000),
 		})),
 	};
 

@@ -12,8 +12,8 @@ import {
 
 const users = UserFactory.pool();
 
-const FIRST_STARTS_AT = 1_700_000_000;
-const WEEK_IN_SECONDS = 7 * 24 * 60 * 60;
+const FIRST_STARTS_AT = Temporal.Instant.from("2023-11-14T22:13:20Z");
+const WEEK_IN_HOURS = 7 * 24;
 
 beforeEach(async () => {
 	await users.create(3);
@@ -152,7 +152,7 @@ function playTournament({
 			name,
 			authorId: users.id(1),
 			organizationId,
-			startTimes: [FIRST_STARTS_AT + week * WEEK_IN_SECONDS],
+			startTimes: [FIRST_STARTS_AT.add({ hours: week * WEEK_IN_HOURS })],
 			minMembersPerTeam: 1,
 		},
 		{

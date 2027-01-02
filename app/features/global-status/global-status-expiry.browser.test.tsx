@@ -19,7 +19,7 @@ const expiryStatus = (screen: Awaited<ReturnType<typeof render>>) =>
 const queuedStatus = (expiresInMs: number): GlobalStatus => ({
 	state: "SQ_QUEUED",
 	url: SENDOUQ_LOOKING_PAGE,
-	expiresAt: Date.now() + expiresInMs,
+	expiresAt: Temporal.Now.instant().add({ milliseconds: expiresInMs }),
 });
 
 const advanceTimers = async (ms: number) => {

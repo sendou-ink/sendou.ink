@@ -1,14 +1,17 @@
-import { sub } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as LFGPostFactory from "~/db/seed/factories/LFGPostFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { databaseTimestampNow } from "~/utils/dates";
 import { withNoUser, withUserId } from "~/utils/Test";
 import * as LFGRepository from "./LFGRepository.server";
 import { LFG } from "./lfg-constants";
 
-const expired = () => sub(new Date(), { days: LFG.POST_FRESHNESS_DAYS + 1 });
+const expired = () =>
+	Temporal.Now.instant().subtract({
+		hours: 24 * (LFG.POST_FRESHNESS_DAYS + 1),
+	});
+const isFromLastMinute = (time: Temporal.Instant) =>
+	time.until(Temporal.Now.instant()).total("minutes") < 1;
 
 const NO_FILTERS = {
 	type: null,
@@ -108,7 +111,7 @@ describe("LFGRepository.findBoardPage", () => {
 			const viewer = await UserFactory.create();
 			const { id: ownPostId } = await LFGPostFactory.create(
 				{ type: "PLAYER_FOR_TEAM", authorId: viewer.id },
-				{ updatedAt: sub(new Date(), { days: 1 }) },
+				{ updatedAt: Temporal.Now.instant().subtract({ hours: 24 }) },
 			);
 			const { id: otherPostId } = await LFGPostFactory.create({
 				type: "PLAYER_FOR_TEAM",
@@ -192,7 +195,7 @@ describe("LFGRepository.findBoardPage", () => {
 			const { id: postId } = await LFGPostFactory.create({
 				type: "PLAYER_FOR_TEAM",
 				authorId: authorId(),
-				languages: JSON.stringify(["fi", "en"]),
+				languages: ["fr", "en"],
 			});
 			await LFGPostFactory.create({
 				type: "PLAYER_FOR_TEAM",
@@ -386,7 +389,7 @@ describe("LFGRepository.insertPost", () => {
 			type: "PLAYER_FOR_TEAM",
 			text: "Looking for a team",
 			timezone: "Europe/Helsinki",
-			languages: JSON.stringify(["fi"]),
+			languages: ["fr"],
 		});
 
 		const [post] = await withUserId(author.id, LFGRepository.findAllOwn);
@@ -395,10 +398,10 @@ describe("LFGRepository.insertPost", () => {
 			type: "PLAYER_FOR_TEAM",
 			text: "Looking for a team",
 			timezone: "Europe/Helsinki",
-			languages: ["fi"],
+			languages: ["fr"],
 			team: null,
 		});
-		expect(post.updatedAt).toBeGreaterThan(databaseTimestampNow() - 60);
+		expect(isFromLastMinute(post.updatedAt)).toBe(true);
 	});
 });
 
@@ -425,7 +428,7 @@ describe("LFGRepository.updatePost", () => {
 			plusTierVisibility: 2,
 			languages: null,
 		});
-		expect(ownPost.updatedAt).toBeGreaterThan(databaseTimestampNow() - 60);
+		expect(isFromLastMinute(ownPost.updatedAt)).toBe(true);
 	});
 });
 
@@ -537,7 +540,7 @@ describe("team posts with picked members", () => {
 			type: "TEAM_FOR_PLAYER",
 			authorId: authorId(),
 			teamId: team.id,
-			teamMemberIds: teamMemberIds ? JSON.stringify(teamMemberIds) : null,
+			teamMemberIds,
 		});
 	};
 

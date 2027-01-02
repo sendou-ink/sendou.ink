@@ -1,8 +1,8 @@
-import { differenceInDays } from "date-fns";
 import { createMemo } from "solid-js";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useSpoilerFree } from "~/hooks/useSpoilerFree";
+import { timeAgo } from "~/utils/dates";
 
 export type SpoilerCensor = "full" | "score-only" | undefined;
 
@@ -13,8 +13,10 @@ export function useBracketSpoilerCensor() {
 
 	const withinSpoilerWindow = () =>
 		tournament().ctx.isFinalized &&
-		differenceInDays(new Date(), tournament().ctx.startsAt) <
-			TOURNAMENT.VOD_VISIBILITY_DAYS;
+		Temporal.Instant.compare(
+			tournament().ctx.startsAt,
+			timeAgo({ days: TOURNAMENT.VOD_VISIBILITY_DAYS }),
+		) > 0;
 
 	const censored = createMemo(
 		() => withinSpoilerWindow() && isCensored(tournament().ctx.id),

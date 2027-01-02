@@ -1,5 +1,5 @@
-import { sub } from "date-fns";
 import { FULL_GROUP_SIZE, SENDOUQ } from "~/features/sendouq/q-constants";
+import { timeAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { faker } from "../core/faker";
 import * as ModAuditLogFactory from "../factories/ModAuditLogFactory";
@@ -34,7 +34,7 @@ export async function seedSendouQ(
 	for (let i = 0; i < RECENT_MATCH_COUNT; i++) {
 		const match = await seedConcludedMatch(
 			playerIds,
-			sub(new Date(), {
+			timeAgo({
 				days: faker.number.int({ min: 0, max: 60 }),
 				hours: faker.number.int({ min: 0, max: 23 }),
 			}),
@@ -45,7 +45,7 @@ export async function seedSendouQ(
 	for (let i = 0; i < OLDER_MATCH_COUNT; i++) {
 		await seedConcludedMatch(
 			playerIds,
-			sub(new Date(), {
+			timeAgo({
 				days: faker.number.int({ min: 61, max: 600 }),
 				hours: faker.number.int({ min: 0, max: 23 }),
 			}),
@@ -72,7 +72,7 @@ async function seedNzapReportedMatch(users: SeededUsers, teams: SeededTeams) {
 			bravoUserIds: opponentIds,
 			isMatchmade: true,
 		},
-		{ isReported: true, createdAt: sub(new Date(), { hours: 1 }) },
+		{ isReported: true, createdAt: timeAgo({ hours: 1 }) },
 	);
 
 	invariant(
@@ -107,7 +107,7 @@ async function seedNzapCanceledMatches(users: SeededUsers, teams: SeededTeams) {
 					nominatedUserIds: [opponentGroup(0)[2]],
 				},
 			},
-			createdAt: sub(new Date(), { days: 2, hours: 4 }),
+			createdAt: timeAgo({ days: 2, hours: 4 }),
 		},
 	);
 
@@ -129,7 +129,7 @@ async function seedNzapCanceledMatches(users: SeededUsers, teams: SeededTeams) {
 					nominatedUserIds: [opponentGroup(1)[0], opponentGroup(1)[3]],
 				},
 			},
-			createdAt: sub(new Date(), { days: 9, hours: 11 }),
+			createdAt: timeAgo({ days: 9, hours: 11 }),
 		},
 	);
 
@@ -151,7 +151,7 @@ async function seedNzapCanceledMatches(users: SeededUsers, teams: SeededTeams) {
 					nominatedUserIds: [nzapId],
 				},
 			},
-			createdAt: sub(new Date(), { days: 20, hours: 2 }),
+			createdAt: timeAgo({ days: 20, hours: 2 }),
 		},
 	);
 
@@ -163,7 +163,7 @@ async function seedNzapCanceledMatches(users: SeededUsers, teams: SeededTeams) {
 		},
 		{
 			canceledByStaffUserId: users.staffId,
-			createdAt: sub(new Date(), { days: 35, hours: 7 }),
+			createdAt: timeAgo({ days: 35, hours: 7 }),
 		},
 	);
 }
@@ -180,7 +180,7 @@ async function seedNzapPublicNotes(users: SeededUsers) {
 	for (const [index, text] of texts.entries()) {
 		await ModAuditLogFactory.create(
 			{ userId: users.nzapId, text },
-			{ createdAt: sub(new Date(), { days: texts.length - index }) },
+			{ createdAt: timeAgo({ days: texts.length - index }) },
 		);
 	}
 }
@@ -216,7 +216,7 @@ async function seedSquadMatches(teams: SeededTeams) {
 			},
 			{
 				isConcluded: true,
-				createdAt: sub(new Date(), {
+				createdAt: timeAgo({
 					days: faker.number.int({ min: 0, max: 45 }),
 					hours: faker.number.int({ min: 0, max: 23 }),
 				}),
@@ -225,7 +225,10 @@ async function seedSquadMatches(teams: SeededTeams) {
 	}
 }
 
-async function seedConcludedMatch(playerIds: number[], createdAt: Date) {
+async function seedConcludedMatch(
+	playerIds: number[],
+	createdAt: Temporal.Instant,
+) {
 	const players = faker.helpers.arrayElements(playerIds, 8);
 
 	const match = await SQMatchFactory.create(

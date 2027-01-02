@@ -1,4 +1,3 @@
-import { sub } from "date-fns";
 import { describe, expect, test } from "vitest";
 import { backdate } from "~/db/seed/core/backdate";
 import * as GroupMatchContinueVoteFactory from "~/db/seed/factories/GroupMatchContinueVoteFactory";
@@ -10,6 +9,7 @@ import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import * as GroupMatchContinueVoteRepository from "~/features/sendouq-match/GroupMatchContinueVoteRepository.server";
+import { timeAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { FULL_GROUP_SIZE } from "./q-constants";
 import * as SQGroupRepository from "./SQGroupRepository.server";
@@ -316,7 +316,7 @@ describe("setOldGroupsAsInactive", () => {
 		});
 
 		await backdate("Group", expiringGroup.id, {
-			latestActionAt: sub(new Date(), { hours: 2 }),
+			latestActionAt: timeAgo({ hours: 2 }),
 		});
 
 		await SQGroupRepository.setOldGroupsAsInactive();
@@ -382,7 +382,7 @@ describe("syncTeamId", () => {
 		expect(await teamIdOfGroup(previousGroup.id)).toBe(team.id);
 
 		await backdate("Group", previousGroup.id, {
-			latestActionAt: sub(new Date(), { hours: 2 }),
+			latestActionAt: timeAgo({ hours: 2 }),
 		});
 		await SQGroupRepository.setOldGroupsAsInactive();
 
@@ -436,7 +436,7 @@ describe("insertFromPrevious", () => {
 			],
 		});
 		await backdate("Group", previousGroup.id, {
-			latestActionAt: sub(new Date(), { hours: 2 }),
+			latestActionAt: timeAgo({ hours: 2 }),
 		});
 		await SQGroupRepository.setOldGroupsAsInactive();
 
@@ -596,7 +596,7 @@ describe("findCurrentGroups", () => {
 		const [laterJoiner, creator] = await UserFactory.createMany(2);
 		await SQGroupFactory.create(
 			{ memberUserIds: [creator.id, laterJoiner.id] },
-			{ joinedAt: { [creator.id]: sub(new Date(), { minutes: 5 }) } },
+			{ joinedAt: { [creator.id]: timeAgo({ minutes: 5 }) } },
 		);
 
 		const [group] = await SQGroupRepository.findCurrentGroups();

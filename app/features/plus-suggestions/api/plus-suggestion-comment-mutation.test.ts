@@ -3,7 +3,7 @@ import * as PlusSuggestionFactory from "~/db/seed/factories/PlusSuggestionFactor
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import {
 	nextNonCompletedVoting,
-	rangeToMonthYear,
+	votingMonthOf,
 } from "~/features/plus-voting/core";
 import { invariant } from "~/utils/invariant";
 import { assertResponseErrored, callMutationAnswer } from "~/utils/Test";
@@ -11,7 +11,7 @@ import * as PlusSuggestionRepository from "../PlusSuggestionRepository.server";
 import * as mutations from "./plus-suggestion-mutations";
 
 // commenting is impossible once no voting is scheduled
-const BETWEEN_VOTINGS = new Date("2026-12-10T12:00:00Z");
+const BETWEEN_VOTINGS = Temporal.Instant.from("2026-12-10T12:00:00Z");
 
 const SUGGESTION_TIER = 1;
 const NO_PERMISSIONS = "No permissions to add this comment";
@@ -37,12 +37,12 @@ describe("commentOnSuggestion", () => {
 		) as Promise<Response>;
 
 	const suggestionsNow = async () => {
-		const voting = nextNonCompletedVoting(new Date());
+		const voting = nextNonCompletedVoting();
 		invariant(voting, "No upcoming voting");
 
-		const suggestions = await PlusSuggestionRepository.findAllByMonth(
-			rangeToMonthYear(voting),
-		);
+		const suggestions = await PlusSuggestionRepository.findAllByMonth({
+			votingMonth: votingMonthOf(voting),
+		});
 
 		return suggestions.map((suggestion) => ({
 			suggestedId: suggestion.suggested.id,
@@ -56,7 +56,7 @@ describe("commentOnSuggestion", () => {
 
 	beforeEach(async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(BETWEEN_VOTINGS);
+		vi.setSystemTime(BETWEEN_VOTINGS.epochMilliseconds);
 
 		await UserFactory.createAdmin();
 		await users.create(6);

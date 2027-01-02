@@ -1,4 +1,3 @@
-import { add } from "date-fns";
 import * as R from "remeda";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
@@ -10,7 +9,7 @@ import * as MapResults from "./core/MapResults";
 import * as PlayerStatRepository from "./PlayerStatRepository.server";
 
 const SEASON = Seasons.currentOrPrevious()!.nth;
-const DAY = add(Seasons.nthToDateRange(SEASON).starts, { hours: 1 });
+const DAY = Seasons.nthToDateRange(SEASON).starts.add({ hours: 1 });
 
 const users = UserFactory.pool();
 const playerId = () => users.id(1);
@@ -43,12 +42,12 @@ describe("PlayerStatRepository.findSeasonSetParticipantsByUserId", () => {
 			...mateIds().map((otherUserId) => ({
 				otherUserId,
 				type: "MATE",
-				playedAt: expect.any(Number),
+				playedAt: DAY,
 			})),
 			...enemyIds().map((otherUserId) => ({
 				otherUserId,
 				type: "ENEMY",
-				playedAt: expect.any(Number),
+				playedAt: DAY,
 			})),
 		]);
 	});

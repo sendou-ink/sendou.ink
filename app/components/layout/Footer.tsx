@@ -6,6 +6,7 @@ import type { PatronsListResponse } from "~/features/front-page/routes/patrons-l
 import { leaderboardsPage } from "~/features/leaderboards/leaderboards-urls";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
+import { localTimeZone } from "~/utils/dates";
 import { GIT_COMMIT } from "~/utils/git-commit";
 import { logger } from "~/utils/logger";
 import {
@@ -152,7 +153,7 @@ export function Footer() {
 
 	const showPrivacySettings = () => Config.fuseEnabled && !isPatron();
 
-	const currentYear = new Date().getFullYear();
+	const currentYear = Temporal.Now.plainDateISO(localTimeZone()).year;
 
 	return (
 		<footer class={styles.footer}>

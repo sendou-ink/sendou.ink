@@ -6,7 +6,7 @@ import { faker } from "../core/faker";
 
 type Options = {
 	/** When the post was last bumped, for one that should look stale. */
-	updatedAt?: Date;
+	updatedAt?: Temporal.Instant;
 };
 
 /** Creates LFG posts. `authorId` is who is looking; team-flavored types take a `teamId`. */

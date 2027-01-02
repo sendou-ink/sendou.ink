@@ -7,7 +7,6 @@ import type {
 	TimelineMap,
 	TimelineSpChanges,
 } from "~/components/match-page/MatchTimeline";
-import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
 import type {
 	SendouQMatchData,
 	SendouQMatchReportedWeapons,
@@ -76,9 +75,7 @@ export function resolveTimelineMaps(
 			return {
 				stageId: map.stageId,
 				mode: map.mode,
-				timestamp: databaseTimestampToJavascriptTimestamp(
-					map.reportedAt ?? match.createdAt,
-				),
+				timestamp: map.reportedAt ?? match.createdAt,
 				winner: alphaIsWinner ? ("ALPHA" as const) : ("BRAVO" as const),
 				rosters: {
 					alpha: match.groupAlpha.members,

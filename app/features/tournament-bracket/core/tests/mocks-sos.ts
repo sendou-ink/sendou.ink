@@ -322,7 +322,7 @@ const DATA = expandBracketData({
 			number: 1,
 			settings: { groupCount: 11 },
 			type: "round_robin",
-			createdAt: 1730941256,
+			createdAt: Temporal.Instant.fromEpochMilliseconds(1730941256 * 1000),
 		},
 	],
 	group: [

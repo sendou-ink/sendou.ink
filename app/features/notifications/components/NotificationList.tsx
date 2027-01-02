@@ -1,5 +1,4 @@
 import type { JSX } from "@solidjs/web";
-import { formatDistance } from "date-fns";
 import { For } from "solid-js";
 import { Image } from "~/components/Image";
 import { useUser } from "~/features/auth/core/user";
@@ -8,8 +7,8 @@ import {
 	notificationMeta,
 	notificationNavIcon,
 } from "~/features/notifications/notifications-utils";
+import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToDate } from "~/utils/dates";
 import { navIconUrl } from "~/utils/urls";
 import type { NotificationsData } from "../NotificationsProvider";
 import styles from "./NotificationList.module.css";
@@ -44,6 +43,7 @@ function NotificationItem(props: {
 	isUnseen: boolean;
 }) {
 	const { t } = useTranslation(["common"]);
+	const formatDistanceToNow = useFormatDistanceToNow();
 	const user = useUser();
 
 	return (
@@ -64,13 +64,9 @@ function NotificationItem(props: {
 				)}
 			</div>
 			<div class={styles.timestamp}>
-				{formatDistance(
-					databaseTimestampToDate(props.notification.createdAt),
-					new Date(),
-					{
-						addSuffix: true,
-					},
-				)}
+				{formatDistanceToNow(props.notification.createdAt, {
+					addSuffix: true,
+				})}
 			</div>
 		</a>
 	);

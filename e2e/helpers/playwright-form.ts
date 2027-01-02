@@ -6,12 +6,7 @@ import type * as v from "valibot";
 import { getFormFieldMetadata } from "~/form/fields";
 import type { FormField, FormObjectSchema } from "~/form/types";
 import type { AnySyncSchema } from "~/utils/schema";
-import {
-	dateInputValue,
-	datetimeLocalValue,
-	setSwitch,
-	submit,
-} from "./playwright";
+import { datetimeLocalValue, setSwitch, submit } from "./playwright";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -72,8 +67,11 @@ type FormFieldHelpers<T extends v.ObjectEntries> = {
 		name: keyof Inferred<T>,
 		weaponNames: string[],
 	) => Promise<void>;
-	setDateTime: (name: keyof Inferred<T>, date: Date) => Promise<void>;
-	setDate: (name: keyof Inferred<T>, date: Date) => Promise<void>;
+	setDateTime: (
+		name: keyof Inferred<T>,
+		date: Temporal.Instant,
+	) => Promise<void>;
+	setDate: (name: keyof Inferred<T>, date: Temporal.PlainDate) => Promise<void>;
 	setImage: (name: keyof Inferred<T>, filePath: string) => Promise<void>;
 	submit: () => Promise<void>;
 	getLabel: <K extends keyof Inferred<T>>(name: K) => string;
@@ -239,7 +237,7 @@ export function createFormHelpers<T extends v.ObjectEntries>(
 
 		async setDate(name, date) {
 			const label = getLabel(String(name));
-			await byLabel(label).fill(dateInputValue(date));
+			await byLabel(label).fill(date.toString());
 		},
 
 		async setImage(name, filePath) {

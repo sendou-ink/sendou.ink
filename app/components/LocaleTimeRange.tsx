@@ -1,16 +1,14 @@
-import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
-import { databaseTimestampToDate } from "~/utils/dates";
+import {
+	type FormattableTime,
+	useDateTimeFormat,
+} from "~/hooks/intl/useDateTimeFormat";
 
 interface LocaleTimeRangeProps {
-	/** `Date` or database timestamp */
-	from: Date | number;
-	/** `Date` or database timestamp */
-	to: Date | number;
+	from: FormattableTime;
+	to: FormattableTime;
 	options: Intl.DateTimeFormatOptions;
 	class?: string;
 	inline?: boolean;
-	/** The date is built from local date parts, see `useDateTimeFormat` */
-	wallClock?: boolean;
 	"data-testid"?: string;
 }
 
@@ -20,16 +18,7 @@ interface LocaleTimeRangeProps {
  * reserves one line of height to avoid layout shift.
  */
 export function LocaleTimeRange(props: LocaleTimeRangeProps) {
-	const { formatter, isLoaded } = useDateTimeFormat(() => props.options, {
-		wallClock: () => props.wallClock,
-	});
-
-	const fromDate = () =>
-		typeof props.from === "number"
-			? databaseTimestampToDate(props.from)
-			: props.from;
-	const toDate = () =>
-		typeof props.to === "number" ? databaseTimestampToDate(props.to) : props.to;
+	const { formatter, isLoaded } = useDateTimeFormat(() => props.options);
 
 	return (
 		<span
@@ -42,7 +31,7 @@ export function LocaleTimeRange(props: LocaleTimeRangeProps) {
 				.filter(Boolean)
 				.join(" ")}
 		>
-			{formatter().formatRange(fromDate(), toDate())}
+			{formatter().formatRange(props.from, props.to)}
 		</span>
 	);
 }

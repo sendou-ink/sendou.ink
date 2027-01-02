@@ -1,9 +1,8 @@
-import { addDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
+import * as TournamentMatchScheduleFactory from "~/db/seed/factories/TournamentMatchScheduleFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { callHandler } from "~/utils/Test";
 import type { GetTournamentBracketResponse } from "../schema";
 import { GET } from "./api.tournament.$id.brackets.$bidx";
@@ -36,7 +35,7 @@ const tournamentBeforeDay2CheckIn = async () => {
 				type: "single_elimination",
 				name: "Day 2",
 				requiresCheckIn: true,
-				startTime: dateToDatabaseTimestamp(addDays(new Date(), 1)),
+				startTime: Temporal.Now.instant().add({ hours: 24 }),
 				settings: {},
 				sources: [{ bracketIdx: 0, placements: [1, 2, 3, 4] }],
 			},
@@ -78,5 +77,37 @@ describe("GET /api/tournament/:id/brackets/:bidx", () => {
 		for (const teamId of pendingTeamIds) {
 			expect(teams).toContainEqual({ id: teamId, checkedIn: false });
 		}
+	});
+
+	test("gives the times of a league bracket in seconds", async () => {
+		const playableAt = Temporal.Instant.from("2026-11-02T00:00:00Z");
+		const scheduledAt = Temporal.Instant.from("2026-11-04T19:00:00Z");
+		const league = await TournamentFactory.create(
+			{ authorId: users.id(1), minMembersPerTeam: 1 },
+			{ isLeague: true },
+		);
+		for (const userId of users.ids()) {
+			await TournamentTeamFactory.create(
+				{ tournamentId: league.id, memberUserIds: [userId] },
+				{ isCheckedIn: true },
+			);
+		}
+		const [match] = await TournamentFactory.startBracket(league.id, {
+			isPlayableAt: () => playableAt,
+		});
+		await TournamentMatchScheduleFactory.schedule({
+			matchId: match.id,
+			scheduledAt,
+		});
+
+		const { data } = await fetchBracket(league.id, 0);
+
+		expect(data.stage[0].createdAt).toEqual(expect.any(Number));
+		expect(data.round[0].isPlayableAt).toBe(
+			playableAt.epochMilliseconds / 1000,
+		);
+		expect(data.match.find(({ id }) => id === match.id)?.scheduledAt).toBe(
+			scheduledAt.epochMilliseconds / 1000,
+		);
 	});
 });

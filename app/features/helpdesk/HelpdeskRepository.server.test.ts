@@ -1,4 +1,3 @@
-import { sub } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as ChatMessageFactory from "~/db/seed/factories/ChatMessageFactory";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
@@ -6,6 +5,7 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { ADMIN_ID, STAFF_IDS } from "~/features/admin/admin-constants";
+import { timeAgo } from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import * as HelpdeskRepository from "./HelpdeskRepository.server";
 
@@ -60,7 +60,7 @@ describe("HelpdeskRepository.countRecentByAuthorId", () => {
 		await HelpdeskPostFactory.create({ authorId: authorId(), tournamentId });
 		await HelpdeskPostFactory.create(
 			{ authorId: authorId() },
-			{ createdAt: sub(new Date(), { hours: 25 }) },
+			{ createdAt: timeAgo({ hours: 25 }) },
 		);
 		await HelpdeskPostFactory.create({ authorId: otherUserId() });
 
@@ -76,7 +76,7 @@ describe("HelpdeskRepository.findAllUnresolvedSiteForRecap", () => {
 		const newer = await HelpdeskPostFactory.create({ authorId: authorId() });
 		const older = await HelpdeskPostFactory.create(
 			{ authorId: authorId() },
-			{ createdAt: sub(new Date(), { days: 1 }) },
+			{ createdAt: timeAgo({ days: 1 }) },
 		);
 		await HelpdeskPostFactory.create(
 			{ authorId: authorId() },
@@ -102,7 +102,7 @@ describe("HelpdeskRepository.findAllUnresolvedSiteForRecap", () => {
 
 describe("HelpdeskRepository.findAllByAuthorId", () => {
 	test("lists the author's unresolved posts first, newest first within both", async () => {
-		const daysAgo = (days: number) => sub(new Date(), { days });
+		const daysAgo = (days: number) => timeAgo({ days });
 
 		const oldOpen = await HelpdeskPostFactory.create(
 			{ authorId: authorId() },

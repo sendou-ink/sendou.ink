@@ -1,4 +1,3 @@
-import { addHours, subDays, subHours } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
@@ -17,7 +16,7 @@ import * as ScrimPostRepository from "~/features/scrims/ScrimPostRepository.serv
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { hasPermission } from "~/modules/permissions/utils";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import * as ChatRepository from "./ChatRepository.server";
 import * as ChatRoomResolver from "./ChatRoomResolver.server";
@@ -96,10 +95,10 @@ const setupBroadcast = async () => {
 const setupAcceptedScrim = async () => {
 	const postUserIds = [users.id(2), users.id(3)];
 	const requestUserIds = [users.id(4), users.id(5)];
-	const startsAt = addHours(new Date(), 10);
+	const startsAt = timeFromNow({ hours: 10 });
 
 	const { id: postId } = await ScrimPostFactory.create({
-		startsAt: dateToDatabaseTimestamp(startsAt),
+		startsAt,
 		users: postUserIds.map((userId, i) => ({
 			userId,
 			isOwner: i === 0 ? (1 as const) : (0 as const),
@@ -284,7 +283,7 @@ describe("ChatRoomResolver.resolve", () => {
 			[...postUserIds, ...requestUserIds].sort(byId),
 		);
 		expect(room.titleParams.startsAt).toBe(
-			String(dateToDatabaseTimestamp(startsAt)),
+			String(Math.floor(startsAt.epochMilliseconds / 1000)),
 		);
 	});
 
@@ -395,7 +394,7 @@ describe("ChatRoomResolver.findAllByUserId", () => {
 		const { match, alphaUserIds } = await setupSqMatch(users);
 		await ChatRepository.updateRoomExpiresAt({
 			roomId: match.chatRoomId!,
-			expiresAt: subHours(new Date(), 1),
+			expiresAt: Temporal.Now.instant().subtract({ hours: 1 }),
 		});
 
 		const rooms = await ChatRoomResolver.findAllByUserId(alphaUserIds[0]);
@@ -407,7 +406,9 @@ describe("ChatRoomResolver.findAllByUserId", () => {
 
 	test("leaves out closed rooms", async () => {
 		const { requestUserIds } = await setupAcceptedScrim();
-		await ChatRepository.closeExpiredRooms(addHours(new Date(), 100_000));
+		await ChatRepository.closeExpiredRooms(
+			Temporal.Now.instant().add({ hours: 100_000 }),
+		);
 
 		expect(await ChatRoomResolver.findAllByUserId(requestUserIds[0])).toEqual(
 			[],
@@ -424,7 +425,7 @@ describe("ChatRoomResolver LOBBY rooms", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subHours(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ hours: 1 }),
 			},
 			hasPlayed
 				? {
@@ -614,7 +615,9 @@ describe("ChatRoomResolver.resolve permissions", () => {
 	test("participants lose view once the room closes; observers keep it", async () => {
 		const { chatRoomId, authorId, teamAlphaUserIds } =
 			await setupStartedTournamentMatch();
-		await ChatRepository.closeExpiredRooms(addHours(new Date(), 100_000));
+		await ChatRepository.closeExpiredRooms(
+			Temporal.Now.instant().add({ hours: 100_000 }),
+		);
 
 		const room = await resolveOrThrow(chatRoomId);
 
@@ -640,14 +643,14 @@ describe("ChatRoomResolver helpdesk rooms", () => {
 				notes: true,
 				createdAt:
 					options?.filedDaysAgo !== undefined
-						? subDays(new Date(), options.filedDaysAgo)
+						? timeAgo({ days: options.filedDaysAgo })
 						: undefined,
 				resolved:
 					options?.resolvedHoursAgo !== undefined
 						? {
 								outcome: "RESOLVED",
 								resolvedByUserId: adminId(),
-								at: subHours(new Date(), options.resolvedHoursAgo),
+								at: timeAgo({ hours: options.resolvedHoursAgo }),
 							}
 						: undefined,
 			},
@@ -699,7 +702,9 @@ describe("ChatRoomResolver helpdesk rooms", () => {
 	test("are never closed for being expired", async () => {
 		const post = await setupPost();
 
-		await ChatRepository.closeExpiredRooms(addHours(new Date(), 100_000));
+		await ChatRepository.closeExpiredRooms(
+			Temporal.Now.instant().add({ hours: 100_000 }),
+		);
 
 		const thread = await ChatRoomResolver.resolve(post.chatRoomId);
 		expect(thread?.closedAt).toBeNull();
@@ -734,12 +739,12 @@ describe("ChatRoomResolver helpdesk rooms", () => {
 describe("ChatRoomResolver.permissionsOf", () => {
 	const openRoom = {
 		type: "SQ_MATCH" as const,
-		expiresAt: dateToDatabaseTimestamp(addHours(new Date(), 1)),
+		expiresAt: Temporal.Now.instant().add({ hours: 1 }),
 		closedAt: null,
 	};
 	const expiredRoom = {
 		...openRoom,
-		expiresAt: dateToDatabaseTimestamp(addHours(new Date(), -1)),
+		expiresAt: Temporal.Now.instant().subtract({ hours: 1 }),
 	};
 
 	test.each([
@@ -768,7 +773,7 @@ describe("ChatRoomResolver.permissionsOf", () => {
 		{
 			why: "closed room",
 			args: {
-				room: { ...openRoom, closedAt: 1 },
+				room: { ...openRoom, closedAt: Temporal.Now.instant() },
 				participantUserIds: [100],
 				observerUserIds: [],
 			},

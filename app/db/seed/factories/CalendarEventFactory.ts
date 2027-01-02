@@ -1,6 +1,5 @@
 import * as CalendarRepository from "~/features/calendar/CalendarRepository.server";
 import { tags } from "~/features/calendar/calendar-constants";
-import { databaseTimestampNow } from "~/utils/dates";
 import { defineFactory } from "../core/defineFactory";
 import { faker } from "../core/faker";
 import * as ImageFactory from "./ImageFactory";
@@ -24,7 +23,7 @@ export const eventDefaults = () => ({
 	tags: fakeTags(),
 	badges: [],
 	rules: null,
-	startTimes: [databaseTimestampNow()],
+	startTimes: [Temporal.Now.instant()],
 });
 
 function fakeTags(): EventTags | null {

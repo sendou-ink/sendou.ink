@@ -1,5 +1,4 @@
 import type { JSX } from "@solidjs/web";
-import * as R from "remeda";
 import { createMemo, createSignal, For, Loading, lazy } from "solid-js";
 import { BuildCard } from "~/components/BuildCard";
 import { Divider } from "~/components/Divider";
@@ -52,6 +51,7 @@ import type {
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { rawSensToString } from "~/utils/strings";
 import { assertUnreachable } from "~/utils/types";
 import {
@@ -390,7 +390,7 @@ export function Widget(props: {
 
 	// saving one widget refetches them all, unchanged ones keep their state (e.g. pagination)
 	const changedWidget = createMemo(() => props.widget, {
-		equals: R.isDeepEqual,
+		equals: isDeepEqual,
 	});
 
 	const widgetName = () => t(`user:widget.${props.widget.id}`);
@@ -1272,12 +1272,10 @@ function LiveStreamWidget(props: {
 const COUNTDOWN_UNITS_FAR = ["days", "hours", "minutes"] as const;
 const COUNTDOWN_UNITS_NEAR = ["hours", "minutes", "seconds"] as const;
 
-/** Comes out of the JSON column as an ISO string even though the settings type says `Date`. */
-function CountdownWidget(props: { title: string; date: Date | string }) {
+function CountdownWidget(props: { title: string; date: Temporal.Instant }) {
 	const { t } = useTranslation(["user"]);
 	const now = useAutoRerender("second");
-	const target = () => new Date(props.date);
-	const remaining = () => Countdown.remainingUntil(now(), target());
+	const remaining = () => Countdown.remainingUntil(now(), props.date);
 
 	return (
 		<div class="stack sm items-center">
@@ -1303,7 +1301,7 @@ function CountdownWidget(props: { title: string; date: Date | string }) {
 				</div>
 			) : (
 				<LocaleTime
-					date={target()}
+					date={props.date}
 					options={{ day: "numeric", month: "numeric", year: "numeric" }}
 					class={styles.widgetValueMain}
 				/>

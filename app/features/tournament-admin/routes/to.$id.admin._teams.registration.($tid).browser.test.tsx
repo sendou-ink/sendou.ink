@@ -40,8 +40,18 @@ vi.mock("~/features/tournament/api/tournament-search-queries", () => ({
 }));
 
 const SEARCHABLE_TOURNAMENTS = [
-	{ id: 100, name: "Slow Cup", logoUrl: "/test.avif", startsAt: new Date(0) },
-	{ id: 200, name: "Fast Cup", logoUrl: "/test.avif", startsAt: new Date(0) },
+	{
+		id: 100,
+		name: "Slow Cup",
+		logoUrl: "/test.avif",
+		startsAt: Temporal.Instant.fromEpochMilliseconds(0),
+	},
+	{
+		id: 200,
+		name: "Fast Cup",
+		logoUrl: "/test.avif",
+		startsAt: Temporal.Instant.fromEpochMilliseconds(0),
+	},
 ];
 
 const tournament = {

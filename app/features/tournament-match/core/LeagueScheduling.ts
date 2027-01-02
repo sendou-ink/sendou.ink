@@ -1,27 +1,25 @@
 import type { TimeRange } from "~/features/availability/availability-types";
-
-const HOUR_SECONDS = 60 * 60;
-const DAY_SECONDS = 24 * HOUR_SECONDS;
+import { latest } from "~/utils/dates";
 
 export const LEAGUE_SCHEDULING = {
 	/** Teams can put candidate times up this long before the round becomes playable. */
-	OPENS_BEFORE_PLAYABLE_SECONDS: DAY_SECONDS,
+	OPENS_BEFORE_PLAYABLE: { hours: 24 },
 	/** Sanity cap on a team's open candidates per set. */
 	MAX_OPEN_PROPOSALS_PER_TEAM: 6,
 	/** How long before the agreed time a set counts as live while a member streams. */
-	LIVE_BEFORE_SECONDS: HOUR_SECONDS / 2,
+	LIVE_BEFORE: { minutes: 30 },
 	/** How long after the agreed time a set without a winner still counts as live. */
-	LIVE_AFTER_SECONDS: HOUR_SECONDS,
+	LIVE_AFTER: { hours: 1 },
 	/** Length of the busy block a scheduled set puts on its players' schedules. */
-	SET_DURATION_SECONDS: HOUR_SECONDS,
+	SET_DURATION: { hours: 1 },
 	/** Availability is shown until the next round opens, or this long when there is no next round. */
-	DEFAULT_WINDOW_SECONDS: 7 * DAY_SECONDS,
+	DEFAULT_WINDOW: { hours: 7 * 24 },
 	/** The "starting soon" notification goes out this long before the agreed time. */
-	STARTING_SOON_SECONDS: HOUR_SECONDS,
+	STARTING_SOON: { hours: 1 },
 	/** A round's playable date starts in the earliest time zone (UTC+14), so it is playable wherever that date has begun. */
-	EARLIEST_UTC_OFFSET_SECONDS: 14 * HOUR_SECONDS,
+	EARLIEST_TIME_ZONE: "+14:00",
 	/** A team updating its candidates within this long of its last chat announcement, with nothing said since, is not announced again. */
-	PROPOSALS_ANNOUNCEMENT_COOLDOWN_SECONDS: HOUR_SECONDS,
+	PROPOSALS_ANNOUNCEMENT_COOLDOWN: { hours: 1 },
 } as const;
 
 /**
@@ -43,7 +41,7 @@ export type ProposalError =
 	| "TOO_MANY"
 	| "ORGANIZER_LOCKED";
 
-/** Which point of the scheduling flow the set is at; every timestamp in unix seconds. */
+/** Which point of the scheduling flow the set is at. */
 export function phase({
 	hasScheduling,
 	isOver,
@@ -56,19 +54,23 @@ export function phase({
 	hasScheduling: boolean;
 	isOver: boolean;
 	hasBothTeams: boolean;
-	isPlayableAt: number | null;
-	scheduledAt: number | null;
-	now: number;
+	isPlayableAt: Temporal.Instant | null;
+	scheduledAt: Temporal.Instant | null;
+	now: Temporal.Instant;
 }): Phase {
 	if (!hasScheduling || isOver || !hasBothTeams) return "CLOSED";
 
-	const isPlayable = isPlayableAt === null || now >= isPlayableAt;
+	const isPlayable =
+		isPlayableAt === null || Temporal.Instant.compare(now, isPlayableAt) >= 0;
 
 	if (scheduledAt !== null) {
 		return isPlayable ? "SCHEDULED" : "SCHEDULED_LOCKED";
 	}
 
-	if (now < opensAt(isPlayableAt)) return "NOT_OPEN";
+	const boardOpensAt = opensAt(isPlayableAt);
+	if (boardOpensAt && Temporal.Instant.compare(now, boardOpensAt) < 0) {
+		return "NOT_OPEN";
+	}
 
 	return "UNSCHEDULED";
 }
@@ -82,12 +84,12 @@ export function phaseOfMatch({
 		winnerSide: string | null;
 		opponentOne: { id?: number | null } | null;
 		opponentTwo: { id?: number | null } | null;
-		roundIsPlayableAt: number | null;
-		scheduledAt: number | null;
+		roundIsPlayableAt: Temporal.Instant | null;
+		scheduledAt: Temporal.Instant | null;
 	};
 	/** False outside leagues and in a league's real-time brackets. */
 	hasScheduling: boolean;
-	now: number;
+	now: Temporal.Instant;
 }): Phase {
 	return phase({
 		hasScheduling,
@@ -108,46 +110,45 @@ export function isBoardOpen(currentPhase: Phase) {
 	return currentPhase !== "CLOSED" && currentPhase !== "NOT_OPEN";
 }
 
-/** When teams can start putting times on the board: a day before the round is playable, right away without a playable time. */
-export function opensAt(isPlayableAt: number | null) {
-	if (isPlayableAt === null) return 0;
+/** When teams can start putting times on the board: a day before the round is playable, `null` (right away) without a playable time. */
+export function opensAt(isPlayableAt: Temporal.Instant | null) {
+	if (isPlayableAt === null) return null;
 
-	return isPlayableAt - LEAGUE_SCHEDULING.OPENS_BEFORE_PLAYABLE_SECONDS;
+	return isPlayableAt.subtract(LEAGUE_SCHEDULING.OPENS_BEFORE_PLAYABLE);
 }
 
-/** When a round picked to be playable on `date`'s calendar day (read in local time) opens: the start of that day in UTC+14. */
-export function playableAtFromDate(date: Date) {
-	return (
-		Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 1000 -
-		LEAGUE_SCHEDULING.EARLIEST_UTC_OFFSET_SECONDS
-	);
+/** When a round picked to be playable on `date` opens: the start of that day in UTC+14. */
+export function playableAtFromDate(date: Temporal.PlainDate) {
+	return date.toZonedDateTime(LEAGUE_SCHEDULING.EARLIEST_TIME_ZONE).toInstant();
 }
 
-/** The calendar day a round is playable from, as local midnight, so formatting it shows the organizer's picked date in any time zone. */
-export function playableDate(isPlayableAt: number) {
-	const earliestZoneDate = new Date(
-		(isPlayableAt + LEAGUE_SCHEDULING.EARLIEST_UTC_OFFSET_SECONDS) * 1000,
-	);
-
-	return new Date(
-		earliestZoneDate.getUTCFullYear(),
-		earliestZoneDate.getUTCMonth(),
-		earliestZoneDate.getUTCDate(),
-	);
+/** The day a round is playable from, as the organizer picked it. */
+export function playableDate(isPlayableAt: Temporal.Instant) {
+	return isPlayableAt
+		.toZonedDateTimeISO(LEAGUE_SCHEDULING.EARLIEST_TIME_ZONE)
+		.toPlainDate();
 }
 
 /** Whether no round becomes playable before an earlier round of its section; rounds in play order, those without a time skipped. */
 export function playableAtsAreAscending(
-	rounds: Array<{ section?: string | null; isPlayableAt?: number | null }>,
+	rounds: Array<{
+		section?: string | null;
+		isPlayableAt?: Temporal.Instant | null;
+	}>,
 ) {
-	const latestBySection = new Map<string | null, number>();
+	const latestBySection = new Map<string | null, Temporal.Instant>();
 
 	for (const round of rounds) {
-		if (typeof round.isPlayableAt !== "number") continue;
+		if (!round.isPlayableAt) continue;
 
 		const section = round.section ?? null;
-		const latest = latestBySection.get(section);
-		if (latest !== undefined && round.isPlayableAt < latest) return false;
+		const previous = latestBySection.get(section);
+		if (
+			previous &&
+			Temporal.Instant.compare(round.isPlayableAt, previous) < 0
+		) {
+			return false;
+		}
 
 		latestBySection.set(section, round.isPlayableAt);
 	}
@@ -165,12 +166,12 @@ export function validateProposals({
 	setByOrganizer,
 }: {
 	/** The team's full new set of candidates. */
-	proposedAts: Array<number>;
+	proposedAts: Array<Temporal.Instant>;
 	/** The team's candidates currently on the board. */
-	existingProposedAts: Array<number>;
+	existingProposedAts: Array<Temporal.Instant>;
 	phase: Phase;
-	isPlayableAt: number | null;
-	now: number;
+	isPlayableAt: Temporal.Instant | null;
+	now: Temporal.Instant;
 	setByOrganizer: boolean;
 }): ProposalError | null {
 	if (setByOrganizer) return "ORGANIZER_LOCKED";
@@ -180,12 +181,19 @@ export function validateProposals({
 	}
 
 	const added = proposedAts.filter(
-		(proposedAt) => !existingProposedAts.includes(proposedAt),
+		(proposedAt) =>
+			!existingProposedAts.some((existing) => existing.equals(proposedAt)),
 	);
-	if (added.some((proposedAt) => proposedAt <= now)) return "IN_PAST";
+	if (
+		added.some((proposedAt) => Temporal.Instant.compare(proposedAt, now) <= 0)
+	) {
+		return "IN_PAST";
+	}
 	if (
 		isPlayableAt !== null &&
-		added.some((proposedAt) => proposedAt < isPlayableAt)
+		added.some(
+			(proposedAt) => Temporal.Instant.compare(proposedAt, isPlayableAt) < 0,
+		)
 	) {
 		return "BEFORE_PLAYABLE";
 	}
@@ -203,11 +211,11 @@ export function shouldAnnounceProposals({
 		| {
 				type: string | null;
 				authorUserId: number | null;
-				createdAt: number;
+				createdAt: Temporal.Instant;
 		  }
 		| undefined;
 	teamMemberUserIds: Array<number>;
-	now: number;
+	now: Temporal.Instant;
 }) {
 	if (latestMessage?.type !== "LEAGUE_TIMES_PROPOSED") {
 		return true;
@@ -220,8 +228,10 @@ export function shouldAnnounceProposals({
 	}
 
 	return (
-		now - latestMessage.createdAt >=
-		LEAGUE_SCHEDULING.PROPOSALS_ANNOUNCEMENT_COOLDOWN_SECONDS
+		Temporal.Instant.compare(
+			latestMessage.createdAt,
+			now.subtract(LEAGUE_SCHEDULING.PROPOSALS_ANNOUNCEMENT_COOLDOWN),
+		) <= 0
 	);
 }
 
@@ -230,17 +240,17 @@ export function isAcceptableProposal({
 	proposedAt,
 	now,
 }: {
-	proposedAt: number;
-	now: number;
+	proposedAt: Temporal.Instant;
+	now: Temporal.Instant;
 }) {
-	return proposedAt > now;
+	return Temporal.Instant.compare(proposedAt, now) > 0;
 }
 
 /** The span around the agreed time in which the set counts as live while somebody streams it. */
-export function liveWindow(scheduledAt: number): TimeRange {
+export function liveWindow(scheduledAt: Temporal.Instant): TimeRange {
 	return {
-		startsAt: scheduledAt - LEAGUE_SCHEDULING.LIVE_BEFORE_SECONDS,
-		endsAt: scheduledAt + LEAGUE_SCHEDULING.LIVE_AFTER_SECONDS,
+		startsAt: scheduledAt.subtract(LEAGUE_SCHEDULING.LIVE_BEFORE),
+		endsAt: scheduledAt.add(LEAGUE_SCHEDULING.LIVE_AFTER),
 	};
 }
 
@@ -249,22 +259,25 @@ export function isLive({
 	hasWinner,
 	now,
 }: {
-	scheduledAt: number;
+	scheduledAt: Temporal.Instant;
 	hasWinner: boolean;
-	now: number;
+	now: Temporal.Instant;
 }) {
 	if (hasWinner) return false;
 
-	const window = liveWindow(scheduledAt);
+	const { startsAt, endsAt } = liveWindow(scheduledAt);
 
-	return now >= window.startsAt && now < window.endsAt;
+	return (
+		Temporal.Instant.compare(now, startsAt) >= 0 &&
+		Temporal.Instant.compare(now, endsAt) < 0
+	);
 }
 
 /** The span a scheduled set blocks on its players' schedules. */
-export function busyBlock(scheduledAt: number): TimeRange {
+export function busyBlock(scheduledAt: Temporal.Instant): TimeRange {
 	return {
 		startsAt: scheduledAt,
-		endsAt: scheduledAt + LEAGUE_SCHEDULING.SET_DURATION_SECONDS,
+		endsAt: scheduledAt.add(LEAGUE_SCHEDULING.SET_DURATION),
 	};
 }
 
@@ -277,15 +290,16 @@ export function availabilityWindow({
 	isPlayableAt,
 	nextIsPlayableAt,
 }: {
-	now: number;
-	isPlayableAt: number | null;
-	nextIsPlayableAt: number | null;
+	now: Temporal.Instant;
+	isPlayableAt: Temporal.Instant | null;
+	nextIsPlayableAt: Temporal.Instant | null;
 }): TimeRange {
-	const startsAt = Math.max(now, isPlayableAt ?? now);
+	const startsAt = latest(now, isPlayableAt ?? now);
 	const endsAt =
-		nextIsPlayableAt !== null && nextIsPlayableAt > startsAt
+		nextIsPlayableAt !== null &&
+		Temporal.Instant.compare(nextIsPlayableAt, startsAt) > 0
 			? nextIsPlayableAt
-			: startsAt + LEAGUE_SCHEDULING.DEFAULT_WINDOW_SECONDS;
+			: startsAt.add(LEAGUE_SCHEDULING.DEFAULT_WINDOW);
 
 	return { startsAt, endsAt };
 }

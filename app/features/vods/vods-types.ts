@@ -5,13 +5,12 @@ import type {
 	StageId,
 } from "~/modules/in-game-lists/types";
 import type { CommonUser } from "~/utils/kysely.server";
-import type { DayMonthYear } from "~/utils/schema";
 
 export interface VideoBeingAdded {
 	type: Tables["Video"]["type"];
 	youtubeUrl: string;
 	title: string;
-	date: DayMonthYear;
+	date: Temporal.PlainDate;
 	pov?: { type: "USER"; userId: number } | { type: "NAME"; name: string };
 	matches: Array<{
 		startsAt: string;

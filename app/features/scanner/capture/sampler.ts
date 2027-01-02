@@ -224,7 +224,7 @@ export type FrameHandler = (bitmap: ImageBitmap, t: number) => void;
  * setInterval in a dedicated worker (ticker.worker.ts): rAF and
  * requestVideoFrameCallback pause in hidden tabs, but worker timers keep
  * firing, so capture continues in another tab. Timestamps are wall-clock
- * seconds (Date.now), which the ring buffer stamps its footage with too.
+ * seconds, which the ring buffer stamps its footage with too.
  * Returns a stop function.
  */
 export function startSampler(
@@ -248,7 +248,7 @@ export function startSampler(
 				bitmap.close();
 				return;
 			}
-			onFrame(bitmap, Date.now() / 1000);
+			onFrame(bitmap, Temporal.Now.instant().epochMilliseconds / 1000);
 		} catch {
 			// video not ready — skip this frame
 		} finally {

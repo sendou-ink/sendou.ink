@@ -1,4 +1,3 @@
-import { isAfter, minutesToMilliseconds, sub, subDays } from "date-fns";
 import { ServerConfig } from "~/config.server";
 import {
 	type AuthenticatedUser,
@@ -16,10 +15,7 @@ import { getTentativeTier } from "~/features/tournament-organization/core/tentat
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import { LRUCache } from "~/modules/cache";
 import { hasPermission } from "~/modules/permissions/utils";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
 import { type Params, redirect } from "~/utils/http";
 import {
 	notFound,
@@ -231,10 +227,8 @@ export async function requireVisibleTournament(tournamentId: number) {
 
 type TournamentFriendCodeCtx = Pick<
 	TournamentData["ctx"],
-	"permissions" | "settings"
-> & {
-	startsAt: number | Date;
-};
+	"permissions" | "settings" | "startsAt"
+>;
 
 /** Organizers see the participants' friend codes only for a while after the start. Leagues run for many weeks, so theirs stay visible for longer. */
 export function canSeeTournamentFriendCodes({
@@ -245,14 +239,11 @@ export function canSeeTournamentFriendCodes({
 	user: OptionalIdObject;
 }) {
 	const friendCodeVisibilityDays = ctx.settings.isLeague ? 120 : 30;
-	const startsAt =
-		ctx.startsAt instanceof Date
-			? ctx.startsAt
-			: databaseTimestampToDate(ctx.startsAt);
-	const tournamentStartedRecently = isAfter(
-		startsAt,
-		subDays(new Date(), friendCodeVisibilityDays),
-	);
+	const tournamentStartedRecently =
+		Temporal.Instant.compare(
+			ctx.startsAt,
+			timeAgo({ days: friendCodeVisibilityDays }),
+		) > 0;
 
 	return tournamentStartedRecently && hasPermission(ctx, "ORGANIZE", user);
 }
@@ -386,7 +377,7 @@ export async function refreshTournamentCache(tournamentId: number) {
 }
 
 const TOURNAMENT_DATA_CACHE_MAX_ENTRIES = 250;
-const TOURNAMENT_DATA_CACHE_TTL_MS = minutesToMilliseconds(30);
+const TOURNAMENT_DATA_CACHE_TTL_MS = 30 * 60 * 1000;
 
 type TournamentDataCacheEntry = {
 	storedAt: number;
@@ -461,9 +452,7 @@ export function serializeBracket(
 		previewSeeding: bracket.previewSeeding,
 		settings: bracket.settings,
 		requiresCheckIn: bracket.requiresCheckIn,
-		startTime: bracket.startTime
-			? dateToDatabaseTimestamp(bracket.startTime)
-			: null,
+		startTime: bracket.startTime,
 	};
 }
 
@@ -480,12 +469,15 @@ function groupsData(
 
 function tournamentDataCacheEntry(tournamentId: number) {
 	const cached = tournamentDataCache.get(tournamentId);
-	if (cached && Date.now() - cached.storedAt < TOURNAMENT_DATA_CACHE_TTL_MS) {
+	if (
+		cached &&
+		performance.now() - cached.storedAt < TOURNAMENT_DATA_CACHE_TTL_MS
+	) {
 		return cached;
 	}
 
 	const entry: TournamentDataCacheEntry = {
-		storedAt: Date.now(),
+		storedAt: performance.now(),
 		data: tournamentData(tournamentId),
 	};
 	entry.data.catch(() => {
@@ -572,12 +564,15 @@ export async function tournamentTeamsFullInSeedOrder({
 
 function tournamentTeamsCacheEntry(tournamentId: number) {
 	const cached = tournamentTeamsCache.get(tournamentId);
-	if (cached && Date.now() - cached.storedAt < TOURNAMENT_DATA_CACHE_TTL_MS) {
+	if (
+		cached &&
+		performance.now() - cached.storedAt < TOURNAMENT_DATA_CACHE_TTL_MS
+	) {
 		return cached;
 	}
 
 	const entry: TournamentTeamsCacheEntry = {
-		storedAt: Date.now(),
+		storedAt: performance.now(),
 		teams: TournamentRepository.findTeamsFullByTournamentId(tournamentId),
 	};
 	entry.teams.catch(() => {
@@ -643,12 +638,15 @@ export async function tournamentPlayersCached(tournamentId: number) {
 	}
 
 	const cached = tournamentPlayersCache.get(tournamentId);
-	if (cached && Date.now() - cached.storedAt < TOURNAMENT_DATA_CACHE_TTL_MS) {
+	if (
+		cached &&
+		performance.now() - cached.storedAt < TOURNAMENT_DATA_CACHE_TTL_MS
+	) {
 		return cached.players;
 	}
 
 	const entry: TournamentPlayersCacheEntry = {
-		storedAt: Date.now(),
+		storedAt: performance.now(),
 		players:
 			TournamentMatchRepository.findUserParticipationByTournamentId(
 				tournamentId,
@@ -685,50 +683,49 @@ export function clearAllTournamentDataCache() {
 
 const RUNNING_TOURNAMENT_MAX_AGE_HOURS = 6;
 
-function mostRecentStartTime(tournament: Tournament) {
-	const bracketStartTimes = tournament.ctx.settings.bracketProgression
-		.filter((b) => b.startTime)
-		.map((b) => databaseTimestampToDate(b.startTime!));
+/** Whether its start time or a bracket's, scheduled or actual, was within the last hours. */
+function hasStartedLately(tournament: Tournament) {
+	const now = Temporal.Now.instant();
+	const cutoff = now.subtract({ hours: RUNNING_TOURNAMENT_MAX_AGE_HOURS });
 
-	// a bracket actually starting keeps the tournament live even when it was
-	// never scheduled, or the schedule has long slipped
-	const actualBracketStartTimes = tournament.brackets
-		.filter((bracket) => !bracket.preview && bracket.createdAt)
-		.map((bracket) => databaseTimestampToDate(bracket.createdAt!));
-
-	const allStartTimes = [
+	const startTimes = [
 		tournament.ctx.startsAt,
-		...bracketStartTimes,
-		...actualBracketStartTimes,
+		...tournament.ctx.settings.bracketProgression.map(
+			(bracket) => bracket.startTime,
+		),
+		// a bracket actually starting keeps the tournament live even when it was
+		// never scheduled, or the schedule has long slipped
+		...tournament.brackets
+			.filter((bracket) => !bracket.preview)
+			.map((bracket) => bracket.createdAt),
 	];
 
-	return allStartTimes
-		.filter((t) => t <= new Date())
-		.sort((a, b) => b.getTime() - a.getTime())[0];
+	return startTimes.some(
+		(startTime) =>
+			startTime &&
+			Temporal.Instant.compare(startTime, cutoff) >= 0 &&
+			Temporal.Instant.compare(startTime, now) <= 0,
+	);
 }
 
 /** A scheduled bracket the tournament is about to resume with, e.g. day 2 of a two day event once its check-in opens. */
 function hasImminentBracket(tournament: Tournament) {
-	const opensAt = new Date(Date.now() + TOURNAMENT.BRACKET_CHECK_IN_WINDOW_MS);
+	const now = Temporal.Now.instant();
+	const opensAt = now.add(TOURNAMENT.BRACKET_CHECK_IN_WINDOW);
 
-	return tournament.ctx.settings.bracketProgression.some((bracket) => {
-		if (!bracket.startTime) return false;
-
-		const startTime = databaseTimestampToDate(bracket.startTime);
-
-		return startTime > new Date() && startTime <= opensAt;
-	});
+	return tournament.ctx.settings.bracketProgression.some(
+		({ startTime }) =>
+			startTime &&
+			Temporal.Instant.compare(startTime, now) > 0 &&
+			Temporal.Instant.compare(startTime, opensAt) <= 0,
+	);
 }
 
 function isTournamentLive(tournament: Tournament) {
 	if (tournament.isTest) return false;
 	if (!tournament.hasStarted || tournament.everyBracketOver) return false;
-	if (hasImminentBracket(tournament)) return true;
 
-	const cutoff = sub(new Date(), { hours: RUNNING_TOURNAMENT_MAX_AGE_HOURS });
-	const latestStartTime = mostRecentStartTime(tournament);
-
-	return Boolean(latestStartTime && latestStartTime >= cutoff);
+	return hasImminentBracket(tournament) || hasStartedLately(tournament);
 }
 
 /** Evicts no longer live tournaments (e.g. abandoned ones whose latest day started over 6 hours ago). */

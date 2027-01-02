@@ -3,6 +3,7 @@ import { Check, Clipboard } from "~/components/icons/lucide";
 import { useVenueTimeFormat } from "~/hooks/intl/useVenueTimeFormat";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { isoString } from "~/utils/dates";
 import { SendouButton } from "./elements/Button";
 import { SendouAnchoredPopover } from "./elements/Popover";
 import { LocaleTime } from "./LocaleTime";
@@ -16,7 +17,7 @@ const DEFAULT_OPTIONS: Intl.DateTimeFormatOptions = {
 };
 
 export function TimePopover(props: {
-	date: Date;
+	date: Temporal.Instant;
 	options?: Intl.DateTimeFormatOptions;
 	underline?: boolean;
 	class?: string;
@@ -53,7 +54,7 @@ export function TimePopover(props: {
 			>
 				{props.venueTimezone ? (
 					<time
-						datetime={props.date.toISOString()}
+						datetime={isoString(props.date)}
 						class={{ invisible: !venueTime.isLoaded() }}
 					>
 						{venueTime.format(props.date).venue}
@@ -83,7 +84,9 @@ export function TimePopover(props: {
 						size="miniscule"
 						variant="minimal"
 						onClick={() =>
-							copyToClipboard(`<t:${props.date.valueOf() / 1000}:F>`)
+							copyToClipboard(
+								`<t:${Math.floor(props.date.epochMilliseconds / 1000)}:F>`,
+							)
 						}
 						icon={copySuccess() ? <Check /> : <Clipboard />}
 					>

@@ -1,7 +1,7 @@
 import type { ClientChatMessage, UnreadDivider } from "../chat-types";
 import * as Replies from "./Replies";
 
-const MESSAGE_BATCH_INTERVAL_SECONDS = 3 * 60;
+const MESSAGE_BATCH_INTERVAL_MINUTES = 3;
 
 export function continuesBatch(
 	previous: ClientChatMessage | undefined,
@@ -14,7 +14,10 @@ export function continuesBatch(
 		message.type === null &&
 		message.authorUserId !== null &&
 		message.authorUserId === previous.authorUserId &&
-		message.createdAt - previous.createdAt <= MESSAGE_BATCH_INTERVAL_SECONDS &&
+		Temporal.Instant.compare(
+			message.createdAt,
+			previous.createdAt.add({ minutes: MESSAGE_BATCH_INTERVAL_MINUTES }),
+		) <= 0 &&
 		Replies.split(message.contents ?? "").replyToMessageId === null
 	);
 }

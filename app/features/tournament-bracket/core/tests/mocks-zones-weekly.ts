@@ -40,7 +40,7 @@ const DATA = expandBracketData({
 			number: 1,
 			settings: { groupCount: 1, roundCount: 4 },
 			type: "swiss",
-			createdAt: 1734685232,
+			createdAt: Temporal.Instant.fromEpochMilliseconds(1734685232 * 1000),
 		},
 	],
 	group: [{ id: 4443, number: 1, stageId: 1457 }],

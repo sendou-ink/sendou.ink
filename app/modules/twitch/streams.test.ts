@@ -11,8 +11,8 @@ let TwitchStreams: typeof import("./streams");
 
 describe("getStreams", () => {
 	beforeEach(async () => {
-		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(new Date("2026-10-10T12:00:00Z"));
+		vi.useFakeTimers({ toFake: ["Date", "performance"] });
+		vi.setSystemTime("2026-10-10T12:00:00Z");
 		vi.stubEnv("NODE_ENV", "development");
 		vi.spyOn(logger, "error").mockImplementation(() => {});
 		mockTwitchFetch.mockReset();
@@ -85,7 +85,7 @@ async function fetchedNames() {
 }
 
 function advanceMinutes(minutes: number) {
-	vi.setSystemTime(Date.now() + minutes * 60_000);
+	vi.advanceTimersByTime(minutes * 60_000);
 }
 
 function streamsResponse(

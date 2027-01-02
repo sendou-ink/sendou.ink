@@ -1,4 +1,3 @@
-import { addHours } from "date-fns";
 import {
 	type ExpressionBuilder,
 	expressionBuilder,
@@ -13,15 +12,11 @@ import { actorId, actorIdOrNull } from "~/features/auth/core/user.server";
 import { AVAILABILITY } from "~/features/availability/availability-constants";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import {
-	databaseTimestampNow,
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
-import {
 	ConcurrentModificationError,
 	DuplicateEntryError,
 } from "~/utils/errors";
 import {
+	asTimestamp,
 	type CommonUser,
 	commonUserSelect,
 	isPublicNow,
@@ -256,9 +251,11 @@ function findMany({
 	viewerId: number | null;
 	associationId: number | null;
 }) {
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
 	const listedSince = listedPostsCutoff();
-	const earliestListedWindowOpen = listedSince - SCRIM.MAX_TIME_RANGE_MS / 1000;
+	const earliestListedWindowOpen = listedSince.subtract({
+		minutes: SCRIM.MAX_TIME_RANGE_MINUTES,
+	});
 
 	return baseFindQuery
 		.select((eb) =>
@@ -479,10 +476,10 @@ export async function findAllOpenStartingBefore({
 	limit,
 }: {
 	userId: number;
-	startsBefore: number;
+	startsBefore: Temporal.Instant;
 	limit: number;
 }) {
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
 	const listedFrom = listedPostsCutoff();
 
 	const rows = await db
@@ -572,13 +569,11 @@ export function acceptRequest(scrimPostRequestId: number) {
 			.executeTakeFirstOrThrow();
 
 		if (post.chatRoomId === null) {
-			const scrimStartsAt = databaseTimestampToDate(
-				request.startsAt ?? post.startsAt,
-			);
+			const scrimStartsAt = request.startsAt ?? post.startsAt;
 			const chatRoom = await ChatRepository.insertRoom(
 				{
 					type: "SCRIM",
-					expiresAt: addHours(scrimStartsAt, CHAT_ROOM_LIFESPAN_HOURS),
+					expiresAt: scrimStartsAt.add({ hours: CHAT_ROOM_LIFESPAN_HOURS }),
 				},
 				trx,
 			);
@@ -603,7 +598,7 @@ export function cancelScrim(id: number, reason: string) {
 		await trx
 			.updateTable("ScrimPost")
 			.set({
-				canceledAt: databaseTimestampNow(),
+				canceledAt: Temporal.Now.instant(),
 				canceledByUserId: actorId(),
 				cancelReason: reason,
 			})
@@ -650,7 +645,7 @@ export function relist(scrimPostId: number) {
 			.where("ScrimPost.id", "=", scrimPostId)
 			.executeTakeFirstOrThrow();
 
-		const times = relistedTimes({ post, now: databaseTimestampNow() });
+		const times = relistedTimes({ post, now: Temporal.Now.instant() });
 		if (!times) return null;
 
 		const newPost = await trx
@@ -698,19 +693,15 @@ export async function findAcceptedScrimsBetweenTwoTimestamps({
 	endTime,
 	excludeRecentlyCreated,
 }: {
-	startTime: Date;
-	endTime: Date;
-	excludeRecentlyCreated: Date;
+	startTime: Temporal.Instant;
+	endTime: Temporal.Instant;
+	excludeRecentlyCreated: Temporal.Instant;
 }) {
 	const rows = await baseFindQuery
-		.where(bookedStartsAt, ">", dateToDatabaseTimestamp(startTime))
-		.where(bookedStartsAt, "<=", dateToDatabaseTimestamp(endTime))
+		.where(bookedStartsAt, ">", startTime)
+		.where(bookedStartsAt, "<=", endTime)
 		.where("ScrimPost.canceledAt", "is", null)
-		.where(
-			"ScrimPost.createdAt",
-			"<",
-			dateToDatabaseTimestamp(excludeRecentlyCreated),
-		)
+		.where("ScrimPost.createdAt", "<", excludeRecentlyCreated)
 		.execute();
 
 	return rows.map(mapDBRowToScrimPost).filter((post) => Scrim.isAccepted(post));
@@ -723,12 +714,14 @@ export async function findAllAcceptedByUserIds({
 	endsAt,
 }: {
 	userIds: Array<number>;
-	startsAt: number;
-	endsAt: number;
+	startsAt: Temporal.Instant;
+	endsAt: Temporal.Instant;
 }) {
 	if (userIds.length === 0) return [];
 
-	const resolvedStartsAt = sql<number>`coalesce("ScrimPostRequest"."startsAt", "ScrimPost"."startsAt")`;
+	const resolvedStartsAt = asTimestamp(
+		sql<Temporal.Instant>`coalesce("ScrimPostRequest"."startsAt", "ScrimPost"."startsAt")`,
+	);
 
 	const acceptedInWindow = db
 		.selectFrom("ScrimPost")
@@ -771,13 +764,15 @@ export async function findPendingOverlapsForUsers({
 	excludePostId,
 }: {
 	userIds: number[];
-	/** window start, database timestamp (seconds) */
-	startTime: number;
-	/** window end, database timestamp (seconds) */
-	endTime: number;
+	startTime: Temporal.Instant;
+	endTime: Temporal.Instant;
 	excludePostId: number;
 }): Promise<{
-	posts: Array<{ id: number; startsAt: number; memberIds: number[] }>;
+	posts: Array<{
+		id: number;
+		startsAt: Temporal.Instant;
+		memberIds: number[];
+	}>;
 	requestIds: number[];
 }> {
 	if (userIds.length === 0) {
@@ -794,8 +789,11 @@ export async function findPendingOverlapsForUsers({
 
 	const userIdSet = new Set(userIds);
 
-	const posts: Array<{ id: number; startsAt: number; memberIds: number[] }> =
-		[];
+	const posts: Array<{
+		id: number;
+		startsAt: Temporal.Instant;
+		memberIds: number[];
+	}> = [];
 	const requestIds: number[] = [];
 
 	for (const post of rows
@@ -805,8 +803,9 @@ export async function findPendingOverlapsForUsers({
 
 		const postInvolvesUser = post.users.some((u) => userIdSet.has(u.id));
 		const postIntervalOverlaps =
-			post.startsAt <= endTime &&
-			(post.rangeEndsAt ?? post.startsAt) >= startTime;
+			Temporal.Instant.compare(post.startsAt, endTime) <= 0 &&
+			Temporal.Instant.compare(post.rangeEndsAt ?? post.startsAt, startTime) >=
+				0;
 		if (postInvolvesUser && postIntervalOverlaps) {
 			posts.push({
 				id: post.id,
@@ -822,8 +821,8 @@ export async function findPendingOverlapsForUsers({
 			);
 			if (
 				requestInvolvesUser &&
-				effectiveAt >= startTime &&
-				effectiveAt <= endTime
+				Temporal.Instant.compare(effectiveAt, startTime) >= 0 &&
+				Temporal.Instant.compare(effectiveAt, endTime) <= 0
 			) {
 				requestIds.push(request.id);
 			}
@@ -835,7 +834,7 @@ export async function findPendingOverlapsForUsers({
 
 export type SidebarScrim = {
 	id: number;
-	startsAt: number;
+	startsAt: Temporal.Instant;
 	opponentName: string | null;
 	opponentAvatarUrl: string | null;
 	/** Owner of an opponent without a team, whose avatar stands in for a team's logo. */
@@ -850,8 +849,8 @@ const userScrimsQuery = precompileSelect(
 		now,
 	}: {
 		userId: number;
-		startsAfter: number;
-		now: number;
+		startsAfter: Temporal.Instant;
+		now: Temporal.Instant;
 	}) =>
 		baseFindQuery
 			.where("ScrimPost.canceledAt", "is", null)
@@ -884,18 +883,21 @@ const userScrimsQuery = precompileSelect(
 
 /** The user's scrims for their events: upcoming ones, open ones and booked ones started less than an assumed scrim length ago. */
 export async function findUserScrims(userId: number): Promise<SidebarScrim[]> {
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
 	// an ongoing scrim stays, its players still need the page
-	const startsAfter = now - AVAILABILITY.SCRIM_COMMITMENT_SECONDS;
+	const startsAfter = now.subtract({
+		seconds: AVAILABILITY.SCRIM_COMMITMENT_SECONDS,
+	});
 	const rows = await userScrimsQuery.execute({ userId, startsAfter, now });
 
 	return rows
 		.map(mapDBRowToScrimPost)
 		.filter((post) =>
 			Scrim.isAccepted(post)
-				? Scrim.isParticipating(post, userId) && post.startsAt >= startsAfter
+				? Scrim.isParticipating(post, userId) &&
+					Temporal.Instant.compare(post.startsAt, startsAfter) >= 0
 				: !post.isScheduledForFuture ||
-					(post.rangeEndsAt ?? post.startsAt) >= now,
+					Temporal.Instant.compare(post.rangeEndsAt ?? post.startsAt, now) >= 0,
 		)
 		.map((post) => {
 			const isAccepted = Scrim.isAccepted(post);

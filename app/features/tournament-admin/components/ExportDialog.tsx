@@ -9,7 +9,7 @@ import { useTournament } from "~/features/tournament/tournament-context";
 import * as CheckIn from "~/features/tournament-bracket/core/CheckIn";
 import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tournament.server";
 import * as CSV from "~/modules/csv";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { isoString } from "~/utils/dates";
 import { downloadBlob, downloadCsv } from "~/utils/download";
 import { SENDOU_INK_BASE_URL, teamPage, userPage } from "~/utils/urls";
 import styles from "./ExportDialog.module.css";
@@ -322,12 +322,12 @@ export function scopedAndSortedTeams({
 			case "name":
 				return a.name.localeCompare(b.name);
 			case "registration":
-				return a.createdAt - b.createdAt;
+				return Temporal.Instant.compare(a.createdAt, b.createdAt);
 			default: {
 				const aSeed = a.seed ?? Number.POSITIVE_INFINITY;
 				const bSeed = b.seed ?? Number.POSITIVE_INFINITY;
 				if (aSeed !== bSeed) return aSeed - bSeed;
-				return a.createdAt - b.createdAt;
+				return Temporal.Instant.compare(a.createdAt, b.createdAt);
 			}
 		}
 	});
@@ -348,7 +348,7 @@ function teamFieldValue(
 		case "seed":
 			return team.seed !== null ? String(team.seed) : "";
 		case "registeredAt":
-			return databaseTimestampToDate(team.createdAt).toISOString();
+			return isoString(team.createdAt);
 		case "checkInStatus":
 			return hasActiveCheckIn(team, opts.checkInBracketIdxs)
 				? opts.checkedInLabel

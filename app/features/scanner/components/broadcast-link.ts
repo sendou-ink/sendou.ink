@@ -215,7 +215,10 @@ function advance(input: GameCues.GameCuesInput): void {
 		const isHudGone = cue.type === "end" && cue.trigger === "hudGone";
 		if (isHudGone) endedSummary = endedGameSummary(cue);
 		// live events are timed by the capture's clock, epoch seconds
-		const seenAt = cue.type === "ink" ? Date.now() : cue.t * 1000;
+		const seenAt =
+			cue.type === "ink"
+				? Temporal.Now.instant().epochMilliseconds
+				: cue.t * 1000;
 		if (cue.type === "start") currentGameId = Math.round(seenAt);
 		const gameId = currentGameId;
 		posting = posting.then(async () =>

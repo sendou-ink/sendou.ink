@@ -1,7 +1,6 @@
-import { addHours, subMinutes } from "date-fns";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import {
@@ -380,7 +379,7 @@ test.describe("Tournament bracket multi stage", () => {
 				division1,
 				{
 					...division2,
-					startTime: dateToDatabaseTimestamp(addHours(new Date(), 1)),
+					startTime: Temporal.Now.instant().add({ hours: 1 }),
 				},
 			],
 			mapPoolMaps: TO_MAP_POOL,
@@ -428,7 +427,7 @@ test.describe("Tournament bracket multi stage", () => {
 
 		await newTournament.form.fill("name", "Redemption Arc");
 		// start time in the past so the brackets can be started right away
-		await newTournament.setFirstDate(subMinutes(new Date(), 30));
+		await newTournament.setFirstDate(timeAgo({ minutes: 30 }));
 
 		await newTournament.goToStep("maps");
 		await newTournament.form.checkItems("mapPickingStyle", ["TO"]);

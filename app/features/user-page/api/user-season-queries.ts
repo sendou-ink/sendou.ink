@@ -19,10 +19,6 @@ import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeap
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
-import {
-	databaseTimestampToDate,
-	dateToYYYYMMDDInTimeZone,
-} from "~/utils/dates";
 import { badRequest, forbidden } from "~/utils/http-errors.server";
 import { invariant } from "~/utils/invariant";
 import { avatarUrl } from "~/utils/urls";
@@ -244,7 +240,7 @@ export const seasonSummaryGraphic = query(
 		"use server";
 
 		const loggedInUser = requireUser();
-		if (!Seasons.allStarted(new Date()).includes(season)) {
+		if (!Seasons.allStarted().includes(season)) {
 			badRequest();
 		}
 
@@ -464,10 +460,10 @@ async function seasonResults(args: {
 
 	const resultsByDate = new Map<string, typeof results>();
 	for (const result of results) {
-		const date = dateToYYYYMMDDInTimeZone(
-			databaseTimestampToDate(result.createdAt),
-			timeZone,
-		);
+		const date = result.createdAt
+			.toZonedDateTimeISO(timeZone)
+			.toPlainDate()
+			.toString();
 		resultsByDate.set(date, [...(resultsByDate.get(date) ?? []), result]);
 	}
 

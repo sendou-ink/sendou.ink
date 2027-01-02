@@ -53,7 +53,10 @@ export async function twitchFetch(
 
 		const resetHeader = res.headers.get("Ratelimit-Reset");
 		const resetTimestamp = resetHeader ? Number(resetHeader) : 0;
-		const waitMs = Math.max(resetTimestamp * 1000 - Date.now(), 1000);
+		const waitMs = Math.max(
+			resetTimestamp * 1000 - Temporal.Now.instant().epochMilliseconds,
+			1000,
+		);
 
 		if (waitMs > MAX_RATE_LIMIT_WAIT_MS) {
 			throw new Error(

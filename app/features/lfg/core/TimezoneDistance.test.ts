@@ -26,7 +26,7 @@ describe("TimezoneDistance.hourDifference", () => {
 
 	test("is positive when the other timezone's clock is ahead", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(new Date("2026-01-15T12:00:00Z"));
+		vi.setSystemTime("2026-01-15T12:00:00Z");
 
 		expect(TimezoneDistance.hourDifference("Europe/London", "Asia/Tokyo")).toBe(
 			9,
@@ -41,12 +41,12 @@ describe("TimezoneDistance.hourDifference", () => {
 	test("picks up a DST change that happens on a half hour in UTC", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 
-		vi.setSystemTime(new Date("2025-10-04T16:10:00Z"));
+		vi.setSystemTime("2025-10-04T16:10:00Z");
 		expect(
 			Math.abs(TimezoneDistance.hourDifference("Australia/Adelaide", "UTC")),
 		).toBe(9.5);
 
-		vi.setSystemTime(new Date("2025-10-04T16:45:00Z"));
+		vi.setSystemTime("2025-10-04T16:45:00Z");
 		expect(
 			Math.abs(TimezoneDistance.hourDifference("Australia/Adelaide", "UTC")),
 		).toBe(10.5);
@@ -71,11 +71,11 @@ describe("TimezoneDistance.timezonesWithin", () => {
 	test("keeps a timezone half an hour away within a one hour filter right after its DST change", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 
-		vi.setSystemTime(new Date("2026-10-03T16:10:00Z"));
+		vi.setSystemTime("2026-10-03T16:10:00Z");
 		TimezoneDistance.timezonesWithin("Australia/Melbourne", 1);
 
 		// Adelaide 03:15, Melbourne 03:45
-		vi.setSystemTime(new Date("2026-10-03T16:45:00Z"));
+		vi.setSystemTime("2026-10-03T16:45:00Z");
 		expect(
 			TimezoneDistance.timezonesWithin("Australia/Melbourne", 1),
 		).toContain("Australia/Adelaide");

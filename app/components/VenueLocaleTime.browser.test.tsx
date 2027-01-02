@@ -6,7 +6,7 @@ const OPTIONS: Intl.DateTimeFormatOptions = {
 	hour: "numeric",
 	minute: "numeric",
 };
-const DATE = new Date("2026-11-21T16:00:00.000Z");
+const DATE = Temporal.Instant.from("2026-11-21T16:00:00.000Z");
 
 const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const otherTimeZone =
@@ -14,7 +14,7 @@ const otherTimeZone =
 
 function renderTime(
 	venueTimezone: string | null,
-	{ to, inline }: { to?: Date; inline?: boolean } = {},
+	{ to, inline }: { to?: Temporal.Instant; inline?: boolean } = {},
 ) {
 	return render(() => (
 		<VenueLocaleTime
@@ -27,7 +27,7 @@ function renderTime(
 	));
 }
 
-const DATE_TO = new Date("2026-11-21T17:00:00.000Z");
+const DATE_TO = Temporal.Instant.from("2026-11-21T17:00:00.000Z");
 
 function formatter(timeZone?: string) {
 	const language =
@@ -39,7 +39,7 @@ function formatter(timeZone?: string) {
 }
 
 function formatted(timeZone?: string) {
-	return formatter(timeZone).format(DATE);
+	return formatter(timeZone).format(DATE.epochMilliseconds);
 }
 
 describe("VenueLocaleTime", () => {
@@ -88,7 +88,7 @@ describe("VenueLocaleTime", () => {
 		await expect
 			.element(
 				screen.getByText(
-					`${formatter(otherTimeZone).formatRange(DATE, DATE_TO)} local`,
+					`${formatter(otherTimeZone).formatRange(DATE.epochMilliseconds, DATE_TO.epochMilliseconds)} local`,
 				),
 			)
 			.toBeVisible();

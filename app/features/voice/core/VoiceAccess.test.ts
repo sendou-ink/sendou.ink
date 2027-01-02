@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import type { ResolvedRoom } from "~/features/chat/ChatRoomResolver.server";
-import { databaseTimestampNow } from "~/utils/dates";
 import * as VoiceAccess from "./VoiceAccess";
 
 const PLAYER_ID = 1;
@@ -33,7 +32,7 @@ function resolvedRoom(
 			OBSERVE: [ORGANIZER_ID],
 		},
 		closedAt: null,
-		expiresAt: databaseTimestampNow() + 3600,
+		expiresAt: Temporal.Now.instant().add({ hours: 1 }),
 		...overrides,
 	};
 }
@@ -114,13 +113,15 @@ describe("VoiceAccess.canJoin", () => {
 		},
 		{
 			why: "an observer of an expired room",
-			room: teamRoom({ expiresAt: databaseTimestampNow() - 1 }),
+			room: teamRoom({
+				expiresAt: Temporal.Now.instant().subtract({ seconds: 1 }),
+			}),
 			userId: ORGANIZER_ID,
 			expected: false,
 		},
 		{
 			why: "an observer of a closed room",
-			room: teamRoom({ closedAt: databaseTimestampNow() }),
+			room: teamRoom({ closedAt: Temporal.Now.instant() }),
 			userId: ORGANIZER_ID,
 			expected: false,
 		},

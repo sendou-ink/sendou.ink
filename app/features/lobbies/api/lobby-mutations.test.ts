@@ -1,4 +1,3 @@
-import { addDays, addHours, subDays, subMinutes } from "date-fns";
 import type * as v from "valibot";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
@@ -10,7 +9,6 @@ import * as associationQueries from "~/features/associations/api/association-que
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { notify } from "~/features/notifications/core/notify.server";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	assertResponseErrored,
 	callMutation,
@@ -124,7 +122,7 @@ describe("lobby mutations", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			},
 			{
 				signedUpUserIds: users.ids(8).slice(1),
@@ -162,7 +160,7 @@ describe("lobby mutations", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			},
 			{ signedUpUserIds: users.ids(7).slice(2) },
 		);
@@ -179,7 +177,7 @@ describe("lobby mutations", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			},
 			{ signedUpUserIds: users.ids(8).slice(2) },
 		);
@@ -197,7 +195,7 @@ describe("lobby mutations", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			},
 			{
 				signedUpUserIds: users.ids(5).slice(2),
@@ -217,7 +215,7 @@ describe("lobby mutations", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			},
 			{
 				signedUpUserIds: users.ids(8).slice(1),
@@ -237,7 +235,7 @@ describe("lobby mutations", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			},
 			{ checkedInUserIds: [hostId()] },
 		);
@@ -256,7 +254,7 @@ describe("lobby mutations", () => {
 	});
 
 	test("signing up to a started lobby while in another lobby is rejected", async () => {
-		const startedAt = dateToDatabaseTimestamp(subMinutes(new Date(), 1));
+		const startedAt = Temporal.Now.instant().subtract({ minutes: 1 });
 		await LobbyFactory.create(
 			{ hostUserId: visitorId(), startsAt: startedAt },
 			{ checkedInUserIds: [visitorId()] },
@@ -303,7 +301,7 @@ describe("lobby mutations", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 30)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 30 }),
 			},
 			{
 				signedUpUserIds: playerIds.slice(1),
@@ -345,7 +343,7 @@ describe("lobby mutations", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			},
 			{ checkedInUserIds: [hostId()] },
 		);
@@ -379,7 +377,7 @@ describe("lobby mutations", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: playerIds[0],
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 30)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 30 }),
 			},
 			{
 				signedUpUserIds: playerIds.slice(1),
@@ -419,7 +417,7 @@ describe("lobby mutations", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: playerIds[0],
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 30)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 30 }),
 			},
 			{
 				signedUpUserIds: playerIds.slice(1),
@@ -454,7 +452,7 @@ describe("lobby mutations", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: playerIds[0],
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 30)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 30 }),
 			},
 			{
 				signedUpUserIds: playerIds.slice(1),
@@ -486,7 +484,7 @@ describe("lobby mutations", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: playerIds[0],
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 30)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 30 }),
 			},
 			{
 				signedUpUserIds: playerIds.slice(1),
@@ -728,7 +726,7 @@ describe("lobby mutations", () => {
 				editBody(lobby.id, {
 					baseVisibility: association.id,
 					notFoundVisibility: {
-						at: addHours(new Date(), 2),
+						at: Temporal.Now.instant().add({ hours: 2 }),
 						forAssociation: "PUBLIC",
 					},
 				}),
@@ -760,15 +758,13 @@ describe("lobby mutations", () => {
 
 	test("the host edits a lobby whose staged audience came into effect over a day ago", async () => {
 		const association = await AssociationFactory.create({ userId: hostId() });
-		const stagedAt = subDays(new Date(), 2);
+		const stagedAt = Temporal.Now.instant().subtract({ hours: 48 });
 		const lobby = await LobbyFactory.create({
 			hostUserId: hostId(),
-			startsAt: dateToDatabaseTimestamp(addDays(new Date(), 7)),
+			startsAt: Temporal.Now.instant().add({ hours: 24 * 7 }),
 			visibility: {
 				forAssociation: association.id,
-				notFoundInstructions: [
-					{ at: dateToDatabaseTimestamp(stagedAt), forAssociation: null },
-				],
+				notFoundInstructions: [{ at: stagedAt, forAssociation: null }],
 			},
 		});
 
@@ -928,7 +924,7 @@ describe("lobby mutations: applications", () => {
 	test("accepting an applicant in SendouQ after the start signs them up without checking them in", async () => {
 		const lobby = await applicationLobby(
 			{ checkedInUserIds: [hostId()], appliedUserIds: [visitorId()] },
-			{ startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)) },
+			{ startsAt: Temporal.Now.instant().subtract({ minutes: 1 }) },
 		);
 		await SQGroupFactory.create({ memberUserIds: [visitorId()] });
 		await refreshSendouQInstance();
@@ -1071,7 +1067,7 @@ describe("lobby mutations: weapon reports", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 30)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 30 }),
 			},
 			{
 				signedUpUserIds: users.ids(8).slice(1),

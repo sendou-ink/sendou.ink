@@ -322,9 +322,17 @@ function game(
 	matchId: number,
 	winnerTeamId: number,
 	mode: "SZ" | "TC" | "RM" | "CB",
-	createdAt = 0,
+	reportedAfterSeconds = 0,
 ) {
-	return { matchId, winnerTeamId, mode, stageId: 1 as const, createdAt };
+	return {
+		matchId,
+		winnerTeamId,
+		mode,
+		stageId: 1 as const,
+		createdAt: Temporal.Instant.fromEpochMilliseconds(
+			reportedAfterSeconds * 1000,
+		),
+	};
 }
 
 function doubleElimination(teamCount: number) {

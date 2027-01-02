@@ -1,5 +1,4 @@
 import cachified from "@epic-web/cachified";
-import { minutesToMilliseconds } from "date-fns";
 import * as R from "remeda";
 import {
 	COMBINED_STREAMS_KEY,
@@ -27,7 +26,7 @@ export function cachedStreams() {
 	return cachified({
 		key: SENDOUQ_STREAMS_KEY,
 		cache,
-		ttl: ttl(minutesToMilliseconds(30)),
+		ttl: ttl(30 * 60 * 1000),
 		async getFreshValue() {
 			const matches = streamedMatches({
 				matchPlayers: await QStreamsRepository.findAllActiveMatchPlayers(),

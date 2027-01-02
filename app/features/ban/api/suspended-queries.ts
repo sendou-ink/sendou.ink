@@ -25,7 +25,8 @@ const readOwnBan = async () => {
 	}
 
 	return {
-		banned: bannedStatus.banned,
+		/** `null` for a ban without an end. */
+		until: bannedStatus.bannedUntil,
 		reason: bannedStatus.bannedReason,
 	};
 };

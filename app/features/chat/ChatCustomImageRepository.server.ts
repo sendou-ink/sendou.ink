@@ -3,7 +3,6 @@ import { db } from "~/db/sql";
 import type { ChatCustomImageKind, TablesInsertable } from "~/db/tables";
 import * as ModActionLogRepository from "~/features/admin/ModActionLogRepository.server";
 import { actorId } from "~/features/auth/core/user.server";
-import { databaseTimestampNow } from "~/utils/dates";
 import { commonUserJsonObject, userIsSupporter } from "~/utils/kysely.server";
 import type { MessageCustomImage } from "./chat-types";
 import * as Emotes from "./core/Emotes";
@@ -221,7 +220,7 @@ export async function deleteOwnById({
 }) {
 	const result = await db
 		.updateTable("ChatCustomImage")
-		.set({ deletedAt: databaseTimestampNow() })
+		.set({ deletedAt: Temporal.Now.instant() })
 		.where("ChatCustomImage.id", "=", id)
 		.where("ChatCustomImage.kind", "=", kind)
 		.where("ChatCustomImage.userId", "=", actorId())
@@ -252,7 +251,7 @@ export function removeByModerator(id: number) {
 			.executeTakeFirst();
 		if (!image) return null;
 
-		const now = databaseTimestampNow();
+		const now = Temporal.Now.instant();
 		await trx
 			.updateTable("ChatCustomImage")
 			.set({ deletedAt: image.deletedAt ?? now, moderatorRemovedAt: now })

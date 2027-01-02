@@ -7,10 +7,10 @@ import { NewVodPage } from "./pages/vods/new-vod-page";
 import { VodPage } from "./pages/vods/vod-page";
 import { VodsPage } from "./pages/vods/vods-page";
 
-const VIDEO_DATE = new Date(2024, 4, 15);
+const VIDEO_DATE = Temporal.PlainDate.from("2024-05-15");
 // the day is saved as its noon in UTC and shown in the viewer's timezone, far off UTC another day
 const FORMATTED_VIDEO_DATE = new Intl.DateTimeFormat("en-US").format(
-	new Date(Date.UTC(2024, 4, 15, 12)),
+	Temporal.Instant.from("2024-05-15T12:00:00Z").epochMilliseconds,
 );
 
 const LUNA_BLASTER: MainWeaponId = 200;

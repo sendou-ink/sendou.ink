@@ -10,7 +10,7 @@ import type { RememberedCall } from "./voice-persisted";
 
 const ROOM_ID = 1;
 const OTHER_ROOM_ID = 2;
-const MINUTE_MS = 60_000;
+const EPOCH = Temporal.Instant.fromEpochMilliseconds(0);
 
 const roomState = (
 	overrides: Partial<VoiceRoomState> = {},
@@ -115,7 +115,7 @@ function setup({
 		rememberCall: vi.fn(),
 		takeRememberedCall: vi.fn((): RememberedCall | null => null),
 		isPageReload: vi.fn(() => true),
-		now: vi.fn(() => 0),
+		now: vi.fn(() => EPOCH),
 		wait: vi.fn(async (_ms: number) => {}),
 		waitUntilOnline: vi.fn(async () => {}),
 	};
@@ -333,7 +333,7 @@ describe("createVoiceClient", () => {
 
 		expect(deps.rememberCall).toHaveBeenCalledWith({
 			roomId: ROOM_ID,
-			at: 0,
+			at: EPOCH,
 			kind: "CLOSED",
 		});
 	});
@@ -342,7 +342,7 @@ describe("createVoiceClient", () => {
 		const { client, deps } = setup();
 		deps.takeRememberedCall.mockReturnValue({
 			roomId: ROOM_ID,
-			at: 0,
+			at: EPOCH,
 			kind: "CLOSED",
 		});
 
@@ -358,7 +358,7 @@ describe("createVoiceClient", () => {
 		const { client, deps } = setup({ postRoomAction: async () => null });
 		deps.takeRememberedCall.mockReturnValue({
 			roomId: ROOM_ID,
-			at: 0,
+			at: EPOCH,
 			kind: "CLOSED",
 		});
 
@@ -376,10 +376,10 @@ describe("createVoiceClient", () => {
 		deps.isPageReload.mockReturnValue(reload);
 		deps.takeRememberedCall.mockReturnValue({
 			roomId: ROOM_ID,
-			at: 0,
+			at: EPOCH,
 			kind: "CLOSED",
 		});
-		deps.now.mockReturnValue(reload ? MINUTE_MS : 0);
+		deps.now.mockReturnValue(reload ? EPOCH.add({ minutes: 1 }) : EPOCH);
 
 		await client.rejoinAfterReload();
 
@@ -390,12 +390,12 @@ describe("createVoiceClient", () => {
 	test("hiding the page remembers the call and showing it again forgets it", async () => {
 		const { client, deps } = setup();
 		await client.join(ROOM_ID);
-		deps.now.mockReturnValue(5);
+		deps.now.mockReturnValue(EPOCH.add({ seconds: 5 }));
 
 		client.setPageHidden(true);
 		expect(deps.rememberCall).toHaveBeenLastCalledWith({
 			roomId: ROOM_ID,
-			at: 5,
+			at: EPOCH.add({ seconds: 5 }),
 			kind: "HIDDEN",
 		});
 
@@ -414,7 +414,7 @@ describe("createVoiceClient", () => {
 
 		expect(deps.rememberCall).toHaveBeenLastCalledWith({
 			roomId: OTHER_ROOM_ID,
-			at: 0,
+			at: EPOCH,
 			kind: "HIDDEN",
 		});
 	});
@@ -434,10 +434,10 @@ describe("createVoiceClient", () => {
 		deps.isPageReload.mockReturnValue(false);
 		deps.takeRememberedCall.mockReturnValue({
 			roomId: ROOM_ID,
-			at: 0,
+			at: EPOCH,
 			kind: "HIDDEN",
 		});
-		deps.now.mockReturnValue(10 * MINUTE_MS);
+		deps.now.mockReturnValue(EPOCH.add({ minutes: 10 }));
 
 		await client.rejoinAfterReload();
 
@@ -451,10 +451,10 @@ describe("createVoiceClient", () => {
 		const { client, deps } = setup();
 		deps.takeRememberedCall.mockReturnValue({
 			roomId: ROOM_ID,
-			at: 0,
+			at: EPOCH,
 			kind: "HIDDEN",
 		});
-		deps.now.mockReturnValue(60 * MINUTE_MS);
+		deps.now.mockReturnValue(EPOCH.add({ minutes: 60 }));
 
 		await client.rejoinAfterReload();
 
@@ -478,10 +478,10 @@ describe("createVoiceClient", () => {
 		deps.fetchRoom.mockResolvedValue(roomState({ canJoin: false }));
 		deps.takeRememberedCall.mockReturnValue({
 			roomId: ROOM_ID,
-			at: 0,
+			at: EPOCH,
 			kind: "HIDDEN",
 		});
-		deps.now.mockReturnValue(60 * MINUTE_MS);
+		deps.now.mockReturnValue(EPOCH.add({ minutes: 60 }));
 
 		await client.rejoinAfterReload();
 
@@ -492,10 +492,10 @@ describe("createVoiceClient", () => {
 		const { client, deps } = setup();
 		deps.takeRememberedCall.mockReturnValue({
 			roomId: ROOM_ID,
-			at: 0,
+			at: EPOCH,
 			kind: "HIDDEN",
 		});
-		deps.now.mockReturnValue(60 * MINUTE_MS);
+		deps.now.mockReturnValue(EPOCH.add({ minutes: 60 }));
 		await client.rejoinAfterReload();
 
 		await client.follow({ roomIds: [ROOM_ID], targetRoomId: OTHER_ROOM_ID });
@@ -511,7 +511,7 @@ describe("createVoiceClient", () => {
 		const { client, deps } = setup();
 		deps.takeRememberedCall.mockReturnValue({
 			roomId: ROOM_ID,
-			at: 0,
+			at: EPOCH,
 			kind: "CLOSED",
 		});
 		await client.follow({ roomIds: [ROOM_ID], targetRoomId: OTHER_ROOM_ID });
@@ -532,10 +532,10 @@ describe("createVoiceClient", () => {
 			.mockResolvedValueOnce(roomState());
 		deps.takeRememberedCall.mockReturnValue({
 			roomId: ROOM_ID,
-			at: 0,
+			at: EPOCH,
 			kind: "HIDDEN",
 		});
-		deps.now.mockReturnValue(60 * MINUTE_MS);
+		deps.now.mockReturnValue(EPOCH.add({ minutes: 60 }));
 
 		const rejoining = client.rejoinAfterReload();
 		await client.follow({ roomIds: [ROOM_ID], targetRoomId: OTHER_ROOM_ID });
@@ -969,7 +969,7 @@ describe("createVoiceClient", () => {
 		await client.join(ROOM_ID);
 		client.markConnected("local");
 		deps.waitUntilOnline.mockImplementation(async () => {
-			deps.now.mockReturnValue(10 * 60_000);
+			deps.now.mockReturnValue(EPOCH.add({ minutes: 10 }));
 		});
 
 		await client.reconnect(null);

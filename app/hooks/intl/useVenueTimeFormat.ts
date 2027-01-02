@@ -45,10 +45,10 @@ export function useVenueTimeFormat(
 		};
 	};
 
-	const format = (date: Date | number) =>
-		present((formatter) => formatter.format(date));
+	const format = (time: Temporal.Instant) =>
+		present((formatter) => formatter.format(time));
 
-	const formatRange = (from: Date | number, to: Date | number) =>
+	const formatRange = (from: Temporal.Instant, to: Temporal.Instant) =>
 		present((formatter) => formatter.formatRange(from, to));
 
 	return { format, formatRange, isLoaded };

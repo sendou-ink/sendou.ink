@@ -1,10 +1,10 @@
-import { addWeeks } from "date-fns";
 import * as R from "remeda";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { viewerTimezoneAsyncLocalStorage } from "~/features/timezone/timezone-context.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import { timeFromNow } from "~/utils/dates";
 import { assertResponseErrored, callMutation } from "~/utils/Test";
 import * as AvailabilityRepository from "../AvailabilityRepository.server";
 import { SCHEDULE_VISIBILITY_FRIENDS_VALUE } from "../availability-constants";
@@ -12,7 +12,7 @@ import * as Availability from "../core/Availability";
 import * as ScheduleViews from "../core/ScheduleViews.server";
 import * as mutations from "./schedule-mutations";
 
-const DAY_SECONDS = 24 * 60 * 60;
+const DAY_HOURS = 24;
 const TIMEZONE = "UTC";
 const HELSINKI = "Europe/Helsinki";
 const NEW_YORK = "America/New_York";
@@ -38,13 +38,13 @@ const saveScheduleVisibility = (
 
 const weekDays = (weeksFromNow: number, timezone = TIMEZONE) => {
 	const weekStartsAt = Availability.weekStartsAt(
-		addWeeks(new Date(), weeksFromNow),
+		timeFromNow({ weeks: weeksFromNow }),
 		timezone,
 	);
 
 	return R.range(0, 7).map((dayIndex) => ({
 		date: Availability.dateInTimezone(
-			weekStartsAt + dayIndex * DAY_SECONDS + DAY_SECONDS / 2,
+			weekStartsAt.add({ hours: dayIndex * DAY_HOURS + 12 }),
 			timezone,
 		),
 		ranges: [] as Array<{ start: number; end: number }>,
@@ -58,8 +58,8 @@ const withViewerTimezone = <T>(timezone: string | null, fn: () => Promise<T>) =>
 const savedSlotsOf = async (userId: number) => {
 	const weeks = await AvailabilityRepository.findAllWeeksByUserIds({
 		userIds: [userId],
-		startsAt: 0,
-		endsAt: Number.MAX_SAFE_INTEGER,
+		startsAt: Temporal.Instant.fromEpochMilliseconds(0),
+		endsAt: Temporal.Now.instant().add({ hours: 24 * 365 }),
 	});
 
 	return weeks.map((week) => ({ timezone: week.timezone, slots: week.slots }));
@@ -91,7 +91,10 @@ describe("saveWeek", () => {
 		expect(
 			await AvailabilityRepository.hasReportedWeek({
 				userId: user.id,
-				weekStartsAt: Availability.weekStartsAt(new Date(), TIMEZONE),
+				weekStartsAt: Availability.weekStartsAt(
+					Temporal.Now.instant(),
+					TIMEZONE,
+				),
 			}),
 		).toBe(true);
 	});
@@ -127,11 +130,11 @@ describe("saveWeek", () => {
 
 	describe("when the viewer's timezone differs from the editor's", () => {
 		// a Tuesday, so the next week is the same one in every timezone used
-		const NOW = new Date("2026-12-08T12:00:00Z");
+		const NOW = Temporal.Instant.from("2026-12-08T12:00:00Z");
 
 		beforeEach(() => {
 			vi.useFakeTimers({ toFake: ["Date"] });
-			vi.setSystemTime(NOW);
+			vi.setSystemTime(NOW.epochMilliseconds);
 		});
 		afterEach(() => {
 			vi.useRealTimers();
@@ -152,12 +155,12 @@ describe("saveWeek", () => {
 					timezone: HELSINKI,
 					slots: [
 						{
-							startsAt: Availability.localToTimestamp({
+							startsAt: Availability.localToInstant({
 								date: days[THURSDAY].date,
 								time: "20:00",
 								timezone: HELSINKI,
 							}),
-							endsAt: Availability.localToTimestamp({
+							endsAt: Availability.localToInstant({
 								date: days[THURSDAY].date,
 								time: "23:30",
 								timezone: HELSINKI,

@@ -18,7 +18,6 @@ import {
 	requirePermission,
 	requireRole,
 } from "~/modules/permissions/guards.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import { id } from "~/utils/schema";
 import { mySlugify } from "~/utils/slugify";
@@ -186,9 +185,7 @@ export const banUser = defineFormMutation(
 			organizationId: organization.id,
 			userId: values.userId,
 			privateNote: values.privateNote,
-			expiresAt: values.expiresAt
-				? dateToDatabaseTimestamp(values.expiresAt)
-				: null,
+			expiresAt: values.expiresAt ?? null,
 		});
 
 		logger.info(

@@ -37,6 +37,7 @@ const SNAPSHOT_ITEMS = [
 	"vite-css-plugins.ts",
 	"vite-file-routes.ts",
 	"vite-i18n-plugin.ts",
+	"vite-temporal-polyfill-plugin.ts",
 ];
 /** What the React app's build needs of its commit, besides `SNAPSHOT_ITEMS`. */
 const REACT_EXTRA_ITEMS = [
@@ -72,14 +73,14 @@ const { values } = parseArgs({
 const apps = values.only ? [values.only as AppName] : [...APPS];
 
 for (const app of apps) {
-	const startedAt = Date.now();
+	const startedAt = performance.now();
 	if (app === "react") exportReactCommit();
 	else snapshot(app);
 	fs.writeFileSync(path.join(appDir(app), ".env"), productionClientEnv());
 	build(app);
 	// biome-ignore lint/suspicious/noConsole: CLI output
 	console.log(
-		`${app}: built in ${((Date.now() - startedAt) / 1000).toFixed(0)} s → ${appDir(app)}`,
+		`${app}: built in ${((performance.now() - startedAt) / 1000).toFixed(0)} s → ${appDir(app)}`,
 	);
 }
 

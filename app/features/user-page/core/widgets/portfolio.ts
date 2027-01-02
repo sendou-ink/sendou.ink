@@ -2,6 +2,7 @@ import * as R from "remeda";
 import type * as v from "valibot";
 import { USER } from "~/features/user-page/user-page-constants";
 import type { FormObjectSchema } from "~/form/types";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { TIMEZONES } from "~/utils/timezones";
 import type { ExtractWidgetSettings, StoredWidget, WidgetId } from "./types";
 import {
@@ -108,7 +109,7 @@ export const ALL_WIDGETS = {
 			id: "countdown",
 			slot: "side",
 			schema: countdownSchema,
-			defaultSettings: { title: "", date: new Date() },
+			defaultSettings: { title: "", date: Temporal.Now.instant() },
 		}),
 		defineWidget({
 			id: "markdown",
@@ -399,7 +400,7 @@ export function trophySettingsWithReplacedIds(
 		hiddenTrophyIds: replace(settings.hiddenTrophyIds),
 	};
 
-	return R.isDeepEqual(result, settings) ? null : result;
+	return isDeepEqual(result, settings) ? null : result;
 }
 
 function defineWidget<

@@ -1,5 +1,4 @@
 import type { Tables } from "~/db/tables";
-import { databaseTimestampToDate } from "~/utils/dates";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import type { GroupExpiryStatus } from "../q-types";
 
@@ -38,24 +37,19 @@ export function canSuggest(group: { members: unknown[] }) {
 }
 
 /** When the group falls out of the looking pool unless an action refreshes it. */
-export function groupExpiresAt(latestActionAt: number) {
-	return new Date(
-		databaseTimestampToDate(latestActionAt).getTime() + GROUP_EXPIRES_IN_MS,
-	);
+export function groupExpiresAt(latestActionAt: Temporal.Instant) {
+	return latestActionAt.add({ milliseconds: GROUP_EXPIRES_IN_MS });
 }
 
 export function groupExpiryStatus(
-	latestActionAt: number,
+	latestActionAt: Temporal.Instant,
 ): GroupExpiryStatus | null {
-	const expiresAt = groupExpiresAt(latestActionAt).getTime();
+	// in ms as every group of the pool is checked each time someone looks at it
+	const idleMs =
+		Temporal.Now.instant().epochMilliseconds - latestActionAt.epochMilliseconds;
 
-	const now = Date.now();
-
-	if (now > expiresAt) {
-		return "EXPIRED";
-	}
-
-	if (now + GROUP_EXPIRING_SOON_IN_MS > expiresAt) {
+	if (idleMs > GROUP_EXPIRES_IN_MS) return "EXPIRED";
+	if (idleMs > GROUP_EXPIRES_IN_MS - GROUP_EXPIRING_SOON_IN_MS) {
 		return "EXPIRING_SOON";
 	}
 

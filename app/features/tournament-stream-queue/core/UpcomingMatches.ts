@@ -5,7 +5,6 @@
  * Unless the viewer asks for all of them, matches far off (or with no estimate of when they become playable) are left
  * out too.
  */
-import { minutesToMilliseconds } from "date-fns";
 import { removeDiacritics } from "~/utils/strings";
 import type { UPCOMING_MATCH_SORTS } from "../tournament-stream-queue-search-params";
 import type {
@@ -55,8 +54,7 @@ export function arrange(
 ): { rounds: StreamQueueUpcomingRound[]; farOffCount: number } {
 	const query = normalized(team.trim());
 	const isFarOff = (match: StreamQueueUpcomingMatch) =>
-		!match.eta ||
-		match.eta.earliest - now > minutesToMilliseconds(FAR_OFF_MINUTES);
+		!match.eta || match.eta.earliest - now > FAR_OFF_MINUTES * 60_000;
 	let farOffCount = 0;
 
 	const arranged = rounds.flatMap((upcomingRound) => {

@@ -83,7 +83,7 @@ type FriendsPageOrderable = {
 	presence: PresenceStatus;
 	schedule: unknown;
 	/** Missing for team members who aren't friends, who then sort after the friends they tie with. */
-	friendshipCreatedAt?: number | null;
+	friendshipCreatedAt?: Temporal.Instant | null;
 };
 
 /**
@@ -96,7 +96,7 @@ export function friendsPage<T extends FriendsPageOrderable>(items: T[]) {
 		[sectionSortValue, "asc"],
 		[(item) => activitySortValue(item.activityType), "desc"],
 		[(item) => (item.schedule ? 1 : 0), "desc"],
-		[(item) => item.friendshipCreatedAt ?? 0, "desc"],
+		[(item) => item.friendshipCreatedAt?.epochMilliseconds ?? 0, "desc"],
 	);
 }
 

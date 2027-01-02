@@ -310,10 +310,10 @@ export function setStations({
 				name: station.name,
 				locationNote: station.locationNote,
 				castAccount: station.castAccount
-					? JSON.stringify({
+					? {
 							platform: station.castAccount.platform,
 							account: station.castAccount.account,
-						})
+						}
 					: null,
 				position,
 			},
@@ -353,10 +353,10 @@ export function setStations({
 		await trx
 			.updateTable("Tournament")
 			.set({
-				settings: JSON.stringify({
+				settings: {
 					...settings,
 					autoAssignStations: autoAssign,
-				}),
+				},
 			})
 			.where("Tournament.id", "=", tournamentId)
 			.execute();

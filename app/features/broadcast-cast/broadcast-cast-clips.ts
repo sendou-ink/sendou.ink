@@ -13,6 +13,7 @@ import {
 	loadClipBlob,
 	type ScannerClip,
 } from "~/features/scanner/store/clips";
+import { isDeepEqual } from "~/utils/deep-equal";
 import type { BroadcastClip, CastBroadcastState } from "./broadcast-cast-types";
 
 // the capture may run in another tab, which can't tell this one it cut a clip
@@ -94,7 +95,7 @@ export function useClipSources(
 			recentIds: previous ?? [],
 		});
 
-		return previous && R.isDeepEqual(next, previous) ? previous : next;
+		return previous && isDeepEqual(next, previous) ? previous : next;
 	});
 
 	return () => {

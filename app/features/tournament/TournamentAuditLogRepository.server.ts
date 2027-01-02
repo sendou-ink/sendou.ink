@@ -1,10 +1,9 @@
-import { sub } from "date-fns";
 import type { Transaction } from "kysely";
 import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import type { TournamentAuditLogMetadata } from "~/db/tables-json";
 import { actorId } from "~/features/auth/core/user.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
 import { commonUserSelect, jsonObjectFrom } from "~/utils/kysely.server";
 
 export const AUDIT_LOG_PAGE_SIZE = 30;
@@ -60,7 +59,7 @@ export async function insert(args: InsertArgs, trx: Transaction<DB>) {
 			actorUserId: actorId(),
 			subjectUserId: args.subjectUserId ?? null,
 			tournamentTeamHistoryId,
-			metadata: args.metadata ? JSON.stringify(args.metadata) : null,
+			metadata: args.metadata ?? null,
 		})
 		.execute();
 }
@@ -82,7 +81,7 @@ export async function insertTournamentEvent(
 			actorUserId: actorId(),
 			subjectUserId: null,
 			tournamentTeamHistoryId: null,
-			metadata: JSON.stringify(args.metadata),
+			metadata: args.metadata,
 		})
 		.execute();
 }
@@ -185,11 +184,7 @@ export async function countByTournamentId(filters: LogFilters) {
 export function deleteOld() {
 	return db
 		.deleteFrom("TournamentAuditLog")
-		.where(
-			"createdAt",
-			"<",
-			dateToDatabaseTimestamp(sub(new Date(), { months: 3 })),
-		)
+		.where("createdAt", "<", timeAgo({ months: 3 }))
 		.executeTakeFirst();
 }
 

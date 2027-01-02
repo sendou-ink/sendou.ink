@@ -1,27 +1,25 @@
-import { tz } from "@date-fns/tz";
 import { query } from "@solidjs/router";
-import { addDays, addHours, startOfWeek, subDays, subHours } from "date-fns";
 import * as R from "remeda";
 import * as v from "valibot";
 import type { UserPreferences } from "~/db/tables-json";
 import { getUser } from "~/features/auth/core/user.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { notFound } from "~/utils/http-errors.server";
-import type { DayMonthYear } from "~/utils/schema";
 import type { NoArgsQueryData } from "~/utils/types";
 import * as CalendarRepository from "../CalendarRepository.server";
-import { DAYS_SHOWN_AT_A_TIME } from "../calendar-constants";
 import { calendarFiltersSearchParamsSchema } from "../calendar-schemas";
 import {
 	type calendarSearchParams,
 	calendarSearchParamsSchema,
+	dayViewed,
 } from "../calendar-search-params";
 import * as CalendarEvent from "../core/CalendarEvent";
+import * as CalendarWeek from "../core/CalendarWeek";
 import * as LanVenue from "../core/LanVenue";
 
-// UTC-12 and UTC+14
-const EARLIEST_UTC_OFFSET_HOURS = 12;
-const LATEST_UTC_OFFSET_HOURS = 14;
+const EARLIEST_TIME_ZONE = "-12:00";
+const LATEST_TIME_ZONE = "+14:00";
 
 export type CalendarWeekData = Awaited<ReturnType<typeof calendarWeek>>;
 
@@ -42,16 +40,10 @@ export const calendarWeek = query(
 			searchParams,
 		);
 		if (!parsedSearchParams.success) notFound();
-		const { day, month, year } = parsedSearchParams.output;
 
 		const user = getUser();
 
-		const dateViewed =
-			typeof day === "number" &&
-			typeof month === "number" &&
-			typeof year === "number"
-				? { day, month, year }
-				: undefined;
+		const dateViewed = dayViewed(parsedSearchParams.output);
 
 		const events = await CalendarRepository.findAllBetweenTwoTimestamps(
 			fetchedRange(dateViewed),
@@ -64,7 +56,7 @@ export const calendarWeek = query(
 
 		const canSaveAsDefault =
 			user !== undefined &&
-			!R.isDeepEqual(
+			!isDeepEqual(
 				filters,
 				user.preferences?.defaultCalendarFilters
 					? v.parse(
@@ -96,26 +88,25 @@ export const lanMap = query(async () => {
  * The week viewed with a day of slack on each side, as the client shows it in its own timezone. The client also
  * resolves the default week, from its own clock: covers every week that is the current one in some timezone.
  */
-function fetchedRange(dateViewed: DayMonthYear | undefined) {
-	const now = new Date();
-	const viewed = dateViewed
-		? new Date(Date.UTC(dateViewed.year, dateViewed.month, dateViewed.day))
-		: undefined;
+function fetchedRange(dateViewed: Temporal.PlainDate | null) {
+	const shownWeek = (date: Temporal.PlainDate) =>
+		CalendarWeek.around(date).shown;
+
+	const first = shownWeek(
+		dateViewed ?? Temporal.Now.plainDateISO(EARLIEST_TIME_ZONE),
+	)[0];
+	const last = shownWeek(
+		dateViewed ?? Temporal.Now.plainDateISO(LATEST_TIME_ZONE),
+	).at(-1)!;
 
 	return {
-		startTime: subDays(
-			mondayUTC(viewed ?? subHours(now, EARLIEST_UTC_OFFSET_HOURS)),
-			1,
-		),
-		endTime: addDays(
-			mondayUTC(viewed ?? addHours(now, LATEST_UTC_OFFSET_HOURS)),
-			DAYS_SHOWN_AT_A_TIME + 1,
-		),
+		startTime: startOfDayUTC(first.subtract({ days: 1 })),
+		endTime: startOfDayUTC(last.add({ days: 2 })),
 	};
 }
 
-function mondayUTC(date: Date) {
-	return startOfWeek(date, { weekStartsOn: 1, in: tz("UTC") });
+function startOfDayUTC(date: Temporal.PlainDate) {
+	return date.toZonedDateTime("UTC").toInstant();
 }
 
 function resolveFilters(

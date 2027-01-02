@@ -24,7 +24,10 @@ describe("plainJson", () => {
 	});
 
 	test.each([
-		{ why: "a date", value: { at: new Date(0), gone: undefined } },
+		{
+			why: "a date",
+			value: { at: Temporal.Instant.fromEpochMilliseconds(0), gone: undefined },
+		},
 		{ why: "a map", value: { map: new Map([[1, 2]]) } },
 		{ why: "a promise", value: { later: Promise.resolve(1) } },
 		{ why: "NaN", value: { score: Number.NaN } },

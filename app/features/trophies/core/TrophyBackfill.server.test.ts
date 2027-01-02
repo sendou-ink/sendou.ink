@@ -1,4 +1,3 @@
-import { sub } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as BadgeFactory from "~/db/seed/factories/BadgeFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
@@ -7,7 +6,7 @@ import * as TrophyFactory from "~/db/seed/factories/TrophyFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type * as Progression from "~/features/tournament-bracket/core/Progression";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
 import * as TrophyBackfill from "./TrophyBackfill.server";
 
 const SINGLE_BRACKET: Progression.ParsedBracket[] = [
@@ -226,11 +225,11 @@ describe("TrophyBackfill.backfillableTournaments", () => {
 	test("lists newest tournaments first", async () => {
 		const older = await createFinalized({
 			name: "Weekly Cup #1",
-			startTimes: [daysAgoTimestamp(14)],
+			startTimes: [timeAgo({ days: 14 })],
 		});
 		const newer = await createFinalized({
 			name: "Weekly Cup #2",
-			startTimes: [daysAgoTimestamp(7)],
+			startTimes: [timeAgo({ days: 7 })],
 		});
 
 		expect(
@@ -260,7 +259,3 @@ describe("TrophyBackfill.backfillableTournaments", () => {
 		).toBe(null);
 	});
 });
-
-function daysAgoTimestamp(days: number) {
-	return dateToDatabaseTimestamp(sub(new Date(), { days }));
-}

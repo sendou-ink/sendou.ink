@@ -1,6 +1,5 @@
 import { db } from "~/db/sql";
 import * as Seasons from "~/features/mmr/core/Seasons";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
 
@@ -19,9 +18,7 @@ const season = rawNth
 invariant(season, "No season found");
 
 logger.info(`Checking status for season ${season.nth}`);
-logger.info(
-	`Season period: ${season.starts.toISOString()} - ${season.ends.toISOString()}`,
-);
+logger.info(`Season period: ${season.starts} - ${season.ends}`);
 
 const activeMatches = await db
 	.selectFrom("GroupMatch")
@@ -40,9 +37,6 @@ if (activeMatchIds.length > 0) {
 	logger.info("No active matches found");
 }
 
-const seasonStartTimestamp = dateToDatabaseTimestamp(season.starts);
-const seasonEndTimestamp = dateToDatabaseTimestamp(season.ends);
-
 const tournaments = await db
 	.selectFrom("Tournament")
 	.innerJoin("CalendarEvent", "CalendarEvent.tournamentId", "Tournament.id")
@@ -58,8 +52,8 @@ const tournaments = await db
 		"CalendarEvent.name",
 		"CalendarEventDate.startsAt",
 	])
-	.where("CalendarEventDate.startsAt", ">=", seasonStartTimestamp)
-	.where("CalendarEventDate.startsAt", "<=", seasonEndTimestamp)
+	.where("CalendarEventDate.startsAt", ">=", season.starts)
+	.where("CalendarEventDate.startsAt", "<=", season.ends)
 	.orderBy("CalendarEventDate.startsAt")
 	.execute();
 
@@ -72,8 +66,9 @@ if (unfinalizedTournaments.length > 0) {
 		`Unfinalized ranked tournaments (${unfinalizedTournaments.length}):`,
 	);
 	for (const tournament of unfinalizedTournaments) {
-		const date = new Date(tournament.startsAt * 1000).toISOString();
-		logger.info(`  - ID ${tournament.id}: "${tournament.name}" (${date})`);
+		logger.info(
+			`  - ID ${tournament.id}: "${tournament.name}" (${tournament.startsAt})`,
+		);
 	}
 } else {
 	logger.info("No unfinalized ranked tournaments found");

@@ -4,6 +4,11 @@ import {
 	isDatabaseQueried,
 	markDatabaseUnqueried,
 } from "~/db/write-tracker";
+import { readTemporalNowFromDate } from "~/utils/clock-test-utils";
+import { compareTemporalByValue } from "~/utils/temporal-equality-test-utils";
+
+readTemporalNowFromDate();
+compareTemporalByValue();
 
 // wipes the database after any test that wrote to it and drops the in-process state read from it;
 // the dynamic imports keep tests that never touch the database from opening the connection

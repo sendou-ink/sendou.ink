@@ -1,13 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { addHours, getISOWeek, getISOWeekYear, subHours } from "date-fns";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import type { GetTournamentTeamsResponse } from "~/features/api-public/schema";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
+import { localDay } from "./helpers/calendar-slot";
 import type { Factories } from "./helpers/factories";
 import { expect, impersonate, test } from "./helpers/playwright";
 import { createRosters } from "./helpers/rosters";
@@ -126,11 +126,11 @@ test.describe("Public API", () => {
 		const teamRosters = await createRosters(factories, {
 			teamCount: TEAM_COUNT,
 		});
-		const startedAt = subHours(new Date(), 2);
+		const startedAt = timeAgo({ hours: 2 });
 		const tournament = await factories.TournamentFactory.createPlayed(
 			{
 				authorId: ADMIN_ID,
-				startTimes: [dateToDatabaseTimestamp(startedAt)],
+				startTimes: [startedAt],
 			},
 			{ teamRosters },
 		);
@@ -169,7 +169,7 @@ test.describe("Public API", () => {
 			`/api/tournament/${tournament.id}/brackets/0`,
 			`/api/tournament/${tournament.id}/brackets/0/standings`,
 			`/api/tournament-match/${tournamentMatchId}`,
-			`/api/calendar/${getISOWeekYear(startedAt)}/${getISOWeek(startedAt)}`,
+			`/api/calendar/${localDay(startedAt).yearOfWeek}/${localDay(startedAt).weekOfYear}`,
 			`/api/team/${team.id}`,
 			`/api/org/${organization.id}`,
 			`/api/sendouq/active-match/${alpha[0].id}`,
@@ -484,7 +484,7 @@ async function organizedTournament(
 
 	const tournament = await factories.TournamentFactory.create({
 		authorId: ADMIN_ID,
-		startTimes: [dateToDatabaseTimestamp(addHours(new Date(), 2))],
+		startTimes: [Temporal.Now.instant().add({ hours: 2 })],
 		...(bracketProgression ? { bracketProgression } : {}),
 	});
 

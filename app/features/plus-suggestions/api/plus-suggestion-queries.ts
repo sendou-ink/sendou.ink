@@ -4,7 +4,7 @@ import { getUser } from "~/features/auth/core/user.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import {
 	nextNonCompletedVoting,
-	rangeToMonthYear,
+	votingMonthOf,
 } from "~/features/plus-voting/core";
 import { redirect } from "~/utils/http";
 import { notFound } from "~/utils/http-errors.server";
@@ -28,7 +28,7 @@ export const plusSuggestions = query(async (tier: PlusTierParam) => {
 	if (!parsedTier.success) notFound();
 	const shownTier = Number(parsedTier.output);
 
-	const nextVotingRange = nextNonCompletedVoting(new Date());
+	const nextVotingRange = nextNonCompletedVoting();
 
 	if (!nextVotingRange) {
 		return {
@@ -43,7 +43,7 @@ export const plusSuggestions = query(async (tier: PlusTierParam) => {
 	}
 
 	const user = getUser();
-	const monthYear = rangeToMonthYear(nextVotingRange);
+	const votingMonth = votingMonthOf(nextVotingRange);
 
 	if (user) {
 		await resolveNotifications({
@@ -54,11 +54,11 @@ export const plusSuggestions = query(async (tier: PlusTierParam) => {
 	}
 
 	const suggestions = await PlusSuggestionRepository.findAllByMonth({
-		...monthYear,
+		votingMonth,
 		tier: shownTier,
 	});
 	const summary = await PlusSuggestionRepository.findMonthSummary({
-		...monthYear,
+		votingMonth,
 		userId: user?.id ?? null,
 	});
 
@@ -75,12 +75,12 @@ export const suggestableTiers = query(async () => {
 
 	const user = getUser();
 
-	const nextVotingRange = nextNonCompletedVoting(new Date());
+	const nextVotingRange = nextNonCompletedVoting();
 	const hasSuggestedThisMonth =
 		user && nextVotingRange
 			? (
 					await PlusSuggestionRepository.findMonthSummary({
-						...rangeToMonthYear(nextVotingRange),
+						votingMonth: votingMonthOf(nextVotingRange),
 						userId: user.id,
 					})
 				).hasSuggested

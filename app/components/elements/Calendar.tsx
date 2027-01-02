@@ -1,17 +1,3 @@
-import {
-	addDays,
-	addMonths,
-	addYears,
-	eachDayOfInterval,
-	endOfMonth,
-	endOfWeek,
-	isSameDay,
-	isSameMonth,
-	isToday,
-	startOfDay,
-	startOfMonth,
-	startOfWeek,
-} from "date-fns";
 import * as R from "remeda";
 import { createMemo, createUniqueId, For, flush, Show } from "solid-js";
 import { ChevronLeft, ChevronRight } from "~/components/icons/lucide";
@@ -21,12 +7,14 @@ import styles from "./Calendar.module.css";
 
 const DAYS_IN_WEEK = 7;
 
+type FirstDayOfWeek = "sun" | "mon";
+
 export interface SendouCalendarProps {
-	value: Date | null;
-	onChange: (date: Date) => void;
+	value: Temporal.PlainDate | null;
+	onChange: (date: Temporal.PlainDate) => void;
 	class?: string;
 	weekSelection?: boolean;
-	firstDayOfWeek?: "sun" | "mon";
+	firstDayOfWeek?: FirstDayOfWeek;
 }
 
 /**
@@ -35,79 +23,68 @@ export interface SendouCalendarProps {
  * (years with Shift), following focus across month boundaries.
  */
 export function SendouCalendar(props: SendouCalendarProps) {
-	const { formatter: headingFormatter } = useDateTimeFormat(
-		{
-			month: "long",
-			year: "numeric",
-		},
-		{ wallClock: true },
-	);
-	const { formatter: weekdayFormatter } = useDateTimeFormat(
-		{
-			weekday: "narrow",
-		},
-		{ wallClock: true },
-	);
-	const { formatter: dayFormatter } = useDateTimeFormat(
-		{
-			weekday: "long",
-			day: "numeric",
-			month: "long",
-			year: "numeric",
-		},
-		{ wallClock: true },
-	);
+	const { formatter: headingFormatter, timeZone } = useDateTimeFormat({
+		month: "long",
+		year: "numeric",
+	});
+	const { formatter: weekdayFormatter } = useDateTimeFormat({
+		weekday: "narrow",
+	});
+	const { formatter: dayFormatter } = useDateTimeFormat({
+		weekday: "long",
+		day: "numeric",
+		month: "long",
+		year: "numeric",
+	});
 	const headingId = createUniqueId();
 	let grid!: HTMLTableElement;
 
 	const value = createMemo(() => props.value);
-	const weekStartsOn = () => (props.firstDayOfWeek === "mon" ? 1 : 0);
+	const today = createMemo(() => Temporal.Now.plainDateISO(timeZone()));
+	const firstDayOfWeek = () => props.firstDayOfWeek ?? "sun";
 	const [viewMonth, setViewMonth] = createSeededSignal(() =>
-		startOfMonth(value() ?? new Date()),
+		(value() ?? today()).toPlainYearMonth(),
 	);
 	const [focusedDate, setFocusedDate] = createSeededSignal(
-		() => value() ?? startOfDay(new Date()),
+		() => value() ?? today(),
 	);
 
-	const moveMonth = (offset: number) =>
-		setViewMonth(addMonths(viewMonth(), offset));
+	const moveMonth = (months: number) =>
+		setViewMonth(viewMonth().add({ months }));
 
-	const moveFocusTo = (date: Date) => {
+	const moveFocusTo = (date: Temporal.PlainDate) => {
 		setFocusedDate(date);
-		if (!isSameMonth(date, viewMonth())) {
-			setViewMonth(startOfMonth(date));
-		}
+		const month = date.toPlainYearMonth();
+		if (!month.equals(viewMonth())) setViewMonth(month);
 		flush();
 		grid.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
 	};
 
-	const onDayKeyDown = (event: KeyboardEvent, date: Date) => {
-		const target = keyboardTarget(event, date, weekStartsOn());
+	const onDayKeyDown = (event: KeyboardEvent, date: Temporal.PlainDate) => {
+		const target = keyboardTarget(event, date, firstDayOfWeek());
 		if (!target) return;
 		event.preventDefault();
 		moveFocusTo(target);
 	};
 
 	const tabStop = createMemo(() => {
-		const focused = focusedDate();
 		const month = viewMonth();
-		const selected = value();
 
-		return isSameMonth(focused, month)
-			? focused
-			: selected && isSameMonth(selected, month)
-				? selected
-				: month;
+		return (
+			[focusedDate(), value()].find((date) =>
+				date?.toPlainYearMonth().equals(month),
+			) ?? month.toPlainDate({ day: 1 })
+		);
 	});
 
-	const weekdayNames = createMemo(() =>
-		Array.from({ length: DAYS_IN_WEEK }, (_, i) =>
-			weekdayFormatter().format(
-				addDays(startOfWeek(viewMonth(), { weekStartsOn: weekStartsOn() }), i),
-			),
-		),
-	);
-	const weeks = createMemo(() => calendarWeeks(viewMonth(), weekStartsOn()));
+	const weeks = createMemo(() => calendarWeeks(viewMonth(), firstDayOfWeek()));
+	const weekdayNames = createMemo(() => {
+		const weekStart = startOfWeek(today(), firstDayOfWeek());
+
+		return Array.from({ length: DAYS_IN_WEEK }, (_, days) =>
+			weekdayFormatter().format(weekStart.add({ days })),
+		);
+	});
 
 	return (
 		<div
@@ -163,11 +140,9 @@ export function SendouCalendar(props: SendouCalendarProps) {
 											const date = day();
 											const selectedDate = value();
 
-											return (
-												selectedDate !== null &&
-												date !== null &&
-												isSameDay(date, selectedDate)
-											);
+											return date && selectedDate
+												? date.equals(selectedDate)
+												: false;
 										});
 
 										return (
@@ -186,18 +161,18 @@ export function SendouCalendar(props: SendouCalendarProps) {
 													{(date) => (
 														<button
 															type="button"
-															tabindex={isSameDay(date(), tabStop()) ? 0 : -1}
+															tabindex={date().equals(tabStop()) ? 0 : -1}
 															class={styles.cell}
 															aria-label={dayFormatter().format(date())}
 															aria-current={
-																isToday(date()) ? "date" : undefined
+																date().equals(today()) ? "date" : undefined
 															}
 															data-testid="choose-date-button"
 															data-selected={selected() ? "true" : undefined}
 															onClick={() => props.onChange(date())}
 															onKeyDown={(event) => onDayKeyDown(event, date())}
 														>
-															{date().getDate()}
+															{date().day}
 														</button>
 													)}
 												</Show>
@@ -215,37 +190,61 @@ export function SendouCalendar(props: SendouCalendarProps) {
 	);
 }
 
-function keyboardTarget(event: KeyboardEvent, date: Date, weekStartsOn: 0 | 1) {
+function keyboardTarget(
+	event: KeyboardEvent,
+	date: Temporal.PlainDate,
+	firstDayOfWeek: FirstDayOfWeek,
+) {
 	switch (event.key) {
 		case "ArrowLeft":
-			return addDays(date, -1);
+			return date.subtract({ days: 1 });
 		case "ArrowRight":
-			return addDays(date, 1);
+			return date.add({ days: 1 });
 		case "ArrowUp":
-			return addDays(date, -DAYS_IN_WEEK);
+			return date.subtract({ weeks: 1 });
 		case "ArrowDown":
-			return addDays(date, DAYS_IN_WEEK);
+			return date.add({ weeks: 1 });
 		case "Home":
-			return startOfWeek(date, { weekStartsOn });
+			return startOfWeek(date, firstDayOfWeek);
 		case "End":
-			return startOfDay(endOfWeek(date, { weekStartsOn }));
+			return startOfWeek(date, firstDayOfWeek).add({ days: DAYS_IN_WEEK - 1 });
 		case "PageUp":
-			return event.shiftKey ? addYears(date, -1) : addMonths(date, -1);
+			return date.subtract(event.shiftKey ? { years: 1 } : { months: 1 });
 		case "PageDown":
-			return event.shiftKey ? addYears(date, 1) : addMonths(date, 1);
+			return date.add(event.shiftKey ? { years: 1 } : { months: 1 });
 		default:
 			return null;
 	}
 }
 
 /** The month's weeks as rows of seven, days of neighbouring months left as null. */
-function calendarWeeks(monthStart: Date, weekStartsOn: 0 | 1) {
-	const days = eachDayOfInterval({
-		start: startOfWeek(monthStart, { weekStartsOn }),
-		end: endOfWeek(endOfMonth(monthStart), { weekStartsOn }),
-	});
-
-	return R.chunk(days, DAYS_IN_WEEK).map((week) =>
-		week.map((day) => (isSameMonth(day, monthStart) ? day : null)),
+function calendarWeeks(
+	month: Temporal.PlainYearMonth,
+	firstDayOfWeek: FirstDayOfWeek,
+) {
+	const firstDay = month.toPlainDate({ day: 1 });
+	const leadingBlanks = startOfWeek(firstDay, firstDayOfWeek).until(
+		firstDay,
+	).days;
+	const weekCount = Math.ceil(
+		(leadingBlanks + month.daysInMonth) / DAYS_IN_WEEK,
 	);
+
+	return R.chunk(
+		Array.from({ length: weekCount * DAYS_IN_WEEK }, (_, cellIdx) => {
+			const day = cellIdx - leadingBlanks + 1;
+
+			return day >= 1 && day <= month.daysInMonth
+				? month.toPlainDate({ day })
+				: null;
+		}),
+		DAYS_IN_WEEK,
+	);
+}
+
+function startOfWeek(date: Temporal.PlainDate, firstDayOfWeek: FirstDayOfWeek) {
+	const daysFromStart =
+		firstDayOfWeek === "mon" ? date.dayOfWeek - 1 : date.dayOfWeek % 7;
+
+	return date.subtract({ days: daysFromStart });
 }

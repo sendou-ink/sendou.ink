@@ -450,7 +450,7 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 	};
 
 	const typeaheadTo = (character: string) => {
-		const now = Date.now();
+		const now = performance.now();
 		const query =
 			now - typeahead.at > TYPEAHEAD_RESET_MS
 				? character

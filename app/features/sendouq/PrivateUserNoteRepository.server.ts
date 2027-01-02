@@ -1,7 +1,6 @@
 import { db } from "~/db/sql";
 import type { Tables, TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
-import { databaseTimestampNow } from "~/utils/dates";
 
 export function upsertOwnNote(
 	args: Omit<TablesInsertable["PrivateUserNote"], "authorId">,
@@ -18,7 +17,7 @@ export function upsertOwnNote(
 			oc.columns(["authorId", "targetId"]).doUpdateSet({
 				sentiment: args.sentiment,
 				text: args.text,
-				updatedAt: databaseTimestampNow(),
+				updatedAt: Temporal.Now.instant(),
 			}),
 		)
 		.execute();

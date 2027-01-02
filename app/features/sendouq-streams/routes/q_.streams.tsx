@@ -13,7 +13,6 @@ import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToDate } from "~/utils/dates";
 import { ogPageImage } from "~/utils/meta-tags";
 import { sendouQMatchPage } from "~/utils/urls";
 import styles from "./q_.streams.module.css";
@@ -74,9 +73,7 @@ export default function SendouQStreamsPage() {
 										#{streamedMatch().match.id}
 									</a>
 									<RelativeStartTime
-										startedAt={databaseTimestampToDate(
-											streamedMatch().match.createdAt,
-										)}
+										startedAt={streamedMatch().match.createdAt}
 									/>
 								</div>
 							}
@@ -88,13 +85,18 @@ export default function SendouQStreamsPage() {
 	);
 }
 
-function RelativeStartTime(props: { startedAt: Date }) {
+function RelativeStartTime(props: { startedAt: Temporal.Instant }) {
 	const { i18n } = useTranslation();
 	const isHydrated = useHydrated();
 	const now = useAutoRerender();
 
-	const minutesAgo = createMemo(() =>
-		Math.floor((props.startedAt.getTime() - now().getTime()) / 1000 / 60),
+	const minutesAgo = createMemo(
+		() =>
+			now().until(props.startedAt, {
+				largestUnit: "minute",
+				smallestUnit: "minute",
+				roundingMode: "floor",
+			}).minutes,
 	);
 	const formatted = () => {
 		// biome-ignore lint/plugin: relative time in the site language, only rendered in the browser

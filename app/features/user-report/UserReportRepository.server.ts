@@ -1,7 +1,6 @@
 import { db } from "~/db/sql";
 import type { TablesInsertable } from "~/db/tables";
 import * as Seasons from "~/features/mmr/core/Seasons";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import { commonUserSelect, jsonObjectFrom } from "~/utils/kysely.server";
 
 /** Inserts, or overwrites the pair's existing report (bumping `createdAt`). */
@@ -16,7 +15,7 @@ export function upsert(
 				category: args.category,
 				description: args.description,
 				matchId: args.matchId,
-				createdAt: databaseTimestampNow(),
+				createdAt: Temporal.Now.instant(),
 			}),
 		)
 		.returning("id")
@@ -24,11 +23,11 @@ export function upsert(
 }
 
 /** Reports made (or last updated) since the given time. */
-export async function countSince(since: Date) {
+export async function countSince(since: Temporal.Instant) {
 	const row = await db
 		.selectFrom("UserReport")
 		.select((eb) => eb.fn.countAll<number>().as("count"))
-		.where("createdAt", ">=", dateToDatabaseTimestamp(since))
+		.where("createdAt", ">=", since)
 		.executeTakeFirstOrThrow();
 
 	return row.count;
@@ -66,8 +65,6 @@ export function findTopReportedUsers({
 	limit: number;
 }) {
 	const { starts, ends } = Seasons.nthToReportingDateRange(season);
-	const startsAt = dateToDatabaseTimestamp(starts);
-	const endsAt = dateToDatabaseTimestamp(ends);
 
 	return db
 		.selectFrom("UserReport")
@@ -80,8 +77,8 @@ export function findTopReportedUsers({
 					.selectFrom("UserReport as Latest")
 					.select(["Latest.category", "Latest.description", "Latest.createdAt"])
 					.whereRef("Latest.reportedUserId", "=", "UserReport.reportedUserId")
-					.where("Latest.createdAt", ">=", startsAt)
-					.where("Latest.createdAt", "<=", endsAt)
+					.where("Latest.createdAt", ">=", starts)
+					.where("Latest.createdAt", "<=", ends)
 					.orderBy("Latest.createdAt", "desc")
 					.orderBy("Latest.id", "desc")
 					.limit(1),
@@ -89,8 +86,8 @@ export function findTopReportedUsers({
 				.$notNull()
 				.as("latestReport"),
 		])
-		.where("UserReport.createdAt", ">=", startsAt)
-		.where("UserReport.createdAt", "<=", endsAt)
+		.where("UserReport.createdAt", ">=", starts)
+		.where("UserReport.createdAt", "<=", ends)
 		.groupBy("UserReport.reportedUserId")
 		.orderBy("reportCount", "desc")
 		.orderBy((eb) => eb.fn.max("UserReport.createdAt"), "desc")

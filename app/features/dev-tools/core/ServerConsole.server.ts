@@ -79,7 +79,7 @@ function record(level: ServerConsoleEntry["level"], args: unknown[]) {
 	if (message.includes(FORWARDED_FROM_BROWSER)) return;
 
 	const path = RequestLog.currentPath();
-	const now = Date.now();
+	const now = Temporal.Now.instant().epochMilliseconds;
 	const existing = store.entries.find(
 		(entry) =>
 			entry.message === message && entry.level === level && entry.path === path,

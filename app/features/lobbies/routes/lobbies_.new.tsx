@@ -16,7 +16,6 @@ import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
-import { databaseTimestampToDate } from "~/utils/dates";
 import { ogPageImage } from "~/utils/meta-tags";
 import { lobbiesPage, navIconUrl, SUPPORT_PAGE } from "~/utils/urls";
 import * as mutations from "../api/lobby-mutations";
@@ -97,7 +96,7 @@ export default function NewLobbyPage() {
 							name: null,
 							description: null,
 							label: "CASUAL",
-							startsAt: new Date(),
+							startsAt: Temporal.Now.instant(),
 							bestOf: "3",
 							maps: "RANKED",
 							mapsTournamentId: null,
@@ -152,7 +151,7 @@ function EditLobbyForm(props: {
 		const { at, forAssociation } = props.lobby.visibility.notFoundVisibility;
 
 		return {
-			at: at === null ? null : databaseTimestampToDate(at),
+			at,
 			forAssociation,
 		};
 	};

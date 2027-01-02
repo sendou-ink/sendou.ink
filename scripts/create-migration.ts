@@ -23,7 +23,7 @@ function main() {
 		);
 	}
 
-	const fileName = `${timestamp(new Date())}-${description}.ts`;
+	const fileName = `${timestamp()}-${description}.ts`;
 	const filePath = path.join(MIGRATION_FOLDER, fileName);
 
 	if (fs.existsSync(filePath)) {
@@ -37,17 +37,10 @@ function main() {
 }
 
 /** Sortable UTC stamp, so two branches can never claim the same slot. */
-function timestamp(date: Date) {
-	const pad = (value: number) => String(value).padStart(2, "0");
-
-	return [
-		date.getUTCFullYear(),
-		pad(date.getUTCMonth() + 1),
-		pad(date.getUTCDate()),
-		pad(date.getUTCHours()),
-		pad(date.getUTCMinutes()),
-		pad(date.getUTCSeconds()),
-	].join("");
+function timestamp() {
+	return Temporal.Now.plainDateTimeISO("UTC")
+		.toString({ smallestUnit: "second" })
+		.replace(/\D/g, "");
 }
 
 function toKebabCase(input: string) {

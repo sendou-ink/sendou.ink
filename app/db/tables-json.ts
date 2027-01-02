@@ -1,4 +1,4 @@
-/** JSON column payload shapes with no natural feature home; feature-owned ones (e.g. `StoredWidget`) live with their feature. */
+/** JSON column payload shapes with no natural feature home; feature-owned ones (e.g. `WidgetJson`) live with their feature. */
 
 import type * as NavShortcuts from "~/components/layout/NavShortcuts";
 import type { DBBoolean } from "~/db/tables";
@@ -64,7 +64,7 @@ export interface UserPreferences {
 	/** The icons next to the top nav's Menu, in order. Missing = the default ones, empty = none. */
 	quickAccess?: NavShortcuts.Key[];
 	/** Start of the week the schedule sidebar nudge was last dismissed for, so it stays gone until the horizon rolls over. */
-	scheduleNudgeDismissedWeekStartsAt?: number;
+	scheduleNudgeDismissedWeekStartsAt?: Temporal.Instant;
 	/** Who may see the user's schedule. Missing = everyone. Once set it is an allow-list, so a team joined later stays hidden until added. */
 	scheduleVisibility?: { friends: boolean; teamIds: Array<number> };
 }
@@ -91,8 +91,8 @@ export interface TournamentSettings {
 	isInvitational?: boolean;
 	/** Can teams add subs on their own while tournament is in progress? */
 	autonomousSubs?: boolean;
-	/** Timestamp (SQLite format) when reg closes, if missing then means closes at start time */
-	regClosesAt?: number;
+	/** Missing = registration closes when the tournament starts. */
+	regClosesAt?: Temporal.Instant;
 	minMembersPerTeam?: number;
 	/** Maximum number of team members that can be registered (only applies to 4v4 tournaments) */
 	maxMembersPerTeam?: number;
@@ -131,11 +131,11 @@ type CastedMatch = StreamAccount & { matchId: number };
 
 export interface CastedMatchesInfo {
 	/** Every match that went on stream, on which channel and when. One entry per match, the latest. */
-	castedMatchHistory?: Array<CastedMatch & { timestamp: number }>;
+	castedMatchHistory?: Array<CastedMatch & { timestamp: Temporal.Instant }>;
 }
 
 export interface SeedingSnapshot {
-	savedAt: number;
+	savedAt: Temporal.Instant;
 	teams: Array<{
 		teamId: number;
 		members: Array<{ userId: number; username: string }>;
@@ -144,14 +144,14 @@ export interface SeedingSnapshot {
 
 export interface PreparedMaps {
 	authorId: number;
-	createdAt: number;
+	createdAt: Temporal.Instant;
 	/** Keyed by the local round ids of the bracket preview the maps were picked against; groups share one map list per round number. */
 	maps: Array<
 		TournamentRoundMaps & {
 			roundId: number;
 			section: TournamentRoundSection | null;
 			/** Leagues: when the round's sets are playable from, so sibling divisions start with the same times. */
-			isPlayableAt?: number | null;
+			isPlayableAt?: Temporal.Instant | null;
 		}
 	>;
 	eliminationTeamCount?: number;

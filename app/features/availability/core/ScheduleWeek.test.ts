@@ -1,5 +1,5 @@
-import { addWeeks } from "date-fns";
 import { describe, expect, test } from "vitest";
+import { timeFromNow } from "~/utils/dates";
 import type {
 	BusyBlock,
 	PlayableWindowTier,
@@ -9,7 +9,7 @@ import * as Availability from "./Availability";
 import * as DayTrack from "./DayTrack";
 import * as ScheduleWeek from "./ScheduleWeek";
 
-const DAY_SECONDS = 24 * 60 * 60;
+const DAY_HOURS = 24;
 const TIMEZONE = "UTC";
 const HELSINKI = "Europe/Helsinki";
 const FRIDAY = 4;
@@ -117,7 +117,7 @@ describe("ScheduleWeek.memberRow", () => {
 describe("ScheduleWeek.days", () => {
 	test("lays the week out on seven consecutive days, Monday first", () => {
 		const range = Availability.weekRange(
-			new Date("2026-08-26T12:00:00Z"),
+			Temporal.Instant.from("2026-08-26T12:00:00Z"),
 			HELSINKI,
 		);
 
@@ -136,7 +136,7 @@ describe("ScheduleWeek.days", () => {
 describe("ScheduleWeek.weekNumber", () => {
 	test("is the ISO number of the week", () => {
 		const range = Availability.weekRange(
-			new Date("2026-08-26T12:00:00Z"),
+			Temporal.Instant.from("2026-08-26T12:00:00Z"),
 			HELSINKI,
 		);
 
@@ -253,12 +253,12 @@ describe("ScheduleWeek.bestWindowTierOfDay", () => {
 
 function nextWeek() {
 	const weekStartsAt = Availability.weekStartsAt(
-		addWeeks(new Date(), 1),
+		timeFromNow({ weeks: 1 }),
 		TIMEZONE,
 	);
 	const range = {
 		startsAt: weekStartsAt,
-		endsAt: weekStartsAt + 7 * DAY_SECONDS,
+		endsAt: weekStartsAt.add({ hours: 7 * DAY_HOURS }),
 	};
 	const days = ScheduleWeek.days(range, TIMEZONE);
 
@@ -267,7 +267,7 @@ function nextWeek() {
 		range,
 		days,
 		fridayAt: (minutes: number) =>
-			DayTrack.dayMinutesToTimestamp({
+			DayTrack.dayMinutesToInstant({
 				date: days[FRIDAY].date,
 				minutes,
 				timezone: TIMEZONE,
@@ -281,7 +281,7 @@ function reportedWeek({
 	slots,
 }: {
 	userId: number;
-	weekStartsAt: number;
+	weekStartsAt: Temporal.Instant;
 	slots: Array<TimeRange>;
 }): ScheduleWeek.ReportedWeek {
 	return { userId, weekStartsAt, timezone: TIMEZONE, slots, dayNotes: [] };

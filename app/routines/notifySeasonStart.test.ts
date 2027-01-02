@@ -1,4 +1,3 @@
-import { add } from "date-fns";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as SkillFactory from "~/db/seed/factories/SkillFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
@@ -20,7 +19,7 @@ vi.mock("~/features/notifications/core/notify.server", () => ({
 describe("NotifySeasonStartRoutine", () => {
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		vi.setSystemTime(add(startedSeason.starts, { hours: 1 }));
+		vi.setSystemTime(startedSeason.starts.add({ hours: 1 }).epochMilliseconds);
 		await users.create(2);
 		mockNotify.mockClear();
 	});

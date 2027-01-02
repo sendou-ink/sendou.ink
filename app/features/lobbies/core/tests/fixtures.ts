@@ -1,6 +1,8 @@
 import type { LobbySide } from "../../lobbies-constants";
 import type * as LobbySet from "../LobbySet";
 
+const CHANGED_AT = Temporal.Instant.from("2026-06-01T18:00:00Z");
+
 /** A set of 1-4 (alpha) vs. 5-8 (bravo) with the given map winners, reported by the winners of each map. */
 export function setOf({
 	winners = [],
@@ -38,8 +40,8 @@ export function setOf({
 	return {
 		bestOf,
 		forfeitingSide,
-		disputedAt: disputed ? 1 : null,
-		confirmedAt: confirmed ? 1 : null,
+		disputedAt: disputed ? CHANGED_AT : null,
+		confirmedAt: confirmed ? CHANGED_AT : null,
 		games,
 		participants: [
 			...alpha.map((userId) => ({ userId, side: "ALPHA" as const })),

@@ -1,4 +1,3 @@
-import { add } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as ScrimPostFactory from "~/db/seed/factories/ScrimPostFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
@@ -6,7 +5,6 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { notify } from "~/features/notifications/core/notify.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { callMutation, withUserId } from "~/utils/Test";
 import * as ScrimMapListRepository from "../ScrimMapListRepository.server";
 import * as ScrimMapRepository from "../ScrimMapRepository.server";
@@ -41,7 +39,7 @@ describe("cancelScrim", () => {
 	const createBookedScrim = () =>
 		ScrimPostFactory.create(
 			{
-				startsAt: dateToDatabaseTimestamp(add(new Date(), { hours: 4 })),
+				startsAt: Temporal.Now.instant().add({ hours: 4 }),
 				text: "Looking for a scrim",
 				users: [
 					{ userId: posterId(), isOwner: 1 },
@@ -113,7 +111,7 @@ describe("submitMapList", () => {
 		});
 		const post = await ScrimPostFactory.create(
 			{
-				startsAt: dateToDatabaseTimestamp(add(new Date(), { hours: 4 })),
+				startsAt: Temporal.Now.instant().add({ hours: 4 }),
 				users: [{ userId: posterId(), isOwner: 1 }],
 			},
 			{

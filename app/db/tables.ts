@@ -8,7 +8,6 @@ import type {
 	ColumnType,
 	GeneratedAlways,
 	Insertable,
-	JSONColumnType,
 	Selectable,
 } from "kysely";
 import type {
@@ -97,7 +96,7 @@ import type {
 } from "~/features/tournament-bracket/core/engine/types";
 import type { TournamentOrganizationRole } from "~/features/tournament-organization/tournament-organization-constants";
 import type { HideableUserCardStat } from "~/features/user-card/user-card-types";
-import type { StoredWidget } from "~/features/user-page/core/widgets/types";
+import type { WidgetJson } from "~/features/user-page/core/widgets/types";
 import type { BuildSort } from "~/features/user-page/user-page-constants";
 import type { UserReportCategory } from "~/features/user-report/user-report-constants";
 import type { videoMatchTypes } from "~/features/vods/vods-constants";
@@ -120,7 +119,10 @@ import type {
 	StageId,
 } from "~/modules/in-game-lists/types";
 import type { DBTournamentMaplistSource } from "~/modules/tournament-map-list-generator/types";
-import type { JSONColumnTypeNullable } from "~/utils/kysely.server";
+import type {
+	JSONColumnType,
+	JSONColumnTypeNullable,
+} from "~/utils/kysely.server";
 
 type Generated<T> =
 	T extends ColumnType<infer S, infer I, infer U>
@@ -135,11 +137,11 @@ interface Team {
 	avatarImgId: number | null;
 	bannerImgId: number | null;
 	bio: string | null;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	customUrl: string;
 	customTheme: JSONColumnTypeNullable<CustomTheme>;
 	/** Soft delete marker. Always `null` when selected via the `Team` view, which filters these rows out. */
-	deletedAt: number | null;
+	deletedAt: Temporal.Instant | null;
 	id: GeneratedAlways<number>;
 	inviteCode: string;
 	name: string;
@@ -154,11 +156,11 @@ interface Team {
  * `TeamMemberWithSecondary` views. See {@link DB} for which to select from.
  */
 interface TeamMember {
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	isOwner: Generated<DBBoolean>;
 	isManager: Generated<DBBoolean>;
 	/** Always `null` when selected via the `TeamMember` or `TeamMemberWithSecondary` views, which filter these rows out. */
-	leftAt: number | null;
+	leftAt: Temporal.Instant | null;
 	role: MemberRole | null;
 	customRole: string | null;
 	/** If customRole is defined, this classifies how the role should be treated */
@@ -175,13 +177,13 @@ interface TeamMemberStint {
 	id: GeneratedAlways<number>;
 	teamId: number;
 	userId: number;
-	joinedAt: number;
-	leftAt: number;
+	joinedAt: Temporal.Instant;
+	leftAt: Temporal.Instant;
 }
 
 interface Art {
 	authorId: number;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	description: string | null;
 	id: GeneratedAlways<number>;
 	imgId: number;
@@ -190,7 +192,7 @@ interface Art {
 
 interface ArtTag {
 	authorId: number;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	id: GeneratedAlways<number>;
 	name: string;
 }
@@ -247,7 +249,7 @@ interface TrophyOwner {
 interface SpecialTrophyOwner {
 	trophyId: number;
 	userId: number;
-	createdAt: number;
+	createdAt: Temporal.Instant;
 }
 
 interface PendingTrophy {
@@ -257,11 +259,11 @@ interface PendingTrophy {
 	description: string;
 	organizationId: number | null;
 	submitterUserId: number;
-	createdAt: number;
+	createdAt: Temporal.Instant;
 	declineReason: string | null;
-	declinedAt: number | null;
+	declinedAt: Temporal.Instant | null;
 	declinedByUserId: number | null;
-	acceptedAt: number | null;
+	acceptedAt: Temporal.Instant | null;
 	targetTrophyId: number | null;
 	managerId: number | null;
 	creatorId: number | null;
@@ -270,7 +272,7 @@ interface PendingTrophy {
 interface PendingTrophyApproval {
 	pendingTrophyId: number;
 	userId: number;
-	createdAt: number;
+	createdAt: Temporal.Instant;
 }
 
 /** Abilities are stored as JSON in `abilities`, `BuildWeaponAbility` & `abilitiesSignature` denormalize them for computing ability point averages. */
@@ -284,7 +286,7 @@ interface Build {
 	ownerId: number;
 	shoesGearSplId: number | null;
 	title: string;
-	updatedAt: Generated<number>;
+	updatedAt: Generated<Temporal.Instant>;
 	/** 3x4 ability tuple (head/clothes/shoes × main + 3 subs). */
 	abilities: JSONColumnTypeNullable<BuildAbilitiesTuple>;
 	/** Serialized ability+AP combo (e.g. `SSU_30,ISS_10`) used to group identical builds for the popular builds view and to sum the AP of all builds (`findAllAbilityPointSums`). */
@@ -297,7 +299,7 @@ export interface BuildWeapon {
 	/** Alt skins collapse to their base weapon (e.g. Hero Shot Replica `45` → Splattershot `40`). Indexed for the builds-by-weapon, popular, and stats queries so they can filter `= ?` against a covering index instead of `IN (alt skins…)`. */
 	canonicalWeaponSplId: MainWeaponId;
 	/** Mirror of `Build.updatedAt`. Denormalized so the `(canonicalWeaponSplId, sortValue, updatedAt, buildId, ownerId)` covering index serves the builds-by-weapon list. */
-	updatedAt: Generated<number>;
+	updatedAt: Generated<Temporal.Instant>;
 	/** Per-weapon sort priority: `plusTier * 2 + (this weapon is top500 ? 0 : 1)` for public builds, NULL for private. */
 	sortValue: number | null;
 	/** Mirror of `Build.ownerId`. Denormalized so the builds-by-weapon list pages by author off covering indexes. */
@@ -330,7 +332,7 @@ interface CalendarEvent {
 	avatarImgId: number | null;
 	trophyId: number | null;
 	/** Null for events added before this was saved */
-	createdAt: number | null;
+	createdAt: Temporal.Instant | null;
 }
 
 interface CalendarEventBadge {
@@ -342,7 +344,7 @@ interface CalendarEventBadge {
 interface CalendarEventDate {
 	eventId: number;
 	id: GeneratedAlways<number>;
-	startsAt: number;
+	startsAt: Temporal.Instant;
 }
 
 /** Where an in-person (LAN) event is held. An event having one is what makes it a LAN. */
@@ -378,15 +380,15 @@ interface CalendarEventResultTeam {
 
 /** A supporter's own chat sticker (`<sticker-<id>>`) or emote (`<emote-<id>>`), one id sequence for both. Soft deleted so old messages still render it. */
 interface ChatCustomImage {
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	/** Soft delete marker: the owner can no longer send it, but the file stays in the bucket. */
-	deletedAt: number | null;
+	deletedAt: Temporal.Instant | null;
 	/** Key of the image in the user submitted image bucket, stored as uploaded (animation kept). */
 	fileName: string;
 	id: GeneratedAlways<number>;
 	kind: ChatCustomImageKind;
 	/** Set when a moderator removed it: its file is deleted and old messages show a placeholder instead. Implies `deletedAt`. */
-	moderatorRemovedAt: number | null;
+	moderatorRemovedAt: Temporal.Instant | null;
 	/** A sticker's name is shown as its alt text and matched by the `+` sticker picker. An emote's is its `:shortcode:`, unique among the owner's emotes. */
 	name: string;
 	userId: number;
@@ -396,9 +398,9 @@ export type ChatCustomImageKind = "STICKER" | "EMOTE";
 
 interface ChatRoom {
 	/** Set by a routine ~a month after `expiresAt`; messages are kept but access narrows to staff and tournament organizers. */
-	closedAt: number | null;
-	createdAt: Generated<number>;
-	expiresAt: number;
+	closedAt: Temporal.Instant | null;
+	createdAt: Generated<Temporal.Instant>;
+	expiresAt: Temporal.Instant;
 	id: GeneratedAlways<number>;
 	/** The owner's activity has concluded, e.g. the set the room was for was finalized or canceled. Reverted if a tournament match is reopened. */
 	inactive: Generated<DBBoolean>;
@@ -410,7 +412,7 @@ interface ChatMessage {
 	authorUserId: number | null;
 	/** `null` for system messages, whose text is rendered client-side from {@link ChatMessage.type}. */
 	contents: string | null;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	id: GeneratedAlways<number>;
 	/** Client-generated nanoid, unique so a retried send can't double-insert. */
 	publicId: string;
@@ -429,10 +431,10 @@ interface ChatMessageReadIndicator {
 /** SendouQ group. A new group is created every time even if the same players rejoin the queue after their match. */
 interface Group {
 	chatRoomId: number | null;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	id: GeneratedAlways<number>;
 	inviteCode: string;
-	latestActionAt: Generated<number>;
+	latestActionAt: Generated<Temporal.Instant>;
 	/** If truthy, group was at least partly made in the matchmaking UI (/q/looking) */
 	matchmade: Generated<DBBoolean>;
 	status: "PREPARING" | "ACTIVE" | "INACTIVE" | "READY_CHECK";
@@ -449,7 +451,7 @@ interface Group {
 }
 
 interface GroupLike {
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	likerGroupId: number;
 	targetGroupId: number;
 	isRechallenge: Generated<DBBoolean>;
@@ -462,9 +464,9 @@ interface GroupMatch {
 	alphaGroupId: number;
 	bravoGroupId: number;
 	chatRoomId: number | null;
-	confirmedAt: number | null;
+	confirmedAt: Temporal.Instant | null;
 	confirmedByUserId: number | null;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	id: GeneratedAlways<number>;
 	cancelRequestedByUserId: number | null;
 	cancelAcceptedByUserId: number | null;
@@ -478,7 +480,7 @@ interface GroupMatchCancelReport {
 	groupId: number;
 	authorUserId: number;
 	reason: string;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** Player nominated as a cause of the cancellation in a {@link GroupMatchCancelReport}. */
@@ -492,7 +494,7 @@ interface GroupMatchContinueVote {
 	groupId: number;
 	userId: number;
 	isContinuing: DBBoolean;
-	votedAt: Generated<number>;
+	votedAt: Generated<Temporal.Instant>;
 }
 
 interface GroupMatchMap {
@@ -500,7 +502,7 @@ interface GroupMatchMap {
 	index: Generated<number>;
 	matchId: number;
 	mode: ModeShort;
-	reportedAt: number | null;
+	reportedAt: Temporal.Instant | null;
 	reportedByUserId: number | null;
 	source: DBTournamentMaplistSource;
 	stageId: StageId;
@@ -510,10 +512,10 @@ interface GroupMatchMap {
 interface GroupMember {
 	/** Member who quick added this one as their friend, `null` if they joined on their own. */
 	addedByUserId: number | null;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	groupId: number;
 	/** When the member last let a {@link GroupReadyCheck} expire without confirming, letting the rest of the group kick them. `null` if they have not. */
-	missedReadyCheckAt: number | null;
+	missedReadyCheckAt: Temporal.Instant | null;
 	note: string | null;
 	userId: number;
 	/**
@@ -530,20 +532,20 @@ interface GroupMember {
 interface GroupReadyCheck {
 	alphaGroupId: number;
 	bravoGroupId: number;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	id: GeneratedAlways<number>;
 }
 
 /** One member confirming they are ready to play in a {@link GroupReadyCheck} */
 interface GroupReadyCheckConfirmation {
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	readyCheckId: number;
 	userId: number;
 }
 
 /** A group member pointing their own group at another group, without inviting it */
 interface GroupSuggestion {
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	/** Group whose members see the suggestion */
 	suggesterGroupId: number;
 	targetGroupId: number;
@@ -555,14 +557,14 @@ interface PrivateUserNote {
 	targetId: number;
 	text: string | null;
 	sentiment: "POSITIVE" | "NEUTRAL" | "NEGATIVE";
-	updatedAt: Generated<number>;
+	updatedAt: Generated<Temporal.Instant>;
 }
 
 /** A map planner plan saved by a user with a text for each tab, shown on the match page when a map of its tabs is played. */
 interface MapNote {
 	id: GeneratedAlways<number>;
 	authorId: number;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	/** Who besides the author sees the note. */
 	visibility: Generated<MapNoteVisibilityType>;
 	/** The team a `"TEAM"` note is shared with, otherwise `null`. A `"TEAM"` note whose team row is gone is seen by its author only. */
@@ -612,7 +614,7 @@ interface ModAuditLog {
 	/** Author of the text */
 	userId: number;
 	text: string;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** Actions site staff took (bans, mod notes, roles given...), the mod log on `/admin`. */
@@ -624,13 +626,13 @@ interface ModActionLog {
 	/** The user the action was taken on, `null` for site wide actions (e.g. refreshing plus tiers). */
 	targetUserId: number | null;
 	metadata: JSONColumnTypeNullable<ModActionLogMetadata>;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** Log-in links generated via the Lohi Discord bot commands. */
 interface LogInLink {
 	code: string;
-	expiresAt: number;
+	expiresAt: Temporal.Instant;
 	userId: number;
 }
 
@@ -651,7 +653,7 @@ interface HelpdeskPost {
 	message: string | null;
 	/** Handler who has the post, `null` while it is waiting for one. */
 	assignedUserId: number | null;
-	resolvedAt: number | null;
+	resolvedAt: Temporal.Instant | null;
 	/** Who resolved it: a handler, or the requester for a canceled post. */
 	resolvedByUserId: number | null;
 	/** How it ended, set together with `resolvedAt`. */
@@ -662,7 +664,7 @@ interface HelpdeskPost {
 	chatRoomId: number | null;
 	/** The handlers' own notes on the post, hidden from the requester. Created on the first note. */
 	internalChatRoomId: number | null;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** An image attached to a helpdesk post. Shown to the post's audience without validation and never in the image validation queue. */
@@ -676,7 +678,7 @@ interface HelpdeskPostImage {
 interface HelpdeskPostParticipant {
 	postId: number;
 	userId: number;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 interface LFGPost {
@@ -691,8 +693,8 @@ interface LFGPost {
 	teamMemberIds: JSONColumnTypeNullable<number[]>;
 	plusTierVisibility: number | null;
 	languages: JSONColumnTypeNullable<UnifiedLanguageCode[]>;
-	updatedAt: Generated<number>;
-	createdAt: Generated<number>;
+	updatedAt: Generated<Temporal.Instant>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /**
@@ -711,13 +713,13 @@ interface MapPoolMap {
 /** Comments to a suggestion are also stored as suggestions, same as the suggestion itself. */
 interface PlusSuggestion {
 	authorId: number;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	id: GeneratedAlways<number>;
 	month: number;
 	suggestedId: number;
 	text: string;
 	tier: number;
-	updatedAt: number | null;
+	updatedAt: Temporal.Instant | null;
 	year: number;
 }
 
@@ -733,7 +735,7 @@ interface PlusVote {
 	score: number;
 	tier: number;
 	/** When the vote stops being secret and starts counting towards the results i.e. the end of the voting range. */
-	becomesValidAt: number;
+	becomesValidAt: Temporal.Instant;
 	votedId: number;
 	year: number;
 }
@@ -756,7 +758,7 @@ interface ReportedWeapon {
 	mapIndex: number;
 	userId: number;
 	weaponSplId: MainWeaponId;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	/** the scanner read this weapon was reported from, null when reported by hand */
 	ingestedMatchId: number | null;
 }
@@ -765,8 +767,8 @@ interface IngestedMatch {
 	id: GeneratedAlways<number>;
 	povUserId: number | null;
 	submitterUserId: number | null;
-	/** database timestamp (seconds) the match was played at, when known */
-	playedAt: number | null;
+	/** When the match was played, when known. */
+	playedAt: Temporal.Instant | null;
 	/** the match without its timelines, see `StoredMatches.toStored` */
 	data: JSONColumnType<StoredScannerMatch>;
 	/** Brotli-compressed JSON of the match's `objective` and `playerStatus`; null when neither was read */
@@ -778,7 +780,7 @@ interface IngestedMatch {
 	groupMatchIdHint: number | null;
 	/** server-resolved lobby set the match probably belongs to; aids future linking */
 	lobbySetIdHint: number | null;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** Links an ingested match to the game result it describes (exactly one target). */
@@ -788,7 +790,7 @@ interface IngestedMatchLink {
 	tournamentMatchGameResultId: number | null;
 	groupMatchMapId: number | null;
 	lobbyGameId: number | null;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 interface Skill {
@@ -804,7 +806,7 @@ interface Skill {
 	tournamentId: number | null;
 	userId: number | null;
 	/** Can be null because we did not always save this. */
-	createdAt: number | null;
+	createdAt: Temporal.Instant | null;
 }
 
 /** A team that is shown on the team leaderboard but doesn't count for its placements, e.g. because its players want to qualify with another roster. */
@@ -814,7 +816,7 @@ interface LeaderboardTeamSkip {
 	/** The team's roster, same as `Skill.identifier`. */
 	identifier: SkillTeamIdentifier;
 	skippedByUserId: number;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** Used for tournament auto-seeding. Calculates off tournament matches same as SP but does not have seasonal resets. */
@@ -850,7 +852,7 @@ interface Tournament {
 	seedingSnapshot: JSONColumnTypeNullable<SeedingSnapshot>;
 	/** Tournament tier based on top teams' skill. 1=X, 2=S+, 3=S, 4=A+, 5=A, 6=B+, 7=B, 8=C+, 9=C */
 	tier: TournamentTierNumber | null;
-	vodsLastSyncAt: Generated<number | null>;
+	vodsLastSyncAt: Generated<Temporal.Instant | null>;
 	/** How many times vods have been synced (automatic process that happens when tournament has concluded). */
 	vodsSyncCount: Generated<number>;
 }
@@ -859,7 +861,7 @@ interface SavedCalendarEvent {
 	id: GeneratedAlways<number>;
 	userId: number;
 	calendarEventId: number;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /**
@@ -905,11 +907,11 @@ interface TournamentMatch {
 	roundId: number;
 	stageId: number;
 	/** Set when the match becomes playable i.e. its status is "STARTED" */
-	startedAt: number | null;
+	startedAt: Temporal.Instant | null;
 	/** The side that won the set. `null` while the match has no winner. */
 	winnerSide: Side | null;
 	/** Leagues: the time the teams (or the organizer) agreed the set is played at. */
-	scheduledAt: number | null;
+	scheduledAt: Temporal.Instant | null;
 	/** Leagues: the organizer set {@link TournamentMatch.scheduledAt}, closing the candidate board for the teams. */
 	scheduleSetByOrganizer: Generated<DBBoolean>;
 	/**
@@ -927,8 +929,8 @@ interface TournamentMatchScheduleProposal {
 	tournamentTeamId: number;
 	authorId: number;
 	/** The candidate time. */
-	proposedAt: number;
-	createdAt: Generated<number>;
+	proposedAt: Temporal.Instant;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** Represents one decision, pick or ban, during tournaments pick/ban (counterpick, ban 2) phase. */
@@ -941,7 +943,7 @@ interface TournamentMatchPickBanEvent {
 	number: number;
 	/** BAN_2 bans: index of the banned entry in the match's map list. Null for other events and bans made before it was stored. */
 	mapListIndex: number | null;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** A team asking the tournament's organizers to come to their match. At most one open (`clearedAt` null) per match. */
@@ -951,15 +953,15 @@ interface TournamentMatchToRequest {
 	/** The team that asked. */
 	tournamentTeamId: number;
 	requestedByUserId: number;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	/** Set when an organizer takes it ("I'm on it" or a chat message), or when the match goes back to waiting for a team. */
-	clearedAt: number | null;
+	clearedAt: Temporal.Instant | null;
 	/** The organizer who took it, `null` while open and when the match going back to waiting cleared it. */
 	clearedByUserId: number | null;
 }
 
 interface TournamentMatchGameResult {
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	id: GeneratedAlways<number>;
 	/** Whether the game ended in a knockout. `null` if not collected for this bracket. */
 	ko: DBBoolean | null;
@@ -1002,7 +1004,7 @@ interface TournamentRound {
 	section: TournamentRoundSection | null;
 	maps: JSONColumnType<TournamentRoundMaps>;
 	/** Leagues: the round's sets are playable from this time on. Null = playable whenever. */
-	isPlayableAt: number | null;
+	isPlayableAt: Temporal.Instant | null;
 }
 
 /** A stage is an intermediate phase in a tournament. In essence a bracket. */
@@ -1013,13 +1015,13 @@ interface TournamentStage {
 	settings: JSONColumnType<StageSettings>;
 	tournamentId: number;
 	type: (typeof TOURNAMENT_STAGE_TYPES)[number];
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 interface TournamentLFGLike {
 	likerTeamId: number;
 	targetTeamId: number;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** A setup at a LAN tournament's venue where matches are played. */
@@ -1073,7 +1075,7 @@ interface TournamentStreamQueueEntry {
 	isHeld: Generated<DBBoolean>;
 	/** The match the channel is casting now, at most one per channel. */
 	isOnStream: Generated<DBBoolean>;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** The station a match's teams were last notified of. */
@@ -1087,11 +1089,11 @@ interface TournamentStaff {
 	userId: number;
 	role: TournamentStaffRole;
 	/** Null for staff added before this was saved */
-	createdAt: number | null;
+	createdAt: Temporal.Instant | null;
 }
 
 interface TournamentTeam {
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	id: GeneratedAlways<number>;
 	inviteCode: string;
 	name: string;
@@ -1125,7 +1127,7 @@ interface TournamentTeam {
 }
 
 interface TournamentTeamCheckIn {
-	checkedInAt: number;
+	checkedInAt: Temporal.Instant;
 	/** Which bracket checked in for. If missing is check in for the whole event. */
 	bracketIdx: number | null;
 	tournamentTeamId: number;
@@ -1134,7 +1136,7 @@ interface TournamentTeamCheckIn {
 }
 
 interface TournamentTeamMember {
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	inGameName: string | null;
 	tournamentTeamId: number;
 	userId: number;
@@ -1168,7 +1170,7 @@ interface TournamentAuditLog {
 	/** References {@link TournamentTeamHistory.id} so the team name stays resolvable after the team is hard-deleted. */
 	tournamentTeamHistoryId: number | null;
 	metadata: JSONColumnTypeNullable<TournamentAuditLogMetadata>;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 interface TournamentOrganization {
@@ -1219,8 +1221,8 @@ interface TournamentOrganizationBannedUser {
 	organizationId: number;
 	userId: number;
 	privateNote: string | null;
-	updatedAt: Generated<number>;
-	expiresAt: number | null;
+	updatedAt: Generated<Temporal.Instant>;
+	expiresAt: Temporal.Instant | null;
 }
 
 /** Mutual friendship between two users. Invariant: userOneId < userTwoId. */
@@ -1228,7 +1230,7 @@ interface Friendship {
 	id: GeneratedAlways<number>;
 	userOneId: number;
 	userTwoId: number;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	/** userOne keeps this friend at the top of their friends list */
 	isPinnedByUserOne: Generated<DBBoolean>;
 	/** userTwo keeps this friend at the top of their friends list */
@@ -1240,7 +1242,7 @@ interface FriendRequest {
 	id: GeneratedAlways<number>;
 	senderId: number;
 	receiverId: number;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 interface UnvalidatedUserSubmittedImage {
@@ -1248,21 +1250,23 @@ interface UnvalidatedUserSubmittedImage {
 	submitterUserId: number;
 	url: string;
 	/** When was the image validated? If `null` should be hidden from other users. */
-	validatedAt: number | null;
+	validatedAt: Temporal.Instant | null;
 }
 
 interface User {
-	/** 1 = permabanned, timestamp = ban active till then */
-	banned: Generated<number | null>;
+	/** Banned without an end. A ban has this or `bannedUntil`, never both. */
+	isBannedPermanently: Generated<DBBoolean>;
+	/** When the current or latest timed ban lifts. Stays once it has. */
+	bannedUntil: Temporal.Instant | null;
 	bannedReason: string | null;
 	/** When the current or latest ban started, changing an ongoing ban keeps it. Null for bans that started before it was stored. */
-	bannedAt: number | null;
+	bannedAt: Temporal.Instant | null;
 	/** A banned user may use the site helpdesk until staff revoke it. Lasts until the ban ends, a new ban starts without it. */
 	isHelpdeskRevoked: Generated<DBBoolean>;
 	/** Shown on user card */
 	shortBio: string | null;
 	commissionsOpen: Generated<DBBoolean>;
-	commissionsOpenedAt: number | null;
+	commissionsOpenedAt: Temporal.Instant | null;
 	commissionText: string | null;
 	country: string | null;
 	customTheme: JSONColumnTypeNullable<CustomTheme>;
@@ -1297,9 +1301,9 @@ interface User {
 	isFakePlayer: Generated<DBBoolean>;
 	languages: JSONColumnTypeNullable<UnifiedLanguageCode[]>;
 	pronouns: JSONColumnTypeNullable<Pronouns>;
-	patronStartedAt: number | null;
+	patronStartedAt: Temporal.Instant | null;
 	patronTier: number | null;
-	patronExpiresAt: number | null;
+	patronExpiresAt: Temporal.Instant | null;
 	twitch: string | null;
 	bsky: string | null;
 	vc: Generated<UserVoiceChat>;
@@ -1315,7 +1319,7 @@ interface User {
 	buildSorting: JSONColumnTypeNullable<BuildSort[]>;
 	preferences: JSONColumnTypeNullable<UserPreferences>;
 	/** Can be null because we did not always save this. */
-	createdAt: number | null;
+	createdAt: Temporal.Instant | null;
 	joinOrder: number | null;
 	/** User card banner preset, raw text (not JSON): a hex code ("#8b0000") or a stage id ("16"). `bannerImgId` takes precedence. */
 	bannerPresetImg: string | null;
@@ -1346,7 +1350,7 @@ interface UserSubmittedImage {
 	submitterUserId: number | null;
 	url: string;
 	/** Never `null` in practice, the view filters unvalidated rows out. */
-	validatedAt: number | null;
+	validatedAt: Temporal.Instant | null;
 }
 
 /** FTS5 trigram index over User's searchable columns (external content table,
@@ -1376,7 +1380,7 @@ interface UserFriendCode {
 	friendCode: string;
 	userId: number;
 	submitterUserId: number;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 interface UserAvatarAccessory {
@@ -1389,13 +1393,13 @@ interface UserAvatarAccessory {
 	/** The avatar image `imgId` was drawn on. `null` once that avatar was replaced, then the composite is stale and not shown. */
 	baseImgId: number | null;
 	/** End of the accessory's season, from then on the plain avatar is shown again. */
-	expiresAt: number;
+	expiresAt: Temporal.Instant;
 }
 
 interface UserWidget {
 	userId: number;
 	index: Generated<number>;
-	widget: JSONColumnType<StoredWidget>;
+	widget: JSONColumnType<WidgetJson>;
 }
 
 /**
@@ -1412,14 +1416,14 @@ interface UserWidget {
  */
 interface SendouQActivity {
 	userId: number;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 interface ApiToken {
 	id: GeneratedAlways<number>;
 	userId: number;
 	token: string;
 	type: Generated<ApiTokenType>;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** Splatoon 3 stream live right now, replaced wholesale on every sync. */
@@ -1449,7 +1453,7 @@ interface TournamentBroadcast {
 	settings: JSONColumnType<BroadcastSettings>;
 	/** Chat of the tournament's organizers and streamers producing the broadcast, created once the cast account is set */
 	chatRoomId: number | null;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** A user's OBS setup, the same in every tournament: their OBS URL showing the tournament broadcast they last pointed it at. */
@@ -1462,7 +1466,7 @@ interface UserBroadcastSetup {
 	broadcastId: number | null;
 	/** How the OBS URL mutes the capture card off the game scene, `null` leaves its audio alone */
 	obsAudio: JSONColumnTypeNullable<BroadcastObsAudio>;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** The user's personal iCalendar feed of their own events. */
@@ -1471,7 +1475,7 @@ interface UserCalendarFeed {
 	userId: number;
 	/** Secret of the feed URL, calendar apps have no session */
 	token: string;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** Account seen streaming the tournament while it was running, used to find match VoDs afterwards. */
@@ -1495,7 +1499,7 @@ interface TournamentStreamViewerCount {
 	account: string;
 	viewerCount: number;
 	/** When the count was read, the same for every sample of one sync. */
-	timestamp: number;
+	timestamp: Temporal.Instant;
 }
 
 interface ExternalStream {
@@ -1503,8 +1507,8 @@ interface ExternalStream {
 	name: string;
 	url: string;
 	avatarImgId: number | null;
-	startsAt: number;
-	createdAt: Generated<number>;
+	startsAt: Temporal.Instant;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** Past broadcast VoD of a tournament match with the offset to jump to the match. */
@@ -1518,23 +1522,25 @@ interface TournamentMatchVod {
 	timestampSeconds: number;
 	viewCount: number;
 	/** When to next check the video still exists and refresh its view count, `null` = never (YouTube). */
-	checkAfter: number | null;
+	checkAfter: Temporal.Instant | null;
 }
 
 interface UserDiscordToken {
 	userId: number;
 	accessToken: string;
 	refreshToken: string;
-	expiresAt: number;
+	expiresAt: Temporal.Instant;
 }
 
 interface BanLog {
 	id: GeneratedAlways<number>;
 	userId: number;
-	banned: number | null;
+	/** Neither this nor `bannedUntil` = an unban. */
+	isBannedPermanently: Generated<DBBoolean>;
+	bannedUntil: Temporal.Instant | null;
 	bannedReason: string | null;
 	bannedByUserId: number;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 interface ModNote {
@@ -1542,7 +1548,7 @@ interface ModNote {
 	userId: number;
 	authorId: number;
 	text: string;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 	isDeleted: Generated<DBBoolean>;
 }
 
@@ -1553,7 +1559,7 @@ interface UserReport {
 	category: UserReportCategory;
 	description: string;
 	matchId: number | null;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 interface Video {
@@ -1562,7 +1568,7 @@ interface Video {
 	title: string;
 	type: (typeof videoMatchTypes)[number];
 	/** When the video was published on YouTube. Day precision only, stored as noon UTC of that day. */
-	youtubePublishedAt: number;
+	youtubePublishedAt: Temporal.Instant;
 	youtubeId: string;
 }
 
@@ -1597,9 +1603,9 @@ interface VoiceSession {
 	/** The joiner's own voice chat setting ({@link User.vc}) when they joined. */
 	vcPreference: UserVoiceChat;
 	dailySessionId: string | null;
-	createdAt: Generated<number>;
-	connectedAt: number | null;
-	leftAt: number | null;
+	createdAt: Generated<Temporal.Instant>;
+	connectedAt: Temporal.Instant | null;
+	leftAt: Temporal.Instant | null;
 	/** Billed seconds in the call as reported by Daily, `null` until its webhook connects. */
 	durationSeconds: number | null;
 	leaveReason: VoiceLeaveReason | null;
@@ -1616,7 +1622,7 @@ interface VoiceClientError {
 	kind: VoiceClientErrorKind;
 	detail: string | null;
 	platform: VoicePlatform;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 interface VoiceFeedback {
@@ -1626,7 +1632,7 @@ interface VoiceFeedback {
 	/** 1-5 */
 	rating: number;
 	comment: string | null;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 interface VoiceSettings {
@@ -1637,7 +1643,7 @@ interface VoiceSettings {
 	isLobbiesDisabled: Generated<DBBoolean>;
 	isTournamentsDisabled: Generated<DBBoolean>;
 	isLfgDisabled: Generated<DBBoolean>;
-	updatedAt: number | null;
+	updatedAt: Temporal.Instant | null;
 	updatedByUserId: number | null;
 }
 
@@ -1660,9 +1666,9 @@ interface XRankPlacement {
 
 interface ScrimPost {
 	id: GeneratedAlways<number>;
-	startsAt: number;
+	startsAt: Temporal.Instant;
 	/** Optional end of time range indicating team accepts scrims starting between startsAt and rangeEndsAt */
-	rangeEndsAt: number | null;
+	rangeEndsAt: Temporal.Instant | null;
 	/** Highest LUTI div accepted */
 	maxDiv: number | null;
 	/** Lowest LUTI div accepted */
@@ -1672,7 +1678,7 @@ interface ScrimPost {
 	/** Refers to the team looking for the team (can also be a pick-up) */
 	teamId: number | null;
 	managedByAnyone: DBBoolean;
-	canceledAt: number | null;
+	canceledAt: Temporal.Instant | null;
 	canceledByUserId: number | null;
 	cancelReason: string | null;
 	/** When the post was made was it scheduled for a future time slot (as opposed to looking now) */
@@ -1681,8 +1687,8 @@ interface ScrimPost {
 	maps: "SZ" | "ALL" | "RANKED" | null;
 	/** If set, specifies the maps of a tournament to play */
 	mapsTournamentId: number | null;
-	createdAt: Generated<number>;
-	updatedAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
+	updatedAt: Generated<Temporal.Instant>;
 }
 
 interface ScrimMapList {
@@ -1692,7 +1698,7 @@ interface ScrimMapList {
 	source: "TOURNAMENT" | "POOL";
 	tournamentId: number | null;
 	serializedPool: string | null;
-	updatedAt: number;
+	updatedAt: Temporal.Instant;
 }
 
 interface ScrimMap {
@@ -1702,7 +1708,7 @@ interface ScrimMap {
 	mode: ModeShort;
 	stageId: StageId;
 	winnerSide: "ALPHA" | "BRAVO" | null;
-	reportedAt: number | null;
+	reportedAt: Temporal.Instant | null;
 	reportedByUserId: number | null;
 }
 
@@ -1716,7 +1722,7 @@ interface ScrimPickupRoster {
 	id: GeneratedAlways<number>;
 	userId: number;
 	/** When the roster was last used to make a scrim post */
-	usedAt: Generated<number>;
+	usedAt: Generated<Temporal.Instant>;
 }
 
 interface ScrimPickupRosterUser {
@@ -1731,9 +1737,9 @@ interface ScrimPostRequest {
 	teamId: number | null;
 	message: string | null;
 	/** Specific time selected by requester (required when post has rangeEndsAt) */
-	startsAt: number | null;
+	startsAt: Temporal.Instant | null;
 	isAccepted: Generated<DBBoolean>;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 interface ScrimPostRequestUser {
@@ -1749,7 +1755,7 @@ interface Lobby {
 	name: string;
 	description: string | null;
 	label: LobbyLabel;
-	startsAt: number;
+	startsAt: Temporal.Instant;
 	bestOf: LobbyBestOf;
 	modes: JSONColumnType<ModeShort[]>;
 	/** Maps the sets are played on in plain rotation, `null` = picked from the players' match profile map preferences among `modes` */
@@ -1765,16 +1771,16 @@ interface Lobby {
 	/** Common chat used while pending and by spectators */
 	chatRoomId: number | null;
 	/** When check-in opened (enough signed up, the start near), its notification sent. Stays open from then on */
-	checkInOpenedAt: number | null;
+	checkInOpenedAt: Temporal.Instant | null;
 	/** Since when the started lobby has had no set being played, `null` while one is (or before the start) */
-	pendingSince: number | null;
-	endedAt: number | null;
+	pendingSince: Temporal.Instant | null;
+	endedAt: Temporal.Instant | null;
 	/**
 	 * Secret of the lobby's invite link, which shows the lobby whatever its visibility. A link-only lobby has
 	 * no `ContentVisibility` rows, so only participants and those with the link see it
 	 */
 	shareKey: string;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 interface LobbyParticipant {
@@ -1787,14 +1793,14 @@ interface LobbyParticipant {
 	/** Set by the host, sits out every set until the host resumes them */
 	isSittingOut: Generated<DBBoolean>;
 	/** Order of the waitlist and of host succession. Reset when signing up again. */
-	joinedAt: Generated<number>;
+	joinedAt: Generated<Temporal.Instant>;
 }
 
 /** Kicked out of the lobby by the host, can't sign up for it again. */
 interface LobbyKickedUser {
 	lobbyId: number;
 	userId: number;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** Asked to join a lobby that requires applying. Approving makes a participant of them, denying keeps them from applying again. */
@@ -1802,15 +1808,15 @@ interface LobbyApplication {
 	lobbyId: number;
 	userId: number;
 	/** The host denied it, `null` while pending */
-	deniedAt: number | null;
-	createdAt: Generated<number>;
+	deniedAt: Temporal.Instant | null;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** Left the lobby (or was removed by it) after playing a set without being kicked, keeps access to its chat. */
 interface LobbyLeftUser {
 	lobbyId: number;
 	userId: number;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** One best-of, teams shuffled from the participants in the room. */
@@ -1821,8 +1827,8 @@ interface LobbySet {
 	/** A player of this side left mid-set, so the set is over and lost for them without confirmation */
 	forfeitingSide: LobbySide | null;
 	/** The team asked to confirm the result said it is wrong, cleared when the result changes */
-	disputedAt: number | null;
-	confirmedAt: number | null;
+	disputedAt: Temporal.Instant | null;
+	confirmedAt: Temporal.Instant | null;
 	confirmedByUserId: number | null;
 	/** Team chat of the set's alpha side */
 	alphaChatRoomId: number | null;
@@ -1831,7 +1837,7 @@ interface LobbySet {
 	rolledWeapons: JSONColumnTypeNullable<LobbyRolledWeapons>;
 	/** A player of the set avoids Splattercolor Screen, decided as the set started */
 	noScreen: Generated<DBBoolean>;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 interface LobbySetParticipant {
@@ -1851,7 +1857,7 @@ interface LobbyGame {
 	/** Whose map pools the map was picked from, `null` for sets started before it was stored */
 	source: LobbyMapSource | null;
 	winnerSide: LobbySide | null;
-	reportedAt: number | null;
+	reportedAt: Temporal.Instant | null;
 	reportedByUserId: number | null;
 }
 
@@ -1860,14 +1866,14 @@ interface LobbyReadyCheck {
 	id: GeneratedAlways<number>;
 	lobbyId: number;
 	/** End of the waitlist's priority, after it slots are first come, first served */
-	expiresAt: number;
-	createdAt: Generated<number>;
+	expiresAt: Temporal.Instant;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 interface LobbyReadyCheckUser {
 	readyCheckId: number;
 	userId: number;
-	confirmedAt: number | null;
+	confirmedAt: Temporal.Instant | null;
 }
 
 /** A player's place on the lobby's leaderboard, saved when the lobby ends. Only those who played a finished set. */
@@ -1886,7 +1892,7 @@ interface ContentVisibility {
 	id: GeneratedAlways<number>;
 	scrimPostId: number | null;
 	lobbyId: number | null;
-	visibleFrom: number;
+	visibleFrom: Temporal.Instant;
 	/** Exactly one of `associationId`, `plusTier`, `friendsOfUserId` and `isPublic` describes the audience */
 	associationId: number | null;
 	/** Plus Server members of this tier or a higher one (lower number) */
@@ -1900,7 +1906,7 @@ interface Association {
 	id: GeneratedAlways<number>;
 	name: string;
 	inviteCode: string;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 interface AssociationMember {
@@ -1915,7 +1921,7 @@ interface Notification {
 	type: NotificationValue["type"];
 	meta: JSONColumnTypeNullable<Record<string, number | string>>;
 	pictureUrl: string | null;
-	createdAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 interface NotificationUser {
@@ -1937,8 +1943,8 @@ interface SplatoonRotation {
 	mode: RankedModeShort;
 	stageId1: number;
 	stageId2: number;
-	startsAt: number;
-	endsAt: number;
+	startsAt: Temporal.Instant;
+	endsAt: Temporal.Instant;
 }
 
 /** One week of availability a user reported. The row existing means the week was submitted, which is what tells "unavailable all week" (submitted, no slots) apart from "unknown" (no row). */
@@ -1946,19 +1952,19 @@ interface AvailabilityWeek {
 	id: GeneratedAlways<number>;
 	userId: number;
 	/** Monday 00:00 of the week, in `timezone` */
-	weekStartsAt: number;
+	weekStartsAt: Temporal.Instant;
 	/** IANA timezone the week was reported in, which the day notes' dates are relative to */
 	timezone: string;
-	createdAt: Generated<number>;
-	updatedAt: Generated<number>;
+	createdAt: Generated<Temporal.Instant>;
+	updatedAt: Generated<Temporal.Instant>;
 }
 
 /** A range the user is available for. Absolute, so a range crossing midnight is one row like any other. */
 interface AvailabilitySlot {
 	id: GeneratedAlways<number>;
 	availabilityWeekId: number;
-	startsAt: number;
-	endsAt: number;
+	startsAt: Temporal.Instant;
+	endsAt: Temporal.Instant;
 }
 
 interface AvailabilityDayNote {
@@ -1975,9 +1981,9 @@ interface TeamEvent {
 	/** User who created the event. Null if their account has since been deleted. */
 	authorId: number | null;
 	name: string;
-	startsAt: number;
-	endsAt: number;
-	createdAt: Generated<number>;
+	startsAt: Temporal.Instant;
+	endsAt: Temporal.Instant;
+	createdAt: Generated<Temporal.Instant>;
 }
 
 /** Participant of a team event limited to selected members. No rows for an event = the whole team takes part. */

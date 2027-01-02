@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { localTimeZone } from "~/utils/dates";
 import { parseReplayTimestamp } from "../core/replay-time";
 import { test } from "./node-test-compat";
 
@@ -10,7 +11,9 @@ function local(
 	h: number,
 	min: number,
 ): number {
-	return new Date(year, month - 1, day, h, min).getTime();
+	return new Temporal.PlainDateTime(year, month, day, h, min).toZonedDateTime(
+		localTimeZone(),
+	).epochMilliseconds;
 }
 
 test("day-first locale reads D/M/Y", () => {

@@ -1,5 +1,4 @@
 import type { JSX } from "@solidjs/web";
-import { addDays, differenceInCalendarDays } from "date-fns";
 import * as R from "remeda";
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
@@ -41,10 +40,8 @@ export interface LineChartSeries {
  */
 export function LineChart(props: {
 	series: LineChartSeries[];
-	/** "date": `x` values are timestamps in milliseconds, `wallClock` when built from local date parts (see `useDateTimeFormat`); "number": plain numbers shown with an optional `suffix` */
-	xAxis:
-		| { type: "date"; wallClock?: boolean }
-		| { type: "number"; suffix?: string };
+	/** "date": `x` values are days from {@link dayToX}; "number": plain numbers shown with an optional `suffix` */
+	xAxis: { type: "date" } | { type: "number"; suffix?: string };
 	/** Formats `y` values for the tooltip and the peak label */
 	formatValue?: (value: number) => string;
 	/** Gradient fill below the lines */
@@ -62,22 +59,15 @@ export function LineChart(props: {
 }) {
 	const formatValue = (value: number) =>
 		props.formatValue ? props.formatValue(value) : String(value);
-	const wallClock = () => props.xAxis.type === "date" && props.xAxis.wallClock;
-	const { formatter: dateLabelFormatter } = useDateTimeFormat(
-		{
-			month: "short",
-			day: "numeric",
-		},
-		{ wallClock },
-	);
-	const { formatter: tooltipDateFormatter } = useDateTimeFormat(
-		{
-			weekday: "short",
-			month: "short",
-			day: "numeric",
-		},
-		{ wallClock },
-	);
+	const { formatter: dateLabelFormatter } = useDateTimeFormat({
+		month: "short",
+		day: "numeric",
+	});
+	const { formatter: tooltipDateFormatter } = useDateTimeFormat({
+		weekday: "short",
+		month: "short",
+		day: "numeric",
+	});
 	const gradientIdPrefix = createUniqueId();
 	const { ref: measureRef, size } = useElementSize<HTMLDivElement>();
 	const [hoveredX, setHoveredX] = createSignal<number | null>(null);
@@ -140,7 +130,7 @@ export function LineChart(props: {
 	const formatX = (value: number) => {
 		const xAxis = props.xAxis;
 		return xAxis.type === "date"
-			? dateLabelFormatter().format(new Date(value))
+			? dateLabelFormatter().format(xToDay(value))
 			: `${value}${xAxis.suffix ?? ""}`;
 	};
 	// how many fit depends on the width which is only known once measured on the client
@@ -151,11 +141,11 @@ export function LineChart(props: {
 		const xAxis = props.xAxis;
 		if (xAxis.type === "date") {
 			return middleDates({
-				first: new Date(minX),
-				last: new Date(maxX),
+				first: xToDay(minX),
+				last: xToDay(maxX),
 				count: Math.floor(innerWidth() / PX_PER_DATE_LABEL) - 1,
 			}).map((date) => ({
-				value: date.getTime(),
+				value: dayToX(date),
 				label: dateLabelFormatter().format(date),
 			}));
 		}
@@ -423,7 +413,7 @@ export function LineChart(props: {
 							>
 								<div class={styles.tooltipHeader}>
 									{props.xAxis.type === "date"
-										? tooltipDateFormatter().format(new Date(anchor().x))
+										? tooltipDateFormatter().format(xToDay(anchor().x))
 										: formatX(anchor().x)}
 								</div>
 								{props.series.length === 1 ? (
@@ -460,6 +450,17 @@ export function LineChart(props: {
 	);
 }
 
+/** The `x` of a day on a "date" axis. */
+export function dayToX(day: Temporal.PlainDate) {
+	return day.toZonedDateTime("UTC").epochMilliseconds;
+}
+
+function xToDay(x: number) {
+	return Temporal.Instant.fromEpochMilliseconds(x)
+		.toZonedDateTimeISO("UTC")
+		.toPlainDate();
+}
+
 function seriesColorClass(seriesIndex: number) {
 	return SERIES_CLASSES[seriesIndex % SERIES_CLASSES.length];
 }
@@ -469,11 +470,11 @@ function middleDates({
 	last,
 	count,
 }: {
-	first: Date;
-	last: Date;
+	first: Temporal.PlainDate;
+	last: Temporal.PlainDate;
 	count: number;
 }) {
-	const daysBetween = differenceInCalendarDays(last, first);
+	const daysBetween = first.until(last).days;
 	const labelsCount = Math.min(count, daysBetween - 1);
 	if (labelsCount <= 0) return [];
 
@@ -481,7 +482,7 @@ function middleDates({
 		R.range(1, labelsCount + 1).map((index) =>
 			Math.round((daysBetween * index) / (labelsCount + 1)),
 		),
-	).map((dayOffset) => addDays(first, dayOffset));
+	).map((dayOffset) => first.add({ days: dayOffset }));
 }
 
 /** Round-numbered ticks strictly above `min` and up to `max` */

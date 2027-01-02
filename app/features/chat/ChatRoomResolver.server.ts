@@ -1,4 +1,5 @@
 import * as R from "remeda";
+import { instantToSeconds } from "~/db/database-time";
 import type { Tables } from "~/db/tables";
 import { SITE_STAFF_IDS } from "~/features/admin/admin-constants";
 import { getUser } from "~/features/auth/core/user.server";
@@ -23,7 +24,6 @@ import * as TournamentRepository from "~/features/tournament/TournamentRepositor
 import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
-import { databaseTimestampNow } from "~/utils/dates";
 import { notFound, notFoundIfNullish } from "~/utils/http-errors.server";
 import {
 	lobbyPage,
@@ -65,8 +65,8 @@ export interface ResolvedRoom {
 		POST: number[];
 		OBSERVE: number[];
 	};
-	expiresAt: number;
-	closedAt: number | null;
+	expiresAt: Temporal.Instant;
+	closedAt: Temporal.Instant | null;
 	/** Whether the owner's activity has concluded (e.g. the match was finalized). */
 	inactive: boolean;
 	isLookingForMembers: boolean;
@@ -329,7 +329,9 @@ async function resolveScrimRooms(
 	return joinOwners(rooms, owners, (owner, room) => ({
 		inactive: Boolean(room.inactive),
 		titleParams: {
-			startsAt: String(owner.acceptedRequestStartsAt ?? owner.startsAt),
+			startsAt: String(
+				instantToSeconds(owner.acceptedRequestStartsAt ?? owner.startsAt),
+			),
 		},
 		url: scrimPage(owner.id),
 		imageUrl: null,
@@ -542,7 +544,8 @@ export function permissionsOf(args: {
 	acceptsMessages?: boolean;
 }): ResolvedRoom["permissions"] {
 	const closed = args.room.closedAt !== null;
-	const expired = args.room.expiresAt <= databaseTimestampNow();
+	const expired =
+		Temporal.Instant.compare(args.room.expiresAt, Temporal.Now.instant()) <= 0;
 	const postingClosed = closed || expired || args.acceptsMessages === false;
 	// site staff read every room for moderation
 	const OBSERVE = R.unique([...args.observerUserIds, ...SITE_STAFF_IDS]);

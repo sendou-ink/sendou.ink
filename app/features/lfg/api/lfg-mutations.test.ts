@@ -1,11 +1,9 @@
-import { subDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as LFGPostFactory from "~/db/seed/factories/LFGPostFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type { Tables } from "~/db/tables";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	assertResponseErrored,
 	callMutation,
@@ -215,11 +213,11 @@ describe("savePost: team members shown", () => {
 describe("deletePost and bumpPost", () => {
 	const strangerId = () => users.id(2);
 
-	const createPost = (updatedAt?: Date) =>
+	const createPost = (updatedAt?: Temporal.Instant) =>
 		LFGPostFactory.create({
 			type: "PLAYER_FOR_TEAM",
 			authorId: authorId(),
-			...(updatedAt ? { updatedAt: dateToDatabaseTimestamp(updatedAt) } : {}),
+			...(updatedAt ? { updatedAt } : {}),
 		});
 
 	beforeEach(async () => {
@@ -238,13 +236,17 @@ describe("deletePost and bumpPost", () => {
 	});
 
 	test("the author bumps their post", async () => {
-		const { id: postId } = await createPost(subDays(new Date(), 28));
+		const { id: postId } = await createPost(
+			Temporal.Now.instant().subtract({ hours: 24 * 28 }),
+		);
 		const [before] = await ownPosts();
 
 		await callMutation(() => mutations.bumpPost(postId), { user: authorId() });
 
 		const [bumped] = await ownPosts();
-		expect(bumped.updatedAt).toBeGreaterThan(before.updatedAt);
+		expect(
+			Temporal.Instant.compare(bumped.updatedAt, before.updatedAt),
+		).toBeGreaterThan(0);
 	});
 
 	test.each([
@@ -304,7 +306,11 @@ describe("free agent mark on the author's user card", () => {
 	test("is back right away after bumping an expired post", async () => {
 		const { id: postId } = await LFGPostFactory.create(
 			{ type: "PLAYER_FOR_TEAM", authorId: authorId() },
-			{ updatedAt: subDays(new Date(), LFG.POST_FRESHNESS_DAYS + 1) },
+			{
+				updatedAt: Temporal.Now.instant().subtract({
+					hours: 24 * (LFG.POST_FRESHNESS_DAYS + 1),
+				}),
+			},
 		);
 		const before = await cardFreeAgentPostId();
 

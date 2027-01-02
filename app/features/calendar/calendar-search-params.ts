@@ -4,7 +4,10 @@ import {
 	WORST_TIER_NUMBER,
 } from "~/features/tournament/core/tiering";
 import * as SearchParams from "~/modules/search-params/search-params";
-import { SP } from "~/modules/search-params/search-params";
+import {
+	type SearchParamsValues,
+	SP,
+} from "~/modules/search-params/search-params";
 import { VENUE_SEARCH_QUERY_MAX_LENGTH } from "./calendar-constants";
 import {
 	calendarFilterGamesArr,
@@ -33,7 +36,6 @@ const tierNumber = v.pipe(
 	v.maxValue(WORST_TIER_NUMBER),
 );
 
-// plain number schemas, not `dayMonthYear`'s coercing ones: SP.param derives the encoding from the base type and coerces itself
 const dayNumber = v.pipe(
 	v.number(),
 	v.integer(),
@@ -139,6 +141,27 @@ export const calendarSearchParams = SearchParams.define({
 	month: SP.param(valueSchemas.month),
 	year: SP.param(valueSchemas.year),
 });
+
+type DayViewedParams = Pick<
+	SearchParamsValues<typeof calendarSearchParams.shape>,
+	"day" | "month" | "year"
+>;
+
+/** `null` when the URL doesn't name a day. */
+export function dayViewed({ day, month, year }: DayViewedParams) {
+	return day !== null && month !== null && year !== null
+		? Temporal.PlainDate.from({ year, month: month + 1, day })
+		: null;
+}
+
+/** The URL counts months from 0. */
+export function dayViewedParams(date: Temporal.PlainDate) {
+	return {
+		day: date.day,
+		month: date.month - 1,
+		year: date.year,
+	} satisfies DayViewedParams;
+}
 
 export const calendarEventsSearchParams = SearchParams.define({
 	view: SP.param(v.nullable(v.picklist(VIEW_FILTERS))),

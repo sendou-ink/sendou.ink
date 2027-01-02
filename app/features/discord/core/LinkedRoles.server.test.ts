@@ -1,9 +1,7 @@
-import { sub } from "date-fns";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as DiscordTokenFactory from "~/db/seed/factories/DiscordTokenFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as Bans from "~/features/ban/core/Bans.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as DiscordTokenRepository from "../DiscordTokenRepository.server";
 import * as LinkedRoles from "./LinkedRoles.server";
 
@@ -34,7 +32,7 @@ const linkedUserId = () => users.id(1);
 const failingUserId = () => users.id(1);
 const succeedingUserId = () => users.id(2);
 
-const expired = () => dateToDatabaseTimestamp(sub(new Date(), { hours: 1 }));
+const expired = () => Temporal.Now.instant().subtract({ hours: 1 });
 
 beforeEach(async () => {
 	await users.create(2);
@@ -70,7 +68,7 @@ describe("LinkedRoles.syncUser", () => {
 	test("pushes no tier for a banned Plus member", async () => {
 		await UserFactory.grant(linkedUserId(), {
 			plusTier: 1,
-			ban: { banned: 1, bannedReason: null, bannedByUserId: null },
+			ban: { bannedUntil: null, bannedReason: null, bannedByUserId: null },
 		});
 		await Bans.refresh();
 		await DiscordTokenFactory.create({ userId: linkedUserId() });

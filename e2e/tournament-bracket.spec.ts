@@ -198,7 +198,9 @@ test.describe("Tournament bracket", () => {
 		await brackets.goto(tournament.id);
 		let match = await brackets.openMatch(matchId);
 
-		await page.clock.install({ time: new Date() });
+		await page.clock.install({
+			time: Temporal.Now.instant().epochMilliseconds,
+		});
 
 		await match.openTab("action");
 		await match.reportResult({ mapsToReport: 1, winner: 1, setEnds: false });

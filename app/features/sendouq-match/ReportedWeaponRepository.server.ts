@@ -8,7 +8,6 @@ import type {
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { groupMemberOfSeasonSql, isMemberOfMatch } from "~/utils/kysely.server";
 
 export async function upsertOwn({
@@ -151,7 +150,7 @@ export async function upsertOwnTournament({
 }: Omit<TablesInsertable["ReportedWeapon"], "userId"> & {
 	tournamentMatchId: number;
 	mapIndex: number;
-	createdAt: number;
+	createdAt: Temporal.Instant;
 }) {
 	await deleteOwn({
 		matchColumn: "tournamentMatchId",
@@ -244,8 +243,8 @@ export async function findSeasonReportedWeaponsByUserId({
 			fn.countAll<number>().as("count"),
 		])
 		.where("ReportedWeapon.userId", "=", userId)
-		.where("ReportedWeapon.createdAt", ">=", dateToDatabaseTimestamp(starts))
-		.where("ReportedWeapon.createdAt", "<=", dateToDatabaseTimestamp(ends))
+		.where("ReportedWeapon.createdAt", ">=", starts)
+		.where("ReportedWeapon.createdAt", "<=", ends)
 		.groupBy("ReportedWeapon.weaponSplId");
 
 	const sendouqWeapons = weaponCounts.where(
@@ -332,8 +331,8 @@ export async function findAllWeaponUsageStats({
 		.where("GroupMember.userId", "=", userId)
 		.where(groupMemberOfSeasonSql(season))
 		.where(isMemberOfMatch)
-		.where("GroupMatch.createdAt", ">=", dateToDatabaseTimestamp(starts))
-		.where("GroupMatch.createdAt", "<=", dateToDatabaseTimestamp(ends))
+		.where("GroupMatch.createdAt", ">=", starts)
+		.where("GroupMatch.createdAt", "<=", ends)
 		.where("GroupMatchMap.mode", "=", mode)
 		.where("GroupMatchMap.stageId", "=", stageId)
 		.where("GroupMatchMap.winnerGroupId", "is not", null)

@@ -238,7 +238,7 @@ export const tournamentStationsBoard = query(async (tournamentId: string) => {
 		stations: state?.stations ?? [],
 		placements: state?.placements ?? [],
 		matchStarts: state?.etas.matchStarts ?? new Map(),
-		now: Date.now(),
+		now: Temporal.Now.instant().epochMilliseconds,
 	});
 
 	return {

@@ -123,7 +123,7 @@ export const GET = async ({ params }: HandlerArgs) => {
 
 /** Every linked replay code per game result that still opens, earliest link first, OCR jitter variants of one code collapsed. */
 async function viewableReplays(tournamentId: number) {
-	const now = new Date();
+	const now = Temporal.Now.instant();
 	const result = new Map<
 		number,
 		Array<{ userId: number; replayCode: string }>

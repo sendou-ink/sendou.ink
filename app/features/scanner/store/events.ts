@@ -59,7 +59,7 @@ export async function saveEvent(
 		...(reuseId !== undefined ? { id: reuseId } : null),
 		...detectionOf(event),
 		v: EventVersion.CURRENT,
-		detectedAt: Date.now(),
+		detectedAt: Temporal.Now.instant().epochMilliseconds,
 	};
 	const keepsFrame = frame === "kept" && reuseId !== undefined;
 	const newFrame = frame instanceof Blob ? frame : undefined;
@@ -74,7 +74,7 @@ export async function saveEvent(
 				id = add.result;
 				if (newFrame) frames.put(newFrame, id);
 				else if (reuseId !== undefined && !keepsFrame) frames.delete(id);
-				const now = Date.now();
+				const now = Temporal.Now.instant().epochMilliseconds;
 				if (now - lastRetentionAt >= RETENTION_INTERVAL_MS) {
 					lastRetentionAt = now;
 					retainSessions(events, frames, now);
@@ -95,12 +95,12 @@ export async function saveEvent(
 
 /** Runs the retention pass now (page load, capture start/stop). */
 export async function trimEvents(): Promise<void> {
-	lastRetentionAt = Date.now();
+	lastRetentionAt = Temporal.Now.instant().epochMilliseconds;
 	await readwrite([EVENTS_STORE, FRAMES_STORE], (transaction) =>
 		retainSessions(
 			transaction.objectStore(EVENTS_STORE),
 			transaction.objectStore(FRAMES_STORE),
-			Date.now(),
+			Temporal.Now.instant().epochMilliseconds,
 		),
 	);
 	await trimFrames();

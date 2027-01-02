@@ -7,7 +7,6 @@
  * left off every listing.
  */
 
-import { sub } from "date-fns";
 import type {
 	Expression,
 	ExpressionBuilder,
@@ -37,14 +36,11 @@ import * as Series from "~/features/tournament-organization/core/Series";
 import { getTentativeTier } from "~/features/tournament-organization/core/tentativeTiers.server";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
-import {
-	databaseTimestampNow,
-	databaseTimestampToDate,
-	databaseTimestampToJavascriptTimestamp,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
+import { isDeepEqual } from "~/utils/deep-equal";
 import { invariant } from "~/utils/invariant";
 import {
+	asTimestamp,
 	commonUserSelect,
 	jsonArrayFrom,
 	jsonObjectFrom,
@@ -139,8 +135,8 @@ function tournamentOrganization(organizationId: Expression<number | null>) {
 }
 
 interface FindAllBetweenTwoTimestampsArgs {
-	startTime: Date;
-	endTime: Date;
+	startTime: Temporal.Instant;
+	endTime: Temporal.Instant;
 }
 
 /**
@@ -199,9 +195,9 @@ function findAllBetweenTwoTimestampsQuery({
 			"CalendarEvent.tags",
 			"CalendarEventDate.startsAt",
 			// grouped to the closest :00 or :30 so a :59 start can't game its way to the top
-			sql<number>`(("CalendarEventDate"."startsAt" + 900) / 1800) * 1800`.as(
-				"normalizedStartsAt",
-			),
+			asTimestamp(
+				sql<Temporal.Instant>`(("CalendarEventDate"."startsAt" + 900) / 1800) * 1800`,
+			).as("normalizedStartsAt"),
 			withOrganization(eb).as("organization"),
 			tournamentActiveTeamCount(eb).as("teamsCount"),
 			tournamentMembersCount(eb).as("membersCount"),
@@ -217,12 +213,8 @@ function findAllBetweenTwoTimestampsQuery({
 			tournamentStatus(eb).as("tournamentStatus"),
 		])
 		.where("CalendarEvent.hidden", "=", 0)
-		.where(
-			"CalendarEventDate.startsAt",
-			">=",
-			dateToDatabaseTimestamp(startTime),
-		)
-		.where("CalendarEventDate.startsAt", "<=", dateToDatabaseTimestamp(endTime))
+		.where("CalendarEventDate.startsAt", ">=", startTime)
+		.where("CalendarEventDate.startsAt", "<=", endTime)
 		.$narrowType<{ teamsCount: NotNull; membersCount: NotNull }>()
 		.execute();
 }
@@ -253,15 +245,15 @@ function calendarEventTags({
 function findAllBetweenTwoTimestampsMapped(
 	rows: Awaited<ReturnType<typeof findAllBetweenTwoTimestampsQuery>>,
 ): Array<{
-	at: number;
+	at: Temporal.Instant;
 	events: Array<CalendarEventType>;
 }> {
-	const mapped: Array<CalendarEventType & { startsAt: number }> = rows.map(
-		(row) => {
+	const yesterday = timeAgo({ days: 1 });
+	const mapped: Array<CalendarEventType & { startsAt: Temporal.Instant }> =
+		rows.map((row) => {
 			const tags = calendarEventTags(row);
 
-			const isPastEvent =
-				databaseTimestampToDate(row.startsAt) < sub(new Date(), { days: 1 });
+			const isPastEvent = Temporal.Instant.compare(row.startsAt, yesterday) < 0;
 			const tentativeTier =
 				row.tier === null &&
 				row.organizationId !== null &&
@@ -271,7 +263,7 @@ function findAllBetweenTwoTimestampsMapped(
 					: null;
 
 			return {
-				at: databaseTimestampToJavascriptTimestamp(row.startsAt),
+				at: row.startsAt,
 				type: "calendar",
 				id: row.eventId,
 				tournamentId: row.tournamentId,
@@ -315,7 +307,7 @@ function findAllBetweenTwoTimestampsMapped(
 				isRanked: row.tournamentSettings
 					? tournamentIsRanked({
 							isSetAsRanked: row.tournamentSettings.isRanked,
-							startsAt: databaseTimestampToDate(row.startsAt),
+							startsAt: row.startsAt,
 							minMembersPerTeam: row.tournamentSettings.minMembersPerTeam ?? 4,
 							isTest: row.tournamentSettings.isTest ?? false,
 						})
@@ -323,18 +315,15 @@ function findAllBetweenTwoTimestampsMapped(
 				tier: row.tier ?? null,
 				tentativeTier,
 			};
-		},
-	);
+		});
 
-	const grouped = R.groupBy(mapped, (row) => row.startsAt);
-	return Object.keys(grouped)
-		.map((dbTimestamp) => ({
-			at: databaseTimestampToDate(Number(dbTimestamp)).getTime(),
-			events: grouped[Number(dbTimestamp)].sort(
-				CalendarEvent.compareByTeamCount,
-			),
+	const grouped = R.groupBy(mapped, (row) => row.startsAt.epochMilliseconds);
+	return Object.values(grouped)
+		.map((events) => ({
+			at: events[0].startsAt,
+			events: events.toSorted(CalendarEvent.compareByTeamCount),
 		}))
-		.sort((a, b) => a.at - b.at);
+		.sort((a, b) => Temporal.Instant.compare(a.at, b.at));
 }
 
 /**
@@ -386,17 +375,15 @@ export async function findAllUpcomingWithVenue() {
 					eb(
 						eb.fn.max("CalendarEventDate.startsAt"),
 						">=",
-						dateToDatabaseTimestamp(sub(new Date(), LAN_MAP_EVENT_SHOWN_FOR)),
+						timeAgo(LAN_MAP_EVENT_SHOWN_FOR),
 					),
 				]),
 				eb.and([
 					eb("Tournament.id", "is not", null),
 					eb(
-						sql<number>`max(${eb.fn.max("CalendarEventDate.startsAt")}, coalesce(${latestBracketStartTime()}, 0))`,
+						sql<Temporal.Instant>`max(${eb.fn.max("CalendarEventDate.startsAt")}, coalesce(${latestBracketStartTime()}, 0))`,
 						">=",
-						dateToDatabaseTimestamp(
-							sub(new Date(), LAN_MAP_TOURNAMENT_SHOWN_FOR),
-						),
+						timeAgo(LAN_MAP_TOURNAMENT_SHOWN_FOR),
 					),
 				]),
 			]),
@@ -490,7 +477,7 @@ export async function findById(
 	if (!firstRow) return null;
 
 	const startTimes = [firstRow, ...rest].map((row) => row.startsAt);
-	const now = new Date();
+	const now = Temporal.Now.instant();
 
 	return {
 		...firstRow,
@@ -500,9 +487,11 @@ export async function findById(
 		permissions: {
 			EDIT: [firstRow.authorId],
 			DELETE:
-				databaseTimestampToDate(startTimes[0]) > now ? [firstRow.authorId] : [],
+				Temporal.Instant.compare(startTimes[0], now) > 0
+					? [firstRow.authorId]
+					: [],
 			REPORT_WINNERS: startTimes.every(
-				(startTime) => databaseTimestampToDate(startTime) < now,
+				(startTime) => Temporal.Instant.compare(startTime, now) < 0,
 			)
 				? [firstRow.authorId]
 				: [],
@@ -588,11 +577,7 @@ export async function findRecentTournamentsByOrganizerUserId(userId: number) {
 				),
 			]),
 		)
-		.where(
-			"CalendarEventDate.startsAt",
-			">=",
-			dateToDatabaseTimestamp(sub(new Date(), { years: 1 })),
-		)
+		.where("CalendarEventDate.startsAt", ">=", timeAgo({ years: 1 }))
 		.groupBy("CalendarEvent.id")
 		.orderBy("startsAt", "desc")
 		.execute();
@@ -624,7 +609,7 @@ export async function findRecentTournamentsByOrganizerUserId(userId: number) {
 			R.unique([...latestOfEachSeries, ...tournaments]),
 			RECENT_TOURNAMENTS_SHOWN,
 		),
-		[(tournament) => tournament.startsAt, "desc"],
+		[(tournament) => tournament.startsAt.epochMilliseconds, "desc"],
 	);
 }
 
@@ -709,7 +694,7 @@ type CreateArgs = Pick<
 	enableSubs?: boolean;
 	autonomousSubs?: boolean;
 	helpdesk?: TournamentHelpdeskSettings;
-	regClosesAt?: number;
+	regClosesAt?: Temporal.Instant;
 	rules: string | null;
 	tournamentToCopyId?: number | null;
 	avatarImgId?: number;
@@ -739,7 +724,7 @@ export async function insert(args: CreateArgs) {
 					.insertInto("Tournament")
 					.values({
 						mapPickingStyle: args.mapPickingStyle,
-						settings: JSON.stringify(settings),
+						settings,
 						rules: args.rules,
 					})
 					.returning("id")
@@ -752,7 +737,7 @@ export async function insert(args: CreateArgs) {
 					copiedStaff.map((staff) => ({
 						...staff,
 						tournamentId: tournamentId!,
-						createdAt: databaseTimestampNow(),
+						createdAt: Temporal.Now.instant(),
 					})),
 				)
 				.execute();
@@ -763,7 +748,7 @@ export async function insert(args: CreateArgs) {
 			.values({
 				name: args.name,
 				authorId: args.authorId,
-				tags: args.tags ? JSON.stringify(args.tags) : null,
+				tags: args.tags,
 				description: args.description,
 				discordInviteCode: args.discordInviteCode,
 				bracketUrl: args.bracketUrl,
@@ -772,7 +757,7 @@ export async function insert(args: CreateArgs) {
 				hidden: toDBBoolean(Boolean(args.isTest || args.isDraft)),
 				tournamentId,
 				trophyId: args.trophyId ?? null,
-				createdAt: databaseTimestampNow(),
+				createdAt: Temporal.Now.instant(),
 			})
 			.returning("id")
 			.executeTakeFirstOrThrow();
@@ -800,7 +785,7 @@ export async function update(args: UpdateArgs) {
 			.updateTable("CalendarEvent")
 			.set({
 				name: args.name,
-				tags: args.tags ? JSON.stringify(args.tags) : null,
+				tags: args.tags,
 				description: args.description,
 				discordInviteCode: args.discordInviteCode,
 				bracketUrl: args.bracketUrl,
@@ -882,16 +867,13 @@ async function updateTournamentTables(
 	);
 	const changedMapPickingStyle =
 		existingStyle !== args.mapPickingStyle ||
-		!R.isDeepEqual(
-			existingSettings.teamPick ?? null,
-			settings.teamPick ?? null,
-		);
+		!isDeepEqual(existingSettings.teamPick ?? null, settings.teamPick ?? null);
 
 	await trx
 		.updateTable("Tournament")
 		.set({
 			mapPickingStyle: args.mapPickingStyle,
-			settings: JSON.stringify(settings),
+			settings,
 			rules: args.rules,
 			preparedMaps: changedFormat || changedMapPickingStyle ? null : undefined,
 		})

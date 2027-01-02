@@ -1,4 +1,3 @@
-import { databaseTimestampNow } from "~/utils/dates";
 import type { ChatMessageAuthor, ClientChatMessage } from "./chat-types";
 
 /** The user as the author of their own optimistic message, before the server resolves their pronouns and name colour. */
@@ -37,7 +36,7 @@ export function pendingMessage({
 		type: null,
 		contents,
 		publicId,
-		createdAt: databaseTimestampNow(),
+		createdAt: Temporal.Now.instant(),
 		author,
 		pending: true,
 	};

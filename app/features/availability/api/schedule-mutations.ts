@@ -12,7 +12,6 @@ import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { notFoundIfNullish } from "~/utils/http-errors.server";
 import { errorToastIfFalsy } from "~/utils/toasts.server";
 import * as AvailabilityRepository from "../AvailabilityRepository.server";
@@ -29,25 +28,24 @@ import * as DayTrack from "../core/DayTrack";
 import * as ScheduleVisibility from "../core/ScheduleVisibility";
 import * as queries from "./schedule-queries";
 
-const DAY_SECONDS = 24 * 60 * 60;
-
 /** Saves the viewer's availability of the current or the next week, answering `{ saved: true }`. */
 export const saveWeek = defineMutation(
 	saveWeekSchema,
 	async (week, { user }) => {
-		const now = new Date();
+		const now = Temporal.Now.instant();
 		// not the cookie's: it may have changed since the editor was rendered
 		const { timezone } = week;
-		const weekStartsAt = Availability.localToTimestamp({
+		const weekStartsAt = Availability.localToInstant({
 			date: week.days[0].date,
 			time: "00:00",
 			timezone,
 		});
 
 		errorToastIfFalsy(
-			R.range(0, AVAILABILITY.WEEK_HORIZON).some(
-				(weekOffset) =>
-					Availability.weekStartsAt(now, timezone, weekOffset) === weekStartsAt,
+			R.range(0, AVAILABILITY.WEEK_HORIZON).some((weekOffset) =>
+				Availability.weekStartsAt(now, timezone, weekOffset).equals(
+					weekStartsAt,
+				),
 			),
 			"Only the current and the next week can be saved",
 		);
@@ -55,10 +53,9 @@ export const saveWeek = defineMutation(
 			week.days.every(
 				(day, dayIndex) =>
 					day.date ===
-					Availability.dateInTimezone(
-						weekStartsAt + dayIndex * DAY_SECONDS + DAY_SECONDS / 2,
-						timezone,
-					),
+					Temporal.PlainDate.from(week.days[0].date)
+						.add({ days: dayIndex })
+						.toString(),
 			),
 			"Days do not form one week",
 		);
@@ -70,12 +67,12 @@ export const saveWeek = defineMutation(
 			slots: Availability.normalize(
 				week.days.flatMap((day) =>
 					day.ranges.map((range) => ({
-						startsAt: DayTrack.dayMinutesToTimestamp({
+						startsAt: DayTrack.dayMinutesToInstant({
 							date: day.date,
 							minutes: range.start,
 							timezone,
 						}),
-						endsAt: DayTrack.dayMinutesToTimestamp({
+						endsAt: DayTrack.dayMinutesToInstant({
 							date: day.date,
 							minutes: range.end,
 							timezone,
@@ -93,8 +90,9 @@ export const saveWeek = defineMutation(
 			type: "SCHEDULE_TEAM_REMINDER",
 		});
 
-		const isNextWeek =
-			weekStartsAt === Availability.weekStartsAt(now, timezone, 1);
+		const isNextWeek = weekStartsAt.equals(
+			Availability.weekStartsAt(now, timezone, 1),
+		);
 
 		return respond(
 			{ saved: true as const },
@@ -116,7 +114,7 @@ export const dismissScheduleNudge = defineMutation(v.void(), async () => {
 	const timezone = getViewerTimezone() ?? "UTC";
 	await UserRepository.updateOwnPreferences({
 		scheduleNudgeDismissedWeekStartsAt: Availability.weekStartsAt(
-			new Date(),
+			Temporal.Now.instant(),
 			timezone,
 			1,
 		),
@@ -149,14 +147,13 @@ export const addTeamEvent = defineFormMutation(
 	async (event, { user }) => {
 		const team = await editableTeam(event.customUrl);
 
-		const startsAt = dateToDatabaseTimestamp(event.startsAt);
 		const participantUserIds = validatedParticipantUserIds(event, team);
 
 		await AvailabilityRepository.insertTeamEvent({
 			teamId: team.id,
 			name: event.name,
-			startsAt,
-			endsAt: startsAt + Number(event.duration) * 60,
+			startsAt: event.startsAt,
+			endsAt: event.startsAt.add({ minutes: Number(event.duration) }),
 			participantUserIds,
 		});
 
@@ -189,13 +186,11 @@ export const editTeamEvent = defineFormMutation(
 		const team = await editableTeam(values.customUrl);
 		const event = await teamEvent(values.eventId, team.id);
 
-		const startsAt = dateToDatabaseTimestamp(values.startsAt);
-
 		await AvailabilityRepository.updateTeamEvent({
 			id: event.id,
 			name: values.name,
-			startsAt,
-			endsAt: startsAt + Number(values.duration) * 60,
+			startsAt: values.startsAt,
+			endsAt: values.startsAt.add({ minutes: Number(values.duration) }),
 			participantUserIds: validatedParticipantUserIds(values, team),
 		});
 

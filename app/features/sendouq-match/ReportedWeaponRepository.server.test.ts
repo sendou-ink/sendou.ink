@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as SQReportedWeaponFactory from "~/db/seed/factories/SQReportedWeaponFactory";
@@ -8,7 +7,6 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import * as ReportedWeaponRepository from "./ReportedWeaponRepository.server";
 import * as SQMatchRepository from "./SQMatchRepository.server";
@@ -142,7 +140,7 @@ function reportWeapons(
 		(index) => ({
 			...reports[index],
 			weaponSplId: WEAPON_SPL_ID,
-			createdAt: dateToDatabaseTimestamp(new Date()),
+			createdAt: Temporal.Now.instant(),
 		}),
 	);
 }
@@ -153,7 +151,7 @@ async function playFirstMapWithWeapon() {
 			alphaUserIds: users.ids().slice(0, FULL_GROUP_SIZE),
 			bravoUserIds: users.ids().slice(FULL_GROUP_SIZE),
 		},
-		{ createdAt: addDays(SEASON.starts, 1) },
+		{ createdAt: SEASON.starts.add({ hours: 24 }) },
 	);
 
 	const report = await SQMatchRepository.reportMapWinner({

@@ -12,7 +12,6 @@ import { lfgSearchParams } from "~/features/lfg/lfg-search-params";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
-import { databaseTimestampToDate } from "~/utils/dates";
 import { avatarUrl, LFG_PAGE } from "~/utils/urls";
 import { Avatar } from "./Avatar";
 import { Flag } from "./Flag";
@@ -39,7 +38,7 @@ export interface LFGPostGraphicPost {
 	id: number;
 	type: LFGType;
 	text: string;
-	updatedAt: number;
+	updatedAt: Temporal.Instant;
 	timezone: string;
 	languages: UnifiedLanguageCode[] | null;
 	author: LFGPostGraphicUser;
@@ -96,11 +95,7 @@ function PostHeader(props: { post: LFGPostGraphicPost }) {
 					</GraphicTitle>
 				</>
 			}
-			subtitle={
-				<GraphicDateSubtitle
-					date={databaseTimestampToDate(props.post.updatedAt)}
-				/>
-			}
+			subtitle={<GraphicDateSubtitle date={props.post.updatedAt} />}
 			trailing={
 				<div class={styles.typeBadge}>{t(`lfg:types.${props.post.type}`)}</div>
 			}
@@ -182,7 +177,7 @@ function timezoneOffsetLabel(timezone: string) {
 		timeZone: timezone,
 		timeZoneName: "shortOffset",
 	})
-		.formatToParts(new Date())
+		.formatToParts()
 		.find((part) => part.type === "timeZoneName");
 
 	return offsetPart?.value ?? timezone;

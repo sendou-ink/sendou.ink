@@ -1,9 +1,8 @@
-import type { Duration } from "date-fns";
 import { describe, expect, test } from "vitest";
 import { publicCacheControl } from "./cache-control";
 
 describe("publicCacheControl", () => {
-	test.each<[Duration, string]>([
+	test.each([
 		[{ hours: 6 }, "public, max-age=21600"],
 		[{ minutes: 10 }, "public, max-age=600"],
 		[{ seconds: 59 }, "public, max-age=59"],

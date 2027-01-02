@@ -1,10 +1,6 @@
-import { addHours } from "date-fns";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import * as Availability from "~/features/availability/core/Availability";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
+import { isoString } from "~/utils/dates";
 import {
 	expect,
 	impersonate,
@@ -31,7 +27,6 @@ import { TournamentTeamsPage } from "./pages/tournament/tournament-teams-page";
 
 const TEAM_NAME = "Chimera";
 const SEEDED_TEAM_COUNT = 8;
-const HOUR_SECONDS = 60 * 60;
 
 /** Views of a tournament whose queries each ship some of its teams' data. */
 const TOURNAMENT_TEAM_VIEWS = ["teams", "results", "brackets", "admin/seeds"];
@@ -92,7 +87,7 @@ test.describe("Tournament", () => {
 		page,
 		factories,
 	}) => {
-		const startsAt = dateToDatabaseTimestamp(addHours(new Date(), 2));
+		const startsAt = Temporal.Now.instant().add({ hours: 2 });
 		const tournament = await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
 			startTimes: [startsAt],
@@ -104,7 +99,12 @@ test.describe("Tournament", () => {
 		// a lone single elimination bracket is the estimator's two hour case
 		await expect(tournamentPage.locators.estimatedEnd).toHaveAttribute(
 			"datetime",
-			databaseTimestampToDate(startsAt + 2 * HOUR_SECONDS).toISOString(),
+			isoString(
+				startsAt.add({ hours: 2 }).round({
+					smallestUnit: "second",
+					roundingMode: "floor",
+				}),
+			),
 		);
 	});
 
@@ -167,10 +167,10 @@ test.describe("Tournament", () => {
 			userTwoId: friend.id,
 		});
 
-		const startsAt = addHours(new Date(), 2);
+		const startsAt = Temporal.Now.instant().add({ hours: 2 });
 		const tournament = await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
-			startTimes: [dateToDatabaseTimestamp(startsAt)],
+			startTimes: [startsAt],
 		});
 		await factories.TournamentTeamFactory.create({
 			tournamentId: tournament.id,
@@ -187,8 +187,8 @@ test.describe("Tournament", () => {
 			MACHINE_TIMEZONE,
 		);
 		const coveringSlot = {
-			startsAt: dateToDatabaseTimestamp(startsAt),
-			endsAt: dateToDatabaseTimestamp(addHours(startsAt, 5)),
+			startsAt,
+			endsAt: startsAt.add({ hours: 5 }),
 		};
 		for (const userId of [captain.id, friend.id]) {
 			await factories.AvailabilityWeekFactory.create({
@@ -204,7 +204,7 @@ test.describe("Tournament", () => {
 			timezone: MACHINE_TIMEZONE,
 			slots: [
 				{
-					startsAt: dateToDatabaseTimestamp(addHours(startsAt, 1)),
+					startsAt: startsAt.add({ hours: 1 }),
 					endsAt: coveringSlot.endsAt,
 				},
 			],

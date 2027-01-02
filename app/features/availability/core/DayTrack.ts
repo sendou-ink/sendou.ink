@@ -1,13 +1,11 @@
 /**
  * The day tracks schedules render on: a day's ranges as minutes from its midnight
- * (`DayTimeRange`) and how they convert to and from timestamps, plus the ranges the editor's
+ * (`DayTimeRange`) and how they convert to and from absolute times, plus the ranges the editor's
  * painting, moving and resizing produce. A track runs past midnight, a range belonging to the day
  * it starts on.
  */
-import { TZDate } from "@date-fns/tz";
-import { differenceInCalendarDays, parseISO } from "date-fns";
 import * as R from "remeda";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { earliest } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { AVAILABILITY } from "../availability-constants";
 import type { DayTimeRange, TimeRange } from "../availability-types";
@@ -16,11 +14,11 @@ import * as Availability from "./Availability";
 const DAY_MINUTES = 24 * 60;
 
 /**
- * Database timestamp of `minutes` from midnight of `date` in `timezone`. Minutes past
+ * The time `minutes` from midnight of `date` in `timezone`. Minutes past
  * 1440 roll into the next day; on a DST day the clock rolls through the change like a
  * hand-entered time would.
  */
-export function dayMinutesToTimestamp({
+export function dayMinutesToInstant({
 	date,
 	minutes,
 	timezone,
@@ -29,41 +27,32 @@ export function dayMinutesToTimestamp({
 	minutes: number;
 	timezone: string;
 }) {
-	const [year, month, day] = date.split("-").map(Number);
-
-	invariant(
-		[year, month, day, minutes].every((part) => Number.isFinite(part)),
-		`Malformed local time: ${date} +${minutes}min`,
-	);
-
-	return dateToDatabaseTimestamp(
-		new TZDate(year, month - 1, day, 0, minutes, 0, timezone),
-	);
+	return Temporal.PlainDate.from(date)
+		.toPlainDateTime()
+		.add({ minutes })
+		.toZonedDateTime(timezone)
+		.toInstant();
 }
 
 /**
- * Minutes from midnight of `date` in `timezone`, the inverse of {@link dayMinutesToTimestamp}.
- * A timestamp on a later day counts on past 1440, read off the wall clock so a DST change inside
+ * Minutes from midnight of `date` in `timezone`, the inverse of {@link dayMinutesToInstant}.
+ * A time on a later day counts on past 1440, read off the wall clock so a DST change inside
  * the range does not stretch or shrink it.
  */
-export function timestampToDayMinutes({
+export function instantToDayMinutes({
 	date,
-	timestamp,
+	time,
 	timezone,
 }: {
 	date: string;
-	timestamp: number;
+	time: Temporal.Instant;
 	timezone: string;
 }) {
-	const dayDifference = differenceInCalendarDays(
-		parseISO(Availability.dateInTimezone(timestamp, timezone)),
-		parseISO(date),
-	);
-
-	return (
-		dayDifference * DAY_MINUTES +
-		timeToMinutes(Availability.timeInTimezone(timestamp, timezone))
-	);
+	return Temporal.PlainDate.from(date)
+		.toPlainDateTime()
+		.until(time.toZonedDateTimeISO(timezone).toPlainDateTime(), {
+			largestUnit: "minutes",
+		}).minutes;
 }
 
 /** The ranges cut up into the day tracks they render on, what runs past a track's end continuing on the next day's. */
@@ -75,14 +64,14 @@ export function splitByDayTracks(
 		const tracks: Array<TimeRange> = [];
 
 		let startsAt = range.startsAt;
-		while (startsAt < range.endsAt) {
-			const trackEndsAt = dayMinutesToTimestamp({
+		while (Temporal.Instant.compare(startsAt, range.endsAt) < 0) {
+			const trackEndsAt = dayMinutesToInstant({
 				date: Availability.dateInTimezone(startsAt, timezone),
 				minutes: AVAILABILITY.TRACK_LATER_END_MINUTES,
 				timezone,
 			});
-			const endsAt = Math.min(range.endsAt, trackEndsAt);
-			if (endsAt <= startsAt) break;
+			const endsAt = earliest(range.endsAt, trackEndsAt);
+			if (Temporal.Instant.compare(endsAt, startsAt) <= 0) break;
 
 			tracks.push({ startsAt, endsAt });
 			startsAt = endsAt;
@@ -145,7 +134,23 @@ export function dayRangeFromTimes(start: string, end: string): DayTimeRange {
 export function mergedDayRanges(
 	ranges: Array<DayTimeRange>,
 ): Array<DayTimeRange> {
-	return Availability.normalize(ranges.map(toTimeRange)).map(toDayRange);
+	const sorted = R.sortBy(
+		ranges.filter((range) => range.end > range.start),
+		(range) => range.start,
+	);
+
+	const merged: Array<DayTimeRange> = [];
+	for (const range of sorted) {
+		const previous = merged.at(-1);
+
+		if (previous && range.start <= previous.end) {
+			previous.end = Math.max(previous.end, range.end);
+		} else {
+			merged.push({ ...range });
+		}
+	}
+
+	return merged;
 }
 
 interface TrackWindowArgs {
@@ -253,16 +258,6 @@ export function resizedRange({
 
 	return { start: range.start, end };
 }
-
-const toTimeRange = (range: DayTimeRange): TimeRange => ({
-	startsAt: range.start,
-	endsAt: range.end,
-});
-
-const toDayRange = (range: TimeRange): DayTimeRange => ({
-	start: range.startsAt,
-	end: range.endsAt,
-});
 
 const clampMinutes = (minutes: number, range: DayTimeRange) =>
 	R.clamp(minutes, { min: range.start, max: range.end });

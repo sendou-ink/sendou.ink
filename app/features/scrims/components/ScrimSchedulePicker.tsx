@@ -17,16 +17,11 @@ import * as Availability from "~/features/availability/core/Availability";
 import type { RosterScheduleData } from "~/features/availability/core/ScheduleViews.server";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
+import { latest } from "~/utils/dates";
 import type { ScrimPostFormData } from "../api/scrim-post-queries";
 import * as Scrim from "../core/Scrim";
 import { SCRIM } from "../scrims-constants";
 import styles from "./ScrimSchedulePicker.module.css";
-
-const MINUTE_IN_SECONDS = 60;
 
 type Week = RosterScheduleData["weeks"][number];
 type Day = Week["days"][number];
@@ -52,8 +47,8 @@ export function ScrimSchedulePicker(props: {
 	scheduleUsers: ScrimPostFormData["scheduleUsers"];
 	teams: ScrimPostFormData["teams"];
 	from: FromValue;
-	at: Date | undefined;
-	onPick: (pick: { at: Date; rangeEnd: string | null }) => void;
+	at: Temporal.Instant | undefined;
+	onPick: (pick: { at: Temporal.Instant; rangeEnd: string | null }) => void;
 }) {
 	const user = useUser();
 
@@ -87,8 +82,8 @@ function RosterTimeline(props: {
 	/** Everyone whose name the timeline may need, the viewer included. */
 	names: Array<{ id: number; username: string }>;
 	roster: Array<number>;
-	at: Date | undefined;
-	onPick: (pick: { at: Date; rangeEnd: string | null }) => void;
+	at: Temporal.Instant | undefined;
+	onPick: (pick: { at: Temporal.Instant; rangeEnd: string | null }) => void;
 }) {
 	const { t } = useTranslation(["schedule"]);
 	const [weekIndex, setWeekIndex] = createSignal(0);
@@ -115,7 +110,7 @@ function RosterTimeline(props: {
 		// only what can still be posted for: a start earlier today, let alone
 		// earlier this week, is not a start the form would accept
 		const pickableWeek = {
-			startsAt: Math.max(currentWeek.startsAt, props.schedule.now),
+			startsAt: latest(currentWeek.startsAt, props.schedule.now),
 			endsAt: currentWeek.endsAt,
 		};
 		const slots = Scrim.pickableSlots({
@@ -151,7 +146,9 @@ function RosterTimeline(props: {
 	const unknownUserIds = () =>
 		props.roster.filter(
 			(userId) =>
-				!memberById().get(userId)?.reportedWeekStarts.includes(week().startsAt),
+				!memberById()
+					.get(userId)
+					?.reportedWeekStarts.some((start) => start.equals(week().startsAt)),
 		);
 	const unknownUsersText = () => {
 		const unknownNamed = namesOf(unknownUserIds());
@@ -165,11 +162,12 @@ function RosterTimeline(props: {
 		].join(", ");
 	};
 
-	const pickedAt = () => (props.at ? dateToDatabaseTimestamp(props.at) : null);
+	const isPicked = (slot: Scrim.PickableSlot) =>
+		props.at ? slot.pick.startsAt.equals(props.at) : false;
 
 	const pick = (slot: Scrim.PickableSlot) =>
 		props.onPick({
-			at: databaseTimestampToDate(slot.pick.startsAt),
+			at: slot.pick.startsAt,
 			rangeEnd: slot.pick.rangeEnd,
 		});
 
@@ -194,9 +192,12 @@ function RosterTimeline(props: {
 				<div class={trackStyles.tracks}>
 					<ClockAxis
 						clockWindow={clockWindow}
-						dayStartsAt={databaseTimestampToDate(week().days[0].startsAt)}
+						dayStartsAt={week().days[0].startsAt}
 					/>
-					<For each={dayRows()} keyed={(row) => row.day.startsAt}>
+					<For
+						each={dayRows()}
+						keyed={(row) => row.day.startsAt.epochMilliseconds}
+					>
 						{(row) => (
 							<>
 								<div class={trackStyles.dayLabel}>
@@ -204,14 +205,17 @@ function RosterTimeline(props: {
 								</div>
 								<div class={trackStyles.track}>
 									<TrackTicks clockWindow={clockWindow} />
-									<For each={row().slots} keyed={(slot) => slot.startsAt}>
+									<For
+										each={row().slots}
+										keyed={(slot) => slot.startsAt.epochMilliseconds}
+									>
 										{(slot) => (
 											<SlotBar
 												clockWindow={clockWindow}
 												slot={slot()}
 												label={`${rangeText(slot())} · ${freeText(slot())}`}
 												members={namesOf(slot().userIds).join(", ")}
-												isPicked={slot().pick.startsAt === pickedAt()}
+												isPicked={isPicked(slot())}
 												onPick={() => pick(slot())}
 											/>
 										)}
@@ -224,7 +228,10 @@ function RosterTimeline(props: {
 					</For>
 				</div>
 				<div class={trackStyles.list}>
-					<For each={dayRows()} keyed={(row) => row.day.startsAt}>
+					<For
+						each={dayRows()}
+						keyed={(row) => row.day.startsAt.epochMilliseconds}
+					>
 						{(row) => (
 							<div class={trackStyles.listDay}>
 								<div class={trackStyles.listDayHeader}>
@@ -234,7 +241,10 @@ function RosterTimeline(props: {
 									<span class="text-lighter text-xs">—</span>
 								) : (
 									<div class={trackStyles.listDayBody}>
-										<For each={row().slots} keyed={(slot) => slot.startsAt}>
+										<For
+											each={row().slots}
+											keyed={(slot) => slot.startsAt.epochMilliseconds}
+										>
 											{(slot) => (
 												<button
 													type="button"
@@ -243,8 +253,7 @@ function RosterTimeline(props: {
 														styles.slotChip,
 														{
 															[styles.oneShort]: slot().tier === "ONE_SHORT",
-															[styles.picked]:
-																slot().pick.startsAt === pickedAt(),
+															[styles.picked]: isPicked(slot()),
 														},
 													]}
 													title={namesOf(slot().userIds).join(", ")}
@@ -380,7 +389,7 @@ function slotsOfDay({
 	day: Day;
 }): Array<DaySlot> {
 	return slots
-		.filter((slot) => withinDay(slot.startsAt, day))
+		.filter((slot) => Availability.includes(day, slot.startsAt))
 		.map((slot) => ({
 			...slot,
 			range: dayRange(slot, day),
@@ -388,10 +397,13 @@ function slotsOfDay({
 		}));
 }
 
-const withinDay = (timestamp: number, day: Day) =>
-	timestamp >= day.startsAt && timestamp < day.endsAt;
-
 const dayRange = (range: TimeRange, day: Day) => ({
-	start: (range.startsAt - day.startsAt) / MINUTE_IN_SECONDS,
-	end: (range.endsAt - day.startsAt) / MINUTE_IN_SECONDS,
+	start: Availability.durationMinutes({
+		startsAt: day.startsAt,
+		endsAt: range.startsAt,
+	}),
+	end: Availability.durationMinutes({
+		startsAt: day.startsAt,
+		endsAt: range.endsAt,
+	}),
 });

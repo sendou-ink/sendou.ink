@@ -15,7 +15,6 @@ import { usePagination } from "~/hooks/usePagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import { databaseTimestampToDate } from "~/utils/dates";
 import { smallImageFileName, userPage } from "~/utils/urls";
 import { ResponsiveMasonry } from "../../../modules/responsive-masonry/components/ResponsiveMasonry";
 import * as mutations from "../api/art-mutations";
@@ -131,8 +130,7 @@ function BigImageDialog(props: { close: () => void; art: ListedArt }) {
 		day: "numeric",
 	});
 
-	const dateText = () =>
-		formatter().format(databaseTimestampToDate(props.art.createdAt));
+	const dateText = () => formatter().format(props.art.createdAt);
 
 	const handleClick = (event: MouseEvent) => {
 		const target = event.target as HTMLElement;
@@ -272,7 +270,7 @@ function ImagePreview(props: {
 
 	const uploadDateText = () =>
 		props.showUploadDate
-			? formatDistanceToNow(databaseTimestampToDate(props.art.createdAt), {
+			? formatDistanceToNow(props.art.createdAt, {
 					addSuffix: true,
 				})
 			: null;

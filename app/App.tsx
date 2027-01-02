@@ -45,6 +45,7 @@ import {
 import { Layout, NPROGRESS_ANCHOR_ID } from "./components/layout";
 import * as NavigationProgress from "./components/layout/navigation-progress";
 import { UnreadFavicon } from "./components/layout/UnreadFavicon";
+import { TemporalPolyfill } from "./components/TemporalPolyfill";
 import { UserProvider, useUser } from "./features/auth/core/user";
 import { ChatProvider } from "./features/chat/ChatProvider";
 import { GlobalStatusProvider } from "./features/global-status/GlobalStatusProvider";
@@ -288,6 +289,7 @@ function Document(props: {
 				>
 					<head>
 						<meta charset="utf-8" />
+						<TemporalPolyfill />
 						<meta
 							name="viewport"
 							content="width=device-width, initial-scale=1"
@@ -315,6 +317,7 @@ function Document(props: {
 			>
 				<head>
 					<meta charset="utf-8" />
+					<TemporalPolyfill />
 					{Config.fuseEnabled && !user()?.roles.includes("MINOR_SUPPORT") ? (
 						<script
 							async

@@ -196,17 +196,20 @@ export function topWeaponUsages(
 		}));
 }
 
-export function isSeasonFinished(season: number, date = new Date()) {
-	return Seasons.allFinished(date).some((nth) => nth === season);
+export function isSeasonFinished(season: number, now = Temporal.Now.instant()) {
+	return Seasons.allFinished(now).some((nth) => nth === season);
 }
 
 /**
  * Exportable without the supporter perk: only the latest finished season, and only while no season is in progress.
  * @internal
  */
-export function isSeasonExportableByAll(season: number, date = new Date()) {
+export function isSeasonExportableByAll(
+	season: number,
+	now = Temporal.Now.instant(),
+) {
 	return (
-		Seasons.current(date) === null && Seasons.allFinished(date)[0] === season
+		Seasons.current(now) === null && Seasons.allFinished(now)[0] === season
 	);
 }
 
@@ -220,22 +223,22 @@ export function canExportSeasonSummary({
 	season,
 	seasonsParticipatedIn,
 	hasCalculatedSkill,
-	date = new Date(),
+	now = Temporal.Now.instant(),
 }: {
 	loggedInUser?: { id: number; roles: Role[] };
 	profileUserId: number;
 	season: number;
 	seasonsParticipatedIn: number[];
 	hasCalculatedSkill: boolean;
-	date?: Date;
+	now?: Temporal.Instant;
 }): boolean {
 	if (!loggedInUser || loggedInUser.id !== profileUserId) return false;
 	if (!seasonsParticipatedIn.includes(season)) return false;
 	if (!hasCalculatedSkill) return false;
-	if (!isSeasonFinished(season, date)) return false;
+	if (!isSeasonFinished(season, now)) return false;
 	if (loggedInUser.roles.includes("SUPPORTER")) return true;
 
-	return isSeasonExportableByAll(season, date);
+	return isSeasonExportableByAll(season, now);
 }
 
 function fieldStrengthScore(topEightAvgSp: number | null) {

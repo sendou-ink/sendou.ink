@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, test } from "vitest";
 import * as CalendarEventFactory from "~/db/seed/factories/CalendarEventFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { databaseTimestampNow } from "~/utils/dates";
 import { callHandler } from "~/utils/Test";
 import { calendarIcalFeed } from "../calendar-urls";
 import * as CalendarEvent from "../core/CalendarEvent";
@@ -32,12 +31,14 @@ describe("GET /calendar.ics", () => {
 		await CalendarEventFactory.create({
 			authorId: authorId(),
 			name: "Ink Clash Open",
-			startTimes: [databaseTimestampNow() + DAY],
+			startTimes: [Temporal.Now.instant().add({ seconds: DAY })],
 		});
 		await CalendarEventFactory.create({
 			authorId: authorId(),
 			name: "Far Future Cup",
-			startTimes: [databaseTimestampNow() + (FEED_DAYS + 2) * DAY],
+			startTimes: [
+				Temporal.Now.instant().add({ seconds: (FEED_DAYS + 2) * DAY }),
+			],
 		});
 
 		const response = await fetchFeed();
@@ -55,7 +56,7 @@ describe("GET /calendar.ics", () => {
 	test("links a tournament's page that is right whatever its status", async () => {
 		const { id } = await TournamentFactory.create({
 			authorId: authorId(),
-			startTimes: [databaseTimestampNow() + DAY],
+			startTimes: [Temporal.Now.instant().add({ seconds: DAY })],
 		});
 
 		const feed = await (await fetchFeed()).text();
@@ -67,12 +68,12 @@ describe("GET /calendar.ics", () => {
 		await CalendarEventFactory.create({
 			authorId: authorId(),
 			name: "Hosted Elsewhere",
-			startTimes: [databaseTimestampNow() + DAY],
+			startTimes: [Temporal.Now.instant().add({ seconds: DAY })],
 		});
 		await TournamentFactory.create({
 			authorId: authorId(),
 			name: "Hosted Here",
-			startTimes: [databaseTimestampNow() + DAY],
+			startTimes: [Temporal.Now.instant().add({ seconds: DAY })],
 		});
 
 		const response = await fetchFeed({

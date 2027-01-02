@@ -69,6 +69,12 @@ describe("responseOf", () => {
 	test.each([
 		{ why: "an object", answer: { a: 1 }, body: '{"a":1}', type: "json" },
 		{ why: "null", answer: null, body: "null", type: "json" },
+		{
+			why: "an Instant our clients read back as one",
+			answer: { at: Temporal.Instant.from("2027-01-01T00:00:00Z") },
+			body: '{"at":{"$temporal":["Instant","2027-01-01T00:00:00Z"]}}',
+			type: "json",
+		},
 		{ why: "a string", answer: "hello", body: "hello", type: "text/plain" },
 	])("answers with $why", async ({ answer, body, type }) => {
 		const response = await responseOf(() => answer, handlerArgs());

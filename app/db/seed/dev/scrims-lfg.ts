@@ -1,5 +1,4 @@
-import { add } from "date-fns";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeFromNow } from "~/utils/dates";
 import { faker } from "../core/faker";
 import * as showcaseNames from "../core/showcaseNames";
 import * as AssociationFactory from "../factories/AssociationFactory";
@@ -10,7 +9,7 @@ import type { SeededUsers } from "./users";
 
 export type SeededScrims = {
 	/** The booked scrim of the admin's and N-ZAP's rosters, a commitment their availability has to give way to. */
-	accepted: { startsAt: number; userIds: number[] };
+	accepted: { startsAt: Temporal.Instant; userIds: number[] };
 };
 
 const SCRIM_POST_COUNT = 20;
@@ -42,9 +41,7 @@ async function seedScrimPosts(users: SeededUsers, teams: SeededTeams) {
 	};
 
 	// an accepted scrim between the admin's and N-ZAP's rosters
-	const acceptedStartsAt = dateToDatabaseTimestamp(
-		add(new Date(), { hours: 2 }),
-	);
+	const acceptedStartsAt = Temporal.Now.instant().add({ hours: 2 });
 	const acceptedPostUsers = [
 		{ userId: users.adminId, isOwner: 1 as const },
 		...takeUsers(3),
@@ -69,13 +66,13 @@ async function seedScrimPosts(users: SeededUsers, teams: SeededTeams) {
 		const divs = faker.number.float(1) < 0.8 ? fakeDivRange() : null;
 		const startsAt =
 			faker.number.float(1) < 0.5
-				? databaseTimestampNow()
-				: dateToDatabaseTimestamp(
-						faker.date.between({
-							from: new Date(),
-							to: add(new Date(), { days: 7 }),
-						}),
-					);
+				? Temporal.Now.instant()
+				: faker.date
+						.between({
+							from: Temporal.Now.instant().epochMilliseconds,
+							to: timeFromNow({ days: 7 }).epochMilliseconds,
+						})
+						.toTemporalInstant();
 
 		await ScrimPostFactory.create(
 			{

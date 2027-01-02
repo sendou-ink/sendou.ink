@@ -32,21 +32,21 @@ export interface GlobalStatus {
 	/** SendouQ group the queued status belongs to, scoping the likes seen tracking. */
 	groupId?: number;
 	/** When the queued group drops out of the looking pool, flipping the status to `SQ_EXPIRED`. */
-	expiresAt?: number;
+	expiresAt?: Temporal.Instant;
 	/** Tournament a `TO_` state is about. */
 	tournamentName?: string;
 	/** Round of the tournament match being played or waited on, e.g. "Winners Round 3". */
 	roundName?: string;
 	/** Bracket of the tournament the team waits on to start, e.g. "Top cut". */
 	bracketName?: string;
-	/** When the waited on bracket starts (ms timestamp), known when it has a start time of its own. */
-	bracketStartsAt?: number;
+	/** When the waited on bracket starts, known when it has a start time of its own. */
+	bracketStartsAt?: Temporal.Instant;
 	/** Station of a LAN tournament the match is queued on. */
 	station?: { name: string; locationNote: string | null };
 	/** Estimated start of the match (ms timestamps) when it's not played yet, LAN tournaments only. */
 	eta?: { earliest: number; latest: number };
-	/** When the check-in closes (ms timestamp), known for the registration check-in only. */
-	checkInClosesAt?: number;
+	/** When the check-in closes, known for the registration check-in only. */
+	checkInClosesAt?: Temporal.Instant;
 	/** SendouQ match of the `SQ_MATCH` state. */
 	sqMatchId?: number;
 	/** Game of the SendouQ match being played, starting from 1. */

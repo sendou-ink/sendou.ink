@@ -1,7 +1,6 @@
 import { type RawBuilder, sql } from "kysely";
 import { db } from "~/db/sql";
 import type { Tables } from "~/db/tables";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 
 type BackdatableTable = {
 	[T in keyof Tables]: "id" extends keyof Tables[T] ? T : never;
@@ -17,17 +16,16 @@ type TimestampColumn<T extends BackdatableTable> = Extract<
 export async function backdate<T extends BackdatableTable>(
 	table: T,
 	id: number,
-	timestamps: Partial<Record<TimestampColumn<T>, Date>>,
+	timestamps: Partial<Record<TimestampColumn<T>, Temporal.Instant>>,
 ) {
 	const assignments: RawBuilder<unknown>[] = [];
 
-	for (const [column, date] of Object.entries(timestamps)) {
-		// callers pass their own optional dates through unfiltered
-		if (!date) continue;
+	for (const [column, value] of Object.entries(timestamps)) {
+		const time = value as Temporal.Instant | undefined;
+		// callers pass their own optional times through unfiltered
+		if (!time) continue;
 
-		assignments.push(
-			sql`${sql.ref(column)} = ${dateToDatabaseTimestamp(date as Date)}`,
-		);
+		assignments.push(sql`${sql.ref(column)} = ${time}`);
 	}
 
 	if (assignments.length === 0) return;

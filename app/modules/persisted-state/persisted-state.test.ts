@@ -34,12 +34,23 @@ const counts = PersistedState.defineMap({
 	default: 0,
 });
 
+const endsAt = PersistedState.define({
+	key: "test-ends-at",
+	storage: "local",
+	schema: v.nullable(v.instance(Temporal.Instant)),
+	default: null,
+});
+
 describe("define", () => {
 	test("round-trips values", () => {
 		assertRoundTrips(numberList, [[], [1, 2, 3]]);
 		assertRoundTrips(searchType, ["weapons", "users"]);
 		assertRoundTrips(dismissed, [true, false]);
 		assertRoundTrips(counts, [0, 42]);
+		assertRoundTrips(endsAt, [
+			null,
+			Temporal.Instant.from("2027-01-01T00:00:00Z"),
+		]);
 	});
 
 	test("malformed values decode to defaults", () => {
@@ -47,6 +58,11 @@ describe("define", () => {
 		assertDecodesToDefault(searchType, ["teams", "[1,2]"]);
 		assertDecodesToDefault(dismissed, ["yes"]);
 		assertDecodesToDefault(counts, ["abc", "", "Infinity"]);
+		assertDecodesToDefault(endsAt, [
+			"1798758000000",
+			'"2027-01-01T00:00:00Z"',
+			'{"$temporal":["Instant","soon"]}',
+		]);
 	});
 
 	test("decodes legacy plain-string values where the schema allows them", () => {

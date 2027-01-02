@@ -1,4 +1,3 @@
-import { addDays, subDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as SavedCalendarEventFactory from "~/db/seed/factories/SavedCalendarEventFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
@@ -11,7 +10,7 @@ import {
 	tournamentSharedCached,
 	tournamentTeamsFullCached,
 } from "~/features/tournament-bracket/core/Tournament.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeFromNow } from "~/utils/dates";
 import {
 	assertResponseErrored,
 	callMutation,
@@ -22,7 +21,7 @@ import * as mutations from "./tournament-lfg-mutations";
 
 const users = UserFactory.pool();
 
-const inAWeek = () => dateToDatabaseTimestamp(addDays(new Date(), 7));
+const inAWeek = () => timeFromNow({ days: 7 });
 
 const createOpenTournament = (
 	args: Partial<Parameters<typeof TournamentFactory.create>[0]> = {},
@@ -166,7 +165,7 @@ describe("acceptGroup", () => {
 
 	test("errors after registration has closed", async () => {
 		const tournament = await createOpenTournament({
-			regClosesAt: dateToDatabaseTimestamp(subDays(new Date(), 1)),
+			regClosesAt: Temporal.Now.instant().subtract({ hours: 24 }),
 		});
 		const { liker } = await createLikedPair({
 			tournamentId: tournament.id,
@@ -490,7 +489,7 @@ describe("sub post of a registered team of one", () => {
 		const tournament = await TournamentFactory.create({
 			authorId: users.id(1),
 			startTimes: [inAWeek()],
-			regClosesAt: dateToDatabaseTimestamp(subDays(new Date(), 1)),
+			regClosesAt: Temporal.Now.instant().subtract({ hours: 24 }),
 		});
 		await TournamentTeamFactory.create(
 			{ tournamentId: tournament.id, memberUserIds: [captainId()] },
@@ -555,7 +554,7 @@ describe("addSubForUser", () => {
 	test("adds a sub post once registration closed ahead of the start, when the player can't themselves", async () => {
 		const tournament = await createOpenTournament({
 			authorId: organizerId(),
-			regClosesAt: dateToDatabaseTimestamp(subDays(new Date(), 1)),
+			regClosesAt: Temporal.Now.instant().subtract({ hours: 24 }),
 		});
 
 		assertResponseErrored(

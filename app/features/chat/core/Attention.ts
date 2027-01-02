@@ -133,5 +133,5 @@ export const tracker = createTracker(() => ({
 		read: () => PersistedState.read(lastActiveTabPersisted),
 		write: (tabId) => PersistedState.write(lastActiveTabPersisted, tabId),
 	},
-	now: () => Date.now(),
+	now: () => Temporal.Now.instant().epochMilliseconds,
 }));

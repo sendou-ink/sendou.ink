@@ -1,8 +1,6 @@
-import { subMinutes } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as LobbyMatchRepository from "../LobbyMatchRepository.server";
 import * as LobbyActivity from "./LobbyActivity.server";
 
@@ -52,7 +50,7 @@ describe("LobbyActivity.findReadyCheckLobbyIdByUserId", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			},
 			{ signedUpUserIds: [signedUpId()], readyCheckUserIds: [signedUpId()] },
 		);

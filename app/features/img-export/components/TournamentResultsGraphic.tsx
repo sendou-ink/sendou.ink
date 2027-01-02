@@ -24,7 +24,7 @@ export interface TournamentResultsGraphicTeam extends GraphicTeam {
 export function TournamentResultsGraphic(props: {
 	tournamentId: number;
 	tournamentName: string;
-	startTime: Date;
+	startTime: Temporal.Instant;
 	logoUrl?: string;
 	tier?: number;
 	organization?: { name: string; avatarUrl?: string };
@@ -63,7 +63,7 @@ export function TournamentResultsGraphic(props: {
 
 export function TournamentGraphicHeader(props: {
 	tournamentName: string;
-	startTime: Date;
+	startTime: Temporal.Instant;
 	logoUrl?: string;
 	tier?: number;
 	organization?: { name: string; avatarUrl?: string };

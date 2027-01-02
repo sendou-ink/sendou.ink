@@ -3,6 +3,8 @@ import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { HELPDESK_POST, type HelpdeskCategory } from "../helpdesk-constants";
 import * as HelpdeskPost from "./HelpdeskPost";
 
+const RESOLVED_AT = Temporal.Instant.from("2026-12-02T15:00:00Z");
+
 describe("HelpdeskPost.statusOf", () => {
 	test.each([
 		{
@@ -19,13 +21,13 @@ describe("HelpdeskPost.statusOf", () => {
 		},
 		{
 			why: "resolved",
-			resolvedAt: 100,
+			resolvedAt: RESOLVED_AT,
 			assignedUserId: 1,
 			expected: "RESOLVED",
 		},
 		{
 			why: "resolved without an assignee",
-			resolvedAt: 100,
+			resolvedAt: RESOLVED_AT,
 			assignedUserId: null,
 			expected: "RESOLVED",
 		},
@@ -152,7 +154,11 @@ describe("HelpdeskPost.handlerActionsOf", () => {
 		},
 		{
 			why: "resolved",
-			post: { resolvedAt: 100, assignedUserId: handlerId, isEscalated: 1 },
+			post: {
+				resolvedAt: RESOLVED_AT,
+				assignedUserId: handlerId,
+				isEscalated: 1,
+			},
 			isAdmin: false,
 			expected: ["REOPEN"],
 		},
@@ -194,7 +200,7 @@ describe("HelpdeskPost.handlerActionsOf", () => {
 		{
 			why: "a resolved post by a banned author can still have the access revoked",
 			post: {
-				resolvedAt: 100,
+				resolvedAt: RESOLVED_AT,
 				assignedUserId: null,
 				isEscalated: 0,
 				authorBanStatus: "BANNED" as const,
@@ -205,7 +211,7 @@ describe("HelpdeskPost.handlerActionsOf", () => {
 		{
 			why: "a resolved post by an already revoked author is only reopened",
 			post: {
-				resolvedAt: 100,
+				resolvedAt: RESOLVED_AT,
 				assignedUserId: null,
 				isEscalated: 0,
 				authorBanStatus: "HELPDESK_REVOKED" as const,
@@ -275,7 +281,7 @@ describe("HelpdeskPost.handlerActionsOf", () => {
 		},
 		{
 			why: "other staff don't reopen a resolved ban appeal",
-			post: { resolvedAt: 100, assignedUserId: null, isEscalated: 0 },
+			post: { resolvedAt: RESOLVED_AT, assignedUserId: null, isEscalated: 0 },
 			category: "BAN_APPEAL" as const,
 			isAdmin: false,
 			expected: [],
@@ -301,7 +307,7 @@ describe("HelpdeskPost.handlerActionsOf", () => {
 		},
 		{
 			why: "other staff reopen a ban appeal once its author is no longer banned",
-			post: { resolvedAt: 100, assignedUserId: null, isEscalated: 0 },
+			post: { resolvedAt: RESOLVED_AT, assignedUserId: null, isEscalated: 0 },
 			category: "BAN_APPEAL" as const,
 			isAuthorBannedByStaff: false,
 			isAdmin: false,
@@ -390,7 +396,7 @@ describe("HelpdeskPost.sortUnresolvedForViewer", () => {
 		tournamentId: null,
 		category,
 		isAuthorBannedByStaff,
-		createdAt,
+		createdAt: Temporal.Instant.fromEpochMilliseconds(createdAt),
 		isEscalated,
 		authorPatronTier,
 	});

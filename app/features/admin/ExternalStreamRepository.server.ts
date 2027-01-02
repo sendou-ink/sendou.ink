@@ -1,10 +1,9 @@
 import { db } from "~/db/sql";
 import type { TablesInsertable } from "~/db/tables";
-import { databaseTimestampNow } from "~/utils/dates";
 import { submittedImageUrl } from "~/utils/kysely.server";
 
-const SIDEBAR_VISIBLE_SECONDS = 6 * 60 * 60;
-const RETENTION_SECONDS = 24 * 60 * 60;
+const SIDEBAR_VISIBLE_HOURS = 6;
+const RETENTION_HOURS = 24;
 
 export function insert(
 	args: Pick<
@@ -30,7 +29,7 @@ export function findAllForSidebar() {
 		.where(
 			"ExternalStream.startsAt",
 			">=",
-			databaseTimestampNow() - SIDEBAR_VISIBLE_SECONDS,
+			Temporal.Now.instant().subtract({ hours: SIDEBAR_VISIBLE_HOURS }),
 		)
 		.execute();
 }
@@ -38,7 +37,11 @@ export function findAllForSidebar() {
 export function deleteOld() {
 	return db
 		.deleteFrom("ExternalStream")
-		.where("startsAt", "<", databaseTimestampNow() - RETENTION_SECONDS)
+		.where(
+			"startsAt",
+			"<",
+			Temporal.Now.instant().subtract({ hours: RETENTION_HOURS }),
+		)
 		.executeTakeFirst();
 }
 

@@ -1,6 +1,6 @@
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
-import { lastCompletedVoting } from "~/features/plus-voting/core/voting-time";
+import { lastCompletedVotingMonth } from "~/features/plus-voting/core/voting-time";
 import {
 	PLUS_DOWNVOTE,
 	PLUS_UPVOTE,
@@ -125,7 +125,6 @@ test.describe("Plus Server", () => {
 			discordId: SUGGESTED_DISCORD_ID,
 			profile: null,
 		});
-		const completedVoting = lastCompletedVoting(new Date());
 		const failer = await factories.UserFactory.create({
 			defaultName: FAILER_NAME,
 			profile: null,
@@ -134,7 +133,7 @@ test.describe("Plus Server", () => {
 			authorId: ADMIN_ID,
 			suggestedId: suggested.id,
 			tier: 1,
-			...completedVoting,
+			votingMonth: lastCompletedVotingMonth(),
 		});
 		await factories.PlusVoteFactory.create({
 			authorId: ADMIN_ID,

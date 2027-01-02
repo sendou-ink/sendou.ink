@@ -1,0 +1,13 @@
+language js
+
+// Remeda compares objects by their own properties, which Temporal objects and files have none of:
+// any two instants are "equal", so a memo or an unsaved changes check misses the change.
+or {
+	`R.isDeepEqual` as $use where {
+		register_diagnostic(span=$use, message="Remeda's `isDeepEqual` says any two Temporal objects (or files) are equal. Use `isDeepEqual` from `~/utils/deep-equal`.", severity="error")
+	},
+	JsImport() as $import where {
+		$import <: r"(?s).*\bisDeepEqual\b.*[\"']remeda[\"'];?\s*",
+		register_diagnostic(span=$import, message="Remeda's `isDeepEqual` says any two Temporal objects (or files) are equal. Use `isDeepEqual` from `~/utils/deep-equal`.", severity="error")
+	}
+}

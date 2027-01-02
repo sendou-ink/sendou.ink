@@ -10,7 +10,6 @@ import type { StoredWidget } from "~/features/user-page/core/widgets/types";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { ConcurrentModificationError } from "~/utils/errors";
 import * as XpTrophy from "./core/XpTrophy";
 import * as TrophyRepository from "./TrophyRepository.server";
@@ -248,10 +247,12 @@ describe("trophy list tiers", () => {
 
 		const trophy = await findTrophyByName("Tiered Trophy");
 
-		const expected = dateToDatabaseTimestamp(daysFromNow(10));
+		const expected = daysFromNow(10).epochMilliseconds;
 		expect(
-			Math.abs((trophy?.upcomingTournamentAt ?? 0) - expected),
-		).toBeLessThan(10);
+			Math.abs(
+				(trophy?.upcomingTournamentAt?.epochMilliseconds ?? 0) - expected,
+			),
+		).toBeLessThan(10_000);
 	});
 
 	test("sorts trophies with an upcoming tournament first within the same tier", async () => {
@@ -302,7 +303,7 @@ describe("trophy list tiers", () => {
 		return TournamentFactory.create(
 			{
 				authorId,
-				startTimes: [dateToDatabaseTimestamp(daysFromNow(startInDays))],
+				startTimes: [daysFromNow(startInDays)],
 				trophyId: forTrophyId,
 			},
 			tier ? { tier } : undefined,
@@ -438,7 +439,7 @@ describe("findByCreatorUserId", () => {
 		return TournamentFactory.create(
 			{
 				authorId: otherCreatorId(),
-				startTimes: [dateToDatabaseTimestamp(daysFromNow(-7))],
+				startTimes: [daysFromNow(-7)],
 				trophyId,
 			},
 			{ tier },
@@ -566,7 +567,9 @@ async function trophyCount() {
 }
 
 const daysFromNow = (days: number) =>
-	new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+	Temporal.Now.instant().add({
+		milliseconds: days * 24 * 60 * 60 * 1000,
+	});
 
 describe("backfill", () => {
 	const users = UserFactory.pool();

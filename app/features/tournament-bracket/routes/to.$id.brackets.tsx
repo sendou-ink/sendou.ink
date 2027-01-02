@@ -845,7 +845,6 @@ function BracketStartSchedule(props: {
 }) {
 	const tournament = useTournament();
 
-	const now = () => new Date();
 	const startTime = () =>
 		props.bracket.isStartingBracket
 			? tournament().ctx.startsAt
@@ -858,7 +857,12 @@ function BracketStartSchedule(props: {
 
 	return (
 		<Show
-			when={startTime() && startTime()! > now() ? startTime() : null}
+			when={
+				startTime() &&
+				Temporal.Instant.compare(startTime()!, Temporal.Now.instant()) > 0
+					? startTime()
+					: null
+			}
 			fallback={
 				<div class={styles.organizerBarSchedule}>
 					Teams pending from the source brackets
@@ -867,7 +871,9 @@ function BracketStartSchedule(props: {
 		>
 			{(shownStartTime) => (
 				<div class={styles.organizerBarSchedule}>
-					{checkInStartsAt() && checkInStartsAt()! > now() ? (
+					{checkInStartsAt() &&
+					Temporal.Instant.compare(checkInStartsAt()!, Temporal.Now.instant()) >
+						0 ? (
 						<span>
 							Check-in opens{" "}
 							<VenueLocaleTime

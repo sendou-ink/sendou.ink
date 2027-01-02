@@ -1,4 +1,3 @@
-import { add } from "date-fns";
 import { db } from "~/db/sql";
 import type { Tables } from "~/db/tables";
 import type { CustomTheme, Pronouns, UserPreferences } from "~/db/tables-json";
@@ -15,6 +14,7 @@ import {
 import type { StoredWidget } from "~/features/user-page/core/widgets/types";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { isSupporter } from "~/modules/permissions/utils";
+import { timeFromNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	DEV_TEST_ID,
@@ -92,7 +92,9 @@ const PATRONAGE_LENGTH = { years: 1 };
 
 const DISCORD_EPOCH_MS = 1420070400000n;
 /** Old enough for the roles an aged Discord account gets, e.g. `CALENDAR_EVENT_ADDER`. */
-const FAKE_DISCORD_ACCOUNT_CREATED_AT = new Date("2023-06-01T00:00:00Z");
+const FAKE_DISCORD_ACCOUNT_CREATED_AT = Temporal.Instant.from(
+	"2023-06-01T00:00:00Z",
+);
 
 const EMPTY_MATCH_PROFILE: MatchProfileArgs = {
 	mapModePreferences: { modes: [], pool: [] },
@@ -179,12 +181,13 @@ function fakeDiscordId(seq: number) {
 }
 
 /**
- * Discord id (snowflake) of an account created at `date`: 42 bits of timestamp, `seq` in the low 22. Pass a recent
- * date for an account too new for the aged account roles. Must stay 10+ chars or `userByIdentifierQuery` reads it as a row id.
+ * Discord id (snowflake) of an account created at `createdAt`: 42 bits of timestamp, `seq` in the low 22. Pass a recent
+ * time for an account too new for the aged account roles. Must stay 10+ chars or `userByIdentifierQuery` reads it as a row id.
  */
-export function discordIdCreatedAt(date: Date, seq = 0) {
+export function discordIdCreatedAt(createdAt: Temporal.Instant, seq = 0) {
 	return String(
-		((BigInt(date.getTime()) - DISCORD_EPOCH_MS) << 22n) + BigInt(seq),
+		((BigInt(createdAt.epochMilliseconds) - DISCORD_EPOCH_MS) << 22n) +
+			BigInt(seq),
 	);
 }
 
@@ -200,7 +203,7 @@ export async function updateProfile(
 }
 
 async function currentProfile(userId: number): Promise<ProfileArgs> {
-	const user = await db
+	return db
 		.selectFrom("User")
 		.select([
 			"country",
@@ -214,11 +217,6 @@ async function currentProfile(userId: number): Promise<ProfileArgs> {
 		])
 		.where("id", "=", userId)
 		.executeTakeFirstOrThrow();
-
-	return {
-		...user,
-		pronouns: user.pronouns ? JSON.stringify(user.pronouns) : null,
-	};
 }
 
 /** Links the Twitch account the way logging in with it connected on Discord does. */
@@ -233,13 +231,11 @@ export function linkYoutube(userId: number, youtubeId: string | null) {
 
 /** Subject and object forms as one JSON object, as the profile page saves them. */
 export function fakePronouns() {
-	return JSON.stringify(
-		faker.helpers.arrayElement([
-			{ subject: "he", object: "him" },
-			{ subject: "she", object: "her" },
-			{ subject: "they", object: "them" },
-		] satisfies Pronouns[]),
-	);
+	return faker.helpers.arrayElement([
+		{ subject: "he", object: "him" },
+		{ subject: "she", object: "her" },
+		{ subject: "they", object: "them" },
+	] satisfies Pronouns[]);
 }
 
 /** Biased like the player base: US and big European scenes first, anything possible. */
@@ -405,8 +401,8 @@ export async function grant(
 		await AdminRepository.forcePatron({
 			id: userId,
 			patronTier,
-			patronStartedAt: new Date(),
-			patronExpiresAt: add(new Date(), PATRONAGE_LENGTH),
+			patronStartedAt: Temporal.Now.instant(),
+			patronExpiresAt: timeFromNow(PATRONAGE_LENGTH),
 		});
 	}
 

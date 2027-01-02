@@ -1,4 +1,3 @@
-import { addHours } from "date-fns";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import { defineFactory } from "../core/defineFactory";
 
@@ -6,7 +5,7 @@ import { defineFactory } from "../core/defineFactory";
 export const { create } = defineFactory({
 	defaults: () => ({
 		type: "SQ_MATCH" as const,
-		expiresAt: addHours(new Date(), 12),
+		expiresAt: Temporal.Now.instant().add({ hours: 12 }),
 	}),
 	insert: (args: Parameters<typeof ChatRepository.insertRoom>[0]) =>
 		ChatRepository.insertRoom(args),

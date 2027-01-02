@@ -1,4 +1,3 @@
-import { addMinutes, subHours } from "date-fns";
 import * as R from "remeda";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as ChatRoomResolver from "~/features/chat/ChatRoomResolver.server";
@@ -7,7 +6,7 @@ import {
 	defineHandler,
 	type HandlerArgs,
 } from "~/modules/resource-routes/resource-route-handler.server";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import { earliest } from "~/utils/dates";
 import {
 	badRequest,
 	badRequestIfFalsy,
@@ -73,10 +72,10 @@ export const POST = defineHandler(
 				if (block) forbidden();
 				const feature = badRequestIfFalsy(VoiceAccess.featureOf(room));
 
-				const tokenExpiresAt = Math.min(
-					dateToDatabaseTimestamp(
-						addMinutes(new Date(), VOICE_TOKEN_LIFETIME_MINUTES),
-					),
+				const tokenExpiresAt = earliest(
+					Temporal.Now.instant().add({
+						minutes: VOICE_TOKEN_LIFETIME_MINUTES,
+					}),
 					room.expiresAt,
 				);
 
@@ -184,11 +183,11 @@ export const POST = defineHandler(
 
 async function shouldAskFeedback(
 	userId: number,
-	session: { connectedAt: number | null },
+	session: { connectedAt: Temporal.Instant | null },
 ) {
 	if (session.connectedAt === null) return false;
 	if (
-		databaseTimestampNow() - session.connectedAt <
+		session.connectedAt.until(Temporal.Now.instant()).total("seconds") <
 		VOICE_FEEDBACK_MIN_SESSION_SECONDS
 	) {
 		return false;
@@ -196,8 +195,8 @@ async function shouldAskFeedback(
 
 	return !(await VoiceRepository.hasFeedbackSince({
 		userId,
-		since: dateToDatabaseTimestamp(
-			subHours(new Date(), VOICE_FEEDBACK_COOLDOWN_HOURS),
-		),
+		since: Temporal.Now.instant().subtract({
+			hours: VOICE_FEEDBACK_COOLDOWN_HOURS,
+		}),
 	}));
 }

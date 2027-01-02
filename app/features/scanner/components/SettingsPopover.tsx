@@ -4,7 +4,6 @@
  * (enabling debug mode, saving the live frame, the montage link in development). The source lives on the landing's Live card, the one place
  * it must be right.
  */
-import { millisecondsInDay } from "date-fns/constants";
 import { For } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import {
@@ -15,6 +14,7 @@ import { SendouPopover } from "~/components/elements/Popover";
 import { SendouSwitch } from "~/components/elements/Switch";
 import { Bug, Camera, Settings } from "~/components/icons/lucide";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import { localTimeZone } from "~/utils/dates";
 import { SCANNER_PAGE } from "~/utils/urls";
 import { MAX_SESSIONS, SESSION_MAX_AGE_MS } from "../core/sessions";
 import { scannerSearchParams } from "../scanner-search-params";
@@ -34,6 +34,7 @@ import { useScannerSettings } from "./useScannerSettings";
 
 /** a step of one frame-ish: fine enough to tune by ear, coarse enough to reach a second in a few clicks */
 const AUDIO_OFFSET_STEP_MS = 25;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function SettingsPopover(props: {
 	/** set while capturing: downloads the current live frame */
@@ -177,11 +178,11 @@ export function SettingsPopover(props: {
 					{LIVE_CLIPS_MAX_BYTES / 1_000_000_000} GB: the lowest-scoring go
 					first.
 					<br />
-					Sessions: last {SESSION_MAX_AGE_MS / millisecondsInDay} days or{" "}
-					{MAX_SESSIONS} sessions.
+					Sessions: last {SESSION_MAX_AGE_MS / DAY_MS} days or {MAX_SESSIONS}{" "}
+					sessions.
 					<br />
-					Game data frames: last {FRAME_MAX_AGE_MS / millisecondsInDay} days, up
-					to {MAX_FRAME_BYTES / (1024 * 1024)} MB.
+					Game data frames: last {FRAME_MAX_AGE_MS / DAY_MS} days, up to{" "}
+					{MAX_FRAME_BYTES / (1024 * 1024)} MB.
 				</p>
 				{!debug() || showSaveFrame() || showDevLinks ? (
 					<section class={styles.section}>
@@ -235,7 +236,9 @@ function playSourceAudioLabel(source: AudioSource): string {
 
 /** `2026-09-16 19:02` — the session's start as the matches CSV's source */
 export function sessionLabel(startedAt: number): string {
-	const d = new Date(startedAt);
-	const pad = (n: number) => String(n).padStart(2, "0");
-	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+	return Temporal.Instant.fromEpochMilliseconds(startedAt)
+		.toZonedDateTimeISO(localTimeZone())
+		.toPlainDateTime()
+		.toString({ smallestUnit: "minute" })
+		.replace("T", " ");
 }

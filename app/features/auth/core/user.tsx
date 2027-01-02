@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
-import { isDeepEqual } from "remeda";
 import { type Accessor, createContext, createMemo, useContext } from "solid-js";
 import type { viewer } from "~/features/layout/api/root-queries";
+import { isDeepEqual } from "~/utils/deep-equal";
 import type { NoArgsQueryData } from "~/utils/types";
 
 type Viewer = NoArgsQueryData<typeof viewer>;

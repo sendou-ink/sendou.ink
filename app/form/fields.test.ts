@@ -1,9 +1,9 @@
 import * as v from "valibot";
-import { afterEach, describe, expect, test } from "vitest";
-import { localDateToDayMonthYear } from "~/utils/dates";
+import { describe, expect, test } from "vitest";
 import * as Fields from "./fields";
 import {
-	dayMonthYear,
+	datetime,
+	plainDate,
 	textField,
 	textFieldOptional,
 	weaponSelect,
@@ -45,32 +45,73 @@ describe("textFieldOptional", () => {
 	});
 });
 
-describe("dayMonthYear", () => {
-	const schema = dayMonthYear({ label: "labels.date" });
-	const originalTimezone = process.env.TZ;
-
-	afterEach(() => {
-		if (originalTimezone === undefined) {
-			delete process.env.TZ;
-		} else {
-			process.env.TZ = originalTimezone;
-		}
+describe("datetime", () => {
+	const NOW = Temporal.Instant.from("2027-01-01T12:00:00Z");
+	const schema = datetime({
+		label: "labels.date",
+		min: () => NOW,
+		max: () => NOW.add({ hours: 1 }),
+		maxMessage: "errors.dateTooFarInFuture",
 	});
 
 	test.each([
-		{ clientTimezone: "Europe/Helsinki", why: "client ahead of UTC" },
-		{ clientTimezone: "America/New_York", why: "client behind UTC" },
-		{ clientTimezone: "Pacific/Kiritimati", why: "client far ahead of UTC" },
-	])("keeps the day picked on the client ($why)", ({ clientTimezone }) => {
-		process.env.TZ = clientTimezone;
-		const pickedOnClient = JSON.parse(
-			JSON.stringify(localDateToDayMonthYear(new Date(2026, 8, 28))),
+		{ why: "at the earliest time", value: NOW, expected: undefined },
+		{
+			why: "at the latest time",
+			value: NOW.add({ hours: 1 }),
+			expected: undefined,
+		},
+		{
+			why: "before the earliest",
+			value: NOW.subtract({ seconds: 1 }),
+			expected: "forms:errors.dateTooEarly",
+		},
+		{
+			why: "after the latest",
+			value: NOW.add({ minutes: 61 }),
+			expected: "forms:errors.dateTooFarInFuture",
+		},
+		{ why: "missing", value: null, expected: "forms:errors.required" },
+		{
+			why: "an ISO string",
+			value: NOW.toString(),
+			expected: "forms:errors.required",
+		},
+	])("$why -> $expected", ({ value, expected }) => {
+		expect(v.safeParse(schema, value).issues?.[0].message).toBe(expected);
+	});
+
+	test("is between the first Splatoon and 2030 by default", () => {
+		const unbounded = datetime({ label: "labels.date" });
+		const isValid = (iso: string) =>
+			v.safeParse(unbounded, Temporal.Instant.from(iso)).success;
+
+		expect(isValid("2015-05-27T23:59Z")).toBe(false);
+		expect(isValid("2015-05-28T00:00Z")).toBe(true);
+		expect(isValid("2030-05-28T00:01Z")).toBe(false);
+	});
+});
+
+describe("plainDate", () => {
+	const schema = plainDate({
+		label: "labels.date",
+		min: () => Temporal.PlainDate.from("2026-09-01"),
+		max: () => Temporal.PlainDate.from("2026-09-30"),
+	});
+
+	test.each([
+		{ why: "the earliest day", input: "2026-09-01", success: true },
+		{ why: "the latest day", input: "2026-09-30", success: true },
+		{ why: "the day before the earliest", input: "2026-08-31", success: false },
+		{ why: "the day after the latest", input: "2026-10-01", success: false },
+	])("$why -> $success", ({ input, success }) => {
+		expect(v.safeParse(schema, Temporal.PlainDate.from(input)).success).toBe(
+			success,
 		);
+	});
 
-		process.env.TZ = "UTC";
-		const result = v.parse(schema, pickedOnClient);
-
-		expect(result).toEqual({ day: 28, month: 8, year: 2026 });
+	test("rejects a missing value", () => {
+		expect(v.safeParse(schema, null).success).toBe(false);
 	});
 });
 

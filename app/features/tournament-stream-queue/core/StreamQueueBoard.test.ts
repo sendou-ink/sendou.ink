@@ -261,8 +261,12 @@ describe("StreamQueueBoard.build", () => {
 		const etaOf = (matchId: number) =>
 			upcoming.find((match) => match.id === matchId)?.eta;
 
-		expect(etaOf(firstId)?.latest).toBeLessThanOrEqual(Date.now());
-		expect(etaOf(finalId)?.earliest).toBeGreaterThan(Date.now());
+		expect(etaOf(firstId)?.latest).toBeLessThanOrEqual(
+			Temporal.Now.instant().epochMilliseconds,
+		);
+		expect(etaOf(finalId)?.earliest).toBeGreaterThan(
+			Temporal.Now.instant().epochMilliseconds,
+		);
 	});
 
 	test("points out teams ready well before the stream is free", async () => {
@@ -281,7 +285,7 @@ describe("StreamQueueBoard.build", () => {
 
 		expect(channel.onStream?.streamEta).toBeNull();
 		expect(channel.queue[0].streamEta?.onStream.earliest).toBeGreaterThan(
-			Date.now(),
+			Temporal.Now.instant().epochMilliseconds,
 		);
 		expect(channel.queue[0].streamEta?.gap).toMatchObject({
 			kind: "TEAMS_WAITING",
@@ -513,7 +517,7 @@ describe("StreamQueueBoard.build, matches not created yet", () => {
 		});
 
 		const tournament = await tournamentFromDB(id);
-		const startsAt = tournament.ctx.startsAt.getTime();
+		const startsAt = tournament.ctx.startsAt.epochMilliseconds;
 		const [channel] = StreamQueueBoard.build(tournament, {
 			now: startsAt - 2 * 60 * 60 * 1000,
 		}).channels;
@@ -1039,7 +1043,7 @@ describe("StreamQueueBoard.build, rounds of swiss groups on different rounds", (
 });
 
 describe("StreamQueueBoard.streamEtaOf", () => {
-	const NOW = Date.UTC(2026, 11, 5, 12);
+	const NOW = Temporal.Instant.from("2026-12-05T12:00:00Z").epochMilliseconds;
 	const range = (earliestMinutes: number, latestMinutes = earliestMinutes) => ({
 		earliest: NOW + earliestMinutes * 60_000,
 		latest: NOW + latestMinutes * 60_000,

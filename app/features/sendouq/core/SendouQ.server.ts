@@ -381,7 +381,7 @@ class SendouQClass {
 			T extends {
 				members: unknown[];
 				tier: TieredSkill["tier"] | null;
-				latestActionAt: number;
+				latestActionAt: Temporal.Instant;
 			},
 		>(
 			a: T,
@@ -407,7 +407,7 @@ class SendouQClass {
 				}
 			}
 
-			return b.latestActionAt - a.latestActionAt;
+			return Temporal.Instant.compare(b.latestActionAt, a.latestActionAt);
 		};
 	}
 

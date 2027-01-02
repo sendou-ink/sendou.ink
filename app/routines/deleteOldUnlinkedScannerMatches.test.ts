@@ -4,12 +4,12 @@ import {
 	ALPHA_NAMES,
 	BRAVO_NAMES,
 	createUser,
-	daysAgo,
 	fetchIngestedMatches,
 	ingest,
 	scannedGame,
 	sendouqWorld,
 } from "~/features/scanner-ingest/tests/harness";
+import { timeAgo } from "~/utils/dates";
 import { DeleteOldUnlinkedScannerMatchesRoutine } from "./deleteOldUnlinkedScannerMatches";
 
 const GAME = {
@@ -34,7 +34,9 @@ describe("DeleteOldUnlinkedScannerMatchesRoutine", () => {
 		]);
 		for (const row of await fetchIngestedMatches()) {
 			if (row.data.replayCode === "RECENTPRIV") continue;
-			await backdate("IngestedMatch", row.id, { createdAt: daysAgo(31) });
+			await backdate("IngestedMatch", row.id, {
+				createdAt: timeAgo({ days: 31 }),
+			});
 		}
 
 		await DeleteOldUnlinkedScannerMatchesRoutine.run();

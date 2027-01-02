@@ -84,16 +84,16 @@ describe("sse presence", () => {
 		const stream = openStream(11);
 		await stream.ready();
 
-		expect(PresenceStore.sweep(Date.now() + PRESENCE.OFFLINE_GRACE_MS)).toEqual(
-			[],
-		);
+		expect(
+			PresenceStore.sweep(performance.now() + PRESENCE.OFFLINE_GRACE_MS),
+		).toEqual([]);
 
 		stream.abort();
 		await stream.ended();
 
-		expect(PresenceStore.sweep(Date.now() + PRESENCE.OFFLINE_GRACE_MS)).toEqual(
-			[{ userId: 11, status: "OFFLINE" }],
-		);
+		expect(
+			PresenceStore.sweep(performance.now() + PRESENCE.OFFLINE_GRACE_MS),
+		).toEqual([{ userId: 11, status: "OFFLINE" }]);
 	});
 });
 
@@ -108,7 +108,11 @@ describe("sse presence of a user banned from the site", () => {
 
 	test("never shows the user online, while connected or after", async () => {
 		await UserFactory.grant(users.id(2), {
-			ban: { banned: 1, bannedReason: null, bannedByUserId: users.id(1) },
+			ban: {
+				bannedUntil: null,
+				bannedReason: null,
+				bannedByUserId: users.id(1),
+			},
 		});
 		await Bans.refresh();
 		const published = vi.spyOn(PresenceEvents, "publish");
@@ -121,9 +125,9 @@ describe("sse presence of a user banned from the site", () => {
 
 		expect(statusWhileConnected).toBe("OFFLINE");
 		expect(published).not.toHaveBeenCalled();
-		expect(PresenceStore.sweep(Date.now() + PRESENCE.OFFLINE_GRACE_MS)).toEqual(
-			[],
-		);
+		expect(
+			PresenceStore.sweep(performance.now() + PRESENCE.OFFLINE_GRACE_MS),
+		).toEqual([]);
 	});
 
 	test("shows a user who isn't banned online while connected", async () => {
@@ -195,7 +199,7 @@ describe("sse presence watching", () => {
 		await stream.ready();
 
 		for (const change of PresenceStore.sweep(
-			Date.now() + PRESENCE.IDLE_AFTER_MS,
+			performance.now() + PRESENCE.IDLE_AFTER_MS,
 		)) {
 			PresenceEvents.publish(change);
 		}

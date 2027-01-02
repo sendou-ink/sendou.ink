@@ -9,7 +9,11 @@ export function mentionKey(userId: number) {
 	return `mention:${userId}`;
 }
 
-export function start(keys: string[], durationMs: number, now = Date.now()) {
+export function start(
+	keys: string[],
+	durationMs: number,
+	now = Temporal.Now.instant().epochMilliseconds,
+) {
 	const cooldowns = activeCooldowns(now);
 	for (const key of keys) {
 		cooldowns.set(key, now + durationMs);
@@ -17,7 +21,10 @@ export function start(keys: string[], durationMs: number, now = Date.now()) {
 	saveCooldowns(cooldowns);
 }
 
-export function until(key: string, now = Date.now()) {
+export function until(
+	key: string,
+	now = Temporal.Now.instant().epochMilliseconds,
+) {
 	return activeCooldowns(now).get(key) ?? null;
 }
 

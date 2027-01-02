@@ -7,7 +7,5 @@ declare module "virtual:i18n-build" {
 		localizedChunks: string[];
 		/** URL of each in-game name module by game language and namespace. */
 		gameModuleUrls: Record<string, Record<string, string>>;
-		/** URL of the client chunk of each date-fns locale, by its date-fns name (`de`, `zh-CN`…). */
-		dateFnsLocaleUrls: Record<string, string>;
 	};
 }

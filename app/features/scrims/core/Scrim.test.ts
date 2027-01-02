@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import { localTimeZone } from "~/utils/dates";
 import { SCRIM_TRACKING_AUTO_LOCK_HOURS } from "../scrims-constants";
 import type { ScrimFilters, ScrimPost } from "../scrims-types";
 import {
@@ -21,7 +21,14 @@ import {
 	teamPlayers,
 } from "./Scrim";
 
-const HOUR = 60 * 60;
+const localTime = (wallClock: string) =>
+	Temporal.PlainDateTime.from(wallClock)
+		.toZonedDateTime(localTimeZone())
+		.toInstant();
+
+/** The given hour of 1970-01-01 in UTC. */
+const evening = (hours: number) =>
+	Temporal.Instant.fromEpochMilliseconds(hours * 60 * 60 * 1000);
 
 type MockUser = { id: number };
 type MockRequest = { isAccepted: boolean; users: MockUser[] };
@@ -143,19 +150,19 @@ describe("Scrim.sideDisplayName", () => {
 
 describe("Scrim.applyFilters", () => {
 	function createPostForFilters(
-		startsAt: Date,
-		rangeEndsAt?: Date,
+		startsAt: Temporal.Instant,
+		rangeEndsAt?: Temporal.Instant,
 		divs?: { min: string; max: string },
 	): ScrimPost {
 		return {
 			id: 1,
-			startsAt: dateToDatabaseTimestamp(startsAt),
-			rangeEndsAt: rangeEndsAt ? dateToDatabaseTimestamp(rangeEndsAt) : null,
+			startsAt,
+			rangeEndsAt: rangeEndsAt ? rangeEndsAt : null,
 			divs: divs ? { min: divs.min as any, max: divs.max as any } : null,
 			users: [],
 			requests: [],
 			canceled: null,
-			createdAt: databaseTimestampNow(),
+			createdAt: Temporal.Now.instant(),
 			isPrivate: false,
 			chatRoomId: null,
 			text: "",
@@ -175,32 +182,32 @@ describe("Scrim.applyFilters", () => {
 
 	describe("with no filters", () => {
 		test("returns true when all filters are null", () => {
-			const post = createPostForFilters(new Date("2025-01-15T14:00:00"));
+			const post = createPostForFilters(localTime("2025-01-15T14:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: null,
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 	});
 
 	describe("division filters", () => {
 		test("returns true when post has no divs but filter has divs", () => {
-			const post = createPostForFilters(new Date("2025-01-15T14:00:00"));
+			const post = createPostForFilters(localTime("2025-01-15T14:00"));
 			const filters: ScrimFilters = {
 				divs: { min: "5", max: "3" },
 				weekdayTimes: null,
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns true when only filter min is set and post max is at or above filter min", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "6", max: "3" },
 			);
@@ -210,12 +217,12 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns false when only filter min is set and post max is below filter min", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "8", max: "6" },
 			);
@@ -225,12 +232,12 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test("returns true when only filter max is set and post min is at or below filter max", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "6", max: "2" },
 			);
@@ -240,12 +247,12 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns false when only filter max is set and post min is above filter max", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "3", max: "1" },
 			);
@@ -255,12 +262,12 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test("returns true when post divs overlap with filter divs", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "5", max: "3" },
 			);
@@ -270,12 +277,12 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns true when post divs exactly match filter divs", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "5", max: "3" },
 			);
@@ -285,12 +292,12 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns false when post divs are too high for filter", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "3", max: "1" },
 			);
@@ -300,12 +307,12 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test("returns false when post divs are too low for filter", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "8", max: "6" },
 			);
@@ -315,7 +322,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test.each([
@@ -347,17 +354,17 @@ describe("Scrim.applyFilters", () => {
 			"keeps a post whose divs touch the filter's at the edge: $why",
 			({ postDivs, filterDivs }) => {
 				const post = createPostForFilters(
-					new Date("2025-01-15T14:00:00"),
+					localTime("2025-01-15T14:00"),
 					undefined,
 					postDivs,
 				);
 
 				expect(
-					applyFilters(post, {
-						divs: filterDivs,
-						weekdayTimes: null,
-						weekendTimes: null,
-					}),
+					applyFilters(
+						post,
+						{ divs: filterDivs, weekdayTimes: null, weekendTimes: null },
+						localTimeZone(),
+					),
 				).toBe(true);
 			},
 		);
@@ -366,8 +373,8 @@ describe("Scrim.applyFilters", () => {
 	describe("in a given time zone", () => {
 		// Friday 16:00-18:00 in New York, Saturday 06:00-08:00 in Tokyo
 		const post = createPostForFilters(
-			new Date("2025-01-17T21:00:00Z"),
-			new Date("2025-01-17T23:00:00Z"),
+			Temporal.Instant.from("2025-01-17T21:00:00Z"),
+			Temporal.Instant.from("2025-01-17T23:00:00Z"),
 		);
 		const TOKYO = "Asia/Tokyo";
 		const NEW_YORK = "America/New_York";
@@ -412,53 +419,53 @@ describe("Scrim.applyFilters", () => {
 
 	describe("weekday time filters", () => {
 		test("returns true when the post starts exactly when the filter's time ends", () => {
-			const post = createPostForFilters(new Date("2025-01-15T16:00:00"));
+			const post = createPostForFilters(localTime("2025-01-15T16:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: { start: "10:00", end: "16:00" },
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns true when post time overlaps with weekday time filter", () => {
-			const post = createPostForFilters(new Date("2025-01-15T14:00:00"));
+			const post = createPostForFilters(localTime("2025-01-15T14:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: { start: "10:00", end: "16:00" },
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns false when post time is before weekday time filter", () => {
-			const post = createPostForFilters(new Date("2025-01-15T08:00:00"));
+			const post = createPostForFilters(localTime("2025-01-15T08:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: { start: "10:00", end: "16:00" },
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test("returns false when post time is after weekday time filter", () => {
-			const post = createPostForFilters(new Date("2025-01-15T18:00:00"));
+			const post = createPostForFilters(localTime("2025-01-15T18:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: { start: "10:00", end: "16:00" },
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test("returns true when post time range overlaps with weekday time filter", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T09:00:00"),
-				new Date("2025-01-15T11:00:00"),
+				localTime("2025-01-15T09:00"),
+				localTime("2025-01-15T11:00"),
 			);
 			const filters: ScrimFilters = {
 				divs: null,
@@ -466,13 +473,13 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns false when post time range does not overlap with weekday time filter", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T06:00:00"),
-				new Date("2025-01-15T08:00:00"),
+				localTime("2025-01-15T06:00"),
+				localTime("2025-01-15T08:00"),
 			);
 			const filters: ScrimFilters = {
 				divs: null,
@@ -480,13 +487,13 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test("returns true when post time range ends exactly at the filter start edge", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T09:00:00"),
-				new Date("2025-01-15T10:00:00"),
+				localTime("2025-01-15T09:00"),
+				localTime("2025-01-15T10:00"),
 			);
 			const filters: ScrimFilters = {
 				divs: null,
@@ -494,13 +501,13 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns true when a post time range crossing midnight overlaps the filter", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T23:00:00"),
-				new Date("2025-01-16T01:00:00"),
+				localTime("2025-01-15T23:00"),
+				localTime("2025-01-16T01:00"),
 			);
 			const filters: ScrimFilters = {
 				divs: null,
@@ -508,71 +515,71 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns true when a filter crossing midnight covers the post time", () => {
-			const post = createPostForFilters(new Date("2025-01-15T21:00:00"));
+			const post = createPostForFilters(localTime("2025-01-15T21:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: { start: "20:00", end: "02:00" },
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 	});
 
 	describe("weekend time filters", () => {
 		test("returns true when post time overlaps with weekend time filter on Saturday", () => {
-			const post = createPostForFilters(new Date("2025-01-18T14:00:00"));
+			const post = createPostForFilters(localTime("2025-01-18T14:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: null,
 				weekendTimes: { start: "10:00", end: "18:00" },
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns true when post time overlaps with weekend time filter on Sunday", () => {
-			const post = createPostForFilters(new Date("2025-01-19T14:00:00"));
+			const post = createPostForFilters(localTime("2025-01-19T14:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: null,
 				weekendTimes: { start: "10:00", end: "18:00" },
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns false when post time is outside weekend time filter", () => {
-			const post = createPostForFilters(new Date("2025-01-18T20:00:00"));
+			const post = createPostForFilters(localTime("2025-01-18T20:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: null,
 				weekendTimes: { start: "10:00", end: "18:00" },
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test("ignores weekday time filter on weekends", () => {
-			const post = createPostForFilters(new Date("2025-01-18T20:00:00"));
+			const post = createPostForFilters(localTime("2025-01-18T20:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: { start: "10:00", end: "18:00" },
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 	});
 
 	describe("combined filters", () => {
 		test("returns true when both div and time filters match", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "5", max: "3" },
 			);
@@ -582,12 +589,12 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns false when div filter matches but time filter does not", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T18:00:00"),
+				localTime("2025-01-15T18:00"),
 				undefined,
 				{ min: "5", max: "3" },
 			);
@@ -597,12 +604,12 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test("returns false when time filter matches but div filter does not", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "8", max: "6" },
 			);
@@ -612,12 +619,12 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test("returns false when neither filter matches", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T18:00:00"),
+				localTime("2025-01-15T18:00"),
 				undefined,
 				{ min: "8", max: "6" },
 			);
@@ -627,7 +634,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 	});
 });
@@ -669,51 +676,49 @@ describe("Scrim.sideOfUser", () => {
 describe("Scrim.isTrackingLocked", () => {
 	const ONE_HOUR_MS = 60 * 60 * 1000;
 	const lockWindowMs = SCRIM_TRACKING_AUTO_LOCK_HOURS * ONE_HOUR_MS;
-	const now = 1_000_000_000;
-	const secondsAgo = (ms: number) => (now - ms) / 1000;
+	const now = Temporal.Instant.fromEpochMilliseconds(1_000_000_000);
+	const ago = (milliseconds: number) => now.subtract({ milliseconds });
 
 	test("returns false when no map list submitted yet", () => {
-		expect(isTrackingLocked({ startTime: secondsAgo(ONE_HOUR_MS), now })).toBe(
-			false,
-		);
+		expect(isTrackingLocked({ startTime: ago(ONE_HOUR_MS), now })).toBe(false);
 	});
 
 	test("returns false just inside the auto-lock window from list submission", () => {
-		const startTime = secondsAgo(lockWindowMs);
-		const updatedAt = secondsAgo(lockWindowMs - ONE_HOUR_MS);
+		const startTime = ago(lockWindowMs);
+		const updatedAt = ago(lockWindowMs - ONE_HOUR_MS);
 		expect(
 			isTrackingLocked({ startTime, mapLists: [{ updatedAt }], now }),
 		).toBe(false);
 	});
 
 	test("returns true just past the auto-lock window from list submission", () => {
-		const startTime = secondsAgo(lockWindowMs * 2);
-		const updatedAt = secondsAgo(lockWindowMs + ONE_HOUR_MS);
+		const startTime = ago(lockWindowMs * 2);
+		const updatedAt = ago(lockWindowMs + ONE_HOUR_MS);
 		expect(
 			isTrackingLocked({ startTime, mapLists: [{ updatedAt }], now }),
 		).toBe(true);
 	});
 
 	test("uses the most recent reported map as the reference point", () => {
-		const startTime = secondsAgo(lockWindowMs * 2);
+		const startTime = ago(lockWindowMs * 2);
 		expect(
 			isTrackingLocked({
 				startTime,
-				maps: [{ reportedAt: secondsAgo(ONE_HOUR_MS) }],
-				mapLists: [{ updatedAt: secondsAgo(lockWindowMs * 2) }],
+				maps: [{ reportedAt: ago(ONE_HOUR_MS) }],
+				mapLists: [{ updatedAt: ago(lockWindowMs * 2) }],
 				now,
 			}),
 		).toBe(false);
 	});
 
 	test("uses the most recent list update when there are no reported maps", () => {
-		const startTime = secondsAgo(lockWindowMs * 2);
+		const startTime = ago(lockWindowMs * 2);
 		expect(
 			isTrackingLocked({
 				startTime,
 				mapLists: [
-					{ updatedAt: secondsAgo(lockWindowMs * 2) },
-					{ updatedAt: secondsAgo(ONE_HOUR_MS) },
+					{ updatedAt: ago(lockWindowMs * 2) },
+					{ updatedAt: ago(ONE_HOUR_MS) },
 				],
 				now,
 			}),
@@ -721,38 +726,40 @@ describe("Scrim.isTrackingLocked", () => {
 	});
 
 	test("returns false when the map list was submitted long before a scrim that just started", () => {
-		const startTime = secondsAgo(ONE_HOUR_MS);
-		const updatedAt = secondsAgo(lockWindowMs * 10);
+		const startTime = ago(ONE_HOUR_MS);
+		const updatedAt = ago(lockWindowMs * 10);
 		expect(
 			isTrackingLocked({ startTime, mapLists: [{ updatedAt }], now }),
 		).toBe(false);
 	});
 
 	test("returns true once the auto-lock window has elapsed since the start time", () => {
-		const startTime = secondsAgo(lockWindowMs + ONE_HOUR_MS);
-		const updatedAt = secondsAgo(lockWindowMs * 10);
+		const startTime = ago(lockWindowMs + ONE_HOUR_MS);
+		const updatedAt = ago(lockWindowMs * 10);
 		expect(
 			isTrackingLocked({ startTime, mapLists: [{ updatedAt }], now }),
 		).toBe(true);
 	});
 
 	test("returns false for a scrim that has not started yet", () => {
-		const startTime = (now + lockWindowMs) / 1000;
-		const updatedAt = secondsAgo(lockWindowMs * 10);
+		const startTime = now.add({ milliseconds: lockWindowMs });
+		const updatedAt = ago(lockWindowMs * 10);
 		expect(
 			isTrackingLocked({ startTime, mapLists: [{ updatedAt }], now }),
 		).toBe(false);
 	});
 
 	test("returns false when no map list was ever submitted for a scrim that started long ago", () => {
-		expect(
-			isTrackingLocked({ startTime: secondsAgo(lockWindowMs * 10), now }),
-		).toBe(false);
+		expect(isTrackingLocked({ startTime: ago(lockWindowMs * 10), now })).toBe(
+			false,
+		);
 	});
 
 	test("locks seconds after the auto-lock window has elapsed", () => {
-		const realNow = new Date("2025-06-01T20:00:00Z").getTime();
-		const startTime = (realNow - lockWindowMs - 10_000) / 1000;
+		const realNow = Temporal.Instant.from("2025-06-01T20:00Z");
+		const startTime = realNow.subtract({
+			milliseconds: lockWindowMs + 10_000,
+		});
 
 		expect(
 			isTrackingLocked({
@@ -764,14 +771,16 @@ describe("Scrim.isTrackingLocked", () => {
 	});
 });
 
-const freeFrom = (userId: number, startsAt: number, endsAt: number) => ({
+const freeFrom = (
+	userId: number,
+	startsAt: Temporal.Instant,
+	endsAt: Temporal.Instant,
+) => ({
 	userId,
 	ranges: [{ startsAt, endsAt }],
 });
 
 describe("Scrim.pickableSlots", () => {
-	const evening = (hours: number) => hours * HOUR;
-
 	test("starts a slot the whole team is free for at its own start", () => {
 		const members = [1, 2, 3, 4].map((userId) =>
 			freeFrom(userId, evening(18), evening(23)),
@@ -857,7 +866,7 @@ describe("Scrim.pickableSlots", () => {
 			tier: "FULL",
 			userIds: [1, 2, 3, 4],
 		});
-		expect(slot.pick.startsAt).toBe(evening(20));
+		expect(slot.pick.startsAt).toEqual(evening(20));
 	});
 
 	test("prefers the longer whole-team span over a later shorter one", () => {
@@ -953,8 +962,11 @@ describe("Scrim.teamPlayers", () => {
 });
 
 describe("Scrim.rosterFit", () => {
-	const evening = (hours: number) => hours * HOUR;
-	const free = (userId: number, startsAt: number, endsAt: number) => ({
+	const free = (
+		userId: number,
+		startsAt: Temporal.Instant,
+		endsAt: Temporal.Instant,
+	) => ({
 		userId,
 		reported: true,
 		ranges: [{ startsAt, endsAt }],
@@ -974,7 +986,7 @@ describe("Scrim.rosterFit", () => {
 			members,
 		});
 
-		expect(fit?.startsAt).toBe(evening(20));
+		expect(fit?.startsAt).toEqual(evening(20));
 		expect(fit?.availableCount).toBe(4);
 		expect(fit?.window).toEqual({
 			startsAt: evening(20),
@@ -989,7 +1001,7 @@ describe("Scrim.rosterFit", () => {
 
 		expect(
 			rosterFit({ starts: [evening(18), evening(19)], members })?.startsAt,
-		).toBe(evening(18));
+		).toEqual(evening(18));
 	});
 
 	test("leaves a member free for only part of the scrim out of the count", () => {
@@ -1129,8 +1141,14 @@ describe("Scrim.nextMapIndex", () => {
 describe("Scrim.lastReportedMap", () => {
 	test("returns the reported map with the highest index", () => {
 		const maps = [
-			{ index: 1, reportedAt: 200 },
-			{ index: 0, reportedAt: 300 },
+			{
+				index: 1,
+				reportedAt: Temporal.Instant.fromEpochMilliseconds(200 * 1000),
+			},
+			{
+				index: 0,
+				reportedAt: Temporal.Instant.fromEpochMilliseconds(300 * 1000),
+			},
 			{ index: 2, reportedAt: null },
 		];
 

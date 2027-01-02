@@ -1,4 +1,3 @@
-import { addHours, addMinutes, subMinutes } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
 import * as FriendshipFactory from "~/db/seed/factories/FriendshipFactory";
@@ -6,7 +5,7 @@ import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as CalendarRepository from "~/features/calendar/CalendarRepository.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeFromNow } from "~/utils/dates";
 import { withNoUser, withUserId } from "~/utils/Test";
 import * as LobbySet from "./core/LobbySet";
 // preloaded: LobbyFactory imports it lazily, which would count against a test's timeout
@@ -253,7 +252,7 @@ describe("LobbyRepository.edit", () => {
 
 	test("keeps the base audience ahead of a widening step that has already passed", async () => {
 		const association = await AssociationFactory.create({ userId: hostId() });
-		const widensAt = dateToDatabaseTimestamp(addMinutes(new Date(), 10));
+		const widensAt = Temporal.Now.instant().add({ minutes: 10 });
 		const visibility = {
 			forAssociation: association.id,
 			notFoundInstructions: [{ at: widensAt, forAssociation: null }],
@@ -264,7 +263,7 @@ describe("LobbyRepository.edit", () => {
 		});
 
 		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(addHours(new Date(), 1));
+		vi.setSystemTime(timeFromNow({ hours: 1 }).epochMilliseconds);
 		await LobbyRepository.edit(
 			editArgs({ id: lobby.id, ownerId: hostId(), visibility }),
 		);
@@ -310,7 +309,9 @@ describe("LobbyRepository.findVisibilityRowsById", () => {
 			userId: hostId(),
 			name: "Night owls",
 		});
-		const widensAt = dateToDatabaseTimestamp(new Date()) + 600;
+		const widensAt = Temporal.Now.instant()
+			.add({ minutes: 10 })
+			.round({ smallestUnit: "second", roundingMode: "floor" });
 		const lobby = await LobbyFactory.create({
 			hostUserId: hostId(),
 			visibility: {
@@ -324,7 +325,7 @@ describe("LobbyRepository.findVisibilityRowsById", () => {
 		expect(
 			rows.map((row) => [row.associationName, row.isPublic, row.visibleFrom]),
 		).toEqual([
-			["Night owls", 0, expect.any(Number)],
+			["Night owls", 0, expect.any(Temporal.Instant)],
 			[null, 1, widensAt],
 		]);
 	});
@@ -339,7 +340,7 @@ describe("LobbyRepository.findAllJoinableStartingBefore", () => {
 		(
 			await LobbyRepository.findAllJoinableStartingBefore({
 				userId: outsiderId(),
-				startsBefore: dateToDatabaseTimestamp(addHours(new Date(), 1)),
+				startsBefore: Temporal.Now.instant().add({ hours: 1 }),
 				limit: 10,
 			})
 		).map((lobby) => lobby.id);
@@ -347,15 +348,15 @@ describe("LobbyRepository.findAllJoinableStartingBefore", () => {
 	test("lists running and soon starting lobbies with a free spot, soonest first", async () => {
 		const soon = await LobbyFactory.create({
 			hostUserId: hostId(),
-			startsAt: dateToDatabaseTimestamp(addMinutes(new Date(), 30)),
+			startsAt: Temporal.Now.instant().add({ minutes: 30 }),
 		});
 		const running = await LobbyFactory.create({
 			hostUserId: hostId(),
-			startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 30)),
+			startsAt: Temporal.Now.instant().subtract({ minutes: 30 }),
 		});
 		await LobbyFactory.create({
 			hostUserId: hostId(),
-			startsAt: dateToDatabaseTimestamp(addHours(new Date(), 2)),
+			startsAt: Temporal.Now.instant().add({ hours: 2 }),
 		});
 
 		expect(await joinableIds()).toEqual([running.id, soon.id]);
@@ -389,7 +390,7 @@ describe("LobbyRepository.findAllJoinableStartingBefore", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			},
 			{ lateWaitlistedUserIds: users.ids(10).slice(3) },
 		);
@@ -453,7 +454,7 @@ describe("LobbyRepository.findAllForIndex", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 				roomSize: 9,
 			},
 			{
@@ -485,7 +486,7 @@ describe("LobbyRepository.findAllForIndex", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 				visibility: { forAssociation: association.id },
 			},
 			{
@@ -574,7 +575,7 @@ describe("LobbyRepository.removeParticipant", () => {
 		LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			},
 			{
 				signedUpUserIds: users.ids(9).slice(1),
@@ -626,7 +627,7 @@ describe("LobbyRepository.end", () => {
 		LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			},
 			{
 				signedUpUserIds: users.ids(9).slice(1),
@@ -725,7 +726,7 @@ describe("LobbyRepository.findAllUpcomingOfFriendsByUserId", () => {
 	])("$why", async ({ startsInHours, isListed }) => {
 		await LobbyFactory.create({
 			hostUserId: hostId(),
-			startsAt: dateToDatabaseTimestamp(addHours(new Date(), startsInHours)),
+			startsAt: Temporal.Now.instant().add({ hours: startsInHours }),
 		});
 
 		expect(await upcomingOfFriendsOfMember()).toHaveLength(isListed ? 1 : 0);

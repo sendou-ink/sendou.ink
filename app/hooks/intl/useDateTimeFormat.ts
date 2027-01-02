@@ -1,6 +1,5 @@
 import type { Accessor } from "solid-js";
 import { LRUCache } from "~/modules/cache";
-import { databaseTimestampToDate } from "~/utils/dates";
 import { useUserIntlPreference } from "./useUserIntlPreference";
 
 /** Rendered (via `invisible`) while the viewer's time zone is unknown to reserve one text line without an empty box's baseline quirks. */
@@ -9,51 +8,59 @@ const SSR_PLACEHOLDER = "​";
 /** Thin and narrow no-break spaces some ICU versions (Node's but not Chrome's) put around a range's dash or before AM/PM */
 const ICU_SPACES_REGEX = /[  ]/g;
 
+/** Calendar times are read as this zone's clock and formatted in it. */
+const CALENDAR_TIME_ZONE = "UTC";
+
 type MaybeAccessor<T> = T | Accessor<T>;
 
+/** A date or clock time without a zone, formatted as the same one everywhere. */
+type CalendarTime =
+	| Temporal.PlainDate
+	| Temporal.PlainDateTime
+	| Temporal.PlainYearMonth;
+
+export type FormattableTime = Temporal.Instant | CalendarTime;
+
 interface DateTimeFormatter {
-	format: (date: Date | number) => string;
-	formatRange: (from: Date | number, to: Date | number) => string;
+	format: (time: FormattableTime) => string;
+	formatRange: <T extends FormattableTime>(from: T, to: T) => string;
 }
 
 const SSR_FORMATTER: DateTimeFormatter = {
-	format: (_date: Date | number) => SSR_PLACEHOLDER,
-	formatRange: (_from: Date | number, _to: Date | number) => SSR_PLACEHOLDER,
+	format: () => SSR_PLACEHOLDER,
+	formatRange: () => SSR_PLACEHOLDER,
 };
 
 /**
  * SSR-safe `Intl.DateTimeFormat` using `useUserIntlPreference`: the server renders the viewer's time zone and
  * language already, only on a device's very first visit the methods return a zero-width space placeholder until
- * hydration. Inputs are a `Date` or a database timestamp (`number`).
+ * hydration. Takes any Temporal type but `ZonedDateTime`.
  *
- * Pass `wallClock` for dates built from local date parts (`new Date(year, month, day)`, date-fns `startOfDay`) to
- * format them in the zone they were built in, the server's own on the server.
+ * `timeZone` is the zone instants are formatted in, for deciding e.g. whether two of them fall on the same day the same way
+ * on the server: `time.toZonedDateTimeISO(timeZone())`.
  *
- * `timeZone` is the zone instants are formatted in (`undefined` = the browser's own), for deciding e.g. whether
- * two of them fall on the same day the same way on the server: `isSameDay(a, b, { in: tz(timeZone) })`.
- *
- * `options` and `wallClock` may be accessors; `formatter`, `isLoaded` and `timeZone` are accessors.
+ * `options` may be an accessor; `formatter`, `isLoaded` and `timeZone` are accessors.
  */
 export function useDateTimeFormat(
 	options: MaybeAccessor<Intl.DateTimeFormatOptions>,
-	settings: { wallClock?: MaybeAccessor<boolean | undefined> } = {},
 ): {
 	formatter: Accessor<DateTimeFormatter>;
 	isLoaded: Accessor<boolean>;
-	timeZone: Accessor<string | undefined>;
+	timeZone: Accessor<string>;
 } {
 	const { language, hourCycle, timeZone, isLoaded } = useUserIntlPreference();
 
 	const resolvedOptions = () => access(options);
-	const formatTimeZone = () =>
-		resolvedOptions().timeZone ??
-		(access(settings.wallClock) ? undefined : timeZone());
+	const formatTimeZone = () => resolvedOptions().timeZone ?? timeZone();
 
 	// constructing an Intl.DateTimeFormat is expensive, so deferred to the first format call and cached
-	const formatter = () =>
+	const formatterFor = (time: FormattableTime) =>
 		cachedDateTimeFormat(language(), {
 			...resolvedOptions(),
-			timeZone: formatTimeZone(),
+			timeZone:
+				time instanceof Temporal.Instant
+					? formatTimeZone()
+					: CALENDAR_TIME_ZONE,
 			...(resolvedOptions().hour && hourCycle()
 				? { hourCycle: hourCycle() }
 				: {}),
@@ -61,19 +68,14 @@ export function useDateTimeFormat(
 
 	const realFormatter: DateTimeFormatter = {
 		// the same text on the server and in the browser, a difference fails hydration
-		format: (date: Date | number) => {
-			return formatter()
-				.format(typeof date === "number" ? databaseTimestampToDate(date) : date)
-				.replace(ICU_SPACES_REGEX, " ");
-		},
-		formatRange: (from: Date | number, to: Date | number) => {
-			return formatter()
-				.formatRange(
-					typeof from === "number" ? databaseTimestampToDate(from) : from,
-					typeof to === "number" ? databaseTimestampToDate(to) : to,
-				)
-				.replace(ICU_SPACES_REGEX, " ");
-		},
+		format: (time) =>
+			formatterFor(time)
+				.format(toEpochMilliseconds(time))
+				.replace(ICU_SPACES_REGEX, " "),
+		formatRange: (from, to) =>
+			formatterFor(from)
+				.formatRange(toEpochMilliseconds(from), toEpochMilliseconds(to))
+				.replace(ICU_SPACES_REGEX, " "),
 	};
 
 	return {
@@ -81,6 +83,18 @@ export function useDateTimeFormat(
 		isLoaded,
 		timeZone: formatTimeZone,
 	};
+}
+
+// not handed to `Intl` as they are: with the polyfill it doesn't know them, and it refuses a `PlainYearMonth`
+function toEpochMilliseconds(time: FormattableTime) {
+	if (time instanceof Temporal.Instant) return time.epochMilliseconds;
+
+	const dateOrDateTime =
+		time instanceof Temporal.PlainYearMonth
+			? time.toPlainDate({ day: 1 })
+			: time;
+
+	return dateOrDateTime.toZonedDateTime(CALENDAR_TIME_ZONE).epochMilliseconds;
 }
 
 function access<T>(value: MaybeAccessor<T>): T {

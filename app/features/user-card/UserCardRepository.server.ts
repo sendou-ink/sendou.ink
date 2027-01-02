@@ -1,4 +1,3 @@
-import { sub } from "date-fns";
 import type { Expression, ExpressionBuilder, Selectable } from "kysely";
 import { sql } from "kysely";
 import * as R from "remeda";
@@ -15,7 +14,7 @@ import { userSkills } from "~/features/mmr/tiered.server";
 import type { XRankPlacementRegion } from "~/features/top-search/top-search-types";
 import { LRUCache } from "~/modules/cache";
 import type { StageId } from "~/modules/in-game-lists/types";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
 import {
 	commonUserObjectFields,
 	jsonBuildObject,
@@ -78,7 +77,7 @@ export async function findAllByUserIdsCached({
 	if (ServerConfig.disableCache) return findAllByUserIds({ userIds });
 	if (userIds.length === 0) return { userCards: {} };
 
-	const now = Date.now();
+	const now = performance.now();
 	const pendingCards = new Map<number, Promise<UserCardData | undefined>>();
 	const missingIds: Array<number> = [];
 	for (const userId of userIds) {
@@ -312,13 +311,9 @@ export async function updateOwnCard(
 			.updateTable("User")
 			.set({
 				...args,
-				unverifiedPeakXP: args.unverifiedPeakXP
-					? JSON.stringify(args.unverifiedPeakXP)
-					: null,
+				unverifiedPeakXP: args.unverifiedPeakXP,
 				hiddenCardStats:
-					args.hiddenCardStats.length > 0
-						? JSON.stringify(args.hiddenCardStats)
-						: null,
+					args.hiddenCardStats.length > 0 ? args.hiddenCardStats : null,
 			})
 			.where("id", "=", userId)
 			.execute();
@@ -420,13 +415,7 @@ function freeAgentPostIdScalar(eb: ExpressionBuilder<Tables, "User">) {
 		.select("LFGPost.id")
 		.whereRef("LFGPost.authorId", "=", "User.id")
 		.where("LFGPost.type", "=", "PLAYER_FOR_TEAM")
-		.where(
-			"LFGPost.updatedAt",
-			">",
-			dateToDatabaseTimestamp(
-				sub(new Date(), { days: LFG.POST_FRESHNESS_DAYS }),
-			),
-		)
+		.where("LFGPost.updatedAt", ">", timeAgo({ days: LFG.POST_FRESHNESS_DAYS }))
 		.orderBy("LFGPost.updatedAt", "desc")
 		.limit(1)
 		.$asScalar();

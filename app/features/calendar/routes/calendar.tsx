@@ -1,4 +1,3 @@
-import { TZDate } from "@date-fns/tz";
 import { useNavigate } from "@solidjs/router";
 import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
@@ -22,7 +21,10 @@ import { LocaleTimeRange } from "~/components/LocaleTimeRange";
 import { Main } from "~/components/Main";
 import { DAYS_SHOWN_AT_A_TIME } from "~/features/calendar/calendar-constants";
 import { useCollapsableEvents } from "~/features/calendar/calendar-hooks";
-import { calendarSearchParams } from "~/features/calendar/calendar-search-params";
+import {
+	calendarSearchParams,
+	dayViewedParams,
+} from "~/features/calendar/calendar-search-params";
 import { calendarIcalFeed } from "~/features/calendar/calendar-urls";
 import { useUserIntlPreference } from "~/hooks/intl/useUserIntlPreference";
 import { dragToScroll } from "~/hooks/useDragToScroll";
@@ -33,9 +35,7 @@ import {
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
-import { localDateToDayMonthYear } from "~/utils/dates";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { DayMonthYear } from "~/utils/schema";
 import { CALENDAR_PAGE, LAN_MAP_PAGE, navIconUrl } from "~/utils/urls";
 import { whenAttached } from "~/utils/when-attached";
 import type { CalendarWeekData } from "../api/calendar-queries";
@@ -73,26 +73,14 @@ export default function CalendarPage() {
 			"Browser Splatoon competitive tournaments and events both local and online. Events for players of all skill levels from newcomer to pro.",
 	}));
 
-	const inViewerZone = (date: number) => {
-		const zone = timeZone();
-		return zone ? new TZDate(date, zone) : new Date(date);
-	};
-	const today = createMemo(() =>
-		localDateToDayMonthYear(inViewerZone(Date.now())),
-	);
+	const today = createMemo(() => Temporal.Now.plainDateISO(timeZone()));
+	const dayViewed = createMemo(() => data().dateViewed ?? today());
 
-	const week = createMemo(() =>
-		CalendarWeek.around(data().dateViewed ?? today()),
-	);
-	const shownStartKey = () => {
-		const first = week().shown[0];
-		return `${first.year}-${first.month}-${first.day}`;
-	};
+	const week = createMemo(() => CalendarWeek.around(dayViewed()));
 	const eventTimesByDay = createMemo(() =>
-		R.groupBy(data().eventTimes, (eventTime) => {
-			const eventDate = inViewerZone(eventTime.at);
-			return dayKey({ month: eventDate.getMonth(), day: eventDate.getDate() });
-		}),
+		R.groupBy(data().eventTimes, (eventTime) =>
+			eventTime.at.toZonedDateTimeISO(timeZone()).toPlainDate().toString(),
+		),
 	);
 
 	return (
@@ -109,8 +97,8 @@ export default function CalendarPage() {
 					<NavigateButton icon={<ChevronRight />} daysInterval={week().next}>
 						{t("common:actions.next")}
 					</NavigateButton>
-					<Show when={JSON.stringify(week().current)} keyed>
-						{(_current) => <CalendarDatePicker dayMonthYear={week().current} />}
+					<Show when={dayViewed().toString()} keyed>
+						{(_dayViewed) => <CalendarDatePicker dayViewed={dayViewed()} />}
 					</Show>
 				</div>
 				<div class="stack sm horizontal ml-auto">
@@ -136,21 +124,15 @@ export default function CalendarPage() {
 			<div class={styles.columnsWidthContainer}>
 				<FiltersBar data={data()} />
 			</div>
-			<Show when={shownStartKey()} keyed>
-				{(_shownStartKey) => (
+			<Show when={week().shown[0].toString()} keyed>
+				{(_monday) => (
 					<ColumnsContainer>
-						<For each={week().shown} keyed={dayKey}>
+						<For each={week().shown} keyed={String}>
 							{(date) => (
 								<DayEventsColumn
-									date={date().day}
-									month={date().month}
-									year={date().year}
-									isToday={
-										date().day === today().day &&
-										date().month === today().month &&
-										date().year === today().year
-									}
-									eventTimes={eventTimesByDay()[dayKey(date())] ?? []}
+									date={date()}
+									isToday={date().equals(today())}
+									eventTimes={eventTimesByDay()[date().toString()] ?? []}
 								/>
 							)}
 						</For>
@@ -171,8 +153,6 @@ function NavigateButton(props: {
 	const lowestDate = () => props.daysInterval[0];
 	const highestDate = () => props.daysInterval[props.daysInterval.length - 1];
 
-	const year = new Date().getFullYear();
-
 	return (
 		<a
 			href={dayHref(lowestDate())}
@@ -183,29 +163,22 @@ function NavigateButton(props: {
 			<div>
 				<div>{props.children}</div>
 				<LocaleTimeRange
-					from={new Date(year, lowestDate().month, lowestDate().day)}
-					to={new Date(year, highestDate().month, highestDate().day)}
+					from={lowestDate()}
+					to={highestDate()}
 					options={{ day: "numeric", month: "numeric" }}
 					class={styles.navigateArrowButtonRange}
-					wallClock
 				/>
 			</div>
 		</a>
 	);
 }
 
-function CalendarDatePicker(props: { dayMonthYear: DayMonthYear }) {
+function CalendarDatePicker(props: { dayViewed: Temporal.PlainDate }) {
 	const navigate = useNavigate();
 	const dayHref = useCalendarDayHref();
 
-	const onChange = (date: Date) => {
-		navigate(
-			dayHref({
-				day: date.getDate(),
-				month: date.getMonth(),
-				year: date.getFullYear(),
-			}),
-		);
+	const onChange = (date: Temporal.PlainDate) => {
+		navigate(dayHref(date));
 	};
 
 	return (
@@ -216,13 +189,7 @@ function CalendarDatePicker(props: { dayMonthYear: DayMonthYear }) {
 		>
 			<SendouCalendar
 				class={styles.calendar}
-				value={
-					new Date(
-						props.dayMonthYear.year,
-						props.dayMonthYear.month,
-						props.dayMonthYear.day,
-					)
-				}
+				value={props.dayViewed}
 				onChange={onChange}
 				firstDayOfWeek="mon"
 				weekSelection
@@ -234,12 +201,11 @@ function CalendarDatePicker(props: { dayMonthYear: DayMonthYear }) {
 function useCalendarDayHref() {
 	const [params] = useSearchParamsTyped(calendarSearchParams);
 
-	return (dayMonthYear: DayMonthYear) =>
-		calendarSearchParams.href(CALENDAR_PAGE, { ...params(), ...dayMonthYear });
-}
-
-function dayKey(date: Pick<DayMonthYear, "day" | "month">) {
-	return `${date.month}-${date.day}`;
+	return (day: Temporal.PlainDate) =>
+		calendarSearchParams.href(CALENDAR_PAGE, {
+			...params(),
+			...dayViewedParams(day),
+		});
 }
 
 function ColumnsContainer(props: { children: JSX.Element }) {
@@ -282,9 +248,7 @@ function scrollTodayToCenter(container: HTMLDivElement) {
 }
 
 function DayEventsColumn(props: {
-	date: number;
-	month: number;
-	year: number;
+	date: Temporal.PlainDate;
 	isToday: boolean;
 	eventTimes: CalendarWeekData["eventTimes"];
 }) {
@@ -295,16 +259,11 @@ function DayEventsColumn(props: {
 			data-today-column={props.isToday ? "true" : undefined}
 			data-testid="day-column"
 		>
-			<DayHeader
-				date={props.date}
-				month={props.month}
-				year={props.year}
-				isToday={props.isToday}
-			/>
+			<DayHeader date={props.date} isToday={props.isToday} />
 			<div class={styles.dayEvents}>
 				<For
 					each={eventTimesCollapsed()}
-					keyed={(eventTime) => eventTime.date.from.getTime()}
+					keyed={(eventTime) => eventTime.date.from.epochMilliseconds}
 				>
 					{(eventTime, i) => (
 						<div class="stack md">
@@ -327,34 +286,25 @@ function DayEventsColumn(props: {
 	);
 }
 
-function DayHeader(props: {
-	date: number;
-	month: number;
-	year: number;
-	isToday: boolean;
-}) {
-	const date = () => new Date(props.year, props.month, props.date);
-
+function DayHeader(props: { date: Temporal.PlainDate; isToday: boolean }) {
 	return (
 		<div
 			class={[styles.dayHeader, { [styles.dayHeaderToday]: props.isToday }]}
 			data-testid={props.isToday ? "today-header" : undefined}
 		>
 			<LocaleTime
-				date={date()}
+				date={props.date}
 				options={{
 					day: "numeric",
 					month: "long",
 				}}
-				wallClock
 			/>
 			<div class={styles.dayHeaderWeekday}>
 				<LocaleTime
-					date={date()}
+					date={props.date}
 					options={{
 						weekday: "long",
 					}}
-					wallClock
 				/>
 			</div>
 		</div>
@@ -362,14 +312,18 @@ function DayHeader(props: {
 }
 
 function ClockHeader(props: {
-	date: Date;
-	toDate?: Date;
+	date: Temporal.Instant;
+	toDate?: Temporal.Instant;
 	hiddenEventsCount?: number;
 	onToggleHidden: () => void;
 	hiddenShown: boolean;
 	class?: string;
 }) {
-	const isInThePast = () => (props.toDate ?? props.date).getTime() < Date.now();
+	const isInThePast = () =>
+		Temporal.Instant.compare(
+			props.toDate ?? props.date,
+			Temporal.Now.instant(),
+		) < 0;
 	const timeOptions: Intl.DateTimeFormatOptions = {
 		hour: "numeric",
 		minute: "numeric",

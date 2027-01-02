@@ -1,7 +1,6 @@
 import { db } from "~/db/sql";
 import * as BuildRepository from "~/features/builds/BuildRepository.server";
 import { modesShort } from "~/modules/in-game-lists/modes";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { backdate as backdateRow } from "../core/backdate";
 import { defineFactory } from "../core/defineFactory";
 import { faker } from "../core/faker";
@@ -32,11 +31,11 @@ export const { create, createMany } = defineFactory({
 	insert: BuildRepository.insert,
 });
 
-export async function backdate(buildId: number, updatedAt: Date) {
+export async function backdate(buildId: number, updatedAt: Temporal.Instant) {
 	await backdateRow("Build", buildId, { updatedAt });
 	await db
 		.updateTable("BuildWeapon")
-		.set({ updatedAt: dateToDatabaseTimestamp(updatedAt) })
+		.set({ updatedAt })
 		.where("buildId", "=", buildId)
 		.execute();
 }

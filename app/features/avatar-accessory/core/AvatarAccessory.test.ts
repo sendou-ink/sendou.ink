@@ -21,7 +21,9 @@ describe("AvatarAccessory.availableAt", () => {
 		{ why: "day after the season", date: "2026-12-26T00:00:00Z", expected: [] },
 		{ why: "middle of the year", date: "2026-06-15T12:00:00Z", expected: [] },
 	])("$why", ({ date, expected }) => {
-		expect(AvatarAccessory.availableAt(new Date(date))).toEqual(expected);
+		expect(AvatarAccessory.availableAt(Temporal.Instant.from(date))).toEqual(
+			expected,
+		);
 	});
 });
 
@@ -30,9 +32,9 @@ describe("AvatarAccessory.expiresAt", () => {
 		expect(
 			AvatarAccessory.expiresAt(
 				"SANTA_HAT",
-				new Date("2026-12-08T15:00:00Z"),
-			).toISOString(),
-		).toBe("2026-12-26T00:00:00.000Z");
+				Temporal.Instant.from("2026-12-08T15:00:00Z"),
+			),
+		).toEqual(Temporal.Instant.from("2026-12-26T00:00:00Z"));
 	});
 });
 

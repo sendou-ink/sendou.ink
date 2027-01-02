@@ -12,12 +12,9 @@ import type {
 	SubWeaponId,
 } from "~/modules/in-game-lists/types";
 import { canonicalWeaponSplId } from "~/modules/in-game-lists/weapon-ids";
-import { dayMonthYearToDate } from "~/utils/dates";
-import type { AnySyncSchema, DayMonthYear } from "~/utils/schema";
+import type { AnySyncSchema } from "~/utils/schema";
 import {
 	coerceNumber,
-	date,
-	dayMonthYear as dayMonthYearSchema,
 	falsyToNull,
 	id,
 	preprocess,
@@ -638,40 +635,57 @@ export function checkboxGroupDynamic(
 		FieldWithOptions<FormFieldItemsWithImage<string>>;
 }
 
-type DateTimeArgs = WithTypedTranslationKeys<
-	Omit<FormFieldDatetime<"datetime">, "type" | "initialValue" | "required">
-> & {
-	minMessage?: FormsTranslationKey;
-	maxMessage?: FormsTranslationKey;
-};
+interface DateBounds<T> {
+	min?: () => T;
+	max?: () => T;
+}
 
-function boundedDate<TSchema extends AnySyncSchema>(
-	args: DateTimeArgs,
+type DateArgs<T> = WithTypedTranslationKeys<
+	Omit<FormFieldDatetime<"datetime">, "type" | "initialValue" | "required">
+> &
+	DateBounds<T> & {
+		minMessage?: FormsTranslationKey;
+		maxMessage?: FormsTranslationKey;
+	};
+
+const EARLIEST_DATE = "2015-05-28";
+const LATEST_DATE = "2030-05-28";
+
+function boundedInstant<TSchema extends v.GenericSchema<Temporal.Instant>>(
 	schema: TSchema,
-	toDate: (value: v.InferOutput<TSchema>) => Date,
+	args: DateArgs<Temporal.Instant>,
 ) {
-	const resolveMin = args.min ?? (() => new Date(Date.UTC(2015, 4, 28)));
-	const resolveMax = args.max ?? (() => new Date(Date.UTC(2030, 4, 28)));
+	const min =
+		args.min ?? (() => Temporal.Instant.from(`${EARLIEST_DATE}T00:00Z`));
+	const max =
+		args.max ?? (() => Temporal.Instant.from(`${LATEST_DATE}T00:00Z`));
 
 	return v.pipe(
 		schema,
 		v.check(
-			(value) => toDate(value) >= resolveMin(),
-			`forms:${args.minMessage ?? "errors.dateTooEarly"}`,
+			(value) => Temporal.Instant.compare(value, min()) >= 0,
+			tooEarlyMessage(args),
 		),
 		v.check(
-			(value) => toDate(value) <= resolveMax(),
-			`forms:${args.maxMessage ?? "errors.dateTooLate"}`,
+			(value) => Temporal.Instant.compare(value, max()) <= 0,
+			tooLateMessage(args),
 		),
 	);
 }
 
+function tooEarlyMessage(args: { minMessage?: FormsTranslationKey }) {
+	return `forms:${args.minMessage ?? "errors.dateTooEarly"}`;
+}
+
+function tooLateMessage(args: { maxMessage?: FormsTranslationKey }) {
+	return `forms:${args.maxMessage ?? "errors.dateTooLate"}`;
+}
+
 function datetimeMetadata(
-	args: DateTimeArgs,
+	args: DateArgs<unknown>,
 	overrides: { type: "datetime" | "date"; required: boolean },
 ) {
 	return {
-		...args,
 		label: prefixKey(args.label),
 		bottomText: prefixKey(args.bottomText),
 		initialValue: null,
@@ -679,34 +693,42 @@ function datetimeMetadata(
 	};
 }
 
-export function datetime(args: DateTimeArgs): v.GenericSchema<Date> {
+export function datetime(
+	args: DateArgs<Temporal.Instant>,
+): v.GenericSchema<Temporal.Instant> {
 	return register(
-		preprocess(
-			date,
-			boundedDate(args, v.date("forms:errors.required"), R.identity()),
-		),
+		boundedInstant(v.instance(Temporal.Instant, "forms:errors.required"), args),
 		datetimeMetadata(args, { type: "datetime", required: true }),
 	) as never;
 }
 
 export function datetimeOptional(
-	args: DateTimeArgs,
-): v.NullishSchema<v.GenericSchema<Date>, undefined> {
+	args: DateArgs<Temporal.Instant>,
+): v.NullishSchema<v.GenericSchema<Temporal.Instant>, undefined> {
 	// `nullish` stays outermost so `v.object` reads the key as optional (a pipe would hide the wrapper)
 	return register(
-		v.nullish(preprocess(date, boundedDate(args, v.date(), R.identity()))),
+		v.nullish(boundedInstant(v.instance(Temporal.Instant), args)),
 		datetimeMetadata(args, { type: "datetime", required: false }),
 	) as never;
 }
 
-export function dayMonthYear(
-	args: DateTimeArgs,
-): v.GenericSchema<DayMonthYear> {
+export function plainDate(
+	args: DateArgs<Temporal.PlainDate>,
+): v.GenericSchema<Temporal.PlainDate> {
+	const min = args.min ?? (() => Temporal.PlainDate.from(EARLIEST_DATE));
+	const max = args.max ?? (() => Temporal.PlainDate.from(LATEST_DATE));
+
 	return register(
-		boundedDate(
-			args,
-			v.object(dayMonthYearSchema.entries, "forms:errors.required"),
-			dayMonthYearToDate,
+		v.pipe(
+			v.instance(Temporal.PlainDate, "forms:errors.required"),
+			v.check(
+				(value) => Temporal.PlainDate.compare(value, min()) >= 0,
+				tooEarlyMessage(args),
+			),
+			v.check(
+				(value) => Temporal.PlainDate.compare(value, max()) <= 0,
+				tooLateMessage(args),
+			),
 		),
 		datetimeMetadata(args, { type: "date", required: true }),
 	) as never;

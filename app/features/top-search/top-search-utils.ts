@@ -5,11 +5,13 @@ export type MonthYear = {
 
 /** First and last month of the X Rank season that ended before the given month. */
 export function monthYearToSpan(monthYear: MonthYear): {
-	from: Date;
-	to: Date;
+	from: Temporal.PlainYearMonth;
+	to: Temporal.PlainYearMonth;
 } {
+	const month = Temporal.PlainYearMonth.from(monthYear);
+
 	return {
-		from: new Date(monthYear.year, monthYear.month - 4, 1),
-		to: new Date(monthYear.year, monthYear.month - 2, 1),
+		from: month.subtract({ months: 3 }),
+		to: month.subtract({ months: 1 }),
 	};
 }

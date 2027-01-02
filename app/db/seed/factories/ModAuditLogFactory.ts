@@ -12,7 +12,7 @@ type InsertArgs = Parameters<typeof ModAuditLogRepository.insert>[0] & {
 
 type Options = {
 	/** When the text was written, for one that should look older than now. */
-	createdAt?: Date;
+	createdAt?: Temporal.Instant;
 };
 
 /** Logs a text written by `userId` for moderators to review. */

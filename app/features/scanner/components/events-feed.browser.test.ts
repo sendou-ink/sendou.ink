@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { localTimeZone } from "~/utils/dates";
 import type { DetectedEvent } from "../core/events";
 import {
 	deleteEvents,
@@ -9,7 +10,9 @@ import {
 import { stubEvent } from "../tests/stub-event";
 import { getFeed, refreshFeed, refreshFeedEvents } from "./events-feed";
 
-const START = new Date(2030, 0, 1, 20, 0).getTime();
+const START = Temporal.PlainDateTime.from("2030-01-01T20:00").toZonedDateTime(
+	localTimeZone(),
+).epochMilliseconds;
 
 function mapStart(t: number): DetectedEvent {
 	return {
@@ -89,7 +92,10 @@ describe("refreshFeed()", () => {
 		await refreshFeed();
 
 		vi.setSystemTime(START + 30 * 60_000);
-		await updateEventsSend(ids, { state: "sent", at: Date.now() });
+		await updateEventsSend(ids, {
+			state: "sent",
+			at: Temporal.Now.instant().epochMilliseconds,
+		});
 		await refreshFeedEvents(ids);
 
 		const [sent] = newestSession().built;

@@ -1,12 +1,6 @@
 import { query } from "@solidjs/router";
-import {
-	differenceInSeconds,
-	endOfMonth,
-	startOfMonth,
-	subDays,
-} from "date-fns";
 import * as ChatRoomResolver from "~/features/chat/ChatRoomResolver.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
 import type { NoArgsQueryData } from "~/utils/types";
 import * as Daily from "../core/Daily.server";
 import * as VoiceAvailability from "../core/VoiceAvailability.server";
@@ -30,14 +24,14 @@ export const voiceDashboard = query(async () => {
 
 	requireVoiceDashboardAccess();
 
-	const since = dateToDatabaseTimestamp(subDays(new Date(), STATS_DAYS));
+	const since = timeAgo({ days: STATS_DAYS });
 
 	const settings = await VoiceRepository.findSettings();
 	const available = await VoiceAvailability.isAvailable();
 	const monthMinutes = await VoiceAvailability.monthParticipantMinutes();
 	const monthMinutesByFeature =
 		await VoiceRepository.sumParticipantMinutesByFeatureSince(
-			dateToDatabaseTimestamp(startOfMonth(new Date())),
+			VoiceAvailability.startOfMonth().toInstant(),
 		);
 	const adoption = await VoiceRepository.findDailyAdoptionSince(since);
 	const playerAdoption = await VoiceRepository.findPlayerAdoptionSince(since);
@@ -98,11 +92,11 @@ async function liveRoomsWithTypes() {
 }
 
 function monthProgress() {
-	const now = new Date();
-	const start = startOfMonth(now);
+	const start = VoiceAvailability.startOfMonth();
+	const end = start.add({ months: 1 });
 
 	return (
-		differenceInSeconds(now, start) /
-		differenceInSeconds(endOfMonth(now), start)
+		start.until(Temporal.Now.zonedDateTimeISO("UTC")).total("seconds") /
+		start.until(end).total("seconds")
 	);
 }

@@ -93,7 +93,7 @@ interface TimelineScoreboardTimelines {
 export interface TimelineMap {
 	stageId: StageId;
 	mode: ModeShort;
-	timestamp: number;
+	timestamp: Temporal.Instant;
 	winner: MatchSide;
 	rosters: {
 		alpha: CommonUser[];
@@ -305,7 +305,7 @@ function TimelineMapRow(props: {
 			</div>
 			<div class={styles.mapCenter}>
 				<LocaleTime
-					date={new Date(props.map.timestamp)}
+					date={props.map.timestamp}
 					options={{ hour: "numeric", minute: "numeric" }}
 					class={styles.mapTimestamp}
 				/>

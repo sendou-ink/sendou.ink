@@ -1,12 +1,12 @@
 import { cachified } from "@epic-web/cachified";
-import { hoursToMilliseconds, subDays } from "date-fns";
 import * as R from "remeda";
 import { cache, ttl } from "~/utils/cache.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
 import * as TournamentOrganizationRepository from "../TournamentOrganizationRepository.server";
 import * as Series from "./Series";
 
 const CACHE_KEY = "series-team-counts";
+const CACHE_TTL_MS = 2 * 60 * 60 * 1000;
 /** How old an edition can be and still say something about the next one. */
 const LOOKBACK_DAYS = 90;
 /** How many of a series' latest editions the typical count is taken from. */
@@ -51,7 +51,7 @@ function cachedSeriesTeamCounts() {
 	return cachified({
 		key: CACHE_KEY,
 		cache,
-		ttl: ttl(hoursToMilliseconds(2)),
+		ttl: ttl(CACHE_TTL_MS),
 		getFreshValue: seriesTeamCounts,
 	});
 }
@@ -60,11 +60,7 @@ async function seriesTeamCounts() {
 	const series = await TournamentOrganizationRepository.findAllSeries();
 	const tournaments =
 		await TournamentOrganizationRepository.findAllOrganizedTournamentTeamCounts(
-			{
-				startedAfter: dateToDatabaseTimestamp(
-					subDays(new Date(), LOOKBACK_DAYS),
-				),
-			},
+			{ startedAfter: timeAgo({ days: LOOKBACK_DAYS }) },
 		);
 
 	const seriesByOrganizationId = R.groupBy(series, (row) => row.organizationId);

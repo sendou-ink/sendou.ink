@@ -1,7 +1,5 @@
-import { addDays } from "date-fns";
 import * as R from "remeda";
 import * as v from "valibot";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { twitchFetch } from "./fetch";
 import {
 	type RawVideo,
@@ -109,20 +107,20 @@ export async function getVideosByIds(ids: string[]): Promise<RawVideo[]> {
 }
 
 /**
- * Database timestamp of the earliest moment Twitch might auto-delete an archive video created at `createdAt`:
+ * The earliest moment Twitch might auto-delete an archive video created at `createdAt`:
  * Partners keep theirs for 60 days, Affiliates for 14 and everyone else for at least 7.
  */
 export function archiveVideoCheckAfter({
 	createdAt,
 	broadcasterType,
 }: {
-	createdAt: Date;
+	createdAt: Temporal.Instant;
 	/** `broadcaster_type` of the Get Users response. */
 	broadcasterType: string;
 }) {
 	const retentionDays = archiveRetentionDays(broadcasterType);
 
-	return dateToDatabaseTimestamp(addDays(createdAt, retentionDays));
+	return createdAt.add({ hours: 24 * retentionDays });
 }
 
 const DURATION_REGEX = /(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?/;

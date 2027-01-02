@@ -12,7 +12,7 @@ const chatMessageEvent = (contents: string): ServerEvent => ({
 		type: null,
 		contents,
 		publicId: contents,
-		createdAt: 0,
+		createdAt: Temporal.Instant.fromEpochMilliseconds(0),
 		author: null,
 	},
 });

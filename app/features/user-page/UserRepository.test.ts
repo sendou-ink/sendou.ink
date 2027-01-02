@@ -1,4 +1,3 @@
-import { addDays, subDays } from "date-fns";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as BuildFactory from "~/db/seed/factories/BuildFactory";
 import * as CalendarEventFactory from "~/db/seed/factories/CalendarEventFactory";
@@ -11,7 +10,7 @@ import { db } from "~/db/sql";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamRepository.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import * as UserRepository from "./UserRepository.server";
 
@@ -106,7 +105,7 @@ describe("UserRepository", () => {
 
 	describe("findResultsByUserId filters", () => {
 		const startTimeOf = (year: number) =>
-			dateToDatabaseTimestamp(new Date(Date.UTC(year, 5, 1)));
+			Temporal.Instant.from(`${year}-06-01T00:00:00Z`);
 
 		const seedResults = async () => {
 			const user = await UserFactory.create();
@@ -411,7 +410,10 @@ describe("UserRepository", () => {
 		test("returns empty array for basic user", async () => {
 			await UserFactory.createAdmin();
 
-			const recentDiscordId = UserFactory.discordIdCreatedAt(new Date(), 1);
+			const recentDiscordId = UserFactory.discordIdCreatedAt(
+				Temporal.Now.instant(),
+				1,
+			);
 			const { id } = await UserFactory.create({
 				discordId: recentDiscordId,
 			});
@@ -507,7 +509,10 @@ describe("UserRepository", () => {
 		});
 
 		test("does not return CALENDAR_EVENT_ADDER role for new discord account", async () => {
-			const recentDiscordId = UserFactory.discordIdCreatedAt(new Date(), 1);
+			const recentDiscordId = UserFactory.discordIdCreatedAt(
+				Temporal.Now.instant(),
+				1,
+			);
 
 			const { id } = await UserFactory.create({
 				discordId: recentDiscordId,
@@ -642,6 +647,27 @@ describe("UserRepository", () => {
 				"badges-authored",
 			]);
 		});
+
+		test("gives back the time of a countdown, stored as an ISO string", async () => {
+			const date = Temporal.Instant.from("2027-01-01T12:00:00Z");
+			const { id } = await UserFactory.create(null, {
+				widgets: [{ id: "countdown", settings: { title: "Party", date } }],
+			});
+
+			expect(await UserRepository.findStoredWidgetsByUserId(id)).toEqual([
+				{ id: "countdown", settings: { title: "Party", date } },
+			]);
+
+			const stored = await db
+				.selectFrom("UserWidget")
+				.select("widget")
+				.where("userId", "=", id)
+				.executeTakeFirstOrThrow();
+			expect(stored.widget).toEqual({
+				id: "countdown",
+				settings: { title: "Party", date: "2027-01-01T12:00:00.000Z" },
+			});
+		});
 	});
 
 	describe("UserRepository.findWidgetsByUserId", () => {
@@ -688,11 +714,11 @@ describe("UserRepository", () => {
 
 		test("returns the same order twice on the same UTC day", async () => {
 			vi.useFakeTimers({ toFake: ["Date"] });
-			vi.setSystemTime(new Date("2026-08-29T01:00:00Z"));
+			vi.setSystemTime("2026-08-29T01:00:00Z");
 
 			const first = await UserRepository.findAllPatronsForFooter();
 
-			vi.setSystemTime(new Date("2026-08-29T23:00:00Z"));
+			vi.setSystemTime("2026-08-29T23:00:00Z");
 
 			const second = await UserRepository.findAllPatronsForFooter();
 
@@ -701,11 +727,11 @@ describe("UserRepository", () => {
 
 		test("shuffles into a new order when the UTC day changes", async () => {
 			vi.useFakeTimers({ toFake: ["Date"] });
-			vi.setSystemTime(new Date("2026-08-29T23:00:00Z"));
+			vi.setSystemTime("2026-08-29T23:00:00Z");
 
 			const today = await UserRepository.findAllPatronsForFooter();
 
-			vi.setSystemTime(new Date("2026-08-30T01:00:00Z"));
+			vi.setSystemTime("2026-08-30T01:00:00Z");
 
 			const tomorrow = await UserRepository.findAllPatronsForFooter();
 
@@ -732,12 +758,12 @@ describe("UserRepository", () => {
 			startsAt,
 			requireInGameNames = true,
 		}: {
-			startsAt: Date;
+			startsAt: Temporal.Instant;
 			requireInGameNames?: boolean;
 		}) => {
 			const tournament = await TournamentFactory.create({
 				authorId: organizerId(),
-				startTimes: [dateToDatabaseTimestamp(startsAt)],
+				startTimes: [startsAt],
 				requireInGameNames,
 			});
 			await TournamentTeamFactory.create({
@@ -755,10 +781,10 @@ describe("UserRepository", () => {
 
 		test("updates the in-game name of tournaments whose registration is still open", async () => {
 			const upcomingTournamentId = await registerTo({
-				startsAt: addDays(new Date(), 1),
+				startsAt: timeFromNow({ days: 1 }),
 			});
 			const startedTournamentId = await registerTo({
-				startsAt: subDays(new Date(), 1),
+				startsAt: timeAgo({ days: 1 }),
 			});
 
 			const { inGameNameUpdatedTournamentIds } =
@@ -781,7 +807,7 @@ describe("UserRepository", () => {
 
 		test("leaves the teammates' in-game names as they were", async () => {
 			const tournamentId = await registerTo({
-				startsAt: addDays(new Date(), 1),
+				startsAt: timeFromNow({ days: 1 }),
 			});
 
 			await updateInGameName(NEW_IN_GAME_NAME);
@@ -793,7 +819,7 @@ describe("UserRepository", () => {
 
 		test("sets no in-game name in a tournament not requiring one", async () => {
 			const tournamentId = await registerTo({
-				startsAt: addDays(new Date(), 1),
+				startsAt: timeFromNow({ days: 1 }),
 				requireInGameNames: false,
 			});
 
@@ -806,7 +832,7 @@ describe("UserRepository", () => {
 
 		test("touches no tournament when the in-game name is removed", async () => {
 			const tournamentId = await registerTo({
-				startsAt: addDays(new Date(), 1),
+				startsAt: timeFromNow({ days: 1 }),
 			});
 
 			const { inGameNameUpdatedTournamentIds } = await updateInGameName(null);
@@ -819,8 +845,11 @@ describe("UserRepository", () => {
 
 		const saveOpenCommissionsADayLater = async () => {
 			vi.useFakeTimers({ toFake: ["Date"] });
-			vi.setSystemTime(addDays(new Date(), 1));
-			const savedAt = dateToDatabaseTimestamp(new Date());
+			vi.setSystemTime(timeFromNow({ days: 1 }).epochMilliseconds);
+			const savedAt = Temporal.Now.instant().round({
+				smallestUnit: "second",
+				roundingMode: "floor",
+			});
 			await withUserId(playerId(), () =>
 				UserRepository.updateOwnProfile({ commissionsOpen: 1 }),
 			);
@@ -840,7 +869,7 @@ describe("UserRepository", () => {
 			expect(
 				(await UserRepository.findCommissionsByUserId(playerId()))
 					?.commissionsOpenedAt,
-			).toBe(openedAt);
+			).toEqual(openedAt);
 		});
 
 		test("starts the commissions timer when they are opened", async () => {
@@ -851,7 +880,7 @@ describe("UserRepository", () => {
 			expect(
 				(await UserRepository.findCommissionsByUserId(playerId()))
 					?.commissionsOpenedAt,
-			).toBe(savedAt);
+			).toEqual(savedAt);
 		});
 	});
 
@@ -911,9 +940,7 @@ describe("UserRepository", () => {
 	});
 
 	describe("UserRepository.updatePatronData", () => {
-		const STARTED_AT = dateToDatabaseTimestamp(
-			new Date("2026-01-01T00:00:00Z"),
-		);
+		const STARTED_AT = Temporal.Instant.from("2026-01-01T00:00:00Z");
 
 		afterEach(() => {
 			vi.useRealTimers();
@@ -969,7 +996,7 @@ describe("UserRepository", () => {
 			const { id } = await UserFactory.create(null, { patronTier: 2 });
 
 			vi.useFakeTimers({ toFake: ["Date"] });
-			vi.setSystemTime(addDays(new Date(), 400));
+			vi.setSystemTime(timeFromNow({ days: 400 }).epochMilliseconds);
 
 			await UserRepository.updatePatronData([]);
 

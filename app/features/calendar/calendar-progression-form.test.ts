@@ -1,4 +1,3 @@
-import { addHours } from "date-fns";
 import { describe, expect, test } from "vitest";
 import * as Progression from "~/features/tournament-bracket/core/Progression";
 import type { ValidationCtx } from "~/utils/schema";
@@ -236,7 +235,10 @@ describe("progressionToFormValues + formValuesToInputBrackets", () => {
 	test("round-trips bracket start time", () => {
 		const progression: Progression.ParsedBracket[] = [
 			RR_TO_SE_WITH_UNDERGROUND[0],
-			{ ...RR_TO_SE_WITH_UNDERGROUND[1], startTime: 1735689600 },
+			{
+				...RR_TO_SE_WITH_UNDERGROUND[1],
+				startTime: Temporal.Instant.fromEpochMilliseconds(1735689600 * 1000),
+			},
 			RR_TO_SE_WITH_UNDERGROUND[2],
 		];
 
@@ -406,7 +408,7 @@ describe("validateBracketProgressionFormValues", () => {
 });
 
 describe("formValuesToInputBrackets", () => {
-	const TOURNAMENT_START = new Date("2026-01-10T18:00:00Z");
+	const TOURNAMENT_START = Temporal.Instant.from("2026-01-10T18:00Z");
 
 	test.each([
 		{ why: "before the tournament", hoursAfterStart: -24, kept: false },
@@ -416,7 +418,7 @@ describe("formValuesToInputBrackets", () => {
 		"a follow-up bracket start time $why is kept: $kept",
 		({ hoursAfterStart, kept }) => {
 			const formValues = progressionToFormValues(RR_TO_SE_WITH_UNDERGROUND);
-			const bracketStartTime = addHours(TOURNAMENT_START, hoursAfterStart);
+			const bracketStartTime = TOURNAMENT_START.add({ hours: hoursAfterStart });
 			formValues.brackets[1] = {
 				...formValues.brackets[1],
 				startTime: bracketStartTime,
@@ -436,18 +438,24 @@ describe("formValuesToInputBrackets", () => {
 });
 
 describe("shiftBracketStartTimes", () => {
-	test("moves start times by the offset leaving brackets without one as is", () => {
+	test("moves start times by the duration leaving brackets without one as is", () => {
 		const { brackets } = progressionToFormValues([
 			RR_TO_SE_WITH_UNDERGROUND[0],
-			{ ...RR_TO_SE_WITH_UNDERGROUND[1], startTime: 1735689600 },
+			{
+				...RR_TO_SE_WITH_UNDERGROUND[1],
+				startTime: Temporal.Instant.fromEpochMilliseconds(1735689600 * 1000),
+			},
 			RR_TO_SE_WITH_UNDERGROUND[2],
 		]);
 
-		const shifted = shiftBracketStartTimes(brackets, 7 * 24 * 60 * 60 * 1000);
+		const shifted = shiftBracketStartTimes(
+			brackets,
+			Temporal.Duration.from({ hours: 7 * 24 }),
+		);
 
 		expect(shifted.map((bracket) => bracket.startTime)).toEqual([
 			null,
-			new Date((1735689600 + 7 * 24 * 60 * 60) * 1000),
+			Temporal.Instant.from("2025-01-08T00:00Z"),
 			null,
 		]);
 	});

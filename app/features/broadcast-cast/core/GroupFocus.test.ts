@@ -2,6 +2,7 @@ import * as R from "remeda";
 import { describe, expect, test } from "vitest";
 import * as Engine from "~/features/tournament-bracket/core/engine";
 import type { BracketData } from "~/features/tournament-bracket/core/engine/types";
+import { isDeepEqual } from "~/utils/deep-equal";
 import type { BroadcastSwissBracket } from "../broadcast-cast-types";
 import * as GroupFocus from "./GroupFocus";
 
@@ -67,7 +68,7 @@ describe("GroupFocus.roundRobin", () => {
 	test("shows a big group's standings around the featured match's teams", () => {
 		const data = roundRobin({ teamCount: 20 });
 		const featuredMatch = data.match.find((match) =>
-			R.isDeepEqual(
+			isDeepEqual(
 				[match.opponent1?.id, match.opponent2?.id].sort((a, b) => a! - b!),
 				[19, 20],
 			),
@@ -86,7 +87,7 @@ describe("GroupFocus.roundRobin", () => {
 	test("shows the standings around both teams of the featured match when far apart", () => {
 		const data = roundRobin({ teamCount: 40 });
 		const featuredMatch = data.match.find((match) =>
-			R.isDeepEqual(
+			isDeepEqual(
 				[match.opponent1?.id, match.opponent2?.id].sort((a, b) => a! - b!),
 				[1, 40],
 			),

@@ -258,9 +258,16 @@ describe("FriendOrder.friendsPage", () => {
 
 	test("within a status ranks by activity, then shared schedule, then newest friendship", () => {
 		const ordered = FriendOrder.friendsPage([
-			item("old", { friendshipCreatedAt: 1 }),
-			item("new", { friendshipCreatedAt: 2 }),
-			item("scheduled", { schedule: {}, friendshipCreatedAt: 0 }),
+			item("old", {
+				friendshipCreatedAt: Temporal.Now.instant().subtract({ hours: 24 * 2 }),
+			}),
+			item("new", {
+				friendshipCreatedAt: Temporal.Now.instant().subtract({ hours: 24 }),
+			}),
+			item("scheduled", {
+				schedule: {},
+				friendshipCreatedAt: Temporal.Now.instant().subtract({ hours: 24 * 3 }),
+			}),
 			item("match", { activityType: "SENDOUQ_MATCH" }),
 			item("queue", { activityType: "SENDOUQ" }),
 		]);
@@ -305,7 +312,7 @@ function item(
 		activityType?: FriendActivityType | null;
 		presence?: PresenceStatus;
 		schedule?: object | null;
-		friendshipCreatedAt?: number | null;
+		friendshipCreatedAt?: Temporal.Instant | null;
 	} = {},
 ) {
 	return {

@@ -1,10 +1,9 @@
-import { addDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as SavedCalendarEventFactory from "~/db/seed/factories/SavedCalendarEventFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { timeFromNow } from "~/utils/dates";
 import * as SavedCalendarEventRepository from "./SavedCalendarEventRepository.server";
 
 const users = UserFactory.pool();
@@ -33,7 +32,7 @@ async function savedUpcomingTournament({ isDraft }: { isDraft: boolean }) {
 	const tournament = await TournamentFactory.create({
 		authorId: organizerId(),
 		isDraft,
-		startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 7))],
+		startTimes: [timeFromNow({ days: 7 })],
 	});
 	await SavedCalendarEventFactory.create({
 		userId: saverId(),

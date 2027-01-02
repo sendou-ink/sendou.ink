@@ -12,6 +12,8 @@ import type {
 	RouteChatRoom,
 } from "./chat-types";
 
+const LONG_AGO = Temporal.Instant.from("2020-01-01T00:00:00Z");
+
 const READ_DEBOUNCE_MS = 20;
 
 const author = (id: number): ChatMessageAuthor => ({
@@ -34,7 +36,7 @@ function room(overrides: Partial<ChatRoomListItem> = {}): ChatRoomListItem {
 		participants: [],
 		noteSentimentByUserId: {},
 		labelByUserId: {},
-		expiresAt: 2_000_000_000,
+		expiresAt: Temporal.Instant.fromEpochMilliseconds(2_000_000_000 * 1000),
 		inactive: false,
 		canPost: true,
 		unreadCount: 0,
@@ -56,7 +58,7 @@ function message(
 		type: null,
 		contents: "hello",
 		publicId: `public-${overrides.id ?? 1}`,
-		createdAt: 1_700_000_000,
+		createdAt: Temporal.Instant.fromEpochMilliseconds(1_700_000_000 * 1000),
 		author: authorUserId === null ? null : author(authorUserId),
 		...overrides,
 	};
@@ -982,7 +984,9 @@ describe("createChatClient", () => {
 
 	test("markRead zeroes the unread count and debounces a single read POST for the newest message", async () => {
 		const harness = createHarness({
-			rooms: [room({ unreadCount: 2, latestMessageId: 8, latestMessageAt: 1 })],
+			rooms: [
+				room({ unreadCount: 2, latestMessageId: 8, latestMessageAt: LONG_AGO }),
+			],
 		});
 		const client = await startedClient(harness);
 
@@ -997,7 +1001,9 @@ describe("createChatClient", () => {
 
 	test("flushReads posts the debounced read indicators right away", async () => {
 		const harness = createHarness({
-			rooms: [room({ unreadCount: 2, latestMessageId: 8, latestMessageAt: 1 })],
+			rooms: [
+				room({ unreadCount: 2, latestMessageId: 8, latestMessageAt: LONG_AGO }),
+			],
 		});
 		const client = await startedClient(harness);
 
@@ -1031,7 +1037,9 @@ describe("createChatClient", () => {
 
 	test("reading a room in another tab clears its unread count", async () => {
 		const harness = createHarness({
-			rooms: [room({ unreadCount: 2, latestMessageId: 8, latestMessageAt: 1 })],
+			rooms: [
+				room({ unreadCount: 2, latestMessageId: 8, latestMessageAt: LONG_AGO }),
+			],
 		});
 		const client = await startedClient(harness);
 
@@ -1043,11 +1051,15 @@ describe("createChatClient", () => {
 
 	test("reading a room in another tab before its newest message refetches the unread count", async () => {
 		const harness = createHarness({
-			rooms: [room({ unreadCount: 2, latestMessageId: 8, latestMessageAt: 1 })],
+			rooms: [
+				room({ unreadCount: 2, latestMessageId: 8, latestMessageAt: LONG_AGO }),
+			],
 		});
 		const client = await startedClient(harness);
 		harness.fetchRooms.mockResolvedValue({
-			rooms: [room({ unreadCount: 1, latestMessageId: 8, latestMessageAt: 1 })],
+			rooms: [
+				room({ unreadCount: 1, latestMessageId: 8, latestMessageAt: LONG_AGO }),
+			],
 		});
 
 		harness.emit({ kind: "roomRead", roomId: 1, lastSeenMessageId: 7 });
@@ -1058,7 +1070,9 @@ describe("createChatClient", () => {
 
 	test("a rooms refetch cannot resurrect the unread count of a locally read room", async () => {
 		const harness = createHarness({
-			rooms: [room({ unreadCount: 2, latestMessageId: 8, latestMessageAt: 1 })],
+			rooms: [
+				room({ unreadCount: 2, latestMessageId: 8, latestMessageAt: LONG_AGO }),
+			],
 		});
 		const client = await startedClient(harness);
 

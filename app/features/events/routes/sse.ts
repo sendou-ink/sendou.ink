@@ -6,6 +6,7 @@ import * as PresenceStore from "~/features/presence/core/PresenceStore.server";
 import * as PresenceWatchers from "~/features/presence/core/PresenceWatchers.server";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import * as ServerShutdown from "~/modules/server-shutdown/ServerShutdown.server";
+import { stringifyWithTemporal } from "~/utils/temporal-json";
 import * as EventBus from "../core/EventBus.server";
 import * as SseConnections from "../core/SseConnections.server";
 import {
@@ -38,7 +39,7 @@ export const GET = ({ request }: HandlerArgs) => {
 			};
 
 			const send = (event: object) => {
-				write(`data: ${JSON.stringify(event)}\n\n`);
+				write(`data: ${stringifyWithTemporal(event)}\n\n`);
 			};
 
 			const heartbeat = setInterval(() => {

@@ -268,10 +268,13 @@ function isNotificationAlreadySent(
 	const sortedUserIds = [...userIds].sort((a, b) => a - b).join(",");
 	const key = `${notification.type}-${JSON.stringify(notificationMeta(notification))}-${sortedUserIds}`;
 	const sentAt = sentNotifications.get(key);
-	if (sentAt && Date.now() - sentAt < SENT_NOTIFICATION_TTL_MS) {
+	if (
+		sentAt !== undefined &&
+		performance.now() - sentAt < SENT_NOTIFICATION_TTL_MS
+	) {
 		return true;
 	}
-	sentNotifications.set(key, Date.now());
+	sentNotifications.set(key, performance.now());
 
 	if (sentNotifications.size > 10_000) {
 		sentNotifications.clear();

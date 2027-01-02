@@ -4,6 +4,7 @@
  * enemies ran). Unread values are blank — what a spreadsheet reads as "no
  * data"; `?` stays inside packed cells only. Column names are English keys.
  */
+import { isoString } from "~/utils/dates";
 import { formatTime } from "../format";
 import { lobbyLabel, mainWeaponLabel, modeLabel, stageLabel } from "../labels";
 import type { ScannerMatchPlayer } from "../scanner-match";
@@ -83,7 +84,9 @@ function matchCells(
 	const enemies = match.teams[povTeam === 0 ? 1 : 0].players;
 
 	return [
-		match.playedAt === null ? "" : new Date(match.playedAt).toISOString(),
+		match.playedAt === null
+			? ""
+			: isoString(Temporal.Instant.fromEpochMilliseconds(match.playedAt)),
 		source.label,
 		at === null ? "" : formatTime(at),
 		at === null ? "" : Math.max(0, Math.round(at)),
