@@ -68,7 +68,7 @@
 
 	/* as the team's name in the bracket, see `Match` */
 	&[data-state="own"] {
-		fill: var(--color-fg-second);
+		fill: var(--color-fg-accent);
 	}
 }
 
