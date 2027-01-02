@@ -39,13 +39,13 @@ describe("editProfile", () => {
 		await UserFactory.createRegular();
 	});
 
-	test("saves the profile and goes to the user's page", async () => {
-		const response = await callMutationAnswer(
+	test("saves the profile and stays on the page", async () => {
+		const answer = await callMutationAnswer(
 			() => mutations.editProfile({ ...DEFAULT_PROFILE_FIELDS, country: "FI" }),
 			{ user: "regular" },
 		);
 
-		expect((response as Response).status).toBe(302);
+		expect(answer).toMatchObject({ toast: { variant: "success" } });
 		expect(
 			(await UserRepository.findEditableProfileById(REGULAR_USER_TEST_ID))
 				?.country,

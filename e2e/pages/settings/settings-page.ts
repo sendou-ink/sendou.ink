@@ -16,7 +16,13 @@ import {
 } from "../../helpers/playwright";
 import { createFormHelpers } from "../../helpers/playwright-form";
 
-type SettingsTab = "preferences" | "locale" | "theme" | "sounds" | "chat";
+type SettingsTab =
+	| "profile"
+	| "preferences"
+	| "locale"
+	| "theme"
+	| "sounds"
+	| "chat";
 
 /** `/settings` preference toggles and the theme tab; the match profile tab has its own page object. */
 export class SettingsPage {
@@ -58,7 +64,8 @@ export class SettingsPage {
 			htmlRoot: page.locator("html"),
 			volumeSlider: page.getByRole("slider"),
 			refreshFromDiscordButton: page.getByRole("button", {
-				name: "Refresh from Discord",
+				name: "Refresh",
+				exact: true,
 			}),
 			refreshWhileImpersonatingToast: page.getByText(
 				"Can't refresh from Discord while impersonating",
@@ -70,6 +77,8 @@ export class SettingsPage {
 				name: "Remove all",
 			}),
 			logOutButton: page.getByRole("button", { name: "Log out" }),
+			customNameInput: page.getByLabel("Custom name"),
+			unsavedChangesWarning: page.getByText("Unsaved changes"),
 			stickersSection,
 			customStickers: page.getByTestId("custom-sticker"),
 			stickerFileInput: stickersSection.locator('input[type="file"]'),
@@ -97,9 +106,20 @@ export class SettingsPage {
 	}
 
 	async selectTab(
-		name: "Match profile" | "Preferences" | "Locale" | "Theme" | "Sounds",
+		name:
+			| "Profile"
+			| "Match profile"
+			| "Preferences"
+			| "Locale"
+			| "Theme"
+			| "Sounds",
 	) {
-		await this.page.getByRole("tab", { name }).click();
+		await this.page.getByRole("tab", { name, exact: true }).click();
+	}
+
+	/** Picks a tab from the menu narrow screens show in place of the tab list. */
+	async openFromMenu(name: "Preferences") {
+		await this.page.getByRole("main").getByRole("link", { name }).click();
 	}
 
 	async disableBuildAbilitySorting() {
@@ -257,6 +277,10 @@ export class SettingsPage {
 		return this.page
 			.locator("html")
 			.evaluate((el) => el.style.getPropertyValue("--_base-h") !== "");
+	}
+
+	scrollY() {
+		return this.page.evaluate(() => window.scrollY);
 	}
 
 	async reload() {

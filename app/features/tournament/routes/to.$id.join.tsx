@@ -12,9 +12,9 @@ import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import { invariant } from "~/utils/invariant";
 import { assertUnreachable } from "~/utils/types";
 import {
+	EDIT_PROFILE_PAGE,
 	tournamentRegisterPage,
 	tournamentTeamPage,
-	userEditProfilePage,
 } from "~/utils/urls";
 import * as mutations from "../api/tournament-mutations";
 import * as queries from "../api/tournament-queries";
@@ -104,7 +104,7 @@ export default function JoinTeamPage() {
 					variation="WARNING"
 					alertClassName={styles.joinAlert}
 					action={
-						<LinkButton to={userEditProfilePage(user()!)} size="small">
+						<LinkButton to={EDIT_PROFILE_PAGE} size="small">
 							{t("tournament:ign.editProfile")}
 						</LinkButton>
 					}

@@ -1,57 +1,55 @@
-import { defineFileRoute } from "@solidjs/router/fs";
-import { createMemo, For } from "solid-js";
-import { Main } from "~/components/Main";
+import { createMemo, For, Show } from "solid-js";
+import { PRESET_COLORS } from "~/features/tier-list-maker/tier-list-maker-constants";
 import { HowToLinkPopover } from "~/features/top-search/components/HowToLinkPopover";
+import * as queries from "~/features/user-card/api/user-card-edit-queries";
+import * as mutations from "~/features/user-card/api/user-card-mutations";
+import { useRefreshOwnUserCard } from "~/features/user-card/user-card-hooks";
+import { updateUserCardSchema } from "~/features/user-card/user-card-schemas";
+import { isValidUnverifiedXp } from "~/features/user-card/user-card-utils";
 import { type CustomFieldRenderProps, FormField } from "~/form/FormField";
 import { existingImage } from "~/form/image-field";
 import { SendouForm, useFormValue } from "~/form/SendouForm";
-import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import type { NoArgsQueryData } from "~/utils/types";
-import { PRESET_COLORS } from "../../tier-list-maker/tier-list-maker-constants";
-import * as queries from "../api/user-card-edit-queries";
-import * as mutations from "../api/user-card-mutations";
-import { useRefreshOwnUserCard } from "../user-card-hooks";
-import { updateUserCardSchema } from "../user-card-schemas";
-import { userCardEditSearchParams } from "../user-card-search-params";
-import { isValidUnverifiedXp } from "../user-card-utils";
-import styles from "./user-card.edit.module.css";
+import { settingsSearchParams } from "../settings-search-params";
+import styles from "./UserCardTab.module.css";
 
-export const route = defineFileRoute("/user-card/edit", {
-	preload: () => void queries.userCardEditForm(),
-});
+type UserCardEditFormData = NonNullable<
+	NoArgsQueryData<typeof queries.userCardEditForm>
+>;
 
-type UserCardEditFormData = NoArgsQueryData<typeof queries.userCardEditForm>;
-
-export default function UserCardEditPage() {
-	const { t } = useTranslation(["user"]);
+export function UserCardTab() {
+	const { t } = useTranslation(["common"]);
 	const refreshOwnCard = useRefreshOwnUserCard();
 	const data = createMemo(() => queries.userCardEditForm());
-	const [returnTo] = useSearchParam(userCardEditSearchParams, "returnTo");
-
-	useMetaTags(() => ({ title: "Edit user card" }));
+	const [returnTo] = useSearchParam(settingsSearchParams, "returnTo");
 
 	return (
-		<Main halfWidth>
-			<div class="stack md">
-				<div>
-					<h2 class="text-lg">{t("user:card.edit.title")}</h2>
-					{!data().hasLinkedPlayer ? <HowToLinkPopover /> : null}
+		<Show when={data()}>
+			{(cardData) => (
+				<div class="stack md">
+					{!cardData().hasLinkedPlayer ? <HowToLinkPopover /> : null}
+					<SendouForm
+						schema={updateUserCardSchema}
+						mutation={mutations.updateUserCard}
+						defaultValues={{
+							...defaultValues(cardData()),
+							returnTo: returnTo(),
+						}}
+						onSuccess={refreshOwnCard}
+						resetOnSuccess
+						fullWidth
+						submitButtonText={t("common:actions.save")}
+					>
+						<CardEditFields
+							isSupporter={cardData().isSupporter}
+							presentStats={cardData().presentStats}
+						/>
+					</SendouForm>
 				</div>
-				<SendouForm
-					schema={updateUserCardSchema}
-					mutation={mutations.updateUserCard}
-					defaultValues={{ ...defaultValues(data()), returnTo: returnTo() }}
-					onSuccess={refreshOwnCard}
-				>
-					<CardEditFields
-						isSupporter={data().isSupporter}
-						presentStats={data().presentStats}
-					/>
-				</SendouForm>
-			</div>
-		</Main>
+			)}
+		</Show>
 	);
 }
 

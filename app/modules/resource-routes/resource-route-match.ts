@@ -6,7 +6,7 @@ import {
 
 /**
  * The resource route serving a path and its params, `null` when none does or a page's pattern is more specific
- * (e.g. the page `/user-card/edit` over a resource route `/user-card/:id`).
+ * (e.g. the page `/x/edit` over a resource route `/x/:id`).
  */
 export function matchResourcePattern({
 	pathname,

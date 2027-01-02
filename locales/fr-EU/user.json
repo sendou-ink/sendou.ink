@@ -70,9 +70,7 @@
 	"widget.countdown.seconds": "secondes",
 	"widget.markdown": "Bloc de texte",
 	"widget.link.all": "Tout",
-	"widgets.edit": "Modifier les widgets",
 	"widgets.editProfile": "Modifier le profil",
-	"widgets.editTitle": "Modifier les widgets du profil",
 	"widgets.available": "Galerie",
 	"widgets.mainSlot": "Widgets principaux",
 	"widgets.sideSlot": "Widgets secondaires",
@@ -345,7 +343,6 @@
 	"card.xp": "XP",
 	"card.freeAgent": "FA",
 	"card.noMutualFriends": "Aucun ami mutuel",
-	"card.edit.title": "Modifier la carte d'utilisateur",
 	"card.edit.bannerColor": "Couleur de bannière",
 	"card.edit.supporterOnlyBanner": "Utiliser une image de bannière est une fonctionnalité réservée aux supporters."
 }

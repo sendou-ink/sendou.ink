@@ -9,7 +9,6 @@
 	"locale.helpTranslate": "Aide à traduire sendou.ink",
 	"locale.translatedPercentage": "{{percentage}}% traduit",
 	"locale.gameLanguage.bottomText": "Langue des noms des armes, équipements, stages et modes. Choisis celle qui est définie dans ton jeu.",
-	"refreshFromDiscord": "Rafraîchir à partir de Discord",
 	"matchProfile.maps.avoid": "Eviter",
 	"matchProfile.maps.prefer": "Préférer",
 	"matchProfile.maps.neutral": "Neutre",

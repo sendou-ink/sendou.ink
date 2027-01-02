@@ -3,7 +3,7 @@ import { updateUserCardSchema } from "~/features/user-card/user-card-schemas";
 import { submit } from "../../helpers/playwright";
 import { createFormHelpers } from "../../helpers/playwright-form";
 
-/** `/user-card/edit` */
+/** The user card tab of `/settings` */
 export class UserCardEditPage {
 	private readonly page: Page;
 	readonly form;

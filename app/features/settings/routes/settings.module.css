@@ -1,0 +1,39 @@
+.narrowPanel {
+	max-width: 38rem;
+}
+
+.menu,
+.tabHeader {
+	display: none;
+}
+
+/* too narrow for vertical tabs (`VERTICAL_TABS_MIN_WIDTH` in Tabs.tsx): a menu of the tabs, then the picked one by itself */
+@container (width < 720px) {
+	.menuOpen {
+		& .menu {
+			display: block;
+		}
+
+		& .tabs {
+			display: none;
+		}
+	}
+
+	.tabOpen {
+		& .tabHeader {
+			display: block;
+		}
+
+		& .header {
+			display: none;
+		}
+	}
+
+	.tabList {
+		display: none;
+	}
+
+	.narrowPanel {
+		max-width: none;
+	}
+}

@@ -67,10 +67,8 @@
 	"widget.countdown.seconds": "seconds",
 	"widget.markdown": "Text Block",
 	"widget.link.all": "All",
-	"widgets.edit": "Edit Widgets",
 	"widgets.editAll": "Edit all widgets",
-	"widgets.editProfile": "Edit Profile",
-	"widgets.editTitle": "Edit Profile Widgets",
+	"widgets.editProfile": "Edit profile",
 	"widgets.available": "Gallery",
 	"widgets.mainSlot": "Main Widgets",
 	"widgets.sideSlot": "Side Widgets",
@@ -339,7 +337,6 @@
 	"card.xp": "XP",
 	"card.freeAgent": "FA",
 	"card.noMutualFriends": "No mutual friends",
-	"card.edit.title": "Edit user card",
 	"card.edit.bannerColor": "Banner color",
 	"card.edit.supporterOnlyBanner": "Uploading a banner image is a supporter-only feature."
 }

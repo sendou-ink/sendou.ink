@@ -1,4 +1,9 @@
 {
+	"groups.you": "You",
+	"groups.site": "Site",
+	"tabs.profile": "Profile",
+	"tabs.widgets": "Widgets",
+	"tabs.userCard": "User card",
 	"tabs.preferences": "Preferences",
 	"tabs.matchProfile": "Match profile",
 	"tabs.locale": "Locale",
@@ -12,7 +17,6 @@
 	"quickAccess.title": "Quick access icons",
 	"quickAccess.explanation": "The icons next to the Menu at the top of the page. Drag to reorder. As many as fit are shown, and none on phone-sized screens.",
 	"quickAccess.empty": "No icons. Only the Menu is shown.",
-	"refreshFromDiscord": "Refresh from Discord",
 	"matchProfile.maps.teamPreferencesHint": "Looking for your team's map preferences? They are on the Edit Team page.",
 	"matchProfile.maps.avoid": "Avoid",
 	"matchProfile.maps.prefer": "Prefer",

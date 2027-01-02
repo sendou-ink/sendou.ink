@@ -53,10 +53,8 @@
 	align-items: center;
 }
 
-.editButtons {
-	display: flex;
-	gap: var(--s-2);
-	margin: 0 auto;
+.editButton {
+	align-self: center;
 }
 
 .mobileIconNav {
@@ -129,8 +127,8 @@
 		display: none;
 	}
 
-	.editButtons {
-		margin: initial;
+	.editButton {
+		align-self: flex-start;
 	}
 
 	.widgets {

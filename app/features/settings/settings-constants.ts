@@ -1,6 +1,9 @@
 export const SETTINGS_TAB_SLUGS = [
-	"preferences",
+	"profile",
+	"widgets",
+	"user-card",
 	"match-profile",
+	"preferences",
 	"locale",
 	"theme",
 	"sounds",

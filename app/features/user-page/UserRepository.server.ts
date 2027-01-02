@@ -261,7 +261,10 @@ export function findEditableProfileById(userId: number) {
 			"User.country",
 			"User.inGameName",
 			"User.customName",
+			"User.customUrl",
 			"User.pronouns",
+			"User.commissionsOpen",
+			"User.commissionText",
 			"User.customAvatarImgId",
 			submittedImageUrl(eb.ref("User.customAvatarImgId")).as("customAvatarUrl"),
 		])

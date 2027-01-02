@@ -77,10 +77,13 @@ test.describe("Mobile smoke", () => {
 		await expect(page).toHaveURL(/\/settings/);
 
 		const settings = new SettingsPage(page);
-		await settings.selectTab("Preferences");
+		await settings.openFromMenu("Preferences");
 		await settings.checkDisableBuildAbilitySortingToggle();
 
 		await settings.reload();
 		await expect(settings.locators.buildAbilitySortingToggle).toBeChecked();
+
+		await settings.goto();
+		await settings.logOut();
 	});
 });

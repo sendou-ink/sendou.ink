@@ -22,7 +22,7 @@ test.describe("User card", () => {
 
 		const card = await looking.ownGroupCard.openMemberCard("Sendou");
 		const cardEdit = await card.openEditPage();
-		await expect(page).toHaveURL(/\/user-card\/edit/);
+		await expect(page).toHaveURL(/\/settings\?tab=user-card/);
 
 		const newBio = "New bio from e2e test";
 		await cardEdit.form.fill("shortBio", newBio);

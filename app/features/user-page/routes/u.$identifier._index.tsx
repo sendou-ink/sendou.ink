@@ -4,17 +4,14 @@ import { createMemo, For } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton } from "~/components/elements/Button";
 import { Flag } from "~/components/Flag";
-import {
-	Pencil as EditIcon,
-	Puzzle as PuzzleIcon,
-} from "~/components/icons/lucide";
+import { Pencil as EditIcon } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import { UserCard } from "~/features/user-card/components/UserCard";
 import { useUserCards } from "~/features/user-card/user-card-hooks";
 import { useRomanizedName } from "~/hooks/useRomanizedName";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { countryCodeToTranslatedName } from "~/utils/i18n";
-import { userEditProfilePage, userEditWidgetsPage } from "~/utils/urls";
+import { EDIT_PROFILE_PAGE } from "~/utils/urls";
 import * as queries from "../api/user-page-queries";
 import { MutualFriends } from "../components/MutualFriends";
 import { UserPageIconNav } from "../components/UserPageIconNav";
@@ -82,24 +79,15 @@ export default function UserInfoPage(props: RouteProps<"/u/:identifier">) {
 				<MutualFriends mutualFriends={layoutData().mutualFriends} />
 			</div>
 			{isOwnPage() ? (
-				<div class={styles.editButtons}>
-					<LinkButton
-						to={userEditWidgetsPage(layoutData().user)}
-						variant="outlined"
-						size="small"
-						icon={<PuzzleIcon />}
-					>
-						{t("user:widgets.edit")}
-					</LinkButton>
-					<LinkButton
-						to={userEditProfilePage(layoutData().user)}
-						variant="outlined"
-						size="small"
-						icon={<EditIcon />}
-					>
-						{t("user:widgets.editProfile")}
-					</LinkButton>
-				</div>
+				<LinkButton
+					to={EDIT_PROFILE_PAGE}
+					variant="outlined"
+					size="small"
+					icon={<EditIcon />}
+					class={styles.editButton}
+				>
+					{t("user:widgets.editProfile")}
+				</LinkButton>
 			) : null}
 
 			<div class={styles.mobileIconNav}>

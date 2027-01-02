@@ -57,7 +57,7 @@ export const breadcrumb: RouteBreadcrumb = async (params) => {
 	};
 };
 
-const WIDE_LAYOUT_SUB_PAGES = ["results", "edit-widgets", "seasons"];
+const WIDE_LAYOUT_SUB_PAGES = ["results", "seasons"];
 
 export default function UserPageLayout(props: RouteProps<"/u/:identifier">) {
 	const data = createMemo(() =>

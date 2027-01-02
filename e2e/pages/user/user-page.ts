@@ -19,8 +19,7 @@ export class UserPage {
 		this.locators = {
 			badgeDisplay: page.getByTestId("badge-display"),
 			badgePaginationButtons: page.getByTestId("badge-pagination-button"),
-			editProfileButton: page.getByRole("link", { name: "Edit Profile" }),
-			editWidgetsButton: page.getByRole("link", { name: "Edit Widgets" }),
+			editProfileButton: page.getByRole("link", { name: "Edit profile" }),
 			// the icon nav has a desktop and a mobile copy, only one of them shown
 			seasonsTab: page.locator('[data-testid="user-seasons-tab"]:visible'),
 			vodsTab: page.locator('[data-testid="user-vods-tab"]:visible'),
@@ -171,7 +170,8 @@ export class UserPage {
 	}
 
 	async openEditWidgets() {
-		await this.locators.editWidgetsButton.click();
+		await this.openEditProfile();
+		await this.page.getByRole("tab", { name: "Widgets" }).click();
 		return new UserEditWidgetsPage(this.page);
 	}
 }

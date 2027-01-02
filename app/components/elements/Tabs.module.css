@@ -109,6 +109,11 @@
 	}
 }
 
+.tabHeading,
+.tabListFooter {
+	display: none;
+}
+
 .fullWidth {
 	width: 100%;
 	min-width: 100%;
@@ -207,6 +212,25 @@
 				border-bottom-color: transparent;
 				border-inline-end-color: var(--color-fg-accent);
 			}
+		}
+
+		& .tabHeading {
+			display: block;
+			padding: var(--s-4) var(--s-3) var(--s-1);
+			color: var(--color-text-high);
+			font-size: var(--font-2xs);
+			font-weight: var(--weight-bold);
+			text-transform: uppercase;
+			letter-spacing: 0.05em;
+
+			&:first-child {
+				padding-block-start: 0;
+			}
+		}
+
+		& .tabListFooter {
+			display: block;
+			padding: var(--s-4) var(--s-3) 0;
 		}
 
 		& .tabButton {

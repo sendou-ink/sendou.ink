@@ -94,6 +94,37 @@ test.describe("Settings", () => {
 		await expect.poll(() => topNav.quickAccessNames()).toEqual(defaultNames);
 	});
 
+	test("starts from the top of the page when the tab is changed", async ({
+		page,
+	}) => {
+		await impersonate(page);
+
+		const settings = new SettingsPage(page);
+		await settings.goto("profile");
+		await page.mouse.wheel(0, 400);
+		await expect.poll(() => settings.scrollY()).toBeGreaterThan(0);
+
+		await settings.selectTab("Theme");
+
+		await expect(settings.locators.themeSelect).toBeVisible();
+		await expect.poll(() => settings.scrollY()).toBe(0);
+	});
+
+	test("keeps unsaved edits when the open tab is clicked", async ({ page }) => {
+		await impersonate(page);
+
+		const settings = new SettingsPage(page);
+		await settings.goto();
+		await settings.locators.customNameInput.fill("Edited");
+
+		await settings.selectTab("Profile");
+		await isNotVisible(settings.locators.unsavedChangesWarning);
+		await expect(settings.locators.customNameInput).toHaveValue("Edited");
+
+		await settings.selectTab("Theme");
+		await expect(settings.locators.unsavedChangesWarning).toBeVisible();
+	});
+
 	test("updates clock format preference", async ({ page, factories }) => {
 		// the clock header only renders above a day's events
 		const eventSlot = calendarSlot();

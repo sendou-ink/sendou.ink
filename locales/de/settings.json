@@ -9,7 +9,6 @@
 	"locale.helpTranslate": "Hilf mit, sendou.ink zu übersetzen",
 	"locale.translatedPercentage": "{{percentage}} % übersetzt",
 	"locale.gameLanguage.bottomText": "Sprache der Waffen-, Ausrüstungs-, Arenen- und Modusnamen. Wähle die Sprache aus, auf die dein Spiel eingestellt ist.",
-	"refreshFromDiscord": "Mit Discord synchronisieren",
 	"matchProfile.maps.teamPreferencesHint": "Suchst du nach den Arenen-Präferenzen deines Teams? Du findest sie auf der Seite „Team bearbeiten“.",
 	"matchProfile.maps.avoid": "Meiden",
 	"matchProfile.maps.prefer": "Bevorzugen",

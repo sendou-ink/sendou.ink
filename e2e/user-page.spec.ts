@@ -78,7 +78,7 @@ test.describe("User page", () => {
 		await impersonate(page, NZAP_TEST_ID);
 
 		const editWidgets = new UserEditWidgetsPage(page);
-		await editWidgets.goto(NZAP_TEST_ID);
+		await editWidgets.goto();
 
 		await editWidgets.openWidgetSettings("badges-owned");
 		await editWidgets.selectFavoriteBadge(firstBadge.id);
@@ -109,7 +109,7 @@ test.describe("User page", () => {
 		await impersonate(page);
 
 		const editWidgets = new UserEditWidgetsPage(page);
-		await editWidgets.goto(ADMIN_ID);
+		await editWidgets.goto();
 
 		await editWidgets.openWidgetSettings("badges-owned");
 		await editWidgets.selectFavoriteBadge(badges[0].id);
@@ -144,6 +144,7 @@ test.describe("User page", () => {
 		await editProfile.selectCountry("Sweden");
 		await editProfile.save();
 
+		await userPage.goto(ADMIN_ID);
 		await expect(userPage.flag("SE")).toBeVisible();
 		await expect(userPage.text("Lean#1234")).toBeVisible();
 	});
@@ -152,7 +153,7 @@ test.describe("User page", () => {
 		await impersonate(page, NZAP_TEST_ID);
 
 		const editProfile = new UserEditProfilePage(page);
-		await editProfile.goto(NZAP_TEST_ID);
+		await editProfile.goto();
 		await editProfile.setFriendCode("0123-4567-8901");
 
 		await expect(editProfile.friendCodeButton("0123-4567-8901")).toBeVisible();
@@ -228,7 +229,7 @@ test.describe("User page", () => {
 		await impersonate(page);
 
 		const editWidgetsPage = new UserEditWidgetsPage(page);
-		await editWidgetsPage.goto(ADMIN_ID);
+		await editWidgetsPage.goto();
 		await editWidgetsPage.openWidgetSettings("weapon-pool");
 		await editWidgetsPage.selectWeaponPoolWeapon("Luna Blaster");
 		await editWidgetsPage.selectWeaponPoolWeapon("Splattershot");
@@ -323,6 +324,7 @@ test.describe("User page", () => {
 		await editWidgets.fillBio("Reformed Hydra main");
 		await editWidgets.save();
 
+		await userPage.goto(ADMIN_ID);
 		await expect(userPage.widgetHeading("Bio")).toBeVisible();
 		await expect(userPage.text("Reformed Hydra main")).toBeVisible();
 		await expect(userPage.widgetHeading("Member #")).toBeVisible();
@@ -439,13 +441,13 @@ test.describe("User page", () => {
 		await impersonate(page);
 
 		const editWidgets = new UserEditWidgetsPage(page);
-		await editWidgets.goto(ADMIN_ID);
+		await editWidgets.goto();
 
 		await expect(editWidgets.supporterOnlyLabel("bio-md")).toBeVisible();
 		await isNotVisible(editWidgets.addWidgetButton("bio-md"));
 
 		await factories.UserFactory.grant(ADMIN_ID, { patronTier: 2 });
-		await editWidgets.goto(ADMIN_ID);
+		await editWidgets.goto();
 
 		await isNotVisible(editWidgets.supporterOnlyLabel("bio-md"));
 		await editWidgets.removeWidget("bio");
@@ -454,6 +456,7 @@ test.describe("User page", () => {
 		await editWidgets.save();
 
 		const userPage = new UserPage(page);
+		await userPage.goto(ADMIN_ID);
 		await expect(userPage.widgetBoldText("bio-md")).toHaveText("Reformed");
 	});
 

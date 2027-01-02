@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
-import { userEditWidgetsPage } from "~/utils/urls";
+import { EDIT_WIDGETS_PAGE } from "~/utils/urls";
 import { navigate, selectWeapon, submit } from "../../helpers/playwright";
 
+/** The widgets tab of `/settings` */
 export class UserEditWidgetsPage {
 	private readonly page: Page;
 	readonly locators;
@@ -15,10 +16,10 @@ export class UserEditWidgetsPage {
 		};
 	}
 
-	async goto(userId: number) {
+	async goto() {
 		await navigate({
 			page: this.page,
-			url: userEditWidgetsPage({ id: userId }),
+			url: EDIT_WIDGETS_PAGE,
 		});
 	}
 

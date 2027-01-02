@@ -341,8 +341,20 @@ interface SendouTabListProps {
 	fullWidth?: boolean;
 	/** Controls shown at the end of the tab row, outside the tablist itself (horizontal orientation only). */
 	actions?: JSX.Element;
+	/** Shown below the tabs, outside the tablist itself (vertical orientation only). */
+	footer?: JSX.Element;
 	"aria-label"?: string;
+	class?: string;
 	children: JSX.Element;
+}
+
+/** Names the group of tabs below it, shown in vertical orientation only. */
+export function SendouTabHeading(props: { children: JSX.Element }) {
+	return (
+		<div class={styles.tabHeading} role="presentation">
+			{props.children}
+		</div>
+	);
 }
 
 export function SendouTabList(props: SendouTabListProps) {
@@ -350,6 +362,7 @@ export function SendouTabList(props: SendouTabListProps) {
 	let container: HTMLDivElement | undefined;
 	// read once: every read of a JSX prop creates its elements anew
 	const actions = createMemo(() => props.actions);
+	const footer = createMemo(() => props.footer);
 
 	createEffect(
 		() => ({ selectedKey: tabs.selectedKey, orientation: tabs.orientation }),
@@ -370,7 +383,7 @@ export function SendouTabList(props: SendouTabListProps) {
 	);
 
 	const tabList = () => (
-		<div ref={container} class={styles.tabListContainer}>
+		<div ref={container} class={[styles.tabListContainer, props.class]}>
 			<div
 				class={[
 					styles.tabList,
@@ -385,6 +398,7 @@ export function SendouTabList(props: SendouTabListProps) {
 			>
 				{props.children}
 			</div>
+			{footer() ? <div class={styles.tabListFooter}>{footer()}</div> : null}
 		</div>
 	);
 

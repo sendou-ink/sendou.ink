@@ -67,9 +67,7 @@
 	"widget.countdown.seconds": "Sekunden",
 	"widget.markdown": "Textblock",
 	"widget.link.all": "Alle",
-	"widgets.edit": "Widgets bearbeiten",
 	"widgets.editProfile": "Profil bearbeiten",
-	"widgets.editTitle": "Profil-Widgets bearbeiten",
 	"widgets.available": "Galerie",
 	"widgets.mainSlot": "Haupt-Widgets",
 	"widgets.sideSlot": "Seiten-Widgets",
@@ -338,7 +336,6 @@
 	"card.xp": "XP",
 	"card.freeAgent": "FA",
 	"card.noMutualFriends": "Keine gemeinsamen Freunde",
-	"card.edit.title": "Nutzer-Karte bearbeiten",
 	"card.edit.bannerColor": "Banner Farbe",
 	"card.edit.supporterOnlyBanner": "Das Hochladen eines Bannerbilds ist eine Funktion nur für Supporter."
 }
