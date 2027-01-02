@@ -1,4 +1,3 @@
-import { subMinutes } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { REGULAR_USER_TEST_ID } from "~/db/seed/constants";
 import { backdate } from "~/db/seed/core/backdate";
@@ -17,6 +16,7 @@ import * as Seasons from "~/features/mmr/core/Seasons";
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
+import { timeAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	assertResponseErrored,
@@ -197,9 +197,7 @@ describe("matchUp", () => {
 		vi.useFakeTimers();
 		try {
 			// both groups were queueing when the season ended a moment ago
-			vi.setSystemTime(
-				new Date(season.ends.add({ minutes: 10 }).epochMilliseconds),
-			);
+			vi.setSystemTime(season.ends.add({ minutes: 10 }).epochMilliseconds);
 			// biome-ignore lint/plugin: no production write reaches this state, it is produced by time passing while the group idles in the queue
 			await db
 				.updateTable("Group")
@@ -313,7 +311,7 @@ describe("addFriend", () => {
 
 	test("doesn't add a friend with a new account who set their friend code under a day ago", async () => {
 		const newAccountFriend = await UserFactory.create({
-			discordId: UserFactory.discordIdCreatedAt(new Date()),
+			discordId: UserFactory.discordIdCreatedAt(Temporal.Now.instant()),
 		});
 		await FriendshipFactory.create({
 			userOneId: actorId(),
@@ -344,7 +342,7 @@ describe("confirmReady", () => {
 		);
 		invariant(readyCheck);
 		await backdate("GroupReadyCheck", readyCheck.id, {
-			createdAt: subMinutes(new Date(), SENDOUQ.READY_CHECK_MINUTES + 1),
+			createdAt: timeAgo({ minutes: SENDOUQ.READY_CHECK_MINUTES + 1 }),
 		});
 
 		const response = await callMutationAnswer(() => mutations.confirmReady(), {

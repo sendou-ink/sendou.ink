@@ -77,7 +77,7 @@ export function UserCardsProvider(props: { children: JSX.Element }) {
 				for (const userId of chunk) inFlight.delete(userId);
 				if (generation !== viewerGeneration) return;
 
-				const now = Date.now();
+				const now = Temporal.Now.instant().epochMilliseconds;
 				setState((draft) => {
 					for (const userId of chunk) {
 						delete draft.loading[userId];
@@ -114,7 +114,8 @@ export function UserCardsProvider(props: { children: JSX.Element }) {
 	};
 
 	const isFresh = (userId: number) =>
-		Date.now() - (loadedAt.get(userId) ?? 0) < FRESH_MS;
+		Temporal.Now.instant().epochMilliseconds - (loadedAt.get(userId) ?? 0) <
+		FRESH_MS;
 
 	const queue = (userIds: number[], { force }: { force: boolean }) => {
 		if (isServer) return;

@@ -192,8 +192,7 @@ async function fetchAccountArchivedStreams(
 			if (!twitchUser) return [];
 
 			return (await getArchiveVideos(twitchUser.id)).map((video) => {
-				const createdAt = new Date(video.created_at);
-				const startsAt = createdAt.toTemporalInstant();
+				const startsAt = Temporal.Instant.from(video.created_at);
 
 				return {
 					videoId: video.id,
@@ -203,7 +202,7 @@ async function fetchAccountArchivedStreams(
 					}),
 					viewCount: video.view_count,
 					checkAfter: archiveVideoCheckAfter({
-						createdAt,
+						createdAt: startsAt,
 						broadcasterType: twitchUser.broadcaster_type,
 					}),
 				};
@@ -212,8 +211,8 @@ async function fetchAccountArchivedStreams(
 		case "YOUTUBE": {
 			return (await findRecentLiveStreams(account)).map((stream) => ({
 				videoId: stream.videoId,
-				startsAt: stream.startedAt.toTemporalInstant(),
-				endsAt: stream.endedAt?.toTemporalInstant() ?? Temporal.Now.instant(),
+				startsAt: stream.startedAt,
+				endsAt: stream.endedAt ?? Temporal.Now.instant(),
 				viewCount: stream.viewCount,
 				checkAfter: null,
 			}));

@@ -8,7 +8,7 @@ import { test } from "../node-test-compat";
 const BASE: ScannerMatch = {
 	startsAt: 3730,
 	endsAt: 4000,
-	playedAt: Date.UTC(2026, 8, 16, 17, 2),
+	playedAt: Temporal.Instant.from("2026-09-16T17:02:00Z").epochMilliseconds,
 	lobby: "PRIVATE",
 	mode: "TC",
 	stage: 3,

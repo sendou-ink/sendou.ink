@@ -6,6 +6,7 @@ import {
 	editTeamEventSchema,
 } from "~/features/availability/availability-schemas";
 import * as Availability from "~/features/availability/core/Availability";
+import { timeFromNow } from "~/utils/dates";
 import { weekDates, weekRange } from "./helpers/availability";
 import type { Factories } from "./helpers/factories";
 import {
@@ -833,8 +834,5 @@ function daySlot(
 
 /** Wall-clock time on a day of next week, always ahead of "now" so the add-event form accepts it. */
 function nextWeekTime(dayIndex: number, time: string) {
-	return new Date(
-		daySlot(dayIndex, time, time, Temporal.Now.instant().add({ hours: 24 * 7 }))
-			.startsAt.epochMilliseconds,
-	);
+	return daySlot(dayIndex, time, time, timeFromNow({ days: 7 })).startsAt;
 }

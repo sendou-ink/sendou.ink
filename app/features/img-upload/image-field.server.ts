@@ -59,7 +59,7 @@ export async function imageFieldValueToImgId({
 		"png",
 	]);
 
-	const fileName = `img-${Date.now()}-${shortNanoid()}.${extension}`;
+	const fileName = `img-${Temporal.Now.instant().epochMilliseconds}-${shortNanoid()}.${extension}`;
 	const contentType = `image/${extension}`;
 	await uploadImmutableToS3({ key: fileName, body: buffer, contentType });
 

@@ -1,10 +1,10 @@
-import { addDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { CAST_PRODUCER_RULES } from "~/features/broadcast-cast/broadcast-cast-constants";
 import type { CastBroadcastSettings } from "~/features/broadcast-cast/broadcast-cast-types";
+import { timeFromNow } from "~/utils/dates";
 import * as BroadcastRepository from "./BroadcastRepository.server";
 import { DEFAULT_BROADCAST_SETTINGS } from "./broadcast-constants";
 import * as Producer from "./core/Producer";
@@ -251,18 +251,18 @@ describe("BroadcastRepository.insertChatRoomIfMissing", () => {
 		await users.create(1);
 	});
 
-	const expiresAt = addDays(new Date(), 7);
+	const expiresAt = timeFromNow({ days: 7 });
 
 	test("creates the room once per channel", async () => {
 		const key = await createBroadcastKey();
 
 		const first = await BroadcastRepository.insertChatRoomIfMissing({
 			...key,
-			expiresAt: expiresAt.toTemporalInstant(),
+			expiresAt,
 		});
 		const second = await BroadcastRepository.insertChatRoomIfMissing({
 			...key,
-			expiresAt: expiresAt.toTemporalInstant(),
+			expiresAt,
 		});
 
 		expect(first.isCreated).toBe(true);
@@ -276,7 +276,7 @@ describe("BroadcastRepository.insertChatRoomIfMissing", () => {
 		const { chatRoomId, isCreated } =
 			await BroadcastRepository.insertChatRoomIfMissing({
 				...key,
-				expiresAt: expiresAt.toTemporalInstant(),
+				expiresAt,
 			});
 
 		expect(isCreated).toBe(true);

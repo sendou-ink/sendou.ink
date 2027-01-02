@@ -47,7 +47,7 @@ export class AdminStreamsPage {
 	}: {
 		name: string;
 		url: string;
-		startTime: Date;
+		startTime: Temporal.Instant;
 		logoPath: string;
 	}) {
 		const form = this.form();

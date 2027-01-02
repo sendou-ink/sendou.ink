@@ -36,7 +36,7 @@ const unseenStatus = (screen: Awaited<ReturnType<typeof render>>) =>
 const queuedStatus = (count: number | undefined): GlobalStatus => ({
 	state: "SQ_QUEUED",
 	url: SENDOUQ_LOOKING_PAGE,
-	expiresAt: Date.now() + 30 * 60 * 1000,
+	expiresAt: Temporal.Now.instant().epochMilliseconds + 30 * 60 * 1000,
 	groupId: GROUP_ID,
 	count,
 });

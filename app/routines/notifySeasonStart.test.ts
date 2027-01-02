@@ -19,9 +19,7 @@ vi.mock("~/features/notifications/core/notify.server", () => ({
 describe("NotifySeasonStartRoutine", () => {
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		vi.setSystemTime(
-			new Date(startedSeason.starts.add({ hours: 1 }).epochMilliseconds),
-		);
+		vi.setSystemTime(startedSeason.starts.add({ hours: 1 }).epochMilliseconds);
 		await users.create(2);
 		mockNotify.mockClear();
 	});

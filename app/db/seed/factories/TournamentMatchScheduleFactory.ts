@@ -14,7 +14,7 @@ export async function propose({
 	authorId: number;
 	proposedAts: Array<Temporal.Instant>;
 	/** When the candidates were put up, for a board that should look older than now. */
-	createdAt?: Date;
+	createdAt?: Temporal.Instant;
 }) {
 	const rows = await TournamentMatchRepository.insertScheduleProposals({
 		matchId,

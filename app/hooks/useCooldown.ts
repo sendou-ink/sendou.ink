@@ -20,17 +20,23 @@ function getCooldownStore(until: number): CooldownStore {
 	const existing = cooldownStores.get(until);
 	if (existing) return existing;
 
-	let secondsLeft = secondsLeftAt(until, Date.now());
+	let secondsLeft = secondsLeftAt(
+		until,
+		Temporal.Now.instant().epochMilliseconds,
+	);
 	const listeners = new Set<() => void>();
 	let timeout: ReturnType<typeof setTimeout> | undefined;
 
 	const scheduleNextTick = () => {
-		const now = Date.now();
+		const now = Temporal.Now.instant().epochMilliseconds;
 		if (now >= until) return;
 
 		const msIntoSecond = ((until - now) % 1000) + 1;
 		timeout = setTimeout(() => {
-			secondsLeft = secondsLeftAt(until, Date.now());
+			secondsLeft = secondsLeftAt(
+				until,
+				Temporal.Now.instant().epochMilliseconds,
+			);
 			for (const listener of listeners) {
 				listener();
 			}
@@ -42,7 +48,10 @@ function getCooldownStore(until: number): CooldownStore {
 		subscribe(listener) {
 			listeners.add(listener);
 			if (listeners.size === 1) {
-				secondsLeft = secondsLeftAt(until, Date.now());
+				secondsLeft = secondsLeftAt(
+					until,
+					Temporal.Now.instant().epochMilliseconds,
+				);
 				scheduleNextTick();
 			}
 			return () => {
@@ -65,7 +74,9 @@ export function useCooldown(until: Accessor<number | null>): Accessor<number> {
 	const [secondsLeft, setSecondsLeft] = createSignal(() => {
 		const value = currentUntil();
 
-		return value === null ? 0 : secondsLeftAt(value, Date.now());
+		return value === null
+			? 0
+			: secondsLeftAt(value, Temporal.Now.instant().epochMilliseconds);
 	});
 
 	createEffect(currentUntil, (value) => {

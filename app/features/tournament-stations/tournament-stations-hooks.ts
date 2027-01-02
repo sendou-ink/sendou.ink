@@ -6,7 +6,7 @@ import type { EtaRange } from "./core/EtaSimulation";
 import * as StartsIn from "./core/StartsIn";
 
 /** Minute ticks on the clock's full minutes. */
-const MINUTE_TICKS = { alignTo: new Date(0) };
+const MINUTE_TICKS = { alignTo: Temporal.Instant.fromEpochMilliseconds(0) };
 
 /**
  * Estimated time until the match starts as text e.g. "~15–25 min", counted down every minute. `null` when it's due
@@ -38,7 +38,7 @@ export function useStartsInMinutes(eta: Accessor<EtaRange | null | undefined>) {
 		const range = eta();
 		if (!range || !isHydrated()) return null;
 
-		return StartsIn.minutesFromNow(range, now().getTime());
+		return StartsIn.minutesFromNow(range, now().epochMilliseconds);
 	};
 }
 

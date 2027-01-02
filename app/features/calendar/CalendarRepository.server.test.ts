@@ -1,4 +1,3 @@
-import { add, type Duration, sub } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as CalendarEventFactory from "~/db/seed/factories/CalendarEventFactory";
 import * as CalendarEventResultFactory from "~/db/seed/factories/CalendarEventResultFactory";
@@ -12,6 +11,7 @@ import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactor
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { calendarEventPage, tournamentInfoPage } from "~/utils/urls";
 import * as CalendarRepository from "./CalendarRepository.server";
@@ -335,7 +335,9 @@ describe("findAllBetweenTwoTimestamps", () => {
 
 		const days = await CalendarRepository.findAllBetweenTwoTimestamps({
 			startTime: Temporal.Now.instant().subtract({ hours: 1 }),
-			endTime: new Date(Date.now() + 60 * 60 * 1000).toTemporalInstant(),
+			endTime: Temporal.Now.instant().add({
+				milliseconds: 60 * 60 * 1000,
+			}),
 		});
 		const tagsOf = (name: string) =>
 			days.flatMap((day) => day.events).find((event) => event.name === name)
@@ -360,7 +362,9 @@ describe("findAllBetweenTwoTimestamps", () => {
 
 		const days = await CalendarRepository.findAllBetweenTwoTimestamps({
 			startTime: Temporal.Now.instant().subtract({ hours: 1 }),
-			endTime: new Date(Date.now() + 60 * 60 * 1000).toTemporalInstant(),
+			endTime: Temporal.Now.instant().add({
+				milliseconds: 60 * 60 * 1000,
+			}),
 		});
 		const eventOf = (name: string) =>
 			days.flatMap((day) => day.events).find((event) => event.name === name);
@@ -383,7 +387,7 @@ describe("findAllUpcomingWithVenue", () => {
 		hasVenue = true,
 	}: {
 		name: string;
-		startTimes: Date[];
+		startTimes: Temporal.Instant[];
 		isDraft?: boolean;
 		hasVenue?: boolean;
 	}) => {
@@ -391,7 +395,7 @@ describe("findAllUpcomingWithVenue", () => {
 			authorId: authorId(),
 			name,
 			isDraft,
-			startTimes: startTimes.map((startTime) => startTime.toTemporalInstant()),
+			startTimes: startTimes.map((startTime) => startTime),
 		});
 		if (hasVenue) await CalendarEventVenueFactory.create({ eventId: event.id });
 
@@ -405,31 +409,28 @@ describe("findAllUpcomingWithVenue", () => {
 	test("lists upcoming and still running events with a venue, soonest first", async () => {
 		await createEvent({
 			name: "Later",
-			startTimes: [add(new Date(), { days: 10 })],
+			startTimes: [timeFromNow({ days: 10 })],
 		});
 		await createEvent({
 			name: "Sooner",
-			startTimes: [add(new Date(), { days: 2 })],
+			startTimes: [timeFromNow({ days: 2 })],
 		});
 		await createEvent({
 			name: "Running",
-			startTimes: [
-				sub(new Date(), { days: 1, hours: 2 }),
-				sub(new Date(), { hours: 2 }),
-			],
+			startTimes: [timeAgo({ days: 1, hours: 2 }), timeAgo({ hours: 2 })],
 		});
 		await createEvent({
 			name: "Past",
-			startTimes: [sub(new Date(), { days: 3 })],
+			startTimes: [timeAgo({ days: 3 })],
 		});
 		await createEvent({
 			name: "Online",
-			startTimes: [add(new Date(), { days: 1 })],
+			startTimes: [timeFromNow({ days: 1 })],
 			hasVenue: false,
 		});
 		await createEvent({
 			name: "Draft",
-			startTimes: [add(new Date(), { days: 1 })],
+			startTimes: [timeFromNow({ days: 1 })],
 			isDraft: true,
 		});
 
@@ -443,10 +444,10 @@ describe("findAllUpcomingWithVenue", () => {
 	});
 
 	test("gives the event's first day, venue and page", async () => {
-		const firstDay = add(new Date(), { days: 2 });
+		const firstDay = timeFromNow({ days: 2 });
 		const event = await createEvent({
 			name: "LAN",
-			startTimes: [firstDay, add(firstDay, { days: 1 })],
+			startTimes: [firstDay, firstDay.add({ hours: 24 })],
 			hasVenue: false,
 		});
 		const venue = {
@@ -462,9 +463,7 @@ describe("findAllUpcomingWithVenue", () => {
 		const [lan] = await CalendarRepository.findAllUpcomingWithVenue();
 
 		expect(lan.startsAt).toEqual(
-			firstDay
-				.toTemporalInstant()
-				.round({ smallestUnit: "second", roundingMode: "floor" }),
+			firstDay.round({ smallestUnit: "second", roundingMode: "floor" }),
 		);
 		expect(lan.url).toBe(calendarEventPage(event.id));
 		expect(lan.venue).toEqual(venue);
@@ -490,14 +489,14 @@ describe("findAllUpcomingWithVenue", () => {
 			isFinalized = false,
 		}: {
 			name: string;
-			startedAgo: Duration;
-			bracketStartedAgo?: Duration;
+			startedAgo: Temporal.DurationLike;
+			bracketStartedAgo?: Temporal.DurationLike;
 			isFinalized?: boolean;
 		}) => {
 			const overrides = {
 				authorId: authorId(),
 				name,
-				startTimes: [sub(new Date(), startedAgo).toTemporalInstant()],
+				startTimes: [timeAgo(startedAgo)],
 				bracketProgression: [
 					{
 						name: "Bracket",
@@ -505,7 +504,7 @@ describe("findAllUpcomingWithVenue", () => {
 						requiresCheckIn: false,
 						settings: {},
 						startTime: bracketStartedAgo
-							? sub(new Date(), bracketStartedAgo).toTemporalInstant()
+							? timeAgo(bracketStartedAgo)
 							: undefined,
 					},
 				],
@@ -774,12 +773,10 @@ describe("findById", () => {
 		await users.create(1);
 	});
 
-	const eventStarting = (...days: Array<Duration>) =>
+	const eventStarting = (...days: Array<Temporal.DurationLike>) =>
 		CalendarEventFactory.create({
 			authorId: authorId(),
-			startTimes: days.map((duration) =>
-				add(new Date(), duration).toTemporalInstant(),
-			),
+			startTimes: days.map((duration) => timeFromNow(duration)),
 		});
 
 	test("returns null for an unknown id", async () => {

@@ -1,10 +1,10 @@
-import { addWeeks } from "date-fns";
 import * as R from "remeda";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { viewerTimezoneAsyncLocalStorage } from "~/features/timezone/timezone-context.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import { timeFromNow } from "~/utils/dates";
 import { assertResponseErrored, callMutation } from "~/utils/Test";
 import * as AvailabilityRepository from "../AvailabilityRepository.server";
 import { SCHEDULE_VISIBILITY_FRIENDS_VALUE } from "../availability-constants";
@@ -38,7 +38,7 @@ const saveScheduleVisibility = (
 
 const weekDays = (weeksFromNow: number, timezone = TIMEZONE) => {
 	const weekStartsAt = Availability.weekStartsAt(
-		addWeeks(new Date(), weeksFromNow).toTemporalInstant(),
+		timeFromNow({ weeks: weeksFromNow }),
 		timezone,
 	);
 
@@ -130,11 +130,11 @@ describe("saveWeek", () => {
 
 	describe("when the viewer's timezone differs from the editor's", () => {
 		// a Tuesday, so the next week is the same one in every timezone used
-		const NOW = new Date("2026-12-08T12:00:00Z");
+		const NOW = Temporal.Instant.from("2026-12-08T12:00:00Z");
 
 		beforeEach(() => {
 			vi.useFakeTimers({ toFake: ["Date"] });
-			vi.setSystemTime(NOW);
+			vi.setSystemTime(NOW.epochMilliseconds);
 		});
 		afterEach(() => {
 			vi.useRealTimers();

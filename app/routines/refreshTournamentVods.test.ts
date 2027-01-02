@@ -1,9 +1,9 @@
-import { addDays } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentMatchVodFactory from "~/db/seed/factories/TournamentMatchVodFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
+import { timeFromNow } from "~/utils/dates";
 import { RefreshTournamentVodsRoutine } from "./refreshTournamentVods";
 
 const { mockTwitchFetch } = vi.hoisted(() => ({
@@ -51,7 +51,7 @@ describe("RefreshTournamentVodsRoutine", () => {
 		const [vod] = await findAllVods();
 		expect(vod.viewCount).toBe(1234);
 		expect(vod.checkAfter?.epochMilliseconds).toBeGreaterThan(
-			addDays(new Date(), 1).getTime() - 60_000,
+			timeFromNow({ days: 1 }).epochMilliseconds - 60_000,
 		);
 	});
 
@@ -167,7 +167,7 @@ function videosResponse(foundVideoIds: string[], viewCount = 0) {
 		JSON.stringify({
 			data: foundVideoIds.map((id) => ({
 				id,
-				created_at: new Date().toISOString(),
+				created_at: Temporal.Now.instant().toString(),
 				duration: "1h0m0s",
 				view_count: viewCount,
 			})),

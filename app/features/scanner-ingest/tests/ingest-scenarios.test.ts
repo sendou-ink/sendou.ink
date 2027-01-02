@@ -493,7 +493,7 @@ describe("SendouQ flow", () => {
 		await anotherSendouqMatch(w, minutesAgo(60));
 
 		const res = await ingest(w.povUser, [
-			w.scanned(playedMap, { playedAt: minutesAgo(85).getTime() }),
+			w.scanned(playedMap, { playedAt: minutesAgo(85).epochMilliseconds }),
 		]);
 
 		expect(res.linkedMatches).toEqual([
@@ -538,8 +538,8 @@ describe("SendouQ flow", () => {
 	test("Q7 content-based fallback: old match resolves from mode+stage history", async () => {
 		const createdAt = daysAgo(10);
 		const w = await sendouqWorld({ createdAt });
-		const playedAt = hoursLater(createdAt, 3).getTime();
-		await w.conclude(new Date(playedAt));
+		const playedAt = hoursLater(createdAt, 3).epochMilliseconds;
+		await w.conclude(Temporal.Instant.fromEpochMilliseconds(playedAt));
 
 		const res = await ingest(w.povUser, [
 			w.scanned(w.maps[0]!, { playedAt }),
@@ -1088,7 +1088,9 @@ describe("tournament flow", () => {
 		const w = await tournamentWorld();
 		const [set1] = w.matchesOfTeam(w.championTeamId);
 		const [game1, game2] = await w.games(set1!.id);
-		const browsedAt = Math.floor(Date.now() / 1000);
+		const browsedAt = Math.floor(
+			Temporal.Now.instant().epochMilliseconds / 1000,
+		);
 		const browsed = (game: ScannableGame, replayCode: string) =>
 			w.scanned(game, {
 				playedAt: game.playedAt! - HOUR_MS,
@@ -1135,7 +1137,9 @@ describe("tournament flow", () => {
 			id: w.teams.find((team) => team.id === w.championTeamId)!
 				.memberUserIds[1]!,
 		};
-		const browsedAt = Math.floor(Date.now() / 1000);
+		const browsedAt = Math.floor(
+			Temporal.Now.instant().epochMilliseconds / 1000,
+		);
 		const browsed = (game: ScannableGame) =>
 			w.scanned(game, {
 				playedAt: game.playedAt! - HOUR_MS,
@@ -1284,9 +1288,14 @@ async function ingestDecidingGame({
 	const decidingGame = (await w.games(decidedSet!.id)).at(-1)!;
 	await w.startSetAt(
 		decidedSet!.id,
-		new Date(decidingGame.playedAt! - 20 * 60_000),
+		Temporal.Instant.fromEpochMilliseconds(
+			decidingGame.playedAt! - 20 * 60_000,
+		),
 	);
-	await w.startSetAt(nextSet!.id, new Date(decidingGame.playedAt!));
+	await w.startSetAt(
+		nextSet!.id,
+		Temporal.Instant.fromEpochMilliseconds(decidingGame.playedAt!),
+	);
 	// the results screen shows after the game was already reported
 	const playedAt = decidingGame.playedAt! + 25_000;
 

@@ -109,7 +109,7 @@ describe("addTeamEventSchema", () => {
 		"accepts an event next week on the server once the client's week rolled over ($why)",
 		({ clientTimezone, now, nextWeekSaturdayEvening }) => {
 			vi.useFakeTimers();
-			vi.setSystemTime(new Date(now));
+			vi.setSystemTime(now);
 			const event = eventStartingAt(nextWeekSaturdayEvening);
 
 			process.env.TZ = clientTimezone;

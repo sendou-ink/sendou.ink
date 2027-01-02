@@ -1,5 +1,5 @@
 /** Everything ingest scenario cases need: world builders (arrange), ingest wrapper (act), page query wrappers and row fetchers (assert). See README.md. */
-import { addHours, addMinutes, subDays, subMinutes } from "date-fns";
+
 import * as R from "remeda";
 import { backdate } from "~/db/seed/core/backdate";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
@@ -21,6 +21,7 @@ import type {
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
+import { timeAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { callHandler, readQuery, withUserId } from "~/utils/Test";
 import * as StoredMatches from "../core/StoredMatches.server";
@@ -73,7 +74,7 @@ export interface ScannedOptions extends Partial<ScannerMatch> {
 /** 8 users with deterministic in-game names (`Alpha1#1111`, …) and an unreported SendouQ match between them; `conclude()` plays it out (alpha sweeps), making its maps linkable, and returns the refreshed map rows. */
 export async function sendouqWorld(
 	options: {
-		createdAt?: Date;
+		createdAt?: Temporal.Instant;
 		/** the set's maps, when a case needs a specific one (e.g. the same map twice) */
 		mapList?: Array<{ mode: ModeShort; stageId: StageId }>;
 	} = {},
@@ -105,9 +106,12 @@ export async function sendouqWorld(
 		alphaUsers,
 		bravoUsers,
 		povUser: alphaUsers[0]!,
-		conclude: async (reportedThrough?: Date) => {
+		conclude: async (reportedThrough?: Temporal.Instant) => {
 			await concludeGroupMatch(match.id);
-			await stampMapReports(match.id, reportedThrough ?? new Date());
+			await stampMapReports(
+				match.id,
+				reportedThrough ?? Temporal.Now.instant(),
+			);
 			return groupMatchMaps(match.id);
 		},
 		scanned: (
@@ -253,10 +257,10 @@ export async function tournamentWorld(
 		startedAtOf: (matchId: number) => {
 			const startedAt = startedAtByMatchId.get(matchId);
 			invariant(startedAt, `Match ${matchId} is not part of the world`);
-			return startedAt.getTime();
+			return startedAt.epochMilliseconds;
 		},
 		/** Moves the set's `startedAt`, as when the previous set's deciding report starts it. */
-		startSetAt: (matchId: number, startedAt: Date) =>
+		startSetAt: (matchId: number, startedAt: Temporal.Instant) =>
 			backdate("TournamentMatch", matchId, { startedAt }),
 		games: async (matchId: number): Promise<ScannableGame[]> => {
 			const played = matches.find((match) => match.id === matchId);
@@ -305,7 +309,7 @@ export function anotherSendouqMatch(
 		alphaUsers: Array<{ id: number }>;
 		bravoUsers: Array<{ id: number }>;
 	},
-	createdAt: Date,
+	createdAt: Temporal.Instant,
 ) {
 	return SQMatchFactory.create(
 		{
@@ -346,7 +350,9 @@ export function scannedGame(
 	const base: ScannerMatch = {
 		startsAt,
 		endsAt: startsAt + 300,
-		playedAt: game.playedAt ?? Date.now() + game.order * 60_000,
+		playedAt:
+			game.playedAt ??
+			Temporal.Now.instant().epochMilliseconds + game.order * 60_000,
 		lobby: "PRIVATE",
 		mode: game.mode,
 		stage: game.stage,
@@ -449,15 +455,15 @@ export function fetchReportedWeapons() {
 }
 
 export function daysAgo(days: number) {
-	return subDays(new Date(), days);
+	return timeAgo({ days });
 }
 
 export function minutesAgo(minutes: number) {
-	return subMinutes(new Date(), minutes);
+	return timeAgo({ minutes });
 }
 
-export function hoursLater(date: Date, hours: number) {
-	return addHours(date, hours);
+export function hoursLater(date: Temporal.Instant, hours: number) {
+	return date.add({ hours });
 }
 
 async function createNamedUsers(names: string[]) {
@@ -488,17 +494,19 @@ function groupMatchMaps(matchId: number) {
 }
 
 /** Backdates the set's map reports minutes apart ending at `reportedThrough`: matching leans on that spacing to tell two plays of one map apart. */
-async function stampMapReports(matchId: number, reportedThrough: Date) {
+async function stampMapReports(
+	matchId: number,
+	reportedThrough: Temporal.Instant,
+) {
 	const reported = (await groupMatchMaps(matchId)).filter(
 		(map) => map.winnerGroupId !== null,
 	);
 
 	for (const [position, map] of reported.entries()) {
 		await backdate("GroupMatchMap", map.id, {
-			reportedAt: subMinutes(
-				reportedThrough,
-				(reported.length - 1 - position) * MAP_REPORT_STAGGER_MINUTES,
-			),
+			reportedAt: reportedThrough.subtract({
+				minutes: (reported.length - 1 - position) * MAP_REPORT_STAGGER_MINUTES,
+			}),
 		});
 	}
 }
@@ -552,15 +560,14 @@ async function concludeGroupMatch(matchId: number) {
  */
 async function staggerTournamentTimeline(
 	matches: Array<{ id: number }>,
-): Promise<Map<number, Date>> {
-	const now = new Date();
-	const startedAtByMatchId = new Map<number, Date>();
+): Promise<Map<number, Temporal.Instant>> {
+	const now = Temporal.Now.instant();
+	const startedAtByMatchId = new Map<number, Temporal.Instant>();
 
 	for (const [matchIdx, match] of matches.entries()) {
-		const startedAt = subMinutes(
-			now,
-			(matches.length - matchIdx) * SET_STAGGER_MINUTES,
-		);
+		const startedAt = now.subtract({
+			minutes: (matches.length - matchIdx) * SET_STAGGER_MINUTES,
+		});
 		startedAtByMatchId.set(match.id, startedAt);
 		await backdate("TournamentMatch", match.id, { startedAt });
 
@@ -571,7 +578,7 @@ async function staggerTournamentTimeline(
 			.execute();
 		for (const game of games) {
 			await backdate("TournamentMatchGameResult", game.id, {
-				createdAt: addMinutes(startedAt, game.number),
+				createdAt: startedAt.add({ minutes: game.number }),
 			});
 		}
 	}

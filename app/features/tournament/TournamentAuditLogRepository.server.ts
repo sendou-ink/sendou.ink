@@ -3,6 +3,7 @@ import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import type { TournamentAuditLogMetadata } from "~/db/tables-json";
 import { actorId } from "~/features/auth/core/user.server";
+import { timeAgo } from "~/utils/dates";
 import { commonUserSelect, jsonObjectFrom } from "~/utils/kysely.server";
 
 export const AUDIT_LOG_PAGE_SIZE = 30;
@@ -183,11 +184,7 @@ export async function countByTournamentId(filters: LogFilters) {
 export function deleteOld() {
 	return db
 		.deleteFrom("TournamentAuditLog")
-		.where(
-			"createdAt",
-			"<",
-			Temporal.Now.zonedDateTimeISO("UTC").subtract({ months: 3 }).toInstant(),
-		)
+		.where("createdAt", "<", timeAgo({ months: 3 }))
 		.executeTakeFirst();
 }
 

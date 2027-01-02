@@ -1,6 +1,7 @@
 import type { DBBoolean } from "~/db/tables";
 import type { TierName } from "~/features/mmr/mmr-constants";
 import { SENDOUQ_BEST_OF } from "~/features/sendouq/q-constants";
+import { timeAgo } from "~/utils/dates";
 
 export function score(match: {
 	mapList: Array<{ winnerGroupId: number | null }>;
@@ -81,10 +82,7 @@ export function canSeeFriendCodes(args: {
 	if (!args.isParticipant) return false;
 
 	return (
-		Temporal.Instant.compare(
-			args.matchCreatedAt,
-			Temporal.Now.zonedDateTimeISO("UTC").subtract({ months: 1 }).toInstant(),
-		) > 0
+		Temporal.Instant.compare(args.matchCreatedAt, timeAgo({ months: 1 })) > 0
 	);
 }
 

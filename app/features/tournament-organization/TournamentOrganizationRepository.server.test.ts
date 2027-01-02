@@ -86,21 +86,23 @@ describe("findEventsByMonth", () => {
 		await users.create(1);
 	});
 
-	const seedOrgEventAt = async (startTime: Date) => {
+	const seedOrgEventAt = async (startTime: Temporal.Instant) => {
 		const org = await TournamentOrganizationFactory.create({
 			ownerId: users.id(1),
 		});
 		await CalendarEventFactory.create({
 			authorId: users.id(1),
 			organizationId: org.id,
-			startTimes: [startTime.toTemporalInstant()],
+			startTimes: [startTime],
 		});
 
 		return org;
 	};
 
 	test("includes an event starting within the timezone margin before the month", async () => {
-		const org = await seedOrgEventAt(new Date("2024-12-31T22:00:00Z"));
+		const org = await seedOrgEventAt(
+			Temporal.Instant.from("2024-12-31T22:00:00Z"),
+		);
 
 		const events = await TournamentOrganizationRepository.findEventsByMonth({
 			month: 0,
@@ -113,7 +115,9 @@ describe("findEventsByMonth", () => {
 
 	test("includes an event starting within the timezone margin after the month", async () => {
 		// Jan 31, 6 PM in America/Los_Angeles: rendered into the January grid for viewers west of UTC
-		const org = await seedOrgEventAt(new Date("2025-02-01T02:00:00Z"));
+		const org = await seedOrgEventAt(
+			Temporal.Instant.from("2025-02-01T02:00:00Z"),
+		);
 
 		const events = await TournamentOrganizationRepository.findEventsByMonth({
 			month: 0,

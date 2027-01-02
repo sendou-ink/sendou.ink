@@ -3,7 +3,7 @@ import { Check, Clipboard } from "~/components/icons/lucide";
 import { useVenueTimeFormat } from "~/hooks/intl/useVenueTimeFormat";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { epochMilliseconds, type PointInTime } from "~/utils/dates";
+import { epochMilliseconds, isoString, type PointInTime } from "~/utils/dates";
 import { SendouButton } from "./elements/Button";
 import { SendouAnchoredPopover } from "./elements/Popover";
 import { LocaleTime } from "./LocaleTime";
@@ -54,7 +54,7 @@ export function TimePopover(props: {
 			>
 				{props.venueTimezone ? (
 					<time
-						datetime={new Date(epochMilliseconds(props.date)).toISOString()}
+						datetime={isoString(props.date)}
 						class={{ invisible: !venueTime.isLoaded() }}
 					>
 						{venueTime.format(props.date).venue}

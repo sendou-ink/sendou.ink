@@ -2,6 +2,7 @@ import { db } from "~/db/sql";
 import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
+import { isoString } from "~/utils/dates";
 import { notFoundIfNullish, parseParams } from "~/utils/http-errors.server";
 import {
 	concatUserSubmittedImagePrefix,
@@ -65,7 +66,7 @@ export const GET = async ({ params }: HandlerArgs) => {
 
 	const result: GetTournamentResponse = {
 		name: tournament.name,
-		startTime: new Date(tournament.startsAt.epochMilliseconds).toISOString(),
+		startTime: isoString(tournament.startsAt),
 		url: `${SENDOU_INK_BASE_URL}${tournamentBracketsPage({ tournamentId })}`,
 		logoUrl: tournament.logoUrl,
 		teams: {
@@ -81,9 +82,7 @@ export const GET = async ({ params }: HandlerArgs) => {
 				placements: source.placements,
 				rest: source.rest,
 			})),
-			startTime: bp.startTime
-				? new Date(bp.startTime.epochMilliseconds).toISOString()
-				: undefined,
+			startTime: bp.startTime ? isoString(bp.startTime) : undefined,
 			requiresCheckIn: bp.requiresCheckIn,
 		})),
 		organizationId: tournament.organizationId,

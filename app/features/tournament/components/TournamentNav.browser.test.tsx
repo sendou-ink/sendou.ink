@@ -14,7 +14,9 @@ const tournamentStartingIn = (ms: number) =>
 	testTournament({
 		ctx: {
 			id: 1,
-			startsAt: new Date(Date.now() + ms).toTemporalInstant(),
+			startsAt: Temporal.Now.instant().add({
+				milliseconds: ms,
+			}),
 		},
 	});
 

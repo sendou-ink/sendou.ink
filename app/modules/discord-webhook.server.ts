@@ -57,7 +57,14 @@ function sendDiscordWebhook(
 
 function postEmbed(webhookUrl: string, embed: WebhookEmbed) {
 	const body = {
-		embeds: [{ ...embed, timestamp: new Date().toISOString() }],
+		embeds: [
+			{
+				...embed,
+				timestamp: Temporal.Now.instant().toString({
+					smallestUnit: "millisecond",
+				}),
+			},
+		],
 		allowed_mentions: { parse: [] },
 	};
 

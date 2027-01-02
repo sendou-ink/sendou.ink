@@ -9,6 +9,7 @@ import { useTournament } from "~/features/tournament/tournament-context";
 import * as CheckIn from "~/features/tournament-bracket/core/CheckIn";
 import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tournament.server";
 import * as CSV from "~/modules/csv";
+import { isoString } from "~/utils/dates";
 import { downloadBlob, downloadCsv } from "~/utils/download";
 import { SENDOU_INK_BASE_URL, teamPage, userPage } from "~/utils/urls";
 import styles from "./ExportDialog.module.css";
@@ -347,7 +348,7 @@ function teamFieldValue(
 		case "seed":
 			return team.seed !== null ? String(team.seed) : "";
 		case "registeredAt":
-			return new Date(team.createdAt.epochMilliseconds).toISOString();
+			return isoString(team.createdAt);
 		case "checkInStatus":
 			return hasActiveCheckIn(team, opts.checkInBracketIdxs)
 				? opts.checkedInLabel

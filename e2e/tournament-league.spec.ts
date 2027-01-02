@@ -1,6 +1,6 @@
-import { addDays, addHours, subDays } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import type { Factories } from "./helpers/factories";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import {
@@ -21,11 +21,11 @@ test.describe("Tournament league", () => {
 		const { tournament, opponentTeam, matchId } = await createLeagueSet(
 			factories,
 			// playable since yesterday, so the set can be scheduled and played
-			{ playableAt: subDays(new Date(), 1) },
+			{ playableAt: timeAgo({ days: 1 }) },
 		);
 		const matchPage = new TournamentMatchPage(page);
-		const nzapTime = addHours(addDays(new Date(), 2), 1);
-		const opponentTime = addHours(addDays(new Date(), 3), 1);
+		const nzapTime = timeFromNow({ days: 2, hours: 1 });
+		const opponentTime = timeFromNow({ days: 3, hours: 1 });
 
 		// N-ZAP proposes a time; the set has no time yet so the schedule tab opens by itself
 		await impersonate(page, NZAP_TEST_ID);
@@ -53,7 +53,7 @@ test.describe("Tournament league", () => {
 		await impersonate(page, NZAP_TEST_ID);
 		await matchPage.goto({ tournamentId: tournament.id, matchId });
 		await matchPage.openTab("schedule");
-		await matchPage.proposeTime(addHours(nzapTime, 2));
+		await matchPage.proposeTime(nzapTime.add({ hours: 2 }));
 		await expect(matchPage.locators.candidateTimes).toHaveCount(1);
 
 		await impersonate(page, opponentTeam.ownerUserId);
@@ -67,7 +67,7 @@ test.describe("Tournament league", () => {
 		await impersonate(page, ADMIN_ID);
 		await matchPage.goto({ tournamentId: tournament.id, matchId });
 		await matchPage.openTab("admin");
-		await matchPage.organizerSetTime(addHours(opponentTime, 3));
+		await matchPage.organizerSetTime(opponentTime.add({ hours: 3 }));
 		await matchPage.openTab("schedule");
 		await expect(matchPage.locators.setByOrganizerText).toBeVisible();
 		await isNotVisible(matchPage.locators.proposeTimesButton);
@@ -95,7 +95,7 @@ test.describe("Tournament league", () => {
 		const { tournament, matchId } = await createLeagueSet(
 			factories,
 			// the board opens a day before the round is playable
-			{ playableAt: addDays(new Date(), 7) },
+			{ playableAt: timeFromNow({ days: 7 }) },
 		);
 
 		await impersonate(page, NZAP_TEST_ID);
@@ -147,7 +147,7 @@ test.describe("Tournament league", () => {
 /** A two team league of N-ZAP's team and an opponent with its only round started, playable at the given time. */
 async function createLeagueSet(
 	factories: Factories,
-	{ playableAt }: { playableAt: Date },
+	{ playableAt }: { playableAt: Temporal.Instant },
 ) {
 	const tournament = await factories.TournamentFactory.create(
 		{
@@ -164,7 +164,7 @@ async function createLeagueSet(
 	]);
 	const [match] = await factories.TournamentFactory.startBracket(
 		tournament.id,
-		{ isPlayableAt: () => playableAt.toTemporalInstant() },
+		{ isPlayableAt: () => playableAt },
 	);
 
 	return { tournament, nzapTeam, opponentTeam, matchId: match.id };

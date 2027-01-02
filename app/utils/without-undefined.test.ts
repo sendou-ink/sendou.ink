@@ -27,7 +27,7 @@ describe("withoutUndefined", () => {
 
 	test.each([
 		["Temporal.Instant", Temporal.Instant.from("2027-01-01T12:00:00Z")],
-		["Date", new Date("2027-01-01T12:00:00Z")],
+		["Date", Temporal.Instant.from("2027-01-01T12:00:00Z")],
 		["Set", new Set([1])],
 		["Blob", new Blob(["a"])],
 	])("keeps a %s as the same object", (_type, value) => {

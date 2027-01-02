@@ -54,13 +54,13 @@ describe("findRecentLiveStreams", () => {
 		expect(await findRecentLiveStreams("UCchannel1")).toEqual([
 			{
 				videoId: "ended",
-				startedAt: new Date("2026-10-10T10:00:00Z"),
-				endedAt: new Date("2026-10-10T14:00:00Z"),
+				startedAt: Temporal.Instant.from("2026-10-10T10:00:00Z"),
+				endedAt: Temporal.Instant.from("2026-10-10T14:00:00Z"),
 				viewCount: 321,
 			},
 			{
 				videoId: "live",
-				startedAt: new Date("2026-10-10T15:00:00Z"),
+				startedAt: Temporal.Instant.from("2026-10-10T15:00:00Z"),
 				endedAt: null,
 				viewCount: 5,
 			},

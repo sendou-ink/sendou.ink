@@ -1,4 +1,3 @@
-import { addDays, subDays } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { REGULAR_USER_TEST_ID } from "~/db/seed/constants";
 import * as FriendshipFactory from "~/db/seed/factories/FriendshipFactory";
@@ -21,6 +20,7 @@ import {
 } from "~/features/tournament-bracket/tournament-bracket-utils";
 import * as TournamentLFGRepository from "~/features/tournament-lfg/TournamentLFGRepository.server";
 import { tournamentLFGChannel } from "~/features/tournament-lfg/tournament-lfg-utils";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import { callMutation, callMutationAnswer } from "~/utils/Test";
 import { errorToastMessageOf } from "~/utils/toasts.server";
 import * as SavedCalendarEventRepository from "../SavedCalendarEventRepository.server";
@@ -60,9 +60,9 @@ describe("saveTournament", () => {
 
 	test("tournaments saved in the past don't count towards the saved limit", async () => {
 		for (let i = 0; i < TOURNAMENT.MAX_SAVED_COUNT; i++) {
-			await saveTournamentStartingAt(subDays(new Date(), 30 + i));
+			await saveTournamentStartingAt(timeAgo({ days: 30 + i }));
 		}
-		const upcoming = await createTournamentStartingAt(addDays(new Date(), 7));
+		const upcoming = await createTournamentStartingAt(timeFromNow({ days: 7 }));
 
 		const response = await save(upcoming.id);
 
@@ -72,9 +72,11 @@ describe("saveTournament", () => {
 
 	test("rejects saving once the limit of upcoming saved tournaments is reached", async () => {
 		for (let i = 0; i < TOURNAMENT.MAX_SAVED_COUNT; i++) {
-			await saveTournamentStartingAt(addDays(new Date(), 1 + i));
+			await saveTournamentStartingAt(timeFromNow({ days: 1 + i }));
 		}
-		const upcoming = await createTournamentStartingAt(addDays(new Date(), 30));
+		const upcoming = await createTournamentStartingAt(
+			timeFromNow({ days: 30 }),
+		);
 
 		const response = await save(upcoming.id);
 
@@ -85,14 +87,14 @@ describe("saveTournament", () => {
 	});
 });
 
-function createTournamentStartingAt(startTime: Date) {
+function createTournamentStartingAt(startTime: Temporal.Instant) {
 	return TournamentFactory.create({
 		authorId: saverId(),
-		startTimes: [startTime.toTemporalInstant()],
+		startTimes: [startTime],
 	});
 }
 
-async function saveTournamentStartingAt(startTime: Date) {
+async function saveTournamentStartingAt(startTime: Temporal.Instant) {
 	const tournament = await createTournamentStartingAt(startTime);
 	await SavedCalendarEventFactory.create({
 		userId: saverId(),
@@ -542,7 +544,9 @@ describe("leaveTeam", () => {
 describe("unregister", () => {
 	test("refreshes the calendar and the front page, which list the tournament's team count", async () => {
 		await users.create(1);
-		const tournament = await createTournamentStartingAt(addDays(new Date(), 1));
+		const tournament = await createTournamentStartingAt(
+			timeFromNow({ days: 1 }),
+		);
 		await TournamentTeamFactory.create({
 			tournamentId: tournament.id,
 			memberUserIds: [users.id(1)],

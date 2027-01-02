@@ -1,7 +1,7 @@
-import { TZDate } from "@date-fns/tz";
-import { addDays } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
+import { timeFromNow } from "~/utils/dates";
+import { localDay } from "./helpers/calendar-slot";
 import { expect, impersonate, test } from "./helpers/playwright";
 import {
 	createLanTournament,
@@ -53,15 +53,10 @@ test.describe("LAN tournament", () => {
 		await expect(newTournament.locators.venueTimeNotice).toBeVisible();
 
 		// entered as the venue's wall clock
-		const venueDay = addDays(new Date(), 30);
-		const venueMorning = [
-			venueDay.getFullYear(),
-			venueDay.getMonth(),
-			venueDay.getDate(),
-			10,
-			0,
-		] as const;
-		await newTournament.setFirstDate(new Date(...venueMorning));
+		const venueMorning = localDay(timeFromNow({ days: 30 })).toPlainDateTime({
+			hour: 10,
+		});
+		await newTournament.setFirstDate(venueMorning);
 
 		await newTournament.goToStep("maps");
 		await newTournament.form.checkItems("mapPickingStyle", ["TO"]);
@@ -75,9 +70,9 @@ test.describe("LAN tournament", () => {
 		const info = new TournamentInfoPage(page);
 		await info.goto(tournamentId);
 
-		const startsAt = new Date(
-			new TZDate(...venueMorning, "America/Chicago").getTime(),
-		);
+		const startsAt = venueMorning
+			.toZonedDateTime("America/Chicago")
+			.toInstant();
 		await expect(info.startTime(startsAt).first()).toContainText(
 			/10:00( AM)? local/,
 		);

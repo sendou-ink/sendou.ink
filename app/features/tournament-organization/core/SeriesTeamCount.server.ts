@@ -1,7 +1,7 @@
 import { cachified } from "@epic-web/cachified";
-import { hoursToMilliseconds } from "date-fns";
 import * as R from "remeda";
 import { cache, ttl } from "~/utils/cache.server";
+import { hoursToMilliseconds } from "~/utils/dates";
 import * as TournamentOrganizationRepository from "../TournamentOrganizationRepository.server";
 import * as Series from "./Series";
 

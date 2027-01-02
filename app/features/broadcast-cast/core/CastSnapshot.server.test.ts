@@ -1,4 +1,3 @@
-import { addMinutes, subHours } from "date-fns";
 import * as R from "remeda";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentBroadcastFactory from "~/db/seed/factories/TournamentBroadcastFactory";
@@ -17,6 +16,7 @@ import {
 	createUnstartedTournament,
 	CAST_ACCOUNT as STREAM_QUEUE_CAST_ACCOUNT,
 } from "~/features/tournament-stream-queue/tests/fixtures";
+import { timeAgo } from "~/utils/dates";
 import { avatarUrl } from "~/utils/urls";
 import { BROADCAST_FINISHED_SET_SHOWN_MS } from "../broadcast-cast-constants";
 import { CAST_LAYOUT } from "../broadcast-cast-layout.server";
@@ -871,7 +871,7 @@ describe("CastSnapshot.build", () => {
 			for (const matchId of poolMatchIds) {
 				await TournamentFactory.backdateMatch({
 					matchId,
-					playedAt: subHours(new Date(), 3),
+					playedAt: timeAgo({ hours: 3 }),
 				});
 			}
 			await TournamentFactory.startBracket(tournament.id, { bracketIdx: 1 });
@@ -896,9 +896,12 @@ describe("CastSnapshot.build", () => {
 				id: otherMatchIds[0],
 				winner: expect.any(Number),
 			});
-			expect(built?.staleAt).toBeGreaterThan(Date.now());
+			expect(built?.staleAt).toBeGreaterThan(
+				Temporal.Now.instant().epochMilliseconds,
+			);
 			expect(built?.staleAt).toBeLessThanOrEqual(
-				Date.now() + BROADCAST_FINISHED_SET_SHOWN_MS,
+				Temporal.Now.instant().epochMilliseconds +
+					BROADCAST_FINISHED_SET_SHOWN_MS,
 			);
 		});
 
@@ -909,7 +912,7 @@ describe("CastSnapshot.build", () => {
 			});
 			await TournamentFactory.backdateMatch({
 				matchId: otherMatchIds[0],
-				playedAt: subHours(new Date(), 1),
+				playedAt: timeAgo({ hours: 1 }),
 			});
 
 			const built = await buildCast(tournamentId);
@@ -929,7 +932,7 @@ describe("CastSnapshot.build", () => {
 			for (const [index, matchId] of otherMatchIds.entries()) {
 				await TournamentFactory.backdateMatch({
 					matchId,
-					playedAt: addMinutes(subHours(new Date(), 3), index * 10),
+					playedAt: timeAgo({ hours: 3 }).add({ minutes: index * 10 }),
 				});
 			}
 

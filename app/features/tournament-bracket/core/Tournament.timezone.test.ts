@@ -19,27 +19,27 @@ describe("regularCheckInStartsAt in a DST observing timezone", () => {
 
 	test("check-in opens one hour of real time before the start also on the spring forward night", () => {
 		// 3:30 AM EDT on the night the USA moves to daylight saving time
-		const startsAt = new Date("2025-03-09T07:30:00Z");
+		const startsAt = Temporal.Instant.from("2025-03-09T07:30:00Z");
 
 		const tournament = testTournament({
-			ctx: { startsAt: startsAt.toTemporalInstant() },
+			ctx: { startsAt },
 		});
 
 		expect(tournament.regularCheckInStartsAt.epochMilliseconds).toBe(
-			startsAt.getTime() - 60 * 60 * 1000,
+			startsAt.epochMilliseconds - 60 * 60 * 1000,
 		);
 	});
 
 	test("check-in opens one hour of real time before the start also on the fall back night", () => {
 		// 1:30 AM EST on the night the USA moves off daylight saving time
-		const startsAt = new Date("2025-11-02T06:30:00Z");
+		const startsAt = Temporal.Instant.from("2025-11-02T06:30:00Z");
 
 		const tournament = testTournament({
-			ctx: { startsAt: startsAt.toTemporalInstant() },
+			ctx: { startsAt },
 		});
 
 		expect(tournament.regularCheckInStartsAt.epochMilliseconds).toBe(
-			startsAt.getTime() - 60 * 60 * 1000,
+			startsAt.epochMilliseconds - 60 * 60 * 1000,
 		);
 	});
 });

@@ -1,7 +1,7 @@
-import { addDays, format, setHours, startOfHour } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { SUSPENDED_PAGE } from "~/utils/urls";
+import { upcomingTime } from "./helpers/calendar-slot";
 import type { Factories } from "./helpers/factories";
 import { expect, impersonate, navigate, test } from "./helpers/playwright";
 import { AdminBanPage } from "./pages/ban/admin-ban-page";
@@ -91,7 +91,7 @@ test.describe("Ban", () => {
 		test("a ban given an end date shows the user when it ends", async ({
 			page,
 		}) => {
-			const noonTomorrow = startOfHour(setHours(addDays(new Date(), 1), 12));
+			const noonTomorrow = upcomingTime({ inDays: 1, hour: 12 });
 
 			await impersonate(page, ADMIN_ID);
 			const adminBan = new AdminBanPage(page);
@@ -107,7 +107,13 @@ test.describe("Ban", () => {
 
 			await expect(suspended.reason(BAN_REASON)).toBeVisible();
 			await expect(suspended.locators.endsAt).toContainText(
-				format(noonTomorrow, "M/d/yyyy, h:mm a"),
+				noonTomorrow.toLocaleString("en-US", {
+					year: "numeric",
+					month: "numeric",
+					day: "numeric",
+					hour: "numeric",
+					minute: "2-digit",
+				}),
 			);
 			await expect(suspended.locators.noEndTime).not.toBeVisible();
 		});

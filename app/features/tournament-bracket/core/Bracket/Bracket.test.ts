@@ -1,6 +1,6 @@
-import { addDays, subDays } from "date-fns";
 import { describe, expect, test } from "vitest";
 import type { TournamentSettings } from "~/db/tables-json";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import * as Engine from "../engine";
 import type { BracketData } from "../engine/types";
 import { Tournament } from "../Tournament";
@@ -36,23 +36,21 @@ const TOP_CUT: ProgressionBracket = {
 describe("Bracket.canBeStarted", () => {
 	const notStartedTournament = ({
 		teamCount = 4,
-		startsAt = subDays(new Date(), 1),
+		startsAt = timeAgo({ days: 1 }),
 		bracketStartTime,
 	}: {
 		teamCount?: number;
-		startsAt?: Date;
-		bracketStartTime?: Date;
+		startsAt?: Temporal.Instant;
+		bracketStartTime?: Temporal.Instant;
 	}) =>
 		testTournament({
 			ctx: {
-				startsAt: startsAt.toTemporalInstant(),
+				startsAt,
 				settings: {
 					bracketProgression: [
 						{
 							...SINGLE_ELIMINATION,
-							startTime: bracketStartTime
-								? bracketStartTime.toTemporalInstant()
-								: undefined,
+							startTime: bracketStartTime ? bracketStartTime : undefined,
 						},
 					],
 				},
@@ -66,7 +64,7 @@ describe("Bracket.canBeStarted", () => {
 
 	test("a starting bracket can't be started before check-in has ended", () => {
 		expect(
-			notStartedTournament({ startsAt: addDays(new Date(), 1) }).canBeStarted,
+			notStartedTournament({ startsAt: timeFromNow({ days: 1 }) }).canBeStarted,
 		).toBe(false);
 	});
 
@@ -81,7 +79,7 @@ describe("Bracket.canBeStarted", () => {
 		"a bracket whose start time $why can be started: $expected",
 		({ days, expected }) => {
 			expect(
-				notStartedTournament({ bracketStartTime: addDays(new Date(), days) })
+				notStartedTournament({ bracketStartTime: timeFromNow({ days }) })
 					.canBeStarted,
 			).toBe(expected);
 		},

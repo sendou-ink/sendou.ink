@@ -13,7 +13,10 @@ const requesterId = () => users.id(2);
 const supporterId = () => users.id(3);
 
 const HOUR = 60 * 60 * 1000;
-const hoursAgo = (hours: number) => new Date(Date.now() - hours * HOUR);
+const hoursAgo = (hours: number) =>
+	Temporal.Now.instant().subtract({
+		milliseconds: hours * HOUR,
+	});
 
 interface LoadOptions {
 	isPageLoad?: boolean;

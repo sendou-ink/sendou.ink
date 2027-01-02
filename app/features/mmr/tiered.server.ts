@@ -1,7 +1,7 @@
 import { type CacheEntry, cachified } from "@epic-web/cachified";
-import { minutesToMilliseconds } from "date-fns";
 import type { Tables } from "~/db/tables";
 import { cache, ttl } from "~/utils/cache.server";
+import { minutesToMilliseconds } from "~/utils/dates";
 import { isDeepEqual } from "~/utils/deep-equal";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "../leaderboards/leaderboards-constants";
 import { USER_SKILLS_CACHE_KEY } from "../sendouq/q-constants";

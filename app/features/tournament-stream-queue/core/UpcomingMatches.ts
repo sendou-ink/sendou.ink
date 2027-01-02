@@ -5,7 +5,7 @@
  * Unless the viewer asks for all of them, matches far off (or with no estimate of when they become playable) are left
  * out too.
  */
-import { minutesToMilliseconds } from "date-fns";
+import { minutesToMilliseconds } from "~/utils/dates";
 import { removeDiacritics } from "~/utils/strings";
 import type { UPCOMING_MATCH_SORTS } from "../tournament-stream-queue-search-params";
 import type {

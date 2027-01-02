@@ -1270,12 +1270,16 @@ function useLinkEmbed(
 /** Loads the card data of the path unless it was loaded (or asked for) within {@link RECENT_EMBED_FRESH_MS}, `undefined` when loading failed. */
 function requestLinkEmbed(path: string) {
 	const recent = recentEmbeds.get(path);
-	if (recent && Date.now() - recent.requestedAt < RECENT_EMBED_FRESH_MS) {
+	if (
+		recent &&
+		Temporal.Now.instant().epochMilliseconds - recent.requestedAt <
+			RECENT_EMBED_FRESH_MS
+	) {
 		return recent.request;
 	}
 
 	const entry: RecentEmbed = {
-		requestedAt: Date.now(),
+		requestedAt: Temporal.Now.instant().epochMilliseconds,
 		embed: recent?.embed,
 		request: chatQueries.linkEmbed(path).then(
 			(embed) => {

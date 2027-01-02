@@ -368,7 +368,9 @@ async function apply({
 function advanceAt(lobbyId: number, at: Temporal.Instant) {
 	const timeout = setTimeout(
 		() => void advance(lobbyId),
-		at.epochMilliseconds - Date.now() + ADVANCE_AT_MARGIN_MS,
+		at.epochMilliseconds -
+			Temporal.Now.instant().epochMilliseconds +
+			ADVANCE_AT_MARGIN_MS,
 	);
 	timeout.unref?.();
 }

@@ -34,7 +34,7 @@
 
 - always use named exports
 - Remeda is the utility library of choice, except for `isDeepEqual`, which comes from `~/utils/deep-equal` (Remeda's says any two Temporal objects are equal; enforced by the `no-remeda-is-deep-equal` Biome plugin)
-- date-fns should be used for date related logic
+- dates and times are Temporal objects (`Temporal.Instant` for a point in time, `Temporal.PlainDate` for a calendar date), never `Date`. Common calculations are in `~/utils/dates`
 - do not use `forEach`, prefer `for...of`
 
 ## Solid

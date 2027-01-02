@@ -60,7 +60,7 @@ function MusicAudio(props: { state: CastBroadcastState; view: BroadcastView }) {
 			const music = props.state.music;
 			const playing = MusicPlayback.current(
 				music,
-				Date.now() + clips.clockOffsetMs,
+				Temporal.Now.instant().epochMilliseconds + clips.clockOffsetMs,
 			);
 			const url = playing ? clips.files.music.get(playing.track.id) : undefined;
 			if (!music || !playing || !url) {

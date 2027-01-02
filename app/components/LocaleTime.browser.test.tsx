@@ -20,7 +20,6 @@ const IN_TOKYO = { timeZone: "Asia/Tokyo" };
 describe("LocaleTime", () => {
 	test.each([
 		["an Instant", INSTANT],
-		["a Date", new Date(INSTANT.epochMilliseconds)],
 		["a database timestamp", INSTANT.epochMilliseconds / 1000],
 	])("shows %s in the zone of the options", async (_type, date) => {
 		const screen = await render(() => (

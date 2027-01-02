@@ -1,4 +1,3 @@
-import { subMinutes } from "date-fns";
 import { actAs } from "~/db/seed/core/actAs";
 import * as showcaseNames from "~/db/seed/core/showcaseNames";
 import { showcaseOptions } from "~/db/seed/dev/users";
@@ -521,7 +520,7 @@ const SCENARIOS: Scenario[] = [
 					tournamentTeamId: team.id,
 					requestedByUserId: team.ownerUserId,
 				},
-				{ createdAt: subMinutes(new Date(), 2) },
+				{ createdAt: Temporal.Now.instant().subtract({ minutes: 2 }) },
 			);
 			await HelpdeskPostFactory.create(
 				{
@@ -532,7 +531,7 @@ const SCENARIOS: Scenario[] = [
 					fields: { player: subId },
 					message: "Our 4th is stuck in traffic, they are subbing.",
 				},
-				{ createdAt: subMinutes(new Date(), 6) },
+				{ createdAt: Temporal.Now.instant().subtract({ minutes: 6 }) },
 			);
 			await HelpdeskPostFactory.create(
 				{
@@ -541,7 +540,10 @@ const SCENARIOS: Scenario[] = [
 					category: "RULES_QUESTION",
 					message: "Are weapon swaps allowed after a lobby restart?",
 				},
-				{ createdAt: subMinutes(new Date(), 15), assignedUserId: organizerId },
+				{
+					createdAt: Temporal.Now.instant().subtract({ minutes: 15 }),
+					assignedUserId: organizerId,
+				},
 			);
 			await HelpdeskPostFactory.create(
 				{
@@ -551,7 +553,7 @@ const SCENARIOS: Scenario[] = [
 					category: "CHECK_IN_PROBLEM",
 				},
 				{
-					createdAt: subMinutes(new Date(), 40),
+					createdAt: Temporal.Now.instant().subtract({ minutes: 40 }),
 					resolved: { outcome: "RESOLVED", resolvedByUserId: organizerId },
 				},
 			);
@@ -1497,7 +1499,7 @@ export async function run(
 			...result,
 			scenarioId: scenario.id,
 			title: scenario.title,
-			ranAt: Date.now(),
+			ranAt: Temporal.Now.instant().epochMilliseconds,
 		},
 		...runHistory,
 	].slice(0, MAX_RECENT_RUNS);
@@ -1570,14 +1572,14 @@ function resolveParams(
 function freshSuffix() {
 	freshCounter++;
 
-	return `${Date.now().toString(36)}${freshCounter.toString(36)}`;
+	return `${Temporal.Now.instant().epochMilliseconds.toString(36)}${freshCounter.toString(36)}`;
 }
 
 /** The factories' sequence restarts with the process, so its default ids would collide with already seeded users. */
 function freshDiscordId() {
 	freshCounter++;
 
-	return `${Date.now()}${String(freshCounter).padStart(5, "0")}`;
+	return `${Temporal.Now.instant().epochMilliseconds}${String(freshCounter).padStart(5, "0")}`;
 }
 
 async function freshUserIds(

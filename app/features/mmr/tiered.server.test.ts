@@ -1,4 +1,3 @@
-import { minutesToMilliseconds } from "date-fns";
 import * as R from "remeda";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as SkillFactory from "~/db/seed/factories/SkillFactory";
@@ -6,6 +5,7 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/leaderboards-constants";
 import { USER_SKILLS_CACHE_KEY } from "~/features/sendouq/q-constants";
 import { cache } from "~/utils/cache.server";
+import { minutesToMilliseconds } from "~/utils/dates";
 import { isDeepEqual } from "~/utils/deep-equal";
 import { seededRandom } from "~/utils/random";
 import { USER_LEADERBOARD_MIN_ENTRIES_FOR_LEVIATHAN } from "./mmr-constants";

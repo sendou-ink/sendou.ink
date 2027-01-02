@@ -51,7 +51,7 @@ describe("TournamentStreamQueueRepository.putOnStreamById", () => {
 		} = await createTournament();
 		await TournamentFactory.backdateMatch({
 			matchId: semifinalId,
-			playedAt: new Date("2026-01-01T12:00:00Z"),
+			playedAt: Temporal.Instant.from("2026-01-01T12:00:00Z"),
 		});
 		const startedAtBefore = await startedAtOf(semifinalId);
 		const entryId = await TournamentFactory.queueMatch({
@@ -261,7 +261,7 @@ describe("TournamentStreamQueueRepository.deleteById", () => {
 		} = await createTournament();
 		await TournamentFactory.backdateMatch({
 			matchId: semifinalId,
-			playedAt: new Date("2026-01-01T12:00:00Z"),
+			playedAt: Temporal.Instant.from("2026-01-01T12:00:00Z"),
 		});
 		const startedAtBefore = await startedAtOf(semifinalId);
 		const entryId = await queue(tournamentId, semifinalId, true);
@@ -285,7 +285,7 @@ describe("TournamentStreamQueueRepository.deleteById", () => {
 		await TournamentFactory.endSets(tournamentId);
 		await TournamentFactory.backdateMatch({
 			matchId: semifinalId,
-			playedAt: new Date("2026-01-01T12:00:00Z"),
+			playedAt: Temporal.Instant.from("2026-01-01T12:00:00Z"),
 		});
 		const startedAtBefore = await startedAtOf(semifinalId);
 

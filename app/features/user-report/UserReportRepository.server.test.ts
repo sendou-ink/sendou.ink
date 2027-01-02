@@ -1,8 +1,8 @@
-import { sub } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as UserReportFactory from "~/db/seed/factories/UserReportFactory";
 import * as Seasons from "~/features/mmr/core/Seasons";
+import { timeAgo } from "~/utils/dates";
 import * as UserReportRepository from "./UserReportRepository.server";
 
 const users = UserFactory.pool();
@@ -92,15 +92,15 @@ describe("UserReportRepository.findRecent", () => {
 	test("lists the latest reports first with reporter and reported user, up to the limit", async () => {
 		await UserReportFactory.create(
 			{ reportedUserId: mostReportedId(), reporterUserId: reporterId(1) },
-			{ createdAt: sub(new Date(), { days: 3 }) },
+			{ createdAt: timeAgo({ days: 3 }) },
 		);
 		await UserReportFactory.create(
 			{ reportedUserId: onceReportedId(), reporterUserId: reporterId(2) },
-			{ createdAt: sub(new Date(), { days: 1 }) },
+			{ createdAt: timeAgo({ days: 1 }) },
 		);
 		await UserReportFactory.create(
 			{ reportedUserId: mostReportedId(), reporterUserId: reporterId(3) },
-			{ createdAt: sub(new Date(), { days: 2 }) },
+			{ createdAt: timeAgo({ days: 2 }) },
 		);
 
 		const reports = await UserReportRepository.findRecent(2);
@@ -122,11 +122,11 @@ describe("UserReportRepository.countSince", () => {
 	test("counts the reports made since the given time", async () => {
 		await UserReportFactory.create(
 			{ reportedUserId: mostReportedId(), reporterUserId: reporterId(1) },
-			{ createdAt: sub(new Date(), { hours: 30 }) },
+			{ createdAt: timeAgo({ hours: 30 }) },
 		);
 		await UserReportFactory.create(
 			{ reportedUserId: mostReportedId(), reporterUserId: reporterId(2) },
-			{ createdAt: sub(new Date(), { hours: 2 }) },
+			{ createdAt: timeAgo({ hours: 2 }) },
 		);
 
 		expect(

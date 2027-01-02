@@ -85,7 +85,8 @@ export function useRevalidateOnStatusChange() {
 		({ changesAt }) => {
 			if (changesAt === null) return;
 
-			const remainingMs = changesAt.epochMilliseconds - Date.now();
+			const remainingMs =
+				changesAt.epochMilliseconds - Temporal.Now.instant().epochMilliseconds;
 			if (remainingMs > MAX_STATUS_CHANGE_WAIT_MS) return;
 
 			const timeout = setTimeout(

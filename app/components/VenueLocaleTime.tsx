@@ -1,6 +1,6 @@
 import { createMemo, Show } from "solid-js";
 import { useVenueTimeFormat } from "~/hooks/intl/useVenueTimeFormat";
-import { epochMilliseconds, type PointInTime } from "~/utils/dates";
+import { isoString, type PointInTime } from "~/utils/dates";
 import { LocaleTime } from "./LocaleTime";
 import { LocaleTimeRange } from "./LocaleTimeRange";
 import styles from "./VenueLocaleTime.module.css";
@@ -55,7 +55,7 @@ export function VenueLocaleTime(props: {
 			}
 		>
 			<time
-				datetime={new Date(epochMilliseconds(props.date)).toISOString()}
+				datetime={isoString(props.date)}
 				class={[
 					{ [styles.container]: !props.inline, invisible: !isLoaded() },
 					props.class,

@@ -845,7 +845,7 @@ export const voiceClient = createVoiceClient({
 		return remembered;
 	},
 	isPageReload,
-	now: () => Date.now(),
+	now: () => Temporal.Now.instant().epochMilliseconds,
 	wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 	waitUntilOnline: () =>
 		new Promise((resolve) => {

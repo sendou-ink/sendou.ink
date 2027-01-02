@@ -79,7 +79,7 @@ describe("queryToUserIdentifier()", () => {
 describe("userDiscordIdIsAged()", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
-		vi.setSystemTime(new Date("2023-11-25T00:00:00.000Z"));
+		vi.setSystemTime("2023-11-25T00:00:00.000Z");
 	});
 
 	afterEach(() => {

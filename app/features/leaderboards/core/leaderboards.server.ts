@@ -1,5 +1,4 @@
 import { cachified } from "@epic-web/cachified";
-import { hoursToMilliseconds, minutesToMilliseconds } from "date-fns";
 import * as R from "remeda";
 import * as Bans from "~/features/ban/core/Bans.server";
 import type {
@@ -14,6 +13,7 @@ import * as UserRepository from "~/features/user-page/UserRepository.server";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { weaponCategories } from "~/modules/in-game-lists/weapon-ids";
 import { cache, ttl } from "~/utils/cache.server";
+import { hoursToMilliseconds, minutesToMilliseconds } from "~/utils/dates";
 import type { Unwrapped } from "~/utils/types";
 import { DEFAULT_LEADERBOARD_MAX_SIZE } from "../leaderboards-constants";
 

@@ -30,9 +30,7 @@ const notifiedUserIds = () => mockNotify.mock.calls[0][0].userIds as number[];
 describe("NotifySeasonEndRoutine", () => {
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		vi.setSystemTime(
-			new Date(endedSeason.ends.add({ hours: 1 }).epochMilliseconds),
-		);
+		vi.setSystemTime(endedSeason.ends.add({ hours: 1 }).epochMilliseconds);
 		await users.create(3);
 		mockNotify.mockClear();
 	});
@@ -93,9 +91,7 @@ describe("NotifySeasonEndRoutine", () => {
 		await createSkill(1, MATCHES_COUNT_NEEDED_FOR_LEADERBOARD);
 		await refreshUserSkills(endedSeason.nth);
 
-		vi.setSystemTime(
-			new Date(endedSeason.ends.add({ hours: 192 }).epochMilliseconds),
-		);
+		vi.setSystemTime(endedSeason.ends.add({ hours: 192 }).epochMilliseconds);
 
 		await NotifySeasonEndRoutine.run();
 
@@ -106,9 +102,7 @@ describe("NotifySeasonEndRoutine", () => {
 		await createSkill(1, MATCHES_COUNT_NEEDED_FOR_LEADERBOARD);
 		await refreshUserSkills(endedSeason.nth);
 
-		vi.setSystemTime(
-			new Date(endedSeason.ends.subtract({ hours: 1 }).epochMilliseconds),
-		);
+		vi.setSystemTime(endedSeason.ends.subtract({ hours: 1 }).epochMilliseconds);
 
 		await NotifySeasonEndRoutine.run();
 

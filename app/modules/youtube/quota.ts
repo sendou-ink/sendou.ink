@@ -9,22 +9,20 @@ export const QUOTA_COST = {
 
 export type YoutubeEndpoint = keyof typeof QUOTA_COST;
 
-const quotaDayFormat = new Intl.DateTimeFormat("en-CA", {
-	timeZone: "America/Los_Angeles",
-});
+const QUOTA_TIME_ZONE = "America/Los_Angeles";
 
 let usedUnits = 0;
 let usedOnDay = "";
 
 /** Quota units left today, resetting at midnight Pacific time like the YouTube Data API's own quota. */
-export function remainingUnits(now = new Date()) {
+export function remainingUnits(now = Temporal.Now.instant()) {
 	resetIfNewDay(now);
 
 	return DAILY_QUOTA_UNITS - usedUnits;
 }
 
 /** Records a request to the endpoint against today's quota, throwing instead when the quota can't cover it. */
-export function spend(endpoint: YoutubeEndpoint, now = new Date()) {
+export function spend(endpoint: YoutubeEndpoint, now = Temporal.Now.instant()) {
 	const cost = QUOTA_COST[endpoint];
 	if (remainingUnits(now) < cost) {
 		throw new Error(`YouTube daily quota exhausted, skipping ${endpoint}`);
@@ -33,8 +31,8 @@ export function spend(endpoint: YoutubeEndpoint, now = new Date()) {
 	usedUnits += cost;
 }
 
-function resetIfNewDay(now: Date) {
-	const day = quotaDayFormat.format(now);
+function resetIfNewDay(now: Temporal.Instant) {
+	const day = now.toZonedDateTimeISO(QUOTA_TIME_ZONE).toPlainDate().toString();
 	if (day === usedOnDay) return;
 
 	usedOnDay = day;

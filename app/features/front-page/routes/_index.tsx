@@ -18,6 +18,7 @@ import { leaderboardsPage } from "~/features/leaderboards/leaderboards-urls";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "~/styles/front.module.css";
+import { timeAgo } from "~/utils/dates";
 import {
 	CALENDAR_PAGE,
 	LUTI_PAGE,
@@ -146,12 +147,7 @@ function WelcomeBanner() {
 		const createdAt = user()?.createdAt;
 		const isNewUser =
 			createdAt &&
-			Temporal.Instant.compare(
-				createdAt,
-				Temporal.Now.zonedDateTimeISO("UTC")
-					.subtract({ months: 6 })
-					.toInstant(),
-			) > 0;
+			Temporal.Instant.compare(createdAt, timeAgo({ months: 6 })) > 0;
 
 		return !user() || isNewUser;
 	};

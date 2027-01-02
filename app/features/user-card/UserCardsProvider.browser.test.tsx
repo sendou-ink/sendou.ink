@@ -52,7 +52,7 @@ describe("UserCardsProvider", () => {
 		const store = await renderStore();
 		store.request([1]);
 		await expect.poll(() => store.card(1)).toBeDefined();
-		const loadedAt = Date.now();
+		const loadedAt = Temporal.Now.instant().epochMilliseconds;
 		vi.spyOn(Date, "now").mockReturnValue(loadedAt + 10 * 60 * 1000);
 
 		store.request([1]);

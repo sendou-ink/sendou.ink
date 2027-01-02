@@ -36,6 +36,7 @@ import * as Series from "~/features/tournament-organization/core/Series";
 import { getTentativeTier } from "~/features/tournament-organization/core/tentativeTiers.server";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
+import { timeAgo } from "~/utils/dates";
 import { isDeepEqual } from "~/utils/deep-equal";
 import { invariant } from "~/utils/invariant";
 import {
@@ -577,11 +578,7 @@ export async function findRecentTournamentsByOrganizerUserId(userId: number) {
 				),
 			]),
 		)
-		.where(
-			"CalendarEventDate.startsAt",
-			">=",
-			Temporal.Now.zonedDateTimeISO("UTC").subtract({ months: 12 }).toInstant(),
-		)
+		.where("CalendarEventDate.startsAt", ">=", timeAgo({ months: 12 }))
 		.groupBy("CalendarEvent.id")
 		.orderBy("startsAt", "desc")
 		.execute();

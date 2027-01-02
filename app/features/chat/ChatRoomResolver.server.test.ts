@@ -1,4 +1,3 @@
-import { addHours, subDays, subHours } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
@@ -17,6 +16,7 @@ import * as ScrimPostRepository from "~/features/scrims/ScrimPostRepository.serv
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { hasPermission } from "~/modules/permissions/utils";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import * as ChatRepository from "./ChatRepository.server";
 import * as ChatRoomResolver from "./ChatRoomResolver.server";
@@ -95,10 +95,10 @@ const setupBroadcast = async () => {
 const setupAcceptedScrim = async () => {
 	const postUserIds = [users.id(2), users.id(3)];
 	const requestUserIds = [users.id(4), users.id(5)];
-	const startsAt = addHours(new Date(), 10);
+	const startsAt = timeFromNow({ hours: 10 });
 
 	const { id: postId } = await ScrimPostFactory.create({
-		startsAt: startsAt.toTemporalInstant(),
+		startsAt,
 		users: postUserIds.map((userId, i) => ({
 			userId,
 			isOwner: i === 0 ? (1 as const) : (0 as const),
@@ -283,7 +283,7 @@ describe("ChatRoomResolver.resolve", () => {
 			[...postUserIds, ...requestUserIds].sort(byId),
 		);
 		expect(room.titleParams.startsAt).toBe(
-			String(Math.floor(startsAt.getTime() / 1000)),
+			String(Math.floor(startsAt.epochMilliseconds / 1000)),
 		);
 	});
 
@@ -643,14 +643,14 @@ describe("ChatRoomResolver helpdesk rooms", () => {
 				notes: true,
 				createdAt:
 					options?.filedDaysAgo !== undefined
-						? subDays(new Date(), options.filedDaysAgo)
+						? timeAgo({ days: options.filedDaysAgo })
 						: undefined,
 				resolved:
 					options?.resolvedHoursAgo !== undefined
 						? {
 								outcome: "RESOLVED",
 								resolvedByUserId: adminId(),
-								at: subHours(new Date(), options.resolvedHoursAgo),
+								at: timeAgo({ hours: options.resolvedHoursAgo }),
 							}
 						: undefined,
 			},

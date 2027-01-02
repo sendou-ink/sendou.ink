@@ -1,4 +1,3 @@
-import { minutesToMilliseconds } from "date-fns";
 import { ServerConfig } from "~/config.server";
 import {
 	type AuthenticatedUser,
@@ -16,6 +15,7 @@ import { getTentativeTier } from "~/features/tournament-organization/core/tentat
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import { LRUCache } from "~/modules/cache";
 import { hasPermission } from "~/modules/permissions/utils";
+import { minutesToMilliseconds } from "~/utils/dates";
 import { type Params, redirect } from "~/utils/http";
 import {
 	notFound,
@@ -469,12 +469,15 @@ function groupsData(
 
 function tournamentDataCacheEntry(tournamentId: number) {
 	const cached = tournamentDataCache.get(tournamentId);
-	if (cached && Date.now() - cached.storedAt < TOURNAMENT_DATA_CACHE_TTL_MS) {
+	if (
+		cached &&
+		performance.now() - cached.storedAt < TOURNAMENT_DATA_CACHE_TTL_MS
+	) {
 		return cached;
 	}
 
 	const entry: TournamentDataCacheEntry = {
-		storedAt: Date.now(),
+		storedAt: performance.now(),
 		data: tournamentData(tournamentId),
 	};
 	entry.data.catch(() => {
@@ -561,12 +564,15 @@ export async function tournamentTeamsFullInSeedOrder({
 
 function tournamentTeamsCacheEntry(tournamentId: number) {
 	const cached = tournamentTeamsCache.get(tournamentId);
-	if (cached && Date.now() - cached.storedAt < TOURNAMENT_DATA_CACHE_TTL_MS) {
+	if (
+		cached &&
+		performance.now() - cached.storedAt < TOURNAMENT_DATA_CACHE_TTL_MS
+	) {
 		return cached;
 	}
 
 	const entry: TournamentTeamsCacheEntry = {
-		storedAt: Date.now(),
+		storedAt: performance.now(),
 		teams: TournamentRepository.findTeamsFullByTournamentId(tournamentId),
 	};
 	entry.teams.catch(() => {
@@ -632,12 +638,15 @@ export async function tournamentPlayersCached(tournamentId: number) {
 	}
 
 	const cached = tournamentPlayersCache.get(tournamentId);
-	if (cached && Date.now() - cached.storedAt < TOURNAMENT_DATA_CACHE_TTL_MS) {
+	if (
+		cached &&
+		performance.now() - cached.storedAt < TOURNAMENT_DATA_CACHE_TTL_MS
+	) {
 		return cached.players;
 	}
 
 	const entry: TournamentPlayersCacheEntry = {
-		storedAt: Date.now(),
+		storedAt: performance.now(),
 		players:
 			TournamentMatchRepository.findUserParticipationByTournamentId(
 				tournamentId,

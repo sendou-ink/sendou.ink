@@ -19,7 +19,9 @@ describe("create", () => {
 	test("creates a login link with future expiration", async () => {
 		const link = await LogInLinkRepository.insert(userId);
 
-		expect(link.expiresAt.epochMilliseconds).toBeGreaterThan(Date.now());
+		expect(link.expiresAt.epochMilliseconds).toBeGreaterThan(
+			Temporal.Now.instant().epochMilliseconds,
+		);
 	});
 });
 

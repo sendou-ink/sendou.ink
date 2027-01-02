@@ -6,6 +6,7 @@
  */
 
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
+import { isoString } from "~/utils/dates";
 import { formatMinutesSeconds } from "~/utils/duration";
 import { DEATH_EVENT_TYPE } from "../detectors/death/index";
 import { KILL_EVENT_TYPE } from "../detectors/kill/index";
@@ -169,7 +170,7 @@ function eventCells(event: CsvEvent, originT: number): CsvCell[] {
 		Math.round(t * 1000) / 1000,
 		event.detectedAt === undefined
 			? ""
-			: new Date(event.detectedAt).toISOString(),
+			: isoString(Temporal.Instant.fromEpochMilliseconds(event.detectedAt)),
 		Math.round(FieldScores.mean(event.scores) * 1000) / 1000,
 		isComplete(event) ? "yes" : "no",
 	];

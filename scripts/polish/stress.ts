@@ -3,7 +3,7 @@
  * every user-entered text at the longest the site's forms accept (unbroken, wrapping words and minimal variants),
  * mixed in with the dev seed's rows. Runs right after the dev seed and returns the pages showing them, see `build-db.ts`.
  */
-import { addDays, addHours, subMinutes } from "date-fns";
+
 import * as R from "remeda";
 import { resetFaker } from "~/db/seed/core/faker";
 import * as SplatoonFaker from "~/db/seed/core/SplatoonFaker";
@@ -98,6 +98,7 @@ import { USER_REPORT } from "~/features/user-report/user-report-constants";
 import { VOD } from "~/features/vods/vods-constants";
 import { languagesUnified } from "~/modules/i18n/config";
 import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { withoutInfoLogs } from "~/utils/logger";
 import { mySlugify } from "~/utils/slugify";
@@ -1516,20 +1517,20 @@ async function seedTeamEvents(
 	teams: StressTeams,
 	targets: StressTarget[],
 ) {
-	const tomorrow = addDays(new Date(), 1);
+	const tomorrow = timeFromNow({ days: 1 });
 	const name = words(AVAILABILITY.TEAM_EVENT_NAME_MAX_LENGTH);
 
 	for (const [i, eventName] of [
 		name,
 		unbroken(AVAILABILITY.TEAM_EVENT_NAME_MAX_LENGTH),
 	].entries()) {
-		const startsAt = addHours(tomorrow, i * 3);
+		const startsAt = tomorrow.add({ hours: i * 3 });
 		await TeamEventFactory.create({
 			authorId: users.unbroken.id,
 			teamId: teams.unbroken.id,
 			name: eventName,
-			startsAt: startsAt.toTemporalInstant(),
-			endsAt: startsAt.toTemporalInstant().add({ hours: 2 }),
+			startsAt,
+			endsAt: startsAt.add({ hours: 2 }),
 		});
 	}
 
@@ -1789,7 +1790,7 @@ async function seedNotifications({
 					},
 				],
 			},
-			{ createdAt: subMinutes(new Date(), (notifications.length - i) * 7) },
+			{ createdAt: timeAgo({ minutes: (notifications.length - i) * 7 }) },
 		);
 	}
 

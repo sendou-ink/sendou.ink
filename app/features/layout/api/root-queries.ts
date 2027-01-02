@@ -80,7 +80,7 @@ const readSitePreferences = async (_picked: {
 			),
 		},
 		sidenavCollapsed: sidenavSession.getCollapsed(),
-		logoSeason: SiteLogoSeason.at(new Date(), getViewerTimezone()),
+		logoSeason: SiteLogoSeason.at(Temporal.Now.instant(), getViewerTimezone()),
 		devFaviconColors: devFaviconColors(request) ?? null,
 	};
 };

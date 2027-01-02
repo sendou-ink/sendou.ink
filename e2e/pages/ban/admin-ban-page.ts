@@ -32,7 +32,7 @@ export class AdminBanPage {
 	/** Bans the user, until `expiresAt` if given and without an end otherwise. */
 	async banUser(
 		userName: string,
-		options: { expiresAt?: Date; reason?: string } = {},
+		options: { expiresAt?: Temporal.Instant; reason?: string } = {},
 	) {
 		const form = this.locators.banForm;
 
@@ -66,7 +66,7 @@ export class AdminBanPage {
 		await this.save(form);
 	}
 
-	private async fillExpiresAt(expiresAt: Date) {
+	private async fillExpiresAt(expiresAt: Temporal.Instant) {
 		await fillDateTimeField({
 			scope: this.locators.banForm,
 			label: "Ban expiration date",

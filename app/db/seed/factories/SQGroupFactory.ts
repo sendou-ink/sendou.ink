@@ -22,7 +22,7 @@ type Options = {
 	/** Public notes of the members keyed by user id, each written by the member themselves. */
 	notes?: Record<number, string>;
 	/** When the members joined keyed by user id, for those who didn't just now. */
-	joinedAt?: Record<number, Date>;
+	joinedAt?: Record<number, Temporal.Instant>;
 };
 
 /** First of `memberUserIds` is the creator, the rest join like in production. */
@@ -72,7 +72,7 @@ export const { create } = defineFactory({
 		for (const [userId, date] of Object.entries(joinedAt ?? {})) {
 			await db
 				.updateTable("GroupMember")
-				.set({ createdAt: date.toTemporalInstant() })
+				.set({ createdAt: date })
 				.where("groupId", "=", group.id)
 				.where("userId", "=", Number(userId))
 				.execute();

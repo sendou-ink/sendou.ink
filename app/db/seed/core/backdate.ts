@@ -16,18 +16,16 @@ type TimestampColumn<T extends BackdatableTable> = Extract<
 export async function backdate<T extends BackdatableTable>(
 	table: T,
 	id: number,
-	timestamps: Partial<Record<TimestampColumn<T>, Date | Temporal.Instant>>,
+	timestamps: Partial<Record<TimestampColumn<T>, Temporal.Instant>>,
 ) {
 	const assignments: RawBuilder<unknown>[] = [];
 
 	for (const [column, value] of Object.entries(timestamps)) {
-		const time = value as Date | Temporal.Instant | undefined;
+		const time = value as Temporal.Instant | undefined;
 		// callers pass their own optional times through unfiltered
 		if (!time) continue;
 
-		assignments.push(
-			sql`${sql.ref(column)} = ${time instanceof Date ? time.toTemporalInstant() : time}`,
-		);
+		assignments.push(sql`${sql.ref(column)} = ${time}`);
 	}
 
 	if (assignments.length === 0) return;

@@ -361,7 +361,7 @@ async function otherMatches({
 		];
 	});
 
-	const now = Date.now();
+	const now = Temporal.Now.instant().epochMilliseconds;
 	const candidates = candidatesByBracket.flat();
 	const lastReportedAts =
 		await BroadcastCastRepository.findAllLastGameReportedAtByMatchIds(
@@ -544,7 +544,7 @@ async function teamShowcase({
 			seriesName: series.name,
 			results: TeamShowcase.bestResults({
 				userIds,
-				now: new Date(),
+				now: Temporal.Now.instant().epochMilliseconds,
 				weighsTier: false,
 				results: await BroadcastCastRepository.findAllSeriesResultsByUserIds({
 					userIds,
@@ -576,7 +576,7 @@ async function teamShowcase({
 		type: "highlightedResults",
 		results: TeamShowcase.bestResults({
 			userIds,
-			now: new Date(),
+			now: Temporal.Now.instant().epochMilliseconds,
 			weighsTier: true,
 			results: await BroadcastCastRepository.findAllHighlightedResultsByUserIds(
 				{

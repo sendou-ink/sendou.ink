@@ -1,4 +1,3 @@
-import { add, sub } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { backdate } from "~/db/seed/core/backdate";
 import * as SplatoonFaker from "~/db/seed/core/SplatoonFaker";
@@ -17,6 +16,7 @@ import {
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import type { TournamentSummary } from "~/features/tournament-bracket/core/summarizer.server";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { withUserId } from "~/utils/Test";
 import * as GroupMatchContinueVoteRepository from "./GroupMatchContinueVoteRepository.server";
@@ -28,7 +28,7 @@ const setupMatch = async ({
 	isMatchmade,
 	...options
 }: {
-	createdAt?: Date | Temporal.Instant;
+	createdAt?: Temporal.Instant | Temporal.Instant;
 	isMatchmade?: boolean;
 	isReported?: boolean;
 } = {}) => {
@@ -207,7 +207,7 @@ describe("lockMatchWithoutSkillChange", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		try {
 			const { match } = await setupMatch();
-			vi.setSystemTime(add(new Date(), { hours: 1 }));
+			vi.setSystemTime(timeFromNow({ hours: 1 }).epochMilliseconds);
 
 			await SQMatchRepository.lockMatchWithoutSkillChange(match);
 
@@ -748,7 +748,7 @@ describe("reportMapWinner confirmation", () => {
 			const reportedCount = await reportSweep();
 			const originalReportedAt = await decidingMapReportedAt();
 
-			vi.setSystemTime(add(new Date(), { seconds: 5 }));
+			vi.setSystemTime(timeFromNow({ seconds: 5 }).epochMilliseconds);
 			await SQMatchRepository.undoMatchReport({
 				matchId: setup.match.id,
 				requestedByUserId: setup.alphaMembers[0].id,
@@ -1000,7 +1000,7 @@ describe("findRecentFinalizedCancels", () => {
 	});
 
 	test("leaves out cancels finalized before the given time", async () => {
-		const twoDaysAgo = sub(new Date(), { days: 2 });
+		const twoDaysAgo = timeAgo({ days: 2 });
 		const old = await setupMatch();
 		await cancelMatchViaBothTeams(old, { nominatedUserIds: [] });
 		for (const report of await fetchCancelReports(old.match.id)) {
@@ -1025,7 +1025,7 @@ describe("findRecentFinalizedCancels", () => {
 		});
 		const [requesterReport] = await fetchCancelReports(setup.match.id);
 		await backdate("GroupMatchCancelReport", requesterReport.id, {
-			createdAt: sub(new Date(), { days: 2 }),
+			createdAt: timeAgo({ days: 2 }),
 		});
 
 		const cancels = await SQMatchRepository.findRecentFinalizedCancels({
@@ -1107,7 +1107,7 @@ const finalizeTournament = async ({
 	ordinal: number;
 	matchesCount: number;
 	/** When the actor's rating changed, defaults to now. */
-	playedAt?: Date;
+	playedAt?: Temporal.Instant;
 	rosters?: Array<{
 		ordinal: number;
 		matchesCount: number;
@@ -1340,8 +1340,9 @@ describe("findSeasonResultsByUserId", () => {
 
 describe("findSeasonDaySummariesByUserId", () => {
 	const dateOf = (day: number) =>
-		add(new Date("2026-01-01T12:00:00Z"), { days: day });
-	const dayOf = (day: number) => dateOf(day).toISOString().slice(0, 10);
+		Temporal.Instant.from("2026-01-01T12:00:00Z").add({ hours: 24 * day });
+	const dayOf = (day: number) =>
+		dateOf(day).toZonedDateTimeISO("UTC").toPlainDate().toString();
 
 	beforeEach(async () => {
 		await seasonUsers.create(5);
@@ -1452,7 +1453,7 @@ describe("findSeasonDaySummariesByUserId", () => {
 		const teamB = players.slice(FULL_GROUP_SIZE).map((user) => user.id);
 
 		// the second set is the next day in UTC but the same evening in Los Angeles
-		for (const createdAt of [dateOf(0), add(dateOf(0), { hours: 17 })]) {
+		for (const createdAt of [dateOf(0), dateOf(0).add({ hours: 17 })]) {
 			await SQMatchFactory.create(
 				{ alphaUserIds: teamA, bravoUserIds: teamB },
 				{ isConcluded: true, createdAt },

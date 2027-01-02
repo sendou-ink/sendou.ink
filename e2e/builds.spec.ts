@@ -1,4 +1,3 @@
-import { subDays } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import {
@@ -6,6 +5,7 @@ import {
 	RECENT_PATCHES,
 } from "~/features/builds/builds-constants";
 import type { BuildAbilitiesTuple } from "~/modules/in-game-lists/types";
+import { timeAgo } from "~/utils/dates";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import { BuildFormPage } from "./pages/builds/build-form-page";
 import { BuildStatsPage } from "./pages/builds/build-stats-page";
@@ -137,7 +137,7 @@ test.describe("Builds", () => {
 			});
 			await factories.BuildFactory.backdate(
 				olderBuild.id,
-				subDays(new Date(), 1),
+				timeAgo({ days: 1 }),
 			);
 
 			await impersonate(page);
@@ -164,7 +164,7 @@ test.describe("Builds", () => {
 			});
 			await factories.BuildFactory.backdate(
 				olderBuild.id,
-				subDays(new Date(), 1),
+				timeAgo({ days: 1 }),
 			);
 
 			const userBuilds = new UserBuildsPage(page);
@@ -314,7 +314,7 @@ test.describe("Builds", () => {
 			});
 			await factories.BuildFactory.backdate(
 				plusMemberBuild.id,
-				subDays(new Date(), 1),
+				timeAgo({ days: 1 }),
 			);
 			await factories.BuildFactory.create({
 				ownerId: outsider.id,
@@ -354,7 +354,7 @@ test.describe("Builds", () => {
 			});
 			await factories.BuildFactory.backdate(
 				topPlayerBuild.id,
-				subDays(new Date(), 1),
+				timeAgo({ days: 1 }),
 			);
 			await factories.BuildFactory.create({
 				ownerId: otherPlayer.id,
@@ -460,7 +460,10 @@ test.describe("Builds", () => {
 			});
 			await factories.BuildFactory.backdate(
 				outdatedBuild.id,
-				subDays(new Date(RECENT_PATCHES[0].date), 1),
+				Temporal.PlainDate.from(RECENT_PATCHES[0].date)
+					.subtract({ days: 1 })
+					.toZonedDateTime("UTC")
+					.toInstant(),
 			);
 
 			await impersonate(page, NZAP_TEST_ID);
@@ -563,7 +566,7 @@ test.describe("Builds", () => {
 			});
 			await factories.BuildFactory.backdate(
 				olderBuild.id,
-				subDays(new Date(), 1),
+				timeAgo({ days: 1 }),
 			);
 
 			await impersonate(page);

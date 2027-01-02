@@ -247,7 +247,7 @@ describe("trophy list tiers", () => {
 
 		const trophy = await findTrophyByName("Tiered Trophy");
 
-		const expected = daysFromNow(10).getTime();
+		const expected = daysFromNow(10).epochMilliseconds;
 		expect(
 			Math.abs(
 				(trophy?.upcomingTournamentAt?.epochMilliseconds ?? 0) - expected,
@@ -303,7 +303,7 @@ describe("trophy list tiers", () => {
 		return TournamentFactory.create(
 			{
 				authorId,
-				startTimes: [daysFromNow(startInDays).toTemporalInstant()],
+				startTimes: [daysFromNow(startInDays)],
 				trophyId: forTrophyId,
 			},
 			tier ? { tier } : undefined,
@@ -439,7 +439,7 @@ describe("findByCreatorUserId", () => {
 		return TournamentFactory.create(
 			{
 				authorId: otherCreatorId(),
-				startTimes: [daysFromNow(-7).toTemporalInstant()],
+				startTimes: [daysFromNow(-7)],
 				trophyId,
 			},
 			{ tier },
@@ -567,7 +567,9 @@ async function trophyCount() {
 }
 
 const daysFromNow = (days: number) =>
-	new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+	Temporal.Now.instant().add({
+		milliseconds: days * 24 * 60 * 60 * 1000,
+	});
 
 describe("backfill", () => {
 	const users = UserFactory.pool();

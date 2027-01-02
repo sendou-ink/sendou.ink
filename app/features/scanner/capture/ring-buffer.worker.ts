@@ -257,7 +257,7 @@ class Ring {
 				frame.close();
 				continue;
 			}
-			const now = Date.now() / 1000;
+			const now = wallClockSeconds();
 			const keyFrame = now - this.#lastKeyframeAt >= KEYFRAME_INTERVAL_S;
 			if (keyFrame) {
 				this.#lastKeyframeAt = now;
@@ -278,7 +278,7 @@ class Ring {
 		while (true) {
 			const { value: data, done } = await reader.read();
 			if (done || !data) break;
-			const now = Date.now() / 1000;
+			const now = wallClockSeconds();
 			if (!configured) {
 				configured = true;
 				const choice = await firstSupportedAudioCodec(
@@ -423,7 +423,7 @@ class CaptureClock {
 
 	/** Wall-clock seconds for the packet at `timestamp` (microseconds); now when nothing was noted for it. */
 	claim(timestamp: number): number {
-		let wall = Date.now() / 1000;
+		let wall = wallClockSeconds();
 		let claimed = 0;
 		for (const entry of this.#entries) {
 			if (entry.timestamp > timestamp) break;
@@ -459,9 +459,21 @@ class SampleClock {
 			this.#slices.shift();
 		}
 		const slice = this.#slices[0];
-		if (!slice) return Date.now() / 1000;
+		if (!slice) return wallClockSeconds();
 		return slice.wall - Math.max(0, slice.endSample - start) / sampleRate;
 	}
+}
+
+/**
+ * Wall-clock seconds, the same the sampler stamps its frames with. Workers don't get the page's Temporal polyfill:
+ * without native support it is the clock of `performance`, which misses the time the device slept.
+ */
+function wallClockSeconds(): number {
+	const ms =
+		"Temporal" in globalThis
+			? Temporal.Now.instant().epochMilliseconds
+			: performance.timeOrigin + performance.now();
+	return ms / 1000;
 }
 
 /** The loudest sample of the slice's first channel; null when it cannot be read. */

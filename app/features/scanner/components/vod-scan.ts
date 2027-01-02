@@ -525,7 +525,7 @@ export async function startVodScan(
 		await saveVod(
 			{
 				name: file.name,
-				savedAt: Date.now(),
+				savedAt: Temporal.Now.instant().epochMilliseconds,
 			},
 			events.map((event) => ({
 				...detectionOf(event),

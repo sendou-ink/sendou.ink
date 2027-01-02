@@ -26,7 +26,7 @@ describe("calendarWeek", () => {
 	// 10:00 is still Sunday 21:00 UTC, so the user sees Jan 12–18 but the query fetched up to ~Jan 13
 	test("fetches events for the whole week shown to a user ahead of UTC", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(new Date("2026-01-11T21:00:00Z"));
+		vi.setSystemTime("2026-01-11T21:00:00Z");
 
 		const author = await UserFactory.createRegular();
 		await CalendarEventFactory.create({
@@ -43,7 +43,7 @@ describe("calendarWeek", () => {
 
 	test("control: same event is returned once the server clock reaches the same week", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(new Date("2026-01-12T12:00:00Z"));
+		vi.setSystemTime("2026-01-12T12:00:00Z");
 
 		const author = await UserFactory.createRegular();
 		await CalendarEventFactory.create({
@@ -60,7 +60,7 @@ describe("calendarWeek", () => {
 
 	test("leaves out the events of the next week in the middle of a week", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(new Date("2026-01-14T12:00:00Z"));
+		vi.setSystemTime("2026-01-14T12:00:00Z");
 
 		const author = await UserFactory.createRegular();
 		for (const [name, startTime] of [
@@ -71,7 +71,7 @@ describe("calendarWeek", () => {
 				authorId: author.id,
 				name,
 				tags: null,
-				startTimes: [new Date(startTime).toTemporalInstant()],
+				startTimes: [Temporal.Instant.from(startTime)],
 			});
 		}
 

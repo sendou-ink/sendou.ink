@@ -34,14 +34,14 @@ export function startOfMonth() {
 }
 
 async function cachedState() {
-	if (cached && Date.now() - cached.checkedAt < CACHE_MS) return cached;
+	if (cached && performance.now() - cached.checkedAt < CACHE_MS) return cached;
 
 	const settings = await VoiceRepository.findSettings();
 	const minutes = await monthParticipantMinutes();
 	cached = {
 		settings,
 		isOverBudget: VoiceCost.isOverBudget(minutes),
-		checkedAt: Date.now(),
+		checkedAt: performance.now(),
 	};
 
 	return cached;

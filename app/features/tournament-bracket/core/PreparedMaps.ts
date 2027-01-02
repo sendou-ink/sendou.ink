@@ -1,7 +1,7 @@
-import { hoursToMilliseconds } from "date-fns";
 import * as R from "remeda";
 import type { PreparedMaps } from "~/db/tables-json";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
+import { hoursToMilliseconds } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { isEliminationType } from "../tournament-bracket-utils";
 import { type Bracket, createBracket } from "./Bracket";
@@ -384,7 +384,8 @@ function registeredTeamCount({
 	}
 
 	const closesIn =
-		tournament.registrationClosesAt.epochMilliseconds - Date.now();
+		tournament.registrationClosesAt.epochMilliseconds -
+		Temporal.Now.instant().epochMilliseconds;
 	if (closesIn > REGISTRATION_CLOSING_SOON_MS) return null;
 
 	return { count: teams.length, isExact: false };

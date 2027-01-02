@@ -32,7 +32,7 @@ describe("EventCalendar", () => {
 		"highlights the visitor's current day as today $why",
 		async ({ now, timeZone, expected }) => {
 			vi.useFakeTimers({ toFake: ["Date"] });
-			vi.setSystemTime(new Date(now));
+			vi.setSystemTime(now);
 			vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue(timeZone);
 
 			const screen = await renderNovember2026();

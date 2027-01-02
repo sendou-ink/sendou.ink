@@ -2,7 +2,7 @@ import { sql } from "kysely";
 import { db } from "~/db/sql";
 
 /** Finalized online tournaments (no venue, no league, no test) starting since the date, oldest first. */
-export async function onlineTournamentIds(since: Date) {
+export async function onlineTournamentIds(since: Temporal.Instant) {
 	const rows = await db
 		.selectFrom("Tournament")
 		.innerJoin("CalendarEvent", "CalendarEvent.tournamentId", "Tournament.id")
@@ -19,7 +19,7 @@ export async function onlineTournamentIds(since: Date) {
 		.select("Tournament.id")
 		.where("Tournament.isFinalized", "=", 1)
 		.where("CalendarEventVenue.eventId", "is", null)
-		.where("CalendarEventDate.startsAt", ">=", since.toTemporalInstant())
+		.where("CalendarEventDate.startsAt", ">=", since)
 		.where(
 			sql<number>`json_extract("Tournament"."settings", '$.isTest')`,
 			"is not",

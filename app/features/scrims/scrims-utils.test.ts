@@ -75,9 +75,7 @@ describe("generateTimeOptions", () => {
 		const result = generateTimeOptions(start, end);
 
 		for (const time of result) {
-			const date = new Date(time.epochMilliseconds);
-			expect(date.getSeconds()).toBe(0);
-			expect(date.getMilliseconds()).toBe(0);
+			expect(time.epochMilliseconds % 60_000).toBe(0);
 		}
 	});
 

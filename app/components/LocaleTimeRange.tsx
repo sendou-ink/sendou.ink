@@ -9,8 +9,6 @@ interface LocaleTimeRangeProps {
 	options: Intl.DateTimeFormatOptions;
 	class?: string;
 	inline?: boolean;
-	/** The date is built from local date parts, see `useDateTimeFormat` */
-	wallClock?: boolean;
 	"data-testid"?: string;
 }
 
@@ -20,9 +18,7 @@ interface LocaleTimeRangeProps {
  * reserves one line of height to avoid layout shift.
  */
 export function LocaleTimeRange(props: LocaleTimeRangeProps) {
-	const { formatter, isLoaded } = useDateTimeFormat(() => props.options, {
-		wallClock: () => props.wallClock,
-	});
+	const { formatter, isLoaded } = useDateTimeFormat(() => props.options);
 
 	return (
 		<span

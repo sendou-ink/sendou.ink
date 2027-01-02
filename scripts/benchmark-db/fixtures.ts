@@ -1,4 +1,3 @@
-import { addWeeks } from "date-fns";
 import { sql } from "kysely";
 import { db } from "~/db/sql";
 import type { Tables } from "~/db/tables";
@@ -13,6 +12,7 @@ import type {
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
+import { timeFromNow } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 
 export interface Fixtures {
@@ -998,7 +998,7 @@ async function resolveHeavyOrg() {
 		.executeTakeFirst();
 	if (!latestEvent) return null;
 
-	const latestEventDate = new Date(latestEvent.startsAt.epochMilliseconds);
+	const latestEventDate = latestEvent.startsAt.toZonedDateTimeISO("UTC");
 	const windowStart = latestEvent.startsAt.subtract({ hours: 90 * 24 });
 
 	return {
@@ -1006,8 +1006,8 @@ async function resolveHeavyOrg() {
 		slug: orgRow.slug,
 		memberUserId: member.userId,
 		seriesSubstring: latestEvent.name.slice(0, 10),
-		eventMonth: latestEventDate.getUTCMonth(),
-		eventYear: latestEventDate.getUTCFullYear(),
+		eventMonth: latestEventDate.month - 1,
+		eventYear: latestEventDate.year,
 		windowStart,
 		windowEnd: latestEvent.startsAt,
 	};
@@ -1647,10 +1647,7 @@ function resolveAvailabilityWindow() {
 	return {
 		weekStartsAt: current.startsAt,
 		startsAt: current.startsAt,
-		endsAt: Availability.weekRange(
-			addWeeks(new Date(), 1).toTemporalInstant(),
-			"UTC",
-		).endsAt,
+		endsAt: Availability.weekRange(timeFromNow({ weeks: 1 }), "UTC").endsAt,
 	};
 }
 

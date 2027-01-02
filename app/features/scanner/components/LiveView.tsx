@@ -3,6 +3,7 @@
  * capture preview, the LIVE/IDLE status line, Stop — over the same
  * SessionView. The capture itself lives in live-session.ts and outlives this view.
  */
+
 import { createEffect } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { Square } from "~/components/icons/lucide";
@@ -22,6 +23,7 @@ import {
 	sessionClips,
 	useFeed,
 } from "./events-feed";
+import { utcDay } from "./format";
 import styles from "./LiveView.module.css";
 import {
 	saveCurrentFrameAsFixture,
@@ -126,7 +128,7 @@ export function LiveView() {
 									originT: session()?.originT ?? 0,
 								}}
 								clipsByMatch={info.clipsByMatch}
-								fileBase={`scanner-${new Date(session()?.startedAt ?? Date.now()).toISOString().slice(0, 10)}`}
+								fileBase={`scanner-${utcDay(session()?.startedAt ?? Temporal.Now.instant().epochMilliseconds)}`}
 							/>
 							<SendouButton
 								size="small"
@@ -173,7 +175,9 @@ export function LiveView() {
 									<>
 										since{" "}
 										<LocaleTime
-											date={new Date(live().since!)}
+											date={Temporal.Instant.fromEpochMilliseconds(
+												live().since!,
+											)}
 											options={{ timeStyle: "short" }}
 											inline
 										/>

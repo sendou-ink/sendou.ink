@@ -132,7 +132,6 @@ function MonthYearSpan(props: { monthYear: MonthYear }) {
 			to={span().to}
 			options={{ month: "numeric", year: "numeric" }}
 			inline
-			wallClock
 			data-testid={`xsearch-select-option-${monthYearToKey(props.monthYear)}`}
 		/>
 	);
@@ -205,11 +204,11 @@ function keyToMonthYear(key: string): MonthYear {
 function monthYearSpanTextValue(monthYear: MonthYear) {
 	const span = monthYearToSpan(monthYear);
 
-	return `${monthYearOfDate(span.from)} - ${monthYearOfDate(span.to)}`;
+	return `${monthYearText(span.from)} - ${monthYearText(span.to)}`;
 }
 
-function monthYearOfDate(date: Date) {
-	return `${date.getMonth() + 1}/${date.getFullYear()}`;
+function monthYearText({ month, year }: Temporal.PlainYearMonth) {
+	return `${month}/${year}`;
 }
 
 function monthYearsGroupedByYear(monthYears: Array<MonthYear>) {

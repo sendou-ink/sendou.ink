@@ -29,7 +29,7 @@ function fakeEnvironment(storage = new Map<string, string>()) {
 					}
 				},
 			},
-			now: () => Date.now(),
+			now: () => Temporal.Now.instant().epochMilliseconds,
 		},
 		hide: () => {
 			state.visibilityState = "hidden";

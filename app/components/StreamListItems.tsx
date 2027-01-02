@@ -15,7 +15,7 @@ import { ListLink } from "./ListItem";
 import styles from "./StreamListItems.module.css";
 import { TierPill } from "./TierPill";
 
-const WHOLE_MINUTES = { alignTo: new Date(0) };
+const WHOLE_MINUTES = { alignTo: Temporal.Instant.fromEpochMilliseconds(0) };
 
 export function StreamListItems(props: {
 	streams: SidebarStream[];
@@ -30,8 +30,10 @@ export function StreamListItems(props: {
 	const now = useAutoRerender("minute", WHOLE_MINUTES);
 	// to the minute, as a live stream's start can be the moment it was read
 	const hasStarted = (stream: SidebarStream) =>
-		stream.startsAt.round({ smallestUnit: "minute", roundingMode: "floor" })
-			.epochMilliseconds <= now().getTime();
+		Temporal.Instant.compare(
+			stream.startsAt.round({ smallestUnit: "minute", roundingMode: "floor" }),
+			now(),
+		) <= 0;
 
 	return (
 		<For each={props.streams} keyed={(stream) => stream.id}>

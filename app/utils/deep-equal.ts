@@ -23,9 +23,6 @@ export function isDeepEqual<T>(data: T, other: T): boolean {
 
 	if (data instanceof Map) return isEqualMap(data, other as typeof data);
 	if (data instanceof Set) return isEqualSet(data, other as typeof data);
-	if (data instanceof Date) {
-		return data.getTime() === (other as typeof data).getTime();
-	}
 	if (data instanceof RegExp) return String(data) === String(other);
 	// contents can only be read asynchronously, so only the very same file is equal
 	if (data instanceof Blob) return false;
@@ -84,7 +81,7 @@ function isEqualSet(data: Set<unknown>, other: Set<unknown>) {
 	return true;
 }
 
-function isTemporal(value: object): value is ComparableTemporal {
+export function isTemporal(value: object): value is ComparableTemporal {
 	return Object.prototype.toString.call(value).startsWith("[object Temporal.");
 }
 

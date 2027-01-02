@@ -1225,8 +1225,7 @@ const COUNTDOWN_UNITS_NEAR = ["hours", "minutes", "seconds"] as const;
 function CountdownWidget(props: { title: string; date: Temporal.Instant }) {
 	const { t } = useTranslation(["user"]);
 	const now = useAutoRerender("second");
-	const remaining = () =>
-		Countdown.remainingUntil(now(), new Date(props.date.epochMilliseconds));
+	const remaining = () => Countdown.remainingUntil(now(), props.date);
 
 	return (
 		<div class="stack sm items-center">

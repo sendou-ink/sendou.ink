@@ -62,7 +62,7 @@ type Serialize<T> = T extends
 	| undefined
 	| TemporalObject
 	? T
-	: T extends Date | URL
+	: T extends URL
 		? string
 		: T extends ((...args: any[]) => unknown) | symbol
 			? undefined

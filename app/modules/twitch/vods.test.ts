@@ -40,7 +40,7 @@ describe("parseTwitchDuration()", () => {
 });
 
 describe("archiveVideoCheckAfter()", () => {
-	const createdAt = new Date("2026-11-01T12:00:00Z");
+	const createdAt = Temporal.Instant.from("2026-11-01T12:00:00Z");
 
 	test.each([
 		{

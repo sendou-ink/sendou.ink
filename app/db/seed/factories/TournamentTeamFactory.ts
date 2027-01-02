@@ -21,7 +21,7 @@ type InsertArgs = Omit<
 	/** Counterpick map pool, for tournaments whose map picking style asks teams for one. */
 	mapPool?: MapPool;
 	/** When the team registered, for one that should look older than now. */
-	registeredAt?: Date;
+	registeredAt?: Temporal.Instant;
 };
 
 type Options = {

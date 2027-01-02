@@ -16,7 +16,8 @@ export const NotifyCheckInStartRoutine = new Routine({
 	func: async () => {
 		// rounded down to the run's slot so a run starting late doesn't skip or repeat check-ins
 		const checkInOpenedUntil =
-			Math.floor(Date.now() / RUN_INTERVAL_MS) * RUN_INTERVAL_MS;
+			Math.floor(Temporal.Now.instant().epochMilliseconds / RUN_INTERVAL_MS) *
+			RUN_INTERVAL_MS;
 		const checkInOpenedAfter = Math.max(
 			checkInsNotifiedUntil ?? checkInOpenedUntil - RUN_INTERVAL_MS,
 			checkInOpenedUntil - MAX_CATCH_UP_MS,

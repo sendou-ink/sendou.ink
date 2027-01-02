@@ -54,7 +54,9 @@ async function poll() {
 	}
 
 	const pageLoadedAt =
-		data.now - (Date.now() - performance.timeOrigin) - CLOCK_SKEW_GRACE_MS;
+		data.now -
+		(Temporal.Now.instant().epochMilliseconds - performance.timeOrigin) -
+		CLOCK_SKEW_GRACE_MS;
 
 	update(data.entries.filter((entry) => entry.lastAt >= pageLoadedAt));
 }

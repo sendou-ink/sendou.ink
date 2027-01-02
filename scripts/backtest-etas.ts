@@ -11,7 +11,6 @@
  *                                                          any `OnlineConstants` field takes a list,
  *                                                          every combination, one summary line each
  */
-import { isValid } from "date-fns";
 import * as R from "remeda";
 import { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentData } from "~/features/tournament-bracket/core/Tournament.server";
@@ -381,20 +380,26 @@ function parseArgs(argv: string[]) {
 		const raw = value(name);
 		if (raw === undefined) return undefined;
 
-		const parsed = new Date(raw);
-		if (!isValid(parsed)) {
-			throw new Error(`--${name} must be a date like ${DEFAULT_SINCE}`);
+		try {
+			return startOfDay(raw);
+		} catch (error) {
+			throw new Error(`--${name} must be a date like ${DEFAULT_SINCE}`, {
+				cause: error,
+			});
 		}
-		return parsed;
 	};
 
 	return {
 		id: positiveInteger("id"),
 		sample: positiveInteger("sample") ?? DEFAULT_SAMPLE,
-		since: date("since") ?? new Date(DEFAULT_SINCE),
+		since: date("since") ?? startOfDay(DEFAULT_SINCE),
 		step: positiveInteger("step") ?? DEFAULT_STEP_MINUTES,
 		constants: R.mapToObj(CONSTANT_KEYS, (key) => [key, numberList(key)]),
 	};
+}
+
+function startOfDay(date: string) {
+	return Temporal.PlainDate.from(date).toZonedDateTime("UTC").toInstant();
 }
 
 main().catch((error) => {

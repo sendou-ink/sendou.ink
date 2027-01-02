@@ -1,4 +1,3 @@
-import { addWeeks } from "date-fns";
 import * as R from "remeda";
 import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -7,6 +6,7 @@ import * as TeamEventFactory from "~/db/seed/factories/TeamEventFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { viewerTimezoneAsyncLocalStorage } from "~/features/timezone/timezone-context.server";
+import { timeFromNow } from "~/utils/dates";
 import { callMutation } from "~/utils/Test";
 import * as mutations from "../api/schedule-mutations";
 import { AVAILABILITY } from "../availability-constants";
@@ -202,7 +202,7 @@ describe("ScheduleViews.myScheduleData", () => {
 		test.each(nearDstChange)(
 			"shows the week after the current one as the next week: $why",
 			async ({ now }) => {
-				vi.setSystemTime(new Date(now));
+				vi.setSystemTime(now);
 				const user = await UserFactory.createRegular();
 
 				const data = await inNewYork(() =>
@@ -210,7 +210,7 @@ describe("ScheduleViews.myScheduleData", () => {
 				);
 
 				const currentWeek = Availability.weekRange(
-					new Date(now).toTemporalInstant(),
+					Temporal.Instant.from(now),
 					NEW_YORK,
 				);
 				expect(data.weeks[0].weekStartsAt).toEqual(currentWeek.startsAt);
@@ -219,10 +219,10 @@ describe("ScheduleViews.myScheduleData", () => {
 		);
 
 		test.each(nearDstChange)("saves the next week: $why", async ({ now }) => {
-			vi.setSystemTime(new Date(now));
+			vi.setSystemTime(now);
 			await UserFactory.createRegular();
 			const nextWeekStartsAt = Availability.weekRange(
-				new Date(now).toTemporalInstant(),
+				Temporal.Instant.from(now),
 				NEW_YORK,
 			).endsAt;
 
@@ -243,10 +243,7 @@ describe("ScheduleViews.myScheduleData", () => {
 
 describe("ScheduleViews.friendWeeks", () => {
 	const nextWeekStartsAt = () =>
-		Availability.weekStartsAt(
-			addWeeks(new Date(), 1).toTemporalInstant(),
-			HELSINKI,
-		);
+		Availability.weekStartsAt(timeFromNow({ weeks: 1 }), HELSINKI);
 
 	const weeksOf = async (userId: number) => {
 		const schedules = await ScheduleViews.friendWeeks({
@@ -710,7 +707,7 @@ describe("ScheduleViews.windowSchedules", () => {
 
 function weekStartsAtIn(weeksFromNow: number) {
 	return Availability.weekStartsAt(
-		addWeeks(new Date(), weeksFromNow).toTemporalInstant(),
+		timeFromNow({ weeks: weeksFromNow }),
 		TIMEZONE,
 	);
 }

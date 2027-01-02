@@ -1,4 +1,3 @@
-import { differenceInMinutes } from "date-fns";
 import type { Tables } from "~/db/tables";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as LiveStreamRepository from "~/features/live-streams/LiveStreamRepository.server";
@@ -13,12 +12,14 @@ import { getStreams } from "~/modules/twitch/streams";
 import { hasTwitchEnvVars } from "~/modules/twitch/utils.server";
 import { getLiveStreams as getYoutubeLiveStreams } from "~/modules/youtube/streams";
 import { hasYoutubeEnvVars } from "~/modules/youtube/utils.server";
+import { minutesToMilliseconds } from "~/utils/dates";
 import { Routine } from "./routine.server";
 
-const TOURNAMENT_STREAM_SYNC_INTERVAL_MINS = 30;
+const TOURNAMENT_STREAM_SYNC_INTERVAL_MS = minutesToMilliseconds(30);
 const YOUTUBE_SEARCH_INTERVAL_MINS = 20;
 const YOUTUBE_SEARCH_INTERVAL_DURING_TOURNAMENTS_MINS = 10;
-let lastTournamentStreamSync: Date | null = null;
+/** `performance.now()` */
+let lastTournamentStreamSyncAt: number | null = null;
 
 export const SyncLiveStreamsRoutine = new Routine({
 	name: "SyncLiveStreams",
@@ -192,11 +193,10 @@ async function findTournamentStreams(
 async function insertTournamentStreamersThrottled(
 	tournamentStreams: Awaited<ReturnType<typeof findTournamentStreams>>,
 ) {
-	const now = new Date();
+	const now = performance.now();
 	if (
-		lastTournamentStreamSync &&
-		differenceInMinutes(now, lastTournamentStreamSync) <
-			TOURNAMENT_STREAM_SYNC_INTERVAL_MINS
+		lastTournamentStreamSyncAt !== null &&
+		now - lastTournamentStreamSyncAt < TOURNAMENT_STREAM_SYNC_INTERVAL_MS
 	) {
 		return;
 	}
@@ -209,5 +209,5 @@ async function insertTournamentStreamersThrottled(
 			account: stream.account,
 		})),
 	);
-	lastTournamentStreamSync = now;
+	lastTournamentStreamSyncAt = now;
 }

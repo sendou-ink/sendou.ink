@@ -30,7 +30,7 @@ const startedSeasons = Seasons.allStarted(Temporal.Now.instant());
 const newestSeason = startedSeasons[0];
 const oldestSeason = startedSeasons.at(-1)!;
 const notStartedSeason = newestSeason + 1000;
-const currentYear = new Date().getFullYear();
+const currentYear = Temporal.Now.plainDateISO().year;
 
 describe("userResultsSearchParams", () => {
 	test("round-trips", () => {
@@ -115,13 +115,13 @@ describe("userSeasonsSearchParams", () => {
 		vi.useFakeTimers();
 		try {
 			// crawler or a user replays ?season=1 a few days before season 1 opens
-			vi.setSystemTime(new Date("2023-09-01T00:00:00.000Z"));
+			vi.setSystemTime("2023-09-01T00:00:00.000Z");
 			expect(
 				userSeasonsSearchParams.parse(new URLSearchParams("season=1")).season,
 			).toBe(null);
 
 			// season 1 has now started; the same URL should decode to season 1
-			vi.setSystemTime(new Date("2023-09-20T00:00:00.000Z"));
+			vi.setSystemTime("2023-09-20T00:00:00.000Z");
 			expect(
 				userSeasonsSearchParams.parse(new URLSearchParams("season=1")).season,
 			).toBe(1);

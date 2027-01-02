@@ -63,7 +63,7 @@ export function attachComposerEditor(
 			history,
 			{ draft: next, caret },
 			kind,
-			Date.now(),
+			performance.now(),
 		);
 		publish(caret, typed);
 	};

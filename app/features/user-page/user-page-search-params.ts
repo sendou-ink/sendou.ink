@@ -15,6 +15,7 @@ import {
 import { mainWeaponIds } from "~/modules/in-game-lists/weapon-ids";
 import * as SearchParams from "~/modules/search-params/search-params";
 import { SP } from "~/modules/search-params/search-params";
+import { localTimeZone } from "~/utils/dates";
 import { numericEnum } from "~/utils/schema";
 import {
 	BUILD_VISIBILITIES,
@@ -30,7 +31,7 @@ const resultYear = v.pipe(
 	v.number(),
 	v.integer(),
 	v.minValue(RESULTS_FIRST_YEAR),
-	v.check((year) => year <= new Date().getFullYear()),
+	v.check((year) => year <= Temporal.Now.plainDateISO(localTimeZone()).year),
 );
 
 const resultsFilterName = v.nullable(

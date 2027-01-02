@@ -1,4 +1,3 @@
-import { add, sub } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
 import * as FriendshipFactory from "~/db/seed/factories/FriendshipFactory";
@@ -6,6 +5,7 @@ import * as ScrimPostFactory from "~/db/seed/factories/ScrimPostFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import { DuplicateEntryError } from "~/utils/errors";
 import { withNoUser, withUserId } from "~/utils/Test";
 import type { AssociationVisibility } from "../associations/associations-types";
@@ -14,17 +14,15 @@ import { SCRIM } from "./scrims-constants";
 
 const users = UserFactory.pool();
 
-const BOOKED_AT = add(new Date(), { hours: 10 });
+const BOOKED_AT = timeFromNow({ hours: 10 });
 
 /** In whole seconds, as the database returns it. */
-const instant = (date: Date) =>
-	date
-		.toTemporalInstant()
-		.round({ smallestUnit: "second", roundingMode: "floor" });
+const instant = (date: Temporal.Instant) =>
+	date.round({ smallestUnit: "second", roundingMode: "floor" });
 
 const WINDOW = {
-	startTime: instant(sub(BOOKED_AT, { hours: 1 })),
-	endTime: instant(add(BOOKED_AT, { hours: 1 })),
+	startTime: instant(BOOKED_AT.subtract({ hours: 1 })),
+	endTime: instant(BOOKED_AT.add({ hours: 1 })),
 };
 
 /**
@@ -38,13 +36,13 @@ async function createBookedRangeScrim({
 	windowOpensInMinutes: number;
 	bookedInMinutes: number;
 }) {
-	const now = new Date();
-	const bookedAt = add(now, { minutes: bookedInMinutes });
+	const now = Temporal.Now.instant();
+	const bookedAt = now.add({ minutes: bookedInMinutes });
 
 	const { id } = await ScrimPostFactory.create(
 		{
-			startsAt: instant(add(now, { minutes: windowOpensInMinutes })),
-			rangeEndsAt: instant(add(now, { minutes: windowOpensInMinutes + 120 })),
+			startsAt: instant(now.add({ minutes: windowOpensInMinutes })),
+			rangeEndsAt: instant(now.add({ minutes: windowOpensInMinutes + 120 })),
 			users: [{ userId: users.id(1), isOwner: 1 }],
 		},
 		{
@@ -90,7 +88,7 @@ describe("findPendingOverlapsForUsers", () => {
 
 	test("returns a ranged post whose interval overlaps the window even if its start is outside", async () => {
 		const { id: postId } = await ScrimPostFactory.create({
-			startsAt: instant(sub(BOOKED_AT, { hours: 2 })),
+			startsAt: instant(BOOKED_AT.subtract({ hours: 2 })),
 			rangeEndsAt: instant(BOOKED_AT),
 			users: [{ userId: users.id(1), isOwner: 1 }],
 		});
@@ -106,8 +104,8 @@ describe("findPendingOverlapsForUsers", () => {
 
 	test("does not return a ranged post whose interval does not overlap the window", async () => {
 		await ScrimPostFactory.create({
-			startsAt: instant(sub(BOOKED_AT, { hours: 5 })),
-			rangeEndsAt: instant(sub(BOOKED_AT, { hours: 3 })),
+			startsAt: instant(BOOKED_AT.subtract({ hours: 5 })),
+			rangeEndsAt: instant(BOOKED_AT.subtract({ hours: 3 })),
 			users: [{ userId: users.id(1), isOwner: 1 }],
 		});
 
@@ -181,7 +179,7 @@ describe("findPendingOverlapsForUsers", () => {
 	test("returns pending request ids whose effective time falls in the window", async () => {
 		const { id: postId } = await ScrimPostFactory.create(
 			{
-				startsAt: instant(add(BOOKED_AT, { hours: 3 })),
+				startsAt: instant(BOOKED_AT.add({ hours: 3 })),
 				users: [{ userId: users.id(3), isOwner: 1 }],
 			},
 			{
@@ -210,14 +208,14 @@ describe("findPendingOverlapsForUsers", () => {
 	test("does not return pending requests whose effective time is outside the window", async () => {
 		await ScrimPostFactory.create(
 			{
-				startsAt: instant(add(BOOKED_AT, { hours: 3 })),
+				startsAt: instant(BOOKED_AT.add({ hours: 3 })),
 				users: [{ userId: users.id(3), isOwner: 1 }],
 			},
 			{
 				requests: [
 					{
 						users: [{ userId: users.id(1), isOwner: 1 }],
-						startsAt: instant(add(BOOKED_AT, { hours: 3 })),
+						startsAt: instant(BOOKED_AT.add({ hours: 3 })),
 					},
 				],
 			},
@@ -234,7 +232,7 @@ describe("findPendingOverlapsForUsers", () => {
 	});
 
 	test("returns a post and request that already started but are still listed", async () => {
-		const startedAt = sub(new Date(), { minutes: 10 });
+		const startedAt = timeAgo({ minutes: 10 });
 		const { id: postId } = await ScrimPostFactory.create(
 			{
 				startsAt: instant(startedAt),
@@ -247,8 +245,8 @@ describe("findPendingOverlapsForUsers", () => {
 		const { posts, requestIds } =
 			await ScrimPostRepository.findPendingOverlapsForUsers({
 				userIds: [users.id(1), users.id(2)],
-				startTime: instant(sub(startedAt, { hours: 1 })),
-				endTime: instant(add(startedAt, { hours: 1 })),
+				startTime: instant(startedAt.subtract({ hours: 1 })),
+				endTime: instant(startedAt.add({ hours: 1 })),
 				excludePostId: -1,
 			});
 
@@ -257,7 +255,7 @@ describe("findPendingOverlapsForUsers", () => {
 	});
 
 	test("does not return a post that is no longer listed", async () => {
-		const startedAt = sub(new Date(), {
+		const startedAt = timeAgo({
 			hours: SCRIM.LISTED_HOURS_AFTER_START,
 			minutes: 10,
 		});
@@ -268,8 +266,8 @@ describe("findPendingOverlapsForUsers", () => {
 
 		const { posts } = await ScrimPostRepository.findPendingOverlapsForUsers({
 			userIds: [users.id(1)],
-			startTime: instant(sub(startedAt, { hours: 1 })),
-			endTime: instant(add(startedAt, { hours: 1 })),
+			startTime: instant(startedAt.subtract({ hours: 1 })),
+			endTime: instant(startedAt.add({ hours: 1 })),
 			excludePostId: -1,
 		});
 
@@ -375,10 +373,10 @@ describe("findUserScrims", () => {
 	});
 
 	test("lists an unbooked post for as long as its time range is open", async () => {
-		const now = new Date();
+		const now = Temporal.Now.instant();
 		const { id } = await ScrimPostFactory.create({
-			startsAt: instant(add(now, { hours: -2 })),
-			rangeEndsAt: instant(add(now, { hours: 1 })),
+			startsAt: instant(now.add({ hours: -2 })),
+			rangeEndsAt: instant(now.add({ hours: 1 })),
 			isScheduledForFuture: true,
 			users: [{ userId: users.id(1), isOwner: 1 }],
 		});
@@ -389,10 +387,10 @@ describe("findUserScrims", () => {
 	});
 
 	test("drops a looking now post once its time range has closed", async () => {
-		const now = new Date();
+		const now = Temporal.Now.instant();
 		const { id } = await ScrimPostFactory.create({
-			startsAt: instant(add(now, { hours: -4 })),
-			rangeEndsAt: instant(add(now, { hours: -1 })),
+			startsAt: instant(now.add({ hours: -4 })),
+			rangeEndsAt: instant(now.add({ hours: -1 })),
 			isScheduledForFuture: false,
 			users: [{ userId: users.id(1), isOwner: 1 }],
 		});
@@ -424,13 +422,13 @@ describe("findUserScrims", () => {
 	])(
 		"unbooked $why half an hour ago",
 		async ({ isScheduledForFuture, rangeEndsInMinutes, isListed }) => {
-			const now = new Date();
+			const now = Temporal.Now.instant();
 			const { id } = await ScrimPostFactory.create({
-				startsAt: instant(add(now, { minutes: -30 })),
+				startsAt: instant(now.add({ minutes: -30 })),
 				rangeEndsAt:
 					rangeEndsInMinutes === null
 						? null
-						: instant(add(now, { minutes: rangeEndsInMinutes })),
+						: instant(now.add({ minutes: rangeEndsInMinutes })),
 				isScheduledForFuture,
 				users: [{ userId: users.id(1), isOwner: 1 }],
 			});
@@ -498,12 +496,12 @@ describe("findAcceptedScrimsBetweenTwoTimestamps", () => {
 	});
 
 	const startingWithinTheHour = async () => {
-		const now = new Date();
+		const now = Temporal.Now.instant();
 
 		return ScrimPostRepository.findAcceptedScrimsBetweenTwoTimestamps({
-			startTime: now.toTemporalInstant(),
-			endTime: now.toTemporalInstant().add({ hours: 1 }),
-			excludeRecentlyCreated: now.toTemporalInstant().add({ minutes: 1 }),
+			startTime: now,
+			endTime: now.add({ hours: 1 }),
+			excludeRecentlyCreated: now.add({ minutes: 1 }),
 		});
 	};
 
@@ -632,7 +630,7 @@ describe("acceptRequest", () => {
 	const setupPostWithRequest = async ({
 		requestStartsAt,
 	}: {
-		requestStartsAt?: Date;
+		requestStartsAt?: Temporal.Instant;
 	} = {}) => {
 		const { id: postId } = await ScrimPostFactory.create({
 			startsAt: instant(BOOKED_AT),
@@ -670,7 +668,7 @@ describe("acceptRequest", () => {
 	});
 
 	test("room expiry follows the accepted request's start time when it has one", async () => {
-		const requestStartsAt = add(BOOKED_AT, { hours: 5 });
+		const requestStartsAt = BOOKED_AT.add({ hours: 5 });
 		const { postId, requestId } = await setupPostWithRequest({
 			requestStartsAt,
 		});
@@ -785,7 +783,10 @@ describe("relist", () => {
 				visibility: {
 					forAssociation: association.id,
 					notFoundInstructions: [
-						{ at: instant(sub(BOOKED_AT, { hours: 2 })), forAssociation: null },
+						{
+							at: instant(BOOKED_AT.subtract({ hours: 2 })),
+							forAssociation: null,
+						},
 					],
 				},
 				users: [
@@ -842,10 +843,10 @@ describe("relist", () => {
 		const original = await rawPost(postId);
 		const relisted = await rawPost(newPostId!);
 		expect(relisted.startsAt.epochMilliseconds).toBeGreaterThanOrEqual(
-			Date.now(),
+			Temporal.Now.instant().epochMilliseconds,
 		);
 		expect(relisted.startsAt.epochMilliseconds).toBeLessThanOrEqual(
-			add(new Date(), { minutes: 30 }).getTime(),
+			timeFromNow({ minutes: 30 }).epochMilliseconds,
 		);
 		expect(relisted.rangeEndsAt).toEqual(original.rangeEndsAt);
 	});
@@ -855,8 +856,8 @@ describe("findAllRelevant visibility", () => {
 	const ownerId = () => users.id(1);
 	const viewerId = () => users.id(2);
 
-	const past = () => instant(sub(new Date(), { hours: 1 }));
-	const future = () => instant(add(new Date(), { hours: 1 }));
+	const past = () => instant(timeAgo({ hours: 1 }));
+	const future = () => instant(timeFromNow({ hours: 1 }));
 
 	beforeEach(async () => {
 		await users.create(2);
@@ -1051,7 +1052,7 @@ describe("findAllRelevant", () => {
 	test("lists a plain booked scrim that started inside the listed hours", async () => {
 		const { id } = await ScrimPostFactory.create(
 			{
-				startsAt: instant(sub(new Date(), { minutes: 10 })),
+				startsAt: instant(timeAgo({ minutes: 10 })),
 				users: [{ userId: ownerId(), isOwner: 1 }],
 			},
 			{
@@ -1067,9 +1068,9 @@ describe("findAllRelevant", () => {
 	test("drops an unbooked range post once its window opened before the listed hours", async () => {
 		const { id } = await ScrimPostFactory.create({
 			startsAt: instant(
-				sub(new Date(), { hours: SCRIM.LISTED_HOURS_AFTER_START, minutes: 10 }),
+				timeAgo({ hours: SCRIM.LISTED_HOURS_AFTER_START, minutes: 10 }),
 			),
-			rangeEndsAt: instant(add(new Date(), { minutes: 30 })),
+			rangeEndsAt: instant(timeFromNow({ minutes: 30 })),
 			users: [{ userId: ownerId(), isOwner: 1 }],
 		});
 
@@ -1090,7 +1091,7 @@ describe("findAllOpenStartingBefore", () => {
 		overrides: Partial<Parameters<typeof ScrimPostFactory.create>[0]> = {},
 	) =>
 		ScrimPostFactory.create({
-			startsAt: instant(add(new Date(), { minutes })),
+			startsAt: instant(timeFromNow({ minutes })),
 			users: [{ userId: ownerId(), isOwner: 1 }],
 			...overrides,
 		});
@@ -1099,7 +1100,7 @@ describe("findAllOpenStartingBefore", () => {
 		(
 			await ScrimPostRepository.findAllOpenStartingBefore({
 				userId: viewerId(),
-				startsBefore: instant(add(new Date(), { hours: 1 })),
+				startsBefore: instant(timeFromNow({ hours: 1 })),
 				limit: 10,
 			})
 		).map((post) => post.id);
@@ -1115,7 +1116,7 @@ describe("findAllOpenStartingBefore", () => {
 	test("lists a scheduled post that started only while its time range is open", async () => {
 		const rangeOpen = await postStartingIn(-30, {
 			isScheduledForFuture: true,
-			rangeEndsAt: instant(add(new Date(), { minutes: 30 })),
+			rangeEndsAt: instant(timeFromNow({ minutes: 30 })),
 		});
 		await postStartingIn(-30, { isScheduledForFuture: true });
 
@@ -1125,7 +1126,7 @@ describe("findAllOpenStartingBefore", () => {
 	test("leaves out booked posts and the user's own", async () => {
 		await ScrimPostFactory.create(
 			{
-				startsAt: instant(new Date()),
+				startsAt: instant(Temporal.Now.instant()),
 				users: [{ userId: ownerId(), isOwner: 1 }],
 			},
 			{
@@ -1135,7 +1136,7 @@ describe("findAllOpenStartingBefore", () => {
 			},
 		);
 		await ScrimPostFactory.create({
-			startsAt: instant(new Date()),
+			startsAt: instant(Temporal.Now.instant()),
 			users: [{ userId: viewerId(), isOwner: 1 }],
 		});
 
@@ -1145,7 +1146,7 @@ describe("findAllOpenStartingBefore", () => {
 	test("leaves out canceled posts and ones the user may not see", async () => {
 		await ScrimPostFactory.create(
 			{
-				startsAt: instant(new Date()),
+				startsAt: instant(Temporal.Now.instant()),
 				users: [{ userId: ownerId(), isOwner: 1 }],
 			},
 			{ canceledByUserId: ownerId() },
@@ -1163,7 +1164,7 @@ describe("findAllOpenStartingBefore", () => {
 
 		const [post] = await ScrimPostRepository.findAllOpenStartingBefore({
 			userId: viewerId(),
-			startsBefore: instant(add(new Date(), { hours: 1 })),
+			startsBefore: instant(timeFromNow({ hours: 1 })),
 			limit: 10,
 		});
 

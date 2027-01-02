@@ -207,7 +207,9 @@ function StatusSubtitle(props: { status: GlobalStatus }) {
 						status.checkInClosesAt
 							? t("common:globalStatus.subtitle.checkInCloses", {
 									distance: formatDistanceToNow(
-										new Date(status.checkInClosesAt),
+										Temporal.Instant.fromEpochMilliseconds(
+											status.checkInClosesAt,
+										),
 										{ addSuffix: true },
 									),
 								})
@@ -223,10 +225,13 @@ function StatusSubtitle(props: { status: GlobalStatus }) {
 						status.tournamentName,
 						status.bracketName,
 						// past its start time it waits on the organizer starting it by hand
-						status.bracketStartsAt && status.bracketStartsAt > Date.now()
+						status.bracketStartsAt &&
+						status.bracketStartsAt > Temporal.Now.instant().epochMilliseconds
 							? t("common:globalStatus.subtitle.bracketStarts", {
 									distance: formatDistanceToNow(
-										new Date(status.bracketStartsAt),
+										Temporal.Instant.fromEpochMilliseconds(
+											status.bracketStartsAt,
+										),
 										{ addSuffix: true },
 									),
 								})

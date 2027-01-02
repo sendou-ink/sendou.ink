@@ -60,11 +60,14 @@ export function userDiscordIdIsAged(user: { discordId: string | null }) {
 
 	const timestamp = snowflakeToInstant(user.discordId).epochMilliseconds;
 
-	return Date.now() - timestamp > AGED_CRITERIA;
+	return Temporal.Now.instant().epochMilliseconds - timestamp > AGED_CRITERIA;
 }
 
 export function accountCreatedInTheLastSixMonths(discordId: string) {
 	const timestamp = snowflakeToInstant(discordId).epochMilliseconds;
 
-	return Date.now() - timestamp < 1000 * 60 * 60 * 24 * 30 * 6;
+	return (
+		Temporal.Now.instant().epochMilliseconds - timestamp <
+		1000 * 60 * 60 * 24 * 30 * 6
+	);
 }

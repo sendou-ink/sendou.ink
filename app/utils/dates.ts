@@ -1,23 +1,24 @@
-import { TZDate } from "@date-fns/tz";
 import type { LanguageCode } from "~/modules/i18n/config";
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
-const HALF_MONTH_MS = 15 * DAY_MS;
 
 const AVERAGE_MONTH_DAYS = 30.44;
 const AVERAGE_YEAR_DAYS = 365.25;
 
 /** A point in time. A `number` is a database timestamp. */
-export type PointInTime = Date | number | Temporal.Instant;
+export type PointInTime = number | Temporal.Instant;
 
 export function epochMilliseconds(time: PointInTime) {
-	if (typeof time === "number") {
-		return time * 1000;
-	}
+	return typeof time === "number" ? time * 1000 : time.epochMilliseconds;
+}
 
-	return time instanceof Date ? time.getTime() : time.epochMilliseconds;
+/** For the `datetime` attribute, e.g. "2027-01-15T12:30:00.000Z". */
+export function isoString(time: PointInTime) {
+	return Temporal.Instant.fromEpochMilliseconds(
+		epochMilliseconds(time),
+	).toString({ smallestUnit: "millisecond" });
 }
 
 const relativeTimeFormats = new Map<LanguageCode, Intl.RelativeTimeFormat>();
@@ -33,7 +34,8 @@ export function formatDistanceToNow(
 		addSuffix = false,
 	}: { language: LanguageCode; addSuffix?: boolean },
 ) {
-	const msFromNow = epochMilliseconds(time) - Date.now();
+	const msFromNow =
+		epochMilliseconds(time) - Temporal.Now.instant().epochMilliseconds;
 	const { amount, unit } = distanceInUnit(Math.abs(msFromNow));
 
 	if (!addSuffix) {
@@ -79,12 +81,42 @@ function distanceInUnit(ms: number): {
 	return { amount: Math.round(days / AVERAGE_YEAR_DAYS), unit: "year" };
 }
 
+/** The time `duration` before now. Its days are 24 hours and its months those of UTC's calendar. */
+export function timeAgo(duration: Temporal.DurationLike) {
+	return Temporal.Now.zonedDateTimeISO("UTC").subtract(duration).toInstant();
+}
+
+/** The time `duration` from now. Its days are 24 hours and its months those of UTC's calendar. */
+export function timeFromNow(duration: Temporal.DurationLike) {
+	return Temporal.Now.zonedDateTimeISO("UTC").add(duration).toInstant();
+}
+
 export function earliest(...times: [Temporal.Instant, ...Temporal.Instant[]]) {
 	return times.reduce((a, b) => (Temporal.Instant.compare(b, a) < 0 ? b : a));
 }
 
 export function latest(...times: [Temporal.Instant, ...Temporal.Instant[]]) {
 	return times.reduce((a, b) => (Temporal.Instant.compare(b, a) > 0 ? b : a));
+}
+
+export function minutesToMilliseconds(minutes: number) {
+	return Math.trunc(minutes * MINUTE_MS);
+}
+
+export function hoursToMilliseconds(hours: number) {
+	return Math.trunc(hours * HOUR_MS);
+}
+
+/** Whole minutes from `from` to `to`, rounded towards zero. Negative when `to` comes first. */
+export function minutesBetween(from: Temporal.Instant, to: Temporal.Instant) {
+	return from.until(to, { largestUnit: "minute", smallestUnit: "minute" })
+		.minutes;
+}
+
+/** Whole seconds from `from` to `to`, rounded towards zero. Negative when `to` comes first. */
+export function secondsBetween(from: Temporal.Instant, to: Temporal.Instant) {
+	return from.until(to, { largestUnit: "second", smallestUnit: "second" })
+		.seconds;
 }
 
 /** Now rounded up to the full hour on the browser's (or server's) clock. */
@@ -98,14 +130,18 @@ export function nextFullHour() {
  * Whether two zones read the same clock all through the year from `from`, e.g. aliases ("Asia/Calcutta" and
  * "Asia/Kolkata") or neighbours ("Europe/Berlin" and "Europe/Stockholm"). Compared twice a month.
  */
-export function zonesReadSameClock(a: string, b: string, from = new Date()) {
+export function zonesReadSameClock(
+	a: string,
+	b: string,
+	from = Temporal.Now.instant(),
+) {
 	if (a === b) return true;
 
 	for (let idx = 0; idx <= 24; idx++) {
-		const instant = from.getTime() + idx * HALF_MONTH_MS;
+		const instant = from.add({ hours: idx * 15 * 24 });
 		if (
-			new TZDate(instant, a).getTimezoneOffset() !==
-			new TZDate(instant, b).getTimezoneOffset()
+			instant.toZonedDateTimeISO(a).offsetNanoseconds !==
+			instant.toZonedDateTimeISO(b).offsetNanoseconds
 		) {
 			return false;
 		}
@@ -135,43 +171,20 @@ function isUsableTimeZone(timeZone: string) {
 	}
 }
 
-const calendarDayFormatters = new Map<string, Intl.DateTimeFormat>();
+/** How many calendar days of the zone `time` is after `from`: 0 on the same day, 1 on the next. */
+export function calendarDaysFrom(
+	from: Temporal.Instant,
+	time: Temporal.Instant,
+	timeZone: string,
+) {
+	const dayOf = (instant: Temporal.Instant) =>
+		instant.toZonedDateTimeISO(timeZone).toPlainDate();
 
-/** How many calendar days of the zone `date` is after `from`: 0 on the same day, 1 on the next. */
-export function calendarDaysFrom(from: Date, date: Date, timeZone: string) {
-	return calendarDayNumber(date, timeZone) - calendarDayNumber(from, timeZone);
-}
-
-/** Days since the epoch of the date's calendar day in the zone. */
-function calendarDayNumber(date: Date, timeZone: string) {
-	let formatter = calendarDayFormatters.get(timeZone);
-	if (!formatter) {
-		formatter = new Intl.DateTimeFormat("en-US", {
-			timeZone,
-			year: "numeric",
-			month: "numeric",
-			day: "numeric",
-		});
-		calendarDayFormatters.set(timeZone, formatter);
-	}
-	const [month, day, year] = formatter.format(date).split("/").map(Number);
-
-	return Date.UTC(year, month - 1, day) / DAY_MS;
-}
-
-// https://stackoverflow.com/a/71336659
-function weekNumberToDate({ week, year }: { week: number; year: number }) {
-	const result = new Date(Date.UTC(year, 0, 4));
-
-	result.setUTCDate(
-		result.getUTCDate() - (result.getUTCDay() || 7) + 1 + 7 * (week - 1),
-	);
-	return result;
+	return dayOf(from).until(dayOf(time)).days;
 }
 
 /**
- * UTC range of an ISO week: its Monday to the next Monday. UTC arithmetic keeps the span exactly
- * 7×24h regardless of server timezone or DST.
+ * UTC range of an ISO week: its Monday to the next Monday.
  */
 export function weekNumberToDateRange({
 	week,
@@ -180,12 +193,21 @@ export function weekNumberToDateRange({
 	week: number;
 	year: number;
 }) {
-	const startTime = weekNumberToDate({ week, year });
+	// January 4th is always in the first week
+	const dayOfFirstWeek = Temporal.ZonedDateTime.from({
+		year,
+		month: 1,
+		day: 4,
+		timeZone: "UTC",
+	});
+	const startsAt = dayOfFirstWeek
+		.subtract({ days: dayOfFirstWeek.dayOfWeek - 1 })
+		.add({ weeks: week - 1 });
 
-	const endTime = new Date(startTime);
-	endTime.setUTCDate(endTime.getUTCDate() + 7);
-
-	return { startTime, endTime };
+	return {
+		startsAt: startsAt.toInstant(),
+		endsAt: startsAt.add({ weeks: 1 }).toInstant(),
+	};
 }
 
 export interface UtcOffsetPeriod {

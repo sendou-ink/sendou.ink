@@ -132,19 +132,14 @@ export function SplatoonRotations() {
 }
 
 function useNow(initialNow: () => Temporal.Instant) {
-	const now = useAutoRerender("minute", () => ({
-		alignTo: new Date(initialNow().epochMilliseconds),
-	}));
+	const now = useAutoRerender("minute", () => ({ alignTo: initialNow() }));
 	// the first tick renders the query's time, the same on the server and in the hydration render
-	let firstNowMs: number | undefined;
+	let firstNow: Temporal.Instant | undefined;
 
 	return createMemo(() => {
-		const nowMs = now().getTime();
-		firstNowMs ??= nowMs;
+		firstNow ??= now();
 
-		if (nowMs === firstNowMs) return initialNow();
-
-		return Temporal.Instant.fromEpochMilliseconds(nowMs);
+		return now().equals(firstNow) ? initialNow() : now();
 	});
 }
 

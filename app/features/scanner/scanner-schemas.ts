@@ -131,7 +131,10 @@ export const scannerMatchSchema = v.object({
 			v.integer(),
 			v.gtValue(0),
 			v.transform((playedAt) =>
-				playedAt <= Date.now() + PLAYED_AT_MAX_CLOCK_SKEW_MS ? playedAt : null,
+				playedAt <=
+				Temporal.Now.instant().epochMilliseconds + PLAYED_AT_MAX_CLOCK_SKEW_MS
+					? playedAt
+					: null,
 			),
 		),
 	),

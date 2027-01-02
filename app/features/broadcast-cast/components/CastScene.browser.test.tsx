@@ -297,7 +297,10 @@ describe("CastScene", () => {
 				sceneSet={CAST_SCENE_SET}
 				state={{
 					...withNowPlayingText(state, "Back in 5"),
-					music: MusicPlayback.pause(state.music!, Date.now()),
+					music: MusicPlayback.pause(
+						state.music!,
+						Temporal.Now.instant().epochMilliseconds,
+					),
 				}}
 				view="live"
 			/>
@@ -364,10 +367,11 @@ describe("CastScene", () => {
 				{ ...music.tracks[0], id: "second-track", title: "Second" },
 			],
 			volume: music.volume,
-			now: Date.now() - 5_000,
+			now: Temporal.Now.instant().epochMilliseconds - 5_000,
 		});
 		// NowPlaying's clock ticks in whole seconds, a skip between them would show only at the next tick
-		const skippedAt = Math.floor(Date.now() / 1000) * 1000;
+		const skippedAt =
+			Math.floor(Temporal.Now.instant().epochMilliseconds / 1000) * 1000;
 		const screen = await renderOverlay({
 			sceneSet: CAST_SCENE_SET,
 			state: { ...state, music: twoTracks },
@@ -985,7 +989,7 @@ function stateOf(scenario: DesignScenario.Scenario): CastBroadcastState {
 			...DEFAULT_CAST_BROADCAST_SETTINGS,
 			headline: "Top 8 starts at 18:00 CEST",
 		},
-		takenAt: Date.now(),
+		takenAt: Temporal.Now.instant().epochMilliseconds,
 	});
 
 	// the mock's own images are on the CDN, a data URL keeps the layout the same without the network

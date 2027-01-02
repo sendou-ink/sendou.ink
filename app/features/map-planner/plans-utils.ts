@@ -1,9 +1,8 @@
-import { format } from "date-fns";
 import { stagesObj } from "~/modules/in-game-lists/stage-ids";
 import type { PlanDocument } from "./core/PlanDocument";
 
 /** Name of a downloaded plan file or image without the extension, e.g. `plan-sturgeon-shipyard-SZ-2026-11-21`, `plan-blank-SZ-2026-11-21` on a blank map. */
-export function planFileName(document: PlanDocument, date: Date) {
+export function planFileName(document: PlanDocument, date: Temporal.PlainDate) {
 	const stageKey =
 		document.stageId === null
 			? "blank"
@@ -12,7 +11,7 @@ export function planFileName(document: PlanDocument, date: Date) {
 				)?.[0] ?? String(document.stageId));
 	const stage = stageKey.toLowerCase().replaceAll("_", "-");
 
-	return `plan-${stage}-${document.objective.mode}-${format(date, "yyyy-MM-dd")}`;
+	return `plan-${stage}-${document.objective.mode}-${date}`;
 }
 
 /** Whether the key press belongs to an IME composition, e.g. the Enter confirming Japanese text. */

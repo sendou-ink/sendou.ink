@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { Tables } from "~/db/tables";
+import { isoString } from "~/utils/dates";
 import { calendarEventPage } from "~/utils/urls";
 import { modalClickConfirmButton, navigate } from "../../helpers/playwright";
 import { CalendarNewEventPage } from "./calendar-new-event-page";
@@ -28,8 +29,8 @@ export class CalendarEventPage {
 	}
 
 	/** Matched on the machine-readable ISO attribute, making it timezone-agnostic. */
-	startTime(date: Date) {
-		return this.page.locator(`time[datetime="${date.toISOString()}"]`);
+	startTime(date: Temporal.Instant) {
+		return this.page.locator(`time[datetime="${isoString(date)}"]`);
 	}
 
 	async openEdit() {

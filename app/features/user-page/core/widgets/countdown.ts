@@ -1,4 +1,4 @@
-import { differenceInSeconds } from "date-fns";
+import { secondsBetween } from "~/utils/dates";
 
 const SECONDS_IN_MINUTE = 60;
 const SECONDS_IN_HOUR = 60 * SECONDS_IN_MINUTE;
@@ -12,8 +12,11 @@ export interface CountdownParts {
 }
 
 /** Time left from `now` until `target` split into whole days, hours, minutes and seconds. `null` once the target has passed. */
-export function remainingUntil(now: Date, target: Date): CountdownParts | null {
-	const totalSeconds = differenceInSeconds(target, now);
+export function remainingUntil(
+	now: Temporal.Instant,
+	target: Temporal.Instant,
+): CountdownParts | null {
+	const totalSeconds = secondsBetween(now, target);
 	if (totalSeconds <= 0) return null;
 
 	return {

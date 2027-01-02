@@ -1,7 +1,7 @@
-import { addHours, addYears } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { SPLATOON_3_XP_BADGE_VALUES } from "~/features/badges/badges-constants";
+import { timeFromNow } from "~/utils/dates";
 import { TEST_IMAGE_PATH } from "./helpers/fixtures";
 import {
 	expect,
@@ -102,7 +102,7 @@ test.describe("Admin panel", () => {
 		// tier one so the tournament organizer grant above stays the only source of that role
 		await adminActions.forcePatron(ROLE_TARGET.defaultName, {
 			tier: "Support",
-			expiresAt: addYears(new Date(), 1),
+			expiresAt: timeFromNow({ years: 1 }),
 		});
 
 		await impersonate(page, target.id);
@@ -208,7 +208,7 @@ test.describe("Admin panel", () => {
 		await streams.createStream({
 			name: "E2E Stream",
 			url: "https://www.twitch.tv/sendou",
-			startTime: addHours(new Date(), 1),
+			startTime: timeFromNow({ hours: 1 }),
 			logoPath: TEST_IMAGE_PATH,
 		});
 

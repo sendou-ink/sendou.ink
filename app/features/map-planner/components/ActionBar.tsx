@@ -23,6 +23,7 @@ import {
 	SkipForward,
 } from "~/components/icons/lucide";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { localTimeZone } from "~/utils/dates";
 import { downloadBlob } from "~/utils/download";
 import { logger } from "~/utils/logger";
 import * as PlanCallouts from "../core/PlanCallouts";
@@ -376,7 +377,7 @@ export function usePlanFileActions(options: {
 	const downloadImage = async () => {
 		try {
 			downloadBlob(
-				`${planFileName(editor.getDocument(), new Date())}.png`,
+				`${planFileName(editor.getDocument(), Temporal.Now.plainDateISO(localTimeZone()))}.png`,
 				await options.exportImage(),
 			);
 		} catch (error) {
@@ -390,7 +391,7 @@ export function usePlanFileActions(options: {
 
 	const downloadFile = () =>
 		downloadBlob(
-			`${planFileName(editor.getDocument(), new Date())}.json`,
+			`${planFileName(editor.getDocument(), Temporal.Now.plainDateISO(localTimeZone()))}.json`,
 			new Blob([PlanEncoding.encode(editor.getPlan())], {
 				type: "application/json",
 			}),

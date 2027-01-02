@@ -10,6 +10,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 const COOKIE_MAX_AGE_LIMIT_SECONDS = 34_560_000;
 const BROWSER_MAX_COOKIE_LENGTH = 4096;
+const EPOCH_HTTP_DATE = "Thu, 01 Jan 1970 00:00:00 GMT";
 const COOKIE_NAME_REGEXP = /^[!-:<>-~]+$/;
 const COOKIE_VALUE_REGEXP = /^[!-:<-~]*$/;
 const DOMAIN_VALUE_REGEXP =
@@ -21,7 +22,8 @@ interface CookieSerializeOptions {
 	path?: string;
 	/** Seconds, capped at 400 days as browsers do. */
 	maxAge?: number;
-	expires?: Date;
+	/** An HTTP date. */
+	expires?: string;
 	httpOnly?: boolean;
 	secure?: boolean;
 	sameSite?: "lax" | "strict" | "none";
@@ -139,7 +141,7 @@ export function createCookieSessionStorage<Data = SessionData>({
 			return cookie.serialize("", {
 				...options,
 				maxAge: undefined,
-				expires: new Date(0),
+				expires: EPOCH_HTTP_DATE,
 			});
 		},
 	};
@@ -381,12 +383,7 @@ function serializeCookie(
 		}
 		result += `; Path=${options.path}`;
 	}
-	if (options.expires) {
-		if (!Number.isFinite(options.expires.valueOf())) {
-			throw new TypeError(`option expires is invalid: ${options.expires}`);
-		}
-		result += `; Expires=${options.expires.toUTCString()}`;
-	}
+	if (options.expires) result += `; Expires=${options.expires}`;
 	if (options.httpOnly) result += "; HttpOnly";
 	if (options.secure) result += "; Secure";
 	if (options.sameSite) {

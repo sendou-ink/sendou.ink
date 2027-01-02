@@ -1,5 +1,6 @@
 import { createMemo, For, Match, Show, Switch } from "solid-js";
 import { createSeededSignal } from "~/hooks/seeded-signal";
+import { isTemporal } from "~/utils/deep-equal";
 import styles from "./JsonTree.module.css";
 
 const MAX_CHILDREN = 100;
@@ -107,8 +108,8 @@ function Primitive(props: { value: unknown }) {
 			<Match when={typeof props.value === "boolean"}>
 				<span class={styles.boolean}>{String(props.value)}</span>
 			</Match>
-			<Match when={props.value instanceof Date ? props.value : null}>
-				{(date) => <span class={styles.string}>{date().toISOString()}</span>}
+			<Match when={isTemporalValue(props.value)}>
+				<span class={styles.string}>{String(props.value)}</span>
 			</Match>
 			<Match
 				when={
@@ -130,9 +131,13 @@ function Primitive(props: { value: unknown }) {
 	);
 }
 
+function isTemporalValue(value: unknown) {
+	return typeof value === "object" && value !== null && isTemporal(value);
+}
+
 function isExpandable(value: unknown): value is object {
 	if (typeof value !== "object" || value === null) return false;
-	if (value instanceof Date || value instanceof Promise) return false;
+	if (isTemporalValue(value) || value instanceof Promise) return false;
 	if (value instanceof Map || value instanceof Set) return false;
 
 	return true;

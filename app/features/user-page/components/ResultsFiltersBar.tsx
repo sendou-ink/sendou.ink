@@ -19,6 +19,7 @@ import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useDebounce } from "~/hooks/useDebounce";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import { localTimeZone } from "~/utils/dates";
 import type { UserResultsData } from "../api/user-page-queries";
 import {
 	RESULT_PLACEMENT_FILTERS,
@@ -439,7 +440,7 @@ function YearSelect(props: {
 }
 
 const selectableYears = () => {
-	const currentYear = new Date().getFullYear();
+	const currentYear = Temporal.Now.plainDateISO(localTimeZone()).year;
 
 	const result: number[] = [];
 	for (let year = currentYear; year >= RESULTS_FIRST_YEAR; year--) {

@@ -44,7 +44,8 @@ describe("SettingsPage", () => {
 			.element(page.getByRole("tab", { name: "Sounds" }))
 			.toHaveAttribute("aria-selected", "true");
 
-		const later = Date.now() + PAST_PRELOAD_TIMEOUT_MS;
+		const later =
+			Temporal.Now.instant().epochMilliseconds + PAST_PRELOAD_TIMEOUT_MS;
 		vi.spyOn(Date, "now").mockReturnValue(later);
 		(page.getByRole("tab", { name: "Chat" }).element() as HTMLElement).click();
 

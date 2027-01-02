@@ -1,5 +1,5 @@
-import { addDays } from "date-fns";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
+import { timeFromNow } from "~/utils/dates";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import {
 	createTeams,
@@ -138,7 +138,7 @@ test.describe("Tournament bracket grouped elimination", () => {
 		await newTournament.gotoNewTournament();
 
 		await newTournament.form.fill("name", "Grouped Tournament");
-		await newTournament.setFirstDate(addDays(new Date(), 7));
+		await newTournament.setFirstDate(timeFromNow({ days: 7 }));
 
 		await newTournament.goToStep("maps");
 		await newTournament.form.checkItems("mapPickingStyle", ["TO"]);

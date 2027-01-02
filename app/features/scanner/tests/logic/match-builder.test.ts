@@ -6,6 +6,7 @@ import type {
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
+import { localTimeZone } from "~/utils/dates";
 import type { DeathData } from "../../core/detectors/death/index";
 import type { KillData } from "../../core/detectors/kill/index";
 import type {
@@ -1438,22 +1439,26 @@ test("event types that identify no match are ignored", () => {
 
 test("a replay scoreboard supplies replay code, set score and recording time", () => {
 	const event = replayScoreboard(300, { timestamp: "25.12.2025 21:30" });
-	event.detectedAt = Date.UTC(2025, 11, 26, 12, 0);
+	event.detectedAt = Temporal.Instant.from(
+		"2025-12-26T12:00:00Z",
+	).epochMilliseconds;
 	const built = buildScannerMatches([event]);
 	const match = built[0]!.match;
 	assert.equal(match.replayCode, "RABC-DEFG-HIJK-LMNO");
 	assert.deepEqual(match.matchScores, [88, 71]);
-	assert.equal(match.playedAt, new Date(2025, 11, 25, 21, 30).getTime());
+	assert.equal(match.playedAt, localTime("2025-12-25T21:30"));
 });
 
 test("a battle log scoreboard closes a match and supplies the recording time without a replay code", () => {
 	const event = battleLogScoreboard(300, { timestamp: "25.12.2025 21:30" });
-	event.detectedAt = Date.UTC(2025, 11, 26, 12, 0);
+	event.detectedAt = Temporal.Instant.from(
+		"2025-12-26T12:00:00Z",
+	).epochMilliseconds;
 	const built = buildScannerMatches([event]);
 	const match = built[0]!.match;
 	assert.equal(match.replayCode, null);
 	assert.deepEqual(match.matchScores, [100, 0]);
-	assert.equal(match.playedAt, new Date(2025, 11, 25, 21, 30).getTime());
+	assert.equal(match.playedAt, localTime("2025-12-25T21:30"));
 });
 
 test("without a replay timestamp, playedAt falls back to the scoreboard's detection time", () => {
@@ -1465,7 +1470,7 @@ test("without a replay timestamp, playedAt falls back to the scoreboard's detect
 
 const GAME_PAINTS = [1204, 987, 1530, 842, 1102, 765, 1311, 690];
 const OTHER_GAME_PAINTS = [1188, 1003, 1421, 901, 1250, 612, 1377, 745];
-const PLAYED_AT = new Date(2025, 11, 25, 21, 34).getTime();
+const PLAYED_AT = localTime("2025-12-25T21:34");
 
 function playedGame(): DetectedEvent[] {
 	const results: DetectedEvent & { detectedAt?: number } = scoreboard(300, {
@@ -3430,3 +3435,8 @@ test("a minimap-grouped match names a card by the spelling most of its frames re
 	]);
 	assert.equal(built[0]!.match.teams[0].players[1]!.name, "R.O.B.O.T");
 });
+
+function localTime(wallClock: string) {
+	return Temporal.PlainDateTime.from(wallClock).toZonedDateTime(localTimeZone())
+		.epochMilliseconds;
+}

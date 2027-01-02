@@ -81,11 +81,13 @@ async function openStream(url: string) {
 }
 
 function closeServer() {
-	const startedAt = Date.now();
+	const startedAt = Temporal.Now.instant().epochMilliseconds;
 
 	return new Promise<number>((resolve, reject) =>
 		server!.close((error) =>
-			error ? reject(error) : resolve(Date.now() - startedAt),
+			error
+				? reject(error)
+				: resolve(Temporal.Now.instant().epochMilliseconds - startedAt),
 		),
 	);
 }

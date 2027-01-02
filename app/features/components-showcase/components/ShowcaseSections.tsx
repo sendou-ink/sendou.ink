@@ -1814,7 +1814,7 @@ function TournamentResultsGraphicSection() {
 					<TournamentResultsGraphic
 						tournamentId={3435}
 						tournamentName="In The Zone 50"
-						startTime={new Date(1774720800 * 1000)}
+						startTime={Temporal.Instant.from("2026-03-28T18:00:00Z")}
 						tier={2}
 						logoUrl={`${RESULTS_GRAPHIC_IMG_ROOT}/tournament-logo-itz.png`}
 						organization={{
@@ -1923,7 +1923,7 @@ function TournamentRunGraphicSection() {
 						tournamentId={3938}
 						tournamentTeamId={73362}
 						tournamentName="Low Ink June 2026"
-						startTime={new Date(1781974800 * 1000)}
+						startTime={Temporal.Instant.from("2026-06-20T17:00:00Z")}
 						tier={5}
 						logoUrl={`${RESULTS_GRAPHIC_IMG_ROOT}/tournament-logo-zWk5C1kvQtEWrd7d2c_KS-1735836299376.webp`}
 						organization={{
@@ -1939,11 +1939,11 @@ function TournamentRunGraphicSection() {
 							totalCount: 4,
 							first: {
 								name: "Low Ink May 2023",
-								startTime: new Date("2023-05-20T18:00:00Z"),
+								startTime: Temporal.Instant.from("2023-05-20T18:00:00Z"),
 							},
 							latest: {
 								name: "Low Ink February 2026",
-								startTime: new Date("2026-02-21T18:00:00Z"),
+								startTime: Temporal.Instant.from("2026-02-21T18:00:00Z"),
 							},
 						}}
 					/>
@@ -2320,14 +2320,14 @@ function ChangelogGraphicSection() {
 			<div class="stack md">
 				<ComponentRow label="Small update (4 entries)">
 					<ChangelogGraphic
-						date={new Date(2026, 7, 29)}
+						date={Temporal.PlainDate.from("2026-08-29")}
 						entries={CHANGELOG_GRAPHIC_ENTRIES_SMALL}
 					/>
 				</ComponentRow>
 
 				<ComponentRow label="Big update (10 entries)">
 					<ChangelogGraphic
-						date={new Date(2026, 7, 29)}
+						date={Temporal.PlainDate.from("2026-08-29")}
 						entries={CHANGELOG_GRAPHIC_ENTRIES_LARGE}
 					/>
 				</ComponentRow>
@@ -3162,7 +3162,8 @@ const GLOBAL_STATUS_EXAMPLES: Array<{
 		status: {
 			state: "TO_CHECKIN",
 			url: tournamentPage(1),
-			checkInClosesAt: Date.now() + 12 * 60 * 1000,
+			checkInClosesAt:
+				Temporal.Now.instant().epochMilliseconds + 12 * 60 * 1000,
 			...SEED_TOURNAMENT,
 		},
 	},
@@ -3194,8 +3195,8 @@ const GLOBAL_STATUS_EXAMPLES: Array<{
 			url: tournamentPage(1),
 			roundName: "Winners Round 2",
 			eta: {
-				earliest: Date.now() + 15 * 60 * 1000,
-				latest: Date.now() + 25 * 60 * 1000,
+				earliest: Temporal.Now.instant().epochMilliseconds + 15 * 60 * 1000,
+				latest: Temporal.Now.instant().epochMilliseconds + 25 * 60 * 1000,
 			},
 			...SEED_TOURNAMENT,
 		},
@@ -3207,7 +3208,8 @@ const GLOBAL_STATUS_EXAMPLES: Array<{
 			state: "TO_WAITING_FOR_BRACKET",
 			url: tournamentPage(1),
 			bracketName: "Top cut",
-			bracketStartsAt: Date.now() + 2 * 60 * 60 * 1000,
+			bracketStartsAt:
+				Temporal.Now.instant().epochMilliseconds + 2 * 60 * 60 * 1000,
 			...SEED_TOURNAMENT,
 		},
 	},
@@ -3421,7 +3423,10 @@ function mockScannerActivity(id: ScannerExampleId): ScannerActivityState {
 			id === "error"
 				? "The capture source was disconnected — check the capture card or OBS Virtual Camera and start the capture again"
 				: null,
-		since: isRunning ? Date.now() - (60 * 60 + 23 * 60 + 45) * 1000 : null,
+		since: isRunning
+			? Temporal.Now.instant().epochMilliseconds -
+				(60 * 60 + 23 * 60 + 45) * 1000
+			: null,
 		sourceName: id === "idle" ? null : "Elgato HD60 X",
 		stream: isRunning ? mockCaptureStream() : null,
 		game: id === "inGame" ? { mode: "SZ", stageId: 10, score: [42, 67] } : null,

@@ -715,7 +715,7 @@ function persist(): void {
 		picks: snapshot.picks,
 		music: snapshot.music,
 		directory: folder.directory,
-		openedAt: Date.now(),
+		openedAt: Temporal.Now.instant().epochMilliseconds,
 	};
 	void putMontage(montage).catch(() => {});
 }

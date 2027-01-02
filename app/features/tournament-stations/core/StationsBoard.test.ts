@@ -17,7 +17,7 @@ const createTournament = () =>
 		teamRosters: R.chunk(users.ids().slice(1), 4),
 	});
 
-const NOW = Date.UTC(2026, 10, 14, 12);
+const NOW = Temporal.Instant.from("2026-11-14T12:00:00Z").epochMilliseconds;
 
 const buildBoard = async (tournamentId: number) => {
 	const tournament = await tournamentFromDB(tournamentId);

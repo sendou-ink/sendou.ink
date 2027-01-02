@@ -55,8 +55,8 @@ async function isSeaweedfsReady(): Promise<boolean> {
 }
 
 async function waitForSeaweedfs(timeout = 60000): Promise<boolean> {
-	const start = Date.now();
-	while (Date.now() - start < timeout) {
+	const start = performance.now();
+	while (performance.now() - start < timeout) {
 		if (await isSeaweedfsReady()) {
 			return true;
 		}
@@ -144,8 +144,8 @@ async function waitForServer({
 	logPath: string;
 	timeout?: number;
 }): Promise<void> {
-	const start = Date.now();
-	while (Date.now() - start < timeout) {
+	const start = performance.now();
+	while (performance.now() - start < timeout) {
 		if (serverProcess.exitCode !== null) {
 			throw new Error(
 				`Server on port ${port} exited with code ${serverProcess.exitCode} while starting\n${logTail(logPath)}`,

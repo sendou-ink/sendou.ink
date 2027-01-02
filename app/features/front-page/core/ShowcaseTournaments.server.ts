@@ -1,5 +1,4 @@
 import cachified from "@epic-web/cachified";
-import { hoursToMilliseconds } from "date-fns";
 import * as R from "remeda";
 import type { ShowcaseCalendarEvent } from "~/features/calendar/calendar-types";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
@@ -13,6 +12,7 @@ import * as SeriesTeamCount from "~/features/tournament-organization/core/Series
 import { getTentativeTier } from "~/features/tournament-organization/core/tentativeTiers.server";
 import { truncateWithOverflow } from "~/utils/arrays";
 import { cache, ttl } from "~/utils/cache.server";
+import { hoursToMilliseconds } from "~/utils/dates";
 import type { CommonUser } from "~/utils/kysely.server";
 
 interface ParticipationInfo {

@@ -7,12 +7,12 @@ import { faker } from "../core/faker";
 
 type Options = {
 	/** When the post was filed, for one that should look older than now. */
-	createdAt?: Date;
+	createdAt?: Temporal.Instant;
 	/** Resolves the post with this outcome, as the user `resolvedByUserId` (the author by default), `at` backdating it. */
 	resolved?: {
 		outcome: HelpdeskOutcome;
 		resolvedByUserId?: number;
-		at?: Date;
+		at?: Temporal.Instant;
 	};
 	/** Gives the post its internal notes room, as a handler's first note does. */
 	notes?: boolean;

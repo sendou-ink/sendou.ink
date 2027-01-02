@@ -12,8 +12,13 @@ import { instantToSeconds } from "~/db/database-time";
 import {
 	calendarDaysFrom,
 	formatDistanceToNow,
+	isoString,
 	localTimeZone,
+	minutesBetween,
 	nextFullHour,
+	secondsBetween,
+	timeAgo,
+	timeFromNow,
 	utcOffsetPeriods,
 	weekNumberToDateRange,
 	zonesReadSameClock,
@@ -33,32 +38,30 @@ describe("weekNumberToDateRange", () => {
 		}
 	});
 
-	const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-
 	test("starts on the Monday of the ISO week regardless of server timezone", () => {
 		// ISO week 1 of 2024 starts on Monday 2024-01-01
-		const { startTime } = weekNumberToDateRange({ week: 1, year: 2024 });
+		const { startsAt } = weekNumberToDateRange({ week: 1, year: 2024 });
 
-		expect(startTime.toISOString().slice(0, 10)).toBe("2024-01-01");
+		expect(startsAt.toString()).toBe("2024-01-01T00:00:00Z");
 	});
 
 	test("spans exactly seven days even when the week contains a DST transition", () => {
 		// US spring-forward Sunday 2025-03-09 falls inside ISO week 10 (Mon 03-03 .. Mon 03-10)
-		const { startTime, endTime } = weekNumberToDateRange({
+		const { startsAt, endsAt } = weekNumberToDateRange({
 			week: 10,
 			year: 2025,
 		});
 
-		expect(endTime.getTime() - startTime.getTime()).toBe(SEVEN_DAYS_MS);
+		expect(startsAt.until(endsAt).total("hours")).toBe(7 * 24);
 	});
 
 	test("spans exactly seven days for an ordinary week", () => {
-		const { startTime, endTime } = weekNumberToDateRange({
+		const { startsAt, endsAt } = weekNumberToDateRange({
 			week: 20,
 			year: 2025,
 		});
 
-		expect(endTime.getTime() - startTime.getTime()).toBe(SEVEN_DAYS_MS);
+		expect(startsAt.until(endsAt).total("hours")).toBe(7 * 24);
 	});
 });
 
@@ -122,7 +125,6 @@ describe("formatDistanceToNow", () => {
 
 	test.each([
 		["an Instant", NOW.subtract({ hours: 2 })],
-		["a Date", new Date(NOW.subtract({ hours: 2 }).epochMilliseconds)],
 		["a database timestamp", NOW.epochMilliseconds / 1000 - 2 * 60 * 60],
 	])("takes %s", (_type, time) => {
 		expect(formatDistanceToNow(time, { language: "de", addSuffix: true })).toBe(
@@ -141,14 +143,14 @@ describe("nextFullHour", () => {
 		{ now: "2027-01-01T12:00:01Z", expected: "2027-01-01T13:00:00Z" },
 		{ now: "2027-01-01T23:59:59Z", expected: "2027-01-02T00:00:00Z" },
 	])("$now -> $expected", ({ now, expected }) => {
-		vi.useFakeTimers({ now: new Date(now) });
+		vi.useFakeTimers({ now: Temporal.Instant.from(now).epochMilliseconds });
 
 		expect(nextFullHour().toString()).toBe(expected);
 	});
 });
 
 describe("zonesReadSameClock", () => {
-	const FROM = new Date("2026-11-19T12:00:00.000Z");
+	const FROM = Temporal.Instant.from("2026-11-19T12:00:00.000Z");
 
 	test.each([
 		{
@@ -227,15 +229,70 @@ describe("calendarDaysFrom", () => {
 		},
 	])("counts $why in Helsinki", ({ from, date, expected }) => {
 		expect(
-			calendarDaysFrom(new Date(from), new Date(date), "Europe/Helsinki"),
+			calendarDaysFrom(
+				Temporal.Instant.from(from),
+				Temporal.Instant.from(date),
+				"Europe/Helsinki",
+			),
 		).toBe(expected);
 	});
 
 	test("counts the days of the given zone", () => {
-		const from = new Date("2024-06-01T20:55:00Z");
-		const date = new Date("2024-06-01T21:05:00Z");
+		const from = Temporal.Instant.from("2024-06-01T20:55:00Z");
+		const date = Temporal.Instant.from("2024-06-01T21:05:00Z");
 
 		expect(calendarDaysFrom(from, date, "America/New_York")).toBe(0);
+	});
+});
+
+describe("minutesBetween and secondsBetween", () => {
+	const FROM = Temporal.Instant.from("2027-01-01T12:00:00Z");
+
+	test.each([
+		{ why: "nothing", apart: {}, minutes: 0, seconds: 0 },
+		{
+			why: "a started minute",
+			apart: { seconds: 119, milliseconds: 999 },
+			minutes: 1,
+			seconds: 119,
+		},
+		{
+			why: "a time in the past, towards zero",
+			apart: { seconds: -119, milliseconds: -999 },
+			minutes: -1,
+			seconds: -119,
+		},
+	])("count $why in whole units", ({ apart, minutes, seconds }) => {
+		const to = FROM.add({ seconds: 0, ...apart });
+
+		expect(minutesBetween(FROM, to)).toBe(minutes);
+		expect(secondsBetween(FROM, to)).toBe(seconds);
+	});
+});
+
+describe("timeAgo and timeFromNow", () => {
+	beforeEach(() => {
+		vi.useFakeTimers({
+			now: Temporal.Instant.from("2027-03-31T12:00:00Z").epochMilliseconds,
+		});
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	test("count months by the calendar, to the month's last day at most", () => {
+		expect(timeAgo({ months: 1 }).toString()).toBe("2027-02-28T12:00:00Z");
+		expect(timeFromNow({ months: 1 }).toString()).toBe("2027-04-30T12:00:00Z");
+	});
+});
+
+describe("isoString", () => {
+	test.each([
+		["a whole second", Temporal.Instant.from("2027-01-15T12:30:00Z")],
+		["nanoseconds", Temporal.Instant.from("2027-01-15T12:30:00.000999Z")],
+		["a database timestamp", 1_800_016_200],
+	])("writes %s with milliseconds", (_type, time) => {
+		expect(isoString(time)).toBe("2027-01-15T12:30:00.000Z");
 	});
 });
 

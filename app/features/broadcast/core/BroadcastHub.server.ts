@@ -111,7 +111,7 @@ const hubs = globalThis.__broadcastHubs;
  * changed code counts too, its hubs' clients reconnecting as after a restart.
  * @internal
  */
-export const startedAt = Date.now();
+export const startedAt = Temporal.Now.instant().epochMilliseconds;
 const standbyClients = globalThis.__broadcastStandbyClients;
 const RECONNECT_MESSAGE = JSON.stringify({
 	kind: "reconnect",
@@ -177,7 +177,7 @@ export function connect<State extends BroadcastState>({
 		JSON.stringify({
 			kind: "hello",
 			peer: { id: client.peerId, token: client.token },
-			now: Date.now(),
+			now: Temporal.Now.instant().epochMilliseconds,
 			broadcast: { tournamentId: key.tournamentId, slug: key.slug },
 			v: BROADCAST_STATE_VERSION,
 			build: GIT_COMMIT,
@@ -240,7 +240,7 @@ export function connectStandby({
 		JSON.stringify({
 			kind: "hello",
 			peer: { id: crypto.randomUUID(), token: crypto.randomUUID() },
-			now: Date.now(),
+			now: Temporal.Now.instant().epochMilliseconds,
 			broadcast: null,
 			v: BROADCAST_STATE_VERSION,
 			build: GIT_COMMIT,
@@ -328,7 +328,7 @@ export async function applyGameSignal<State extends BroadcastState>({
 				signal,
 				liveResults: reportedResults(built.snapshot),
 				onAirResults: reportedResults(viewState(built.snapshot, "live")),
-				now: Date.now(),
+				now: Temporal.Now.instant().epochMilliseconds,
 			}),
 	});
 
@@ -387,7 +387,8 @@ function createHub(key: HubKey & { layout: Layout }): Hub {
 		autoTakeTimer: null,
 		armedAutoTake: null,
 		catchUp:
-			Date.now() - startedAt <= RESTART_CATCH_UP_MS
+			Temporal.Now.instant().epochMilliseconds - startedAt <=
+			RESTART_CATCH_UP_MS
 				? { from: startedAt - RESTART_CATCH_UP_MS, to: startedAt }
 				: null,
 		retryTimer: null,
@@ -503,7 +504,11 @@ function scheduleStaleRebuild(hub: Hub, staleAt: number | null) {
 		},
 		Math.min(
 			SAFETY_REBUILD_INTERVAL_MS,
-			Math.max(0, (staleAt ?? Number.POSITIVE_INFINITY) - Date.now()),
+			Math.max(
+				0,
+				(staleAt ?? Number.POSITIVE_INFINITY) -
+					Temporal.Now.instant().epochMilliseconds,
+			),
 		),
 	);
 }
@@ -533,7 +538,12 @@ function scheduleAutoTake(hub: Hub) {
 	const isSameAsArmed =
 		armedBefore?.takeId === snapshot.takeId && armedBefore.takeAt === takeAt;
 	const catchUp = isSameAsArmed ? armedBefore.catchUp : firstCatchUp;
-	if (Producer.isAutoTakeLapsed(takeAt, { now: Date.now(), catchUp })) {
+	if (
+		Producer.isAutoTakeLapsed(takeAt, {
+			now: Temporal.Now.instant().epochMilliseconds,
+			catchUp,
+		})
+	) {
 		return;
 	}
 
@@ -546,7 +556,7 @@ function scheduleAutoTake(hub: Hub) {
 				logger.error("Automatic Take failed", error),
 			);
 		},
-		Math.max(0, takeAt - Date.now()),
+		Math.max(0, takeAt - Temporal.Now.instant().epochMilliseconds),
 	);
 }
 
@@ -571,7 +581,7 @@ async function autoTake(
 			const takeAt = Producer.autoTakeAt(hub.layout.producer, state, {
 				hasMatch: built.snapshot.match !== null,
 			});
-			const now = Date.now();
+			const now = Temporal.Now.instant().epochMilliseconds;
 			if (
 				state.takeId !== takeId ||
 				takeAt === null ||

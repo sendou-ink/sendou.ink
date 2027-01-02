@@ -526,9 +526,9 @@ function CheckIn(props: {
 
 	const now = useAutoRerender();
 	const status = (): "OVER" | "OPEN" | "UPCOMING" =>
-		now().getTime() > props.endDate.epochMilliseconds
+		Temporal.Instant.compare(now(), props.endDate) > 0
 			? "OVER"
-			: now().getTime() >= props.startDate.epochMilliseconds
+			: Temporal.Instant.compare(now(), props.startDate) >= 0
 				? "OPEN"
 				: "UPCOMING";
 

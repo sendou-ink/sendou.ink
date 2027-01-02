@@ -1,4 +1,3 @@
-import { differenceInMinutes } from "date-fns";
 import type { TFunction } from "i18next";
 import {
 	createEffect,
@@ -45,6 +44,7 @@ import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import type { TournamentMaplistSource } from "~/modules/tournament-map-list-generator/types";
+import { minutesBetween } from "~/utils/dates";
 import * as LeagueScheduling from "../core/LeagueScheduling";
 import * as MatchMapPreview from "../core/MatchMapPreview";
 import { type TournamentMatchData, useMatch } from "../match-page-context";
@@ -425,18 +425,7 @@ function TournamentMatchBannerTopRow(props: { data: TournamentMatchData }) {
 		bestOf: props.data.match.roundMaps.type === "BEST_OF",
 	});
 
-	const startedAt = () =>
-		props.data.match.startedAt
-			? new Date(props.data.match.startedAt.epochMilliseconds)
-			: null;
-
-	const endedAt = () => {
-		const lastResultCreatedAt = props.data.results.at(-1)?.createdAt;
-
-		return lastResultCreatedAt
-			? new Date(lastResultCreatedAt.epochMilliseconds)
-			: null;
-	};
+	const endedAt = () => props.data.results.at(-1)?.createdAt;
 
 	return (
 		<Show when={props.data.match.opponentOne && props.data.match.opponentTwo}>
@@ -451,7 +440,7 @@ function TournamentMatchBannerTopRow(props: { data: TournamentMatchData }) {
 						</Show>
 					</MatchBannerTopRow>
 				</Match>
-				<Match when={startedAt()}>
+				<Match when={props.data.match.startedAt}>
 					{(started) => (
 						<MatchBannerTopRow score={score()}>
 							{props.data.matchIsOver ? (
@@ -464,7 +453,7 @@ function TournamentMatchBannerTopRow(props: { data: TournamentMatchData }) {
 											tournament: tournament(),
 											currentTime: currentTime(),
 										}),
-										totalMinutes: differenceInMinutes(currentTime(), started()),
+										totalMinutes: minutesBetween(started(), currentTime()),
 									}}
 								/>
 							)}
@@ -591,17 +580,14 @@ function resolveCurrentMinutes({
 }: {
 	data: TournamentMatchData;
 	tournament: Tournament;
-	currentTime: Date;
+	currentTime: Temporal.Instant;
 }): number {
 	if (data.matchIsOver) return 0;
 
 	const sessionStart = resolveCurrentSessionStartedAt({ data, tournament });
 	if (!sessionStart) return 0;
 
-	return Math.max(
-		0,
-		differenceInMinutes(currentTime, new Date(sessionStart.epochMilliseconds)),
-	);
+	return Math.max(0, minutesBetween(sessionStart, currentTime));
 }
 
 /** Start of what the sub-timer counts from: the current pick/ban turn, else the last reported game's end, else match start. */

@@ -195,7 +195,7 @@ function layer(
 		},
 		tournament: { name: "In The Zone", logoUrl: "", organizationName: null },
 		settings: DEFAULT_CAST_BROADCAST_SETTINGS,
-		takenAt: Date.now(),
+		takenAt: Temporal.Now.instant().epochMilliseconds,
 	});
 
 	return { state, transition };

@@ -25,9 +25,6 @@ importers:
       '@daily-co/daily-js':
         specifier: 0.95.0
         version: 0.95.0
-      '@date-fns/tz':
-        specifier: 1.5.0
-        version: 1.5.0
       '@elgato-stream-deck/webhid':
         specifier: 7.9.0
         version: 7.9.0
@@ -55,9 +52,6 @@ importers:
       compressorjs:
         specifier: 1.4.0
         version: 1.4.0
-      date-fns:
-        specifier: 4.4.0
-        version: 4.4.0
       edmonds-blossom-fixed:
         specifier: 1.0.1
         version: 1.0.1
@@ -627,9 +621,6 @@ packages:
   '@daily-co/daily-js@0.95.0':
     resolution: {integrity: sha512-uNxJEmpLXginPO9DwVvUlZQpuNlnp+ivmqe7+a5x0AxiQ9/qDQC0+3exE9DEt14vbDyc3sBssZAYd+dCI4LEYQ==}
     engines: {node: '>=22.14.0'}
-
-  '@date-fns/tz@1.5.0':
-    resolution: {integrity: sha512-lwYN/vDPeNRULcepoE/LO2Pgx+7/RV+S9ARfbc9lr2DtGkOD7pAiruHvbR1RX3Qyf6ja47EWJDMsNK5vK08DJg==}
 
   '@elgato-stream-deck/core@7.9.0':
     resolution: {integrity: sha512-E6+ECGL5My4jFhLou2bwpj2WJD5sUebGsNEjy8ga7STS/Atrnj/pR9ydR/CohzUX2j6G/tIokhCYqfSDiYM2BQ==}
@@ -3348,9 +3339,6 @@ packages:
   dagre-d3-es@7.0.14:
     resolution: {integrity: sha512-P4rFMVq9ESWqmOgK+dlXvOtLwYg0i7u0HBGJER0LZDJT2VHIPAMZ/riPxqJceWMStH5+E61QxFra9kIS3AqdMg==}
 
-  date-fns@4.4.0:
-    resolution: {integrity: sha512-+1UMbeh68lH1SegH83CGWwpb6OHHbpSgr3+s5Eww5M4CAgswBpoWS0AjTOfEJ33HiYKz1hdj/KTFprzXHmq/6w==}
-
   dayjs@1.11.23:
     resolution: {integrity: sha512-QDTCU0M0MxR3hQfnlDJfwekQiaanm1ubOD231u73WBckQ/fsamwRLiE2GBz6D3a/xF1NgfiDLJjXBa1hYOYTtQ==}
 
@@ -5434,8 +5422,6 @@ snapshots:
       bowser: 2.15.1
       dequal: 2.0.3
       events: 3.3.0
-
-  '@date-fns/tz@1.5.0': {}
 
   '@elgato-stream-deck/core@7.9.0':
     dependencies:
@@ -7996,8 +7982,6 @@ snapshots:
     dependencies:
       d3: 7.9.2
       lodash-es: 4.18.1
-
-  date-fns@4.4.0: {}
 
   dayjs@1.11.23: {}
 

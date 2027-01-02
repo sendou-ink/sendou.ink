@@ -4,11 +4,12 @@
  * timezone (the times of the event are entered and shown in it). Backed by Photon, a free OpenStreetMap geocoder,
  * so it is cached and rate limited to stay within its fair use.
  */
+
 import tzLookup from "@photostructure/tz-lookup";
-import { minutesToMilliseconds } from "date-fns";
 import * as R from "remeda";
 import * as v from "valibot";
 import { LRUCache } from "~/modules/cache";
+import { minutesToMilliseconds } from "~/utils/dates";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { logger } from "~/utils/logger";
 import { TIMEZONES } from "~/utils/timezones";
@@ -233,7 +234,7 @@ function selectableTimezone(timezone: string) {
 }
 
 function consumeUserRequest(userId: number) {
-	const now = Date.now();
+	const now = performance.now();
 	const entry = userRequests.get(userId);
 
 	if (!entry || now - entry.windowStart >= RATE_LIMIT_WINDOW_MS) {
@@ -257,7 +258,7 @@ function pruneUserRequests(now: number) {
 }
 
 function consumePhotonRequest() {
-	const now = Date.now();
+	const now = performance.now();
 
 	if (now - photonRequests.windowStart >= RATE_LIMIT_WINDOW_MS) {
 		photonRequests.windowStart = now;

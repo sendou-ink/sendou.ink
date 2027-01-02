@@ -8,7 +8,6 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs as parseNodeArgs } from "node:util";
 import zlib from "node:zlib";
-import { format } from "date-fns";
 
 const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 const PACKAGE_NAME = "sendou.ink";
@@ -65,10 +64,7 @@ async function main() {
 	const backupDir =
 		process.env.PROD_DB_BACKUP_DIR || path.join(REPO_ROOT, "..", "backups");
 	const checkouts = discoverCheckouts();
-	const archivePath = path.join(
-		backupDir,
-		`db-${format(new Date(), "yyyyMMdd-HHmm")}.sqlite3.gz`,
-	);
+	const archivePath = path.join(backupDir, `db-${archiveStamp()}.sqlite3.gz`);
 
 	log(`Target      ${target}`);
 	log(`Archive     ${archivePath}`);
@@ -107,7 +103,7 @@ async function main() {
 		return;
 	}
 
-	const startedAt = Date.now();
+	const startedAt = performance.now();
 
 	log("");
 	log("Vacuuming production database into a snapshot...");
@@ -152,8 +148,16 @@ async function main() {
 	}
 
 	log("");
-	log(`Done in ${Math.round((Date.now() - startedAt) / 1000)}s`);
+	log(`Done in ${Math.round((performance.now() - startedAt) / 1000)}s`);
 	log(`Archives    ${formatBytes(directorySize(backupDir))} in ${backupDir}`);
+}
+
+/** The machine's local time, e.g. `20270102-1830`. */
+function archiveStamp() {
+	return Temporal.Now.plainDateTimeISO()
+		.toString({ smallestUnit: "minute" })
+		.replace(/[-:]/g, "")
+		.replace("T", "-");
 }
 
 function parseArgs(args: string[]) {
@@ -314,9 +318,9 @@ async function downloadSnapshot({
 		},
 	});
 
-	const startedAt = Date.now();
+	const startedAt = performance.now();
 	const progress = setInterval(() => {
-		const seconds = (Date.now() - startedAt) / 1000;
+		const seconds = (performance.now() - startedAt) / 1000;
 		writeProgress(
 			`Downloading ${formatBytes(downloaded)} (${formatBytes(downloaded / seconds)}/s)`,
 		);

@@ -69,7 +69,7 @@ export function take({
 				Producer.editItem(CAST_PRODUCER_RULES, state, state.next.id, next)!,
 				{
 					liveResults,
-					now: Date.now(),
+					now: Temporal.Now.instant().epochMilliseconds,
 					hasMatch: liveResults !== null,
 					by,
 				},

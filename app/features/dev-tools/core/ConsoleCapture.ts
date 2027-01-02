@@ -105,7 +105,7 @@ export function formatConsoleArgs(args: unknown[]) {
 }
 
 function record(level: CapturedLevel, source: CapturedSource, message: string) {
-	const now = Date.now();
+	const now = Temporal.Now.instant().epochMilliseconds;
 	const existing = entries.find(
 		(entry) => entry.message === message && entry.source === source,
 	);

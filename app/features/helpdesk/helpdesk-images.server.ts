@@ -20,7 +20,7 @@ export async function uploadPostImages(dataUrls: string[]): Promise<string[]> {
 async function uploadPostImage(dataUrl: string) {
 	const { buffer, extension } = dataUrlToImageBuffer(dataUrl, ["webp", "jpeg"]);
 
-	const fileName = `helpdesk-${Date.now()}-${shortNanoid()}.${extension}`;
+	const fileName = `helpdesk-${Temporal.Now.instant().epochMilliseconds}-${shortNanoid()}.${extension}`;
 	await uploadImmutableToS3({
 		key: fileName,
 		body: buffer,

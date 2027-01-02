@@ -129,7 +129,7 @@ export function createEventsClient(deps: EventsClientDeps): EventsClient {
 	};
 
 	const openSource = () => {
-		lastMessageAt = Date.now();
+		lastMessageAt = Temporal.Now.instant().epochMilliseconds;
 		source = deps.openEventSource({
 			onMessage: handleMessage,
 			onError: handleError,
@@ -167,7 +167,11 @@ export function createEventsClient(deps: EventsClientDeps): EventsClient {
 
 	const checkLiveness = () => {
 		if (!source) return;
-		if (Date.now() - lastMessageAt < SILENT_CONNECTION_TIMEOUT_MS) return;
+		if (
+			Temporal.Now.instant().epochMilliseconds - lastMessageAt <
+			SILENT_CONNECTION_TIMEOUT_MS
+		)
+			return;
 
 		reopenNow();
 	};
@@ -186,7 +190,7 @@ export function createEventsClient(deps: EventsClientDeps): EventsClient {
 	};
 
 	const handleMessage = (data: string) => {
-		lastMessageAt = Date.now();
+		lastMessageAt = Temporal.Now.instant().epochMilliseconds;
 
 		let event: WireEvent;
 		try {

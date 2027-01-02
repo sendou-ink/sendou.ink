@@ -116,7 +116,11 @@ function MonthSelector(props: {
 	month: number;
 	year: number;
 }) {
-	const date = () => new Date(Date.UTC(props.year, props.month, 15));
+	const shownMonth = () =>
+		Temporal.PlainYearMonth.from({
+			year: props.year,
+			month: props.month + 1,
+		});
 
 	return (
 		<div class={styles.calendarMonthSelector}>
@@ -127,16 +131,14 @@ function MonthSelector(props: {
 				preventScrollReset
 				to={tournamentOrganizationPage({
 					organizationSlug: props.organizationSlug,
-					...(props.month === 0
-						? { month: 11, year: props.year - 1 }
-						: { month: date().getMonth() - 1, year: date().getFullYear() }),
+					...monthParams(shownMonth().subtract({ months: 1 })),
 				})}
 			>
 				{"<"}
 			</LinkButton>
 			<div>
 				<LocaleTime
-					date={date()}
+					date={shownMonth()}
 					options={{
 						year: "numeric",
 						month: "numeric",
@@ -150,13 +152,16 @@ function MonthSelector(props: {
 				preventScrollReset
 				to={tournamentOrganizationPage({
 					organizationSlug: props.organizationSlug,
-					...(props.month === 11
-						? { month: 0, year: props.year + 1 }
-						: { month: date().getMonth() + 1, year: date().getFullYear() }),
+					...monthParams(shownMonth().add({ months: 1 })),
 				})}
 			>
 				{">"}
 			</LinkButton>
 		</div>
 	);
+}
+
+/** The page's search params count months from 0. */
+function monthParams({ month, year }: Temporal.PlainYearMonth) {
+	return { month: month - 1, year };
 }

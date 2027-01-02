@@ -31,8 +31,8 @@ export function useRelativeDayFormat() {
 	/** "Today" / "Tomorrow", null for any other day */
 	const relativeDayLabel = (time: PointInTime) => {
 		const daysFromToday = calendarDaysFrom(
-			new Date(),
-			new Date(epochMilliseconds(time)),
+			Temporal.Now.instant(),
+			Temporal.Instant.fromEpochMilliseconds(epochMilliseconds(time)),
 			timeZone(),
 		);
 		if (daysFromToday !== 0 && daysFromToday !== 1) return null;

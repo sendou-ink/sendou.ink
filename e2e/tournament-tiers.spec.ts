@@ -1,5 +1,5 @@
-import { subMinutes } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
+import { timeAgo } from "~/utils/dates";
 import { localDay } from "./helpers/calendar-slot";
 import { expect, impersonate, test } from "./helpers/playwright";
 import { createTeams, ROSTER_SIZE } from "./helpers/tournament";
@@ -15,7 +15,7 @@ test.describe("Tournament tiers", () => {
 		page,
 		factories,
 	}) => {
-		const startsAt = subMinutes(new Date(), 30);
+		const startsAt = timeAgo({ minutes: 30 });
 		const players = await factories.UserFactory.createMany(
 			TEAM_COUNT * ROSTER_SIZE,
 		);
@@ -51,7 +51,7 @@ test.describe("Tournament tiers", () => {
 			name: "PICNIC 2",
 			authorId: NZAP_TEST_ID,
 			organizationId: org.id,
-			startTimes: [startsAt.toTemporalInstant()],
+			startTimes: [startsAt],
 			tags: null,
 			mapPickingStyle: "AUTO",
 			teamPick: { modes: [{ mode: "SZ", count: 6 }], pool: "SENDOUQ" },
@@ -63,7 +63,7 @@ test.describe("Tournament tiers", () => {
 		);
 
 		// the week the tournament started in, which right after midnight on a Monday is not the current one
-		const tournamentWeek = localDay(startsAt.toTemporalInstant());
+		const tournamentWeek = localDay(startsAt);
 		const calendar = new CalendarPage(page);
 		await calendar.goto(tournamentWeek);
 

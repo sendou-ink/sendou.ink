@@ -71,7 +71,7 @@ export class ScannerCoachPage {
 	}) {
 		const vod = {
 			name,
-			savedAt: Date.now(),
+			savedAt: Temporal.Now.instant().epochMilliseconds,
 		};
 
 		await this.page.evaluate(

@@ -1,4 +1,3 @@
-import { subMinutes, subSeconds } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { backdate } from "~/db/seed/core/backdate";
 import * as GroupMatchContinueVoteFactory from "~/db/seed/factories/GroupMatchContinueVoteFactory";
@@ -18,6 +17,7 @@ import {
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
+import { timeAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	SENDOUQ_LOOKING_PAGE,
@@ -36,8 +36,8 @@ import {
 const { mockSeasonCurrentOrPrevious, mockSeasonCurrent } = vi.hoisted(() => {
 	const season = {
 		nth: 1,
-		starts: new Date("2023-01-01"),
-		ends: new Date("2030-12-31"),
+		starts: Temporal.Instant.from("2023-01-01T00:00:00Z"),
+		ends: Temporal.Instant.from("2030-12-31T00:00:00Z"),
 	};
 
 	return {
@@ -78,7 +78,7 @@ const createGroup = async (
 
 /** Gives every group the same `latestActionAt` so the recency tie-breaker stays neutral even when inserts straddle a second boundary (slow CI). */
 const alignLatestActionAt = async (groupIds: number[]) => {
-	const at = new Date();
+	const at = Temporal.Now.instant();
 
 	for (const groupId of groupIds) {
 		await backdate("Group", groupId, { latestActionAt: at });
@@ -205,7 +205,7 @@ describe("SendouQ", () => {
 			notifyStatusChanged().mockClear();
 
 			await backdate("Group", likerGroup.id, {
-				latestActionAt: subMinutes(new Date(), 45),
+				latestActionAt: timeAgo({ minutes: 45 }),
 			});
 			await refreshSendouQInstance();
 
@@ -611,12 +611,12 @@ describe("SendouQ", () => {
 
 				const olderGroupId = await createGroup([2]);
 				const newerGroupId = await createGroup([3]);
-				const now = new Date();
+				const now = Temporal.Now.instant();
 				await backdate("Group", olderGroupId, {
-					latestActionAt: subSeconds(now, 100),
+					latestActionAt: now.subtract({ seconds: 100 }),
 				});
 				await backdate("Group", newerGroupId, {
-					latestActionAt: subSeconds(now, 50),
+					latestActionAt: now.subtract({ seconds: 50 }),
 				});
 				await refreshSendouQInstance();
 
@@ -1043,12 +1043,12 @@ describe("SendouQ", () => {
 				const group1Id = await createGroup([2]);
 				const group2Id = await createGroup([3]);
 
-				const now = new Date();
+				const now = Temporal.Now.instant();
 				await backdate("Group", group1Id, {
-					latestActionAt: subSeconds(now, 100),
+					latestActionAt: now.subtract({ seconds: 100 }),
 				});
 				await backdate("Group", group2Id, {
-					latestActionAt: subSeconds(now, 50),
+					latestActionAt: now.subtract({ seconds: 50 }),
 				});
 
 				await createGroup([1]);

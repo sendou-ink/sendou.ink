@@ -61,12 +61,6 @@ export function unitProjectConfig({
 			restoreMocks: true,
 			unstubEnvs: true,
 			unstubGlobals: true,
-			deps: {
-				optimizer: {
-					// its 300 file barrel takes ~0.3s to load, paid again by every worker and isolated file
-					ssr: { enabled: true, include: ["date-fns"] },
-				},
-			},
 		},
 		resolve: {
 			tsconfigPaths: true,

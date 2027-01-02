@@ -372,7 +372,8 @@ function ScoreConfirmerSection(props: {
 	const data = useSendouQMatch();
 	const confirmScore = useMutation(mutations.reportScore);
 	const disputeScore = useMutation(mutations.disputeScore);
-	const cooldownUntil = Date.now() + CONFIRM_COOLDOWN_MS;
+	const cooldownUntil =
+		Temporal.Now.instant().epochMilliseconds + CONFIRM_COOLDOWN_MS;
 	const cooldownSecondsLeft = useCooldown(() => cooldownUntil);
 	const [lossArmedAt, setLossArmedAt] = createSignal<number | null>(null);
 	const lossArmedSecondsLeft = useCooldown(() => {
@@ -469,13 +470,14 @@ function ScoreConfirmerSection(props: {
 				onClick={() => {
 					if (outcome() === "loss") {
 						if (!isLossArmed()) {
-							setLossArmedAt(Date.now());
+							setLossArmedAt(Temporal.Now.instant().epochMilliseconds);
 							return;
 						}
 						const armedAt = lossArmedAt();
 						if (
 							typeof armedAt === "number" &&
-							Date.now() - armedAt < CONFIRM_LOSS_MIN_GAP_MS
+							Temporal.Now.instant().epochMilliseconds - armedAt <
+								CONFIRM_LOSS_MIN_GAP_MS
 						) {
 							return;
 						}
@@ -563,7 +565,8 @@ function InProgressTab(props: {
 				setMapChangeCooldownUntil(
 					ownReportedCounts.has(count)
 						? null
-						: Date.now() + MAP_CHANGED_COOLDOWN_MS,
+						: Temporal.Now.instant().epochMilliseconds +
+								MAP_CHANGED_COOLDOWN_MS,
 				);
 			}
 			previousCount = count;

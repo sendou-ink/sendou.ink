@@ -11,7 +11,7 @@ import * as PlusSuggestionRepository from "../PlusSuggestionRepository.server";
 import * as mutations from "./plus-suggestion-mutations";
 
 // suggestions are locked during a voting and unreachable once no voting is scheduled
-const BETWEEN_VOTINGS = new Date("2026-12-10T12:00:00Z");
+const BETWEEN_VOTINGS = Temporal.Instant.from("2026-12-10T12:00:00Z");
 
 const SUGGESTION_TEXT = "They would fit right in";
 const COMMENT_TEXT = "Played with them, agreed";
@@ -53,7 +53,7 @@ describe("editSuggestion and deleteSuggestionEntry", () => {
 
 	beforeEach(async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(BETWEEN_VOTINGS);
+		vi.setSystemTime(BETWEEN_VOTINGS.epochMilliseconds);
 
 		await UserFactory.createAdmin();
 		await users.create(4);

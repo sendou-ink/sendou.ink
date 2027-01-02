@@ -6,7 +6,7 @@ import { plusSuggestionPage } from "../plus-suggestions-urls";
 import * as queries from "./plus-suggestion-queries";
 
 // suggesting is locked during a voting and impossible once no voting is scheduled
-const BETWEEN_VOTINGS = new Date("2026-12-10T12:00:00Z");
+const BETWEEN_VOTINGS = Temporal.Instant.from("2026-12-10T12:00:00Z");
 
 const users = UserFactory.pool();
 const memberId = () => users.id(1);
@@ -18,7 +18,7 @@ const suggestableTiers = (userId: number) =>
 describe("suggestableTiers", () => {
 	beforeEach(async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(BETWEEN_VOTINGS);
+		vi.setSystemTime(BETWEEN_VOTINGS.epochMilliseconds);
 
 		await UserFactory.createAdmin();
 		await users.create(3);

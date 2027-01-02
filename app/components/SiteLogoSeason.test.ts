@@ -59,7 +59,8 @@ describe("SiteLogoSeason.at", () => {
 		},
 	])("$why -> $topInk", ({ now, timezone, topInk }) => {
 		expect(
-			SiteLogoSeason.at(new Date(now), timezone)?.dress.inks.a ?? null,
+			SiteLogoSeason.at(Temporal.Instant.from(now), timezone)?.dress.inks.a ??
+				null,
 		).toBe(topInk);
 	});
 
@@ -107,21 +108,27 @@ describe("SiteLogoSeason.at", () => {
 			badge: "11th",
 		},
 	])("$why -> $badge", ({ now, topInk, badge }) => {
-		const logo = SiteLogoSeason.at(new Date(now), HELSINKI);
+		const logo = SiteLogoSeason.at(Temporal.Instant.from(now), HELSINKI);
 
 		expect(logo?.dress.inks.a).toBe(topInk);
 		expect(logo?.badge).toBe(badge);
 	});
 
 	test("shows no badge and lets it snow at Christmas", () => {
-		const logo = SiteLogoSeason.at(new Date("2026-12-24T12:00:00Z"), HELSINKI);
+		const logo = SiteLogoSeason.at(
+			Temporal.Instant.from("2026-12-24T12:00:00Z"),
+			HELSINKI,
+		);
 
 		expect(logo?.badge).toBeNull();
 		expect(logo?.dress.hasSnowfall).toBe(true);
 	});
 
 	test("does not snow on a launch day", () => {
-		const logo = SiteLogoSeason.at(new Date("2027-07-21T12:00:00Z"), HELSINKI);
+		const logo = SiteLogoSeason.at(
+			Temporal.Instant.from("2027-07-21T12:00:00Z"),
+			HELSINKI,
+		);
 
 		expect(logo?.dress.hasSnowfall).toBe(false);
 	});

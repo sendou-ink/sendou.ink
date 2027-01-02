@@ -506,7 +506,9 @@ describe("CalendarEvent.earliestDate", () => {
 
 describe("CalendarEvent.latestDate", () => {
 	test("is a year from now", () => {
-		vi.useFakeTimers({ now: new Date("2027-01-01T12:00:00Z") });
+		vi.useFakeTimers({
+			now: Temporal.Instant.from("2027-01-01T12:00:00Z").epochMilliseconds,
+		});
 
 		expect(CalendarEvent.latestDate().toString()).toBe("2028-01-01T12:00:00Z");
 

@@ -4,6 +4,7 @@
  * the calendar's filters splitting them into shown and hidden, their order within a time and the dates an event can
  * be given.
  */
+
 import * as R from "remeda";
 import * as v from "valibot";
 import {
@@ -12,6 +13,7 @@ import {
 } from "~/features/tournament/core/tiering";
 import { gamesShort, versusShort } from "~/modules/in-game-lists/games";
 import { modesShortWithSpecial } from "~/modules/in-game-lists/modes";
+import { timeFromNow } from "~/utils/dates";
 import { assertType } from "~/utils/types";
 import { CALENDAR_EVENT } from "../calendar-constants";
 import { calendarFiltersSearchParamsSchema } from "../calendar-schemas";
@@ -89,7 +91,7 @@ export function earliestDate() {
 }
 
 export function latestDate() {
-	return Temporal.Now.zonedDateTimeISO("UTC").add({ years: 1 }).toInstant();
+	return timeFromNow({ years: 1 });
 }
 
 /** Default empty calendar filters, the fallbacks of {@link calendarFiltersSearchParamsSchema}. */

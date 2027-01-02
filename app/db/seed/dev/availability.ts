@@ -1,6 +1,6 @@
-import { addDays, addWeeks, subMonths } from "date-fns";
 import type { TimeRange } from "~/features/availability/availability-types";
 import * as Availability from "~/features/availability/core/Availability";
+import { timeAgo } from "~/utils/dates";
 import * as AvailabilityWeekFactory from "../factories/AvailabilityWeekFactory";
 import * as TeamEventFactory from "../factories/TeamEventFactory";
 import type { SeededMisc } from "./misc";
@@ -107,7 +107,7 @@ export async function seedAvailability({
 	scrims: SeededScrims;
 	misc: SeededMisc;
 }) {
-	const now = new Date();
+	const now = Temporal.Now.instant();
 	const [, multiRangeId, crossMidnightId, unavailableId, weekendId] =
 		teams.allianceRogue.playerUserIds;
 
@@ -250,7 +250,9 @@ export async function seedAvailability({
 	}
 
 	for (const schedule of schedules) {
-		const dates = schedule.fillsNextWeek ? [now, addWeeks(now, 1)] : [now];
+		const dates = schedule.fillsNextWeek
+			? [now, now.add({ hours: 7 * 24 })]
+			: [now];
 
 		for (const date of dates) {
 			await seedWeek({ schedule, date, commitments });
@@ -264,7 +266,7 @@ export async function seedAvailability({
 			timezone: "Europe/Stockholm",
 			weekly: EVENINGS,
 		},
-		date: subMonths(now, OLD_WEEK_MONTHS),
+		date: timeAgo({ months: OLD_WEEK_MONTHS }),
 		commitments: [],
 	});
 
@@ -277,11 +279,11 @@ async function seedWeek({
 	commitments,
 }: {
 	schedule: SeededSchedule;
-	date: Date;
+	date: Temporal.Instant;
 	commitments: Array<TimeRange & { userId: number }>;
 }) {
 	const { startsAt: weekStartsAt, endsAt: weekEndsAt } = Availability.weekRange(
-		date.toTemporalInstant(),
+		date,
 		schedule.timezone,
 	);
 	const dates = datesOfWeek(weekStartsAt, schedule.timezone);
@@ -327,7 +329,7 @@ async function seedTeamEvents({
 }: {
 	users: SeededUsers;
 	teams: SeededTeams;
-	now: Date;
+	now: Temporal.Instant;
 }) {
 	const timezone = "Europe/Helsinki";
 	const events = [
@@ -339,7 +341,7 @@ async function seedTeamEvents({
 			end: "21:30",
 		},
 		{
-			date: addWeeks(now, 1),
+			date: now.add({ hours: 7 * 24 }),
 			name: "Team meeting",
 			day: 2,
 			start: "19:00",
@@ -349,7 +351,7 @@ async function seedTeamEvents({
 
 	for (const event of events) {
 		const { startsAt: weekStartsAt } = Availability.weekRange(
-			event.date.toTemporalInstant(),
+			event.date,
 			timezone,
 		);
 		const dates = datesOfWeek(weekStartsAt, timezone);
@@ -375,11 +377,9 @@ async function seedTeamEvents({
 
 /** The eight dates a week's days can fall on, the Monday after it included so that a range crossing midnight has one. */
 function datesOfWeek(weekStartsAt: Temporal.Instant, timezone: string) {
-	const monday = new Date(
-		`${Availability.dateInTimezone(weekStartsAt.add({ hours: 12 }), timezone)}T12:00:00Z`,
-	);
+	const monday = weekStartsAt.toZonedDateTimeISO(timezone).toPlainDate();
 
 	return Array.from({ length: 8 }, (_, index) =>
-		addDays(monday, index).toISOString().slice(0, 10),
+		monday.add({ days: index }).toString(),
 	);
 }

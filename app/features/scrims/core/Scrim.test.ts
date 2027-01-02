@@ -21,6 +21,11 @@ import {
 	teamPlayers,
 } from "./Scrim";
 
+const localTime = (wallClock: string) =>
+	Temporal.PlainDateTime.from(wallClock)
+		.toZonedDateTime(localTimeZone())
+		.toInstant();
+
 /** The given hour of 1970-01-01 in UTC. */
 const evening = (hours: number) =>
 	Temporal.Instant.fromEpochMilliseconds(hours * 60 * 60 * 1000);
@@ -145,14 +150,14 @@ describe("Scrim.sideDisplayName", () => {
 
 describe("Scrim.applyFilters", () => {
 	function createPostForFilters(
-		startsAt: Date,
-		rangeEndsAt?: Date,
+		startsAt: Temporal.Instant,
+		rangeEndsAt?: Temporal.Instant,
 		divs?: { min: string; max: string },
 	): ScrimPost {
 		return {
 			id: 1,
-			startsAt: startsAt.toTemporalInstant(),
-			rangeEndsAt: rangeEndsAt ? rangeEndsAt.toTemporalInstant() : null,
+			startsAt,
+			rangeEndsAt: rangeEndsAt ? rangeEndsAt : null,
 			divs: divs ? { min: divs.min as any, max: divs.max as any } : null,
 			users: [],
 			requests: [],
@@ -177,7 +182,7 @@ describe("Scrim.applyFilters", () => {
 
 	describe("with no filters", () => {
 		test("returns true when all filters are null", () => {
-			const post = createPostForFilters(new Date("2025-01-15T14:00:00"));
+			const post = createPostForFilters(localTime("2025-01-15T14:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: null,
@@ -190,7 +195,7 @@ describe("Scrim.applyFilters", () => {
 
 	describe("division filters", () => {
 		test("returns true when post has no divs but filter has divs", () => {
-			const post = createPostForFilters(new Date("2025-01-15T14:00:00"));
+			const post = createPostForFilters(localTime("2025-01-15T14:00"));
 			const filters: ScrimFilters = {
 				divs: { min: "5", max: "3" },
 				weekdayTimes: null,
@@ -202,7 +207,7 @@ describe("Scrim.applyFilters", () => {
 
 		test("returns true when only filter min is set and post max is at or above filter min", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "6", max: "3" },
 			);
@@ -217,7 +222,7 @@ describe("Scrim.applyFilters", () => {
 
 		test("returns false when only filter min is set and post max is below filter min", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "8", max: "6" },
 			);
@@ -232,7 +237,7 @@ describe("Scrim.applyFilters", () => {
 
 		test("returns true when only filter max is set and post min is at or below filter max", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "6", max: "2" },
 			);
@@ -247,7 +252,7 @@ describe("Scrim.applyFilters", () => {
 
 		test("returns false when only filter max is set and post min is above filter max", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "3", max: "1" },
 			);
@@ -262,7 +267,7 @@ describe("Scrim.applyFilters", () => {
 
 		test("returns true when post divs overlap with filter divs", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "5", max: "3" },
 			);
@@ -277,7 +282,7 @@ describe("Scrim.applyFilters", () => {
 
 		test("returns true when post divs exactly match filter divs", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "5", max: "3" },
 			);
@@ -292,7 +297,7 @@ describe("Scrim.applyFilters", () => {
 
 		test("returns false when post divs are too high for filter", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "3", max: "1" },
 			);
@@ -307,7 +312,7 @@ describe("Scrim.applyFilters", () => {
 
 		test("returns false when post divs are too low for filter", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "8", max: "6" },
 			);
@@ -349,7 +354,7 @@ describe("Scrim.applyFilters", () => {
 			"keeps a post whose divs touch the filter's at the edge: $why",
 			({ postDivs, filterDivs }) => {
 				const post = createPostForFilters(
-					new Date("2025-01-15T14:00:00"),
+					localTime("2025-01-15T14:00"),
 					undefined,
 					postDivs,
 				);
@@ -368,8 +373,8 @@ describe("Scrim.applyFilters", () => {
 	describe("in a given time zone", () => {
 		// Friday 16:00-18:00 in New York, Saturday 06:00-08:00 in Tokyo
 		const post = createPostForFilters(
-			new Date("2025-01-17T21:00:00Z"),
-			new Date("2025-01-17T23:00:00Z"),
+			Temporal.Instant.from("2025-01-17T21:00:00Z"),
+			Temporal.Instant.from("2025-01-17T23:00:00Z"),
 		);
 		const TOKYO = "Asia/Tokyo";
 		const NEW_YORK = "America/New_York";
@@ -414,7 +419,7 @@ describe("Scrim.applyFilters", () => {
 
 	describe("weekday time filters", () => {
 		test("returns true when the post starts exactly when the filter's time ends", () => {
-			const post = createPostForFilters(new Date("2025-01-15T16:00:00"));
+			const post = createPostForFilters(localTime("2025-01-15T16:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: { start: "10:00", end: "16:00" },
@@ -425,7 +430,7 @@ describe("Scrim.applyFilters", () => {
 		});
 
 		test("returns true when post time overlaps with weekday time filter", () => {
-			const post = createPostForFilters(new Date("2025-01-15T14:00:00"));
+			const post = createPostForFilters(localTime("2025-01-15T14:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: { start: "10:00", end: "16:00" },
@@ -436,7 +441,7 @@ describe("Scrim.applyFilters", () => {
 		});
 
 		test("returns false when post time is before weekday time filter", () => {
-			const post = createPostForFilters(new Date("2025-01-15T08:00:00"));
+			const post = createPostForFilters(localTime("2025-01-15T08:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: { start: "10:00", end: "16:00" },
@@ -447,7 +452,7 @@ describe("Scrim.applyFilters", () => {
 		});
 
 		test("returns false when post time is after weekday time filter", () => {
-			const post = createPostForFilters(new Date("2025-01-15T18:00:00"));
+			const post = createPostForFilters(localTime("2025-01-15T18:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: { start: "10:00", end: "16:00" },
@@ -459,8 +464,8 @@ describe("Scrim.applyFilters", () => {
 
 		test("returns true when post time range overlaps with weekday time filter", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T09:00:00"),
-				new Date("2025-01-15T11:00:00"),
+				localTime("2025-01-15T09:00"),
+				localTime("2025-01-15T11:00"),
 			);
 			const filters: ScrimFilters = {
 				divs: null,
@@ -473,8 +478,8 @@ describe("Scrim.applyFilters", () => {
 
 		test("returns false when post time range does not overlap with weekday time filter", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T06:00:00"),
-				new Date("2025-01-15T08:00:00"),
+				localTime("2025-01-15T06:00"),
+				localTime("2025-01-15T08:00"),
 			);
 			const filters: ScrimFilters = {
 				divs: null,
@@ -487,8 +492,8 @@ describe("Scrim.applyFilters", () => {
 
 		test("returns true when post time range ends exactly at the filter start edge", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T09:00:00"),
-				new Date("2025-01-15T10:00:00"),
+				localTime("2025-01-15T09:00"),
+				localTime("2025-01-15T10:00"),
 			);
 			const filters: ScrimFilters = {
 				divs: null,
@@ -501,8 +506,8 @@ describe("Scrim.applyFilters", () => {
 
 		test("returns true when a post time range crossing midnight overlaps the filter", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T23:00:00"),
-				new Date("2025-01-16T01:00:00"),
+				localTime("2025-01-15T23:00"),
+				localTime("2025-01-16T01:00"),
 			);
 			const filters: ScrimFilters = {
 				divs: null,
@@ -514,7 +519,7 @@ describe("Scrim.applyFilters", () => {
 		});
 
 		test("returns true when a filter crossing midnight covers the post time", () => {
-			const post = createPostForFilters(new Date("2025-01-15T21:00:00"));
+			const post = createPostForFilters(localTime("2025-01-15T21:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: { start: "20:00", end: "02:00" },
@@ -527,7 +532,7 @@ describe("Scrim.applyFilters", () => {
 
 	describe("weekend time filters", () => {
 		test("returns true when post time overlaps with weekend time filter on Saturday", () => {
-			const post = createPostForFilters(new Date("2025-01-18T14:00:00"));
+			const post = createPostForFilters(localTime("2025-01-18T14:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: null,
@@ -538,7 +543,7 @@ describe("Scrim.applyFilters", () => {
 		});
 
 		test("returns true when post time overlaps with weekend time filter on Sunday", () => {
-			const post = createPostForFilters(new Date("2025-01-19T14:00:00"));
+			const post = createPostForFilters(localTime("2025-01-19T14:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: null,
@@ -549,7 +554,7 @@ describe("Scrim.applyFilters", () => {
 		});
 
 		test("returns false when post time is outside weekend time filter", () => {
-			const post = createPostForFilters(new Date("2025-01-18T20:00:00"));
+			const post = createPostForFilters(localTime("2025-01-18T20:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: null,
@@ -560,7 +565,7 @@ describe("Scrim.applyFilters", () => {
 		});
 
 		test("ignores weekday time filter on weekends", () => {
-			const post = createPostForFilters(new Date("2025-01-18T20:00:00"));
+			const post = createPostForFilters(localTime("2025-01-18T20:00"));
 			const filters: ScrimFilters = {
 				divs: null,
 				weekdayTimes: { start: "10:00", end: "18:00" },
@@ -574,7 +579,7 @@ describe("Scrim.applyFilters", () => {
 	describe("combined filters", () => {
 		test("returns true when both div and time filters match", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "5", max: "3" },
 			);
@@ -589,7 +594,7 @@ describe("Scrim.applyFilters", () => {
 
 		test("returns false when div filter matches but time filter does not", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T18:00:00"),
+				localTime("2025-01-15T18:00"),
 				undefined,
 				{ min: "5", max: "3" },
 			);
@@ -604,7 +609,7 @@ describe("Scrim.applyFilters", () => {
 
 		test("returns false when time filter matches but div filter does not", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T14:00:00"),
+				localTime("2025-01-15T14:00"),
 				undefined,
 				{ min: "8", max: "6" },
 			);
@@ -619,7 +624,7 @@ describe("Scrim.applyFilters", () => {
 
 		test("returns false when neither filter matches", () => {
 			const post = createPostForFilters(
-				new Date("2025-01-15T18:00:00"),
+				localTime("2025-01-15T18:00"),
 				undefined,
 				{ min: "8", max: "6" },
 			);

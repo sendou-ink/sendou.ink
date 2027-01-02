@@ -45,7 +45,9 @@ const tracks: BroadcastMusicTrack[] = [
 	},
 ];
 
-const STARTED_AT = new Date("2026-11-21T12:00:00Z").getTime();
+const STARTED_AT = Temporal.Instant.from(
+	"2026-11-21T12:00:00Z",
+).epochMilliseconds;
 
 type DashboardMutationName = Exclude<keyof typeof mutations, "addCastChannels">;
 
@@ -207,7 +209,7 @@ describe("take", () => {
 		try {
 			const tournamentId = await createTournament();
 			await autoTake(tournamentId);
-			vi.setSystemTime(Date.now() + 1_500);
+			vi.setSystemTime(Temporal.Now.instant().epochMilliseconds + 1_500);
 
 			const response = await take(tournamentId, { takeId: 1 });
 
@@ -301,7 +303,7 @@ describe("results on air", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		try {
 			const { tournamentId, matchId } = await takenWithResult();
-			vi.setSystemTime(Date.now() + 5_000);
+			vi.setSystemTime(Temporal.Now.instant().epochMilliseconds + 5_000);
 
 			const response = await produce(mutations.take, tournamentId, {
 				takeId: 1,
@@ -322,7 +324,7 @@ describe("results on air", () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		try {
 			const { tournamentId, matchId } = await takenWithResult();
-			vi.setSystemTime(Date.now() + 5_000);
+			vi.setSystemTime(Temporal.Now.instant().epochMilliseconds + 5_000);
 
 			const response = await produce(mutations.take, tournamentId, {
 				takeId: 1,

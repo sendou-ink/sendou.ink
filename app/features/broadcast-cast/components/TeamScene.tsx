@@ -424,7 +424,9 @@ function Results(props: {
 								</span>
 								<span class={styles.resultMeta} {...part("result-meta")}>
 									<LocaleTime
-										date={new Date(result().startTime)}
+										date={Temporal.Instant.fromEpochMilliseconds(
+											result().startTime,
+										)}
 										options={{ month: "short", year: "numeric" }}
 										inline
 									/>

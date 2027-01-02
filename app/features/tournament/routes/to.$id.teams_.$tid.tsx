@@ -303,7 +303,7 @@ function RunImageExport() {
 			previousWins: comps()?.previousSeriesWins,
 			currentWin: {
 				name: tournament().ctx.name,
-				startTime: new Date(tournament().ctx.startsAt.epochMilliseconds),
+				startTime: tournament().ctx.startsAt,
 			},
 		});
 
@@ -374,7 +374,7 @@ function RunImageExport() {
 						tournamentId={tournament().ctx.id}
 						tournamentTeamId={data().tournamentTeamId}
 						tournamentName={tournament().ctx.name}
-						startTime={new Date(tournament().ctx.startsAt.epochMilliseconds)}
+						startTime={tournament().ctx.startsAt}
 						logoUrl={tournament().ctx.logoUrl ?? undefined}
 						tier={tournament().ctx.tier ?? undefined}
 						organization={
@@ -537,23 +537,15 @@ function seriesWinsForGraphic({
 	currentWin,
 }: {
 	placement?: number;
-	previousWins?: Array<{ name: string; startTime: Temporal.Instant }> | null;
+	previousWins?: TournamentRunGraphicSeriesWin[] | null;
 	currentWin: TournamentRunGraphicSeriesWin;
 }) {
 	if (placement !== 1 || !previousWins) return;
 
-	const previousWinsWithDates = previousWins.map((win) => ({
-		name: win.name,
-		startTime: new Date(win.startTime.epochMilliseconds),
-	}));
-
 	return {
-		totalCount: previousWinsWithDates.length + 1,
-		first: previousWinsWithDates[0] ?? currentWin,
-		latest:
-			previousWinsWithDates.length > 1
-				? previousWinsWithDates.at(-1)
-				: undefined,
+		totalCount: previousWins.length + 1,
+		first: previousWins[0] ?? currentWin,
+		latest: previousWins.length > 1 ? previousWins.at(-1) : undefined,
 	};
 }
 

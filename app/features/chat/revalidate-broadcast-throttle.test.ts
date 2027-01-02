@@ -108,7 +108,7 @@ describe("createRevalidateBroadcastThrottle", () => {
 
 	test("forgetting idle rooms spares one whose trailing broadcast is still pending", () => {
 		const { throttle, sendLeading, sendTrailing } = setup();
-		const startedAt = Date.now();
+		const startedAt = Temporal.Now.instant().epochMilliseconds;
 
 		for (let i = 0; i <= MAX_ENTRIES; i++) {
 			throttle.handle({ channel: `tournament-${i}` });

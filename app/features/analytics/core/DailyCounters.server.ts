@@ -15,22 +15,22 @@ type PendingVisitor = { day: string; key: string; visitorHash: string };
 let pendingCounts = new Map<string, PendingCount>();
 let pendingVisitors = new Map<string, PendingVisitor>();
 
-/** Adds one to the counter `key` of the day `date` falls on (UTC). */
-export function increment(key: string, date = new Date()) {
+/** Adds one to the counter `key` of the day (the running UTC one by default). */
+export function increment(key: string, day = Temporal.Now.plainDateISO("UTC")) {
 	addCount(pendingCounts, {
-		day: date.toISOString().slice(0, 10),
+		day: day.toString(),
 		key,
 		count: 1,
 	});
 }
 
-/** Counts the user towards the counter `key` of the day `date` falls on (UTC), unless they were already counted that day. */
+/** Counts the user towards the counter `key` of the day (the running UTC one by default), unless they were already counted that day. */
 export function incrementUnique(
 	key: string,
 	userId: number,
-	date = new Date(),
+	date = Temporal.Now.plainDateISO("UTC"),
 ) {
-	const day = date.toISOString().slice(0, 10);
+	const day = date.toString();
 	addVisitor(pendingVisitors, {
 		day,
 		key,

@@ -45,11 +45,11 @@ type Options = {
 	/** Alpha wins and reports this many maps, short of ending the set, so the match is mid-way. */
 	reportedMapCount?: number;
 	/** When the match was made, for one that should look older than now. */
-	createdAt?: Date | Temporal.Instant;
+	createdAt?: Temporal.Instant;
 	/** When the two groups had agreed on the score. Needs `isConcluded`. */
-	confirmedAt?: Date | Temporal.Instant;
+	confirmedAt?: Temporal.Instant;
 	/** When the match was canceled, if not at `createdAt`. Needs `cancel` or `canceledByStaffUserId`. */
-	canceledAt?: Date | Temporal.Instant;
+	canceledAt?: Temporal.Instant;
 };
 
 /** Creates the two full groups with the match, like the matchmaking UI does. Both are returned with the match. */
@@ -151,10 +151,7 @@ function memberTiers(userIds: number[]) {
 }
 
 /** Concluding stamps skill rows *now*; backdating spreads the season progression chart over days. */
-async function backdateSkills(
-	matchId: number,
-	createdAt: Date | Temporal.Instant,
-) {
+async function backdateSkills(matchId: number, createdAt: Temporal.Instant) {
 	const skills = await db
 		.selectFrom("Skill")
 		.select("id")
@@ -167,10 +164,7 @@ async function backdateSkills(
 }
 
 /** Season queries find a match through its members' `GroupMember.createdAt`, so the groups move with the match. */
-async function backdateGroups(
-	groupIds: number[],
-	createdAt: Date | Temporal.Instant,
-) {
+async function backdateGroups(groupIds: number[], createdAt: Temporal.Instant) {
 	for (const groupId of groupIds) {
 		await backdate("Group", groupId, { createdAt });
 	}
@@ -178,8 +172,7 @@ async function backdateGroups(
 	await db
 		.updateTable("GroupMember")
 		.set({
-			createdAt:
-				createdAt instanceof Date ? createdAt.toTemporalInstant() : createdAt,
+			createdAt,
 		})
 		.where("groupId", "in", groupIds)
 		.execute();
@@ -187,7 +180,7 @@ async function backdateGroups(
 
 async function backdateCancellation(
 	matchId: number,
-	canceledAt: Date | Temporal.Instant,
+	canceledAt: Temporal.Instant,
 ) {
 	const cancellationSkill = await db
 		.selectFrom("Skill")

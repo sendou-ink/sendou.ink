@@ -348,7 +348,7 @@ export async function startCapture(): Promise<void> {
 		syncAudioPassthrough();
 		unsubscribeSettings = subscribeSettings(syncAudioPassthrough);
 		BroadcastLink.setCapturing(true);
-		const since = Date.now();
+		const since = Temporal.Now.instant().epochMilliseconds;
 		PersistedState.write(captureInProgressPersisted, { since, endedAt: null });
 		window.addEventListener("pagehide", onPageHide);
 		// a session is only worth coming back to if the browser keeps it
@@ -589,7 +589,7 @@ function onPageHide(): void {
 	if (!running) return;
 	PersistedState.write(captureInProgressPersisted, {
 		...running,
-		endedAt: Date.now(),
+		endedAt: Temporal.Now.instant().epochMilliseconds,
 	});
 }
 
@@ -688,7 +688,8 @@ function audioCheck(): void {
 					? "muted"
 					: signalAt === null
 						? null
-						: Date.now() / 1000 - signalAt > AUDIO_SILENCE_MS / 1000
+						: Temporal.Now.instant().epochMilliseconds / 1000 - signalAt >
+								AUDIO_SILENCE_MS / 1000
 							? "silent"
 							: "ok";
 	if (next !== snapshot.audioSignal) set({ audioSignal: next });
@@ -697,7 +698,7 @@ function audioCheck(): void {
 /** Cuts every scored window of the running session whose post-roll is in the ring. */
 function clipTick(): void {
 	if (!ring || snapshot.status !== "running") return;
-	cutWindows(ring, Date.now() / 1000);
+	cutWindows(ring, Temporal.Now.instant().epochMilliseconds / 1000);
 }
 
 /**
@@ -794,7 +795,7 @@ async function cutClip({
 		if (!clip) return null;
 		const saved = await saveClip(
 			{
-				createdAt: Date.now(),
+				createdAt: Temporal.Now.instant().epochMilliseconds,
 				bucket: "session",
 				source: { kind: "live", sessionKey },
 				start: clip.start,

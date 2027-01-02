@@ -2,7 +2,6 @@
  * Log in with Discord: the OAuth flow asking for the user's profile and connections, and creating
  * or updating the sendou.ink user from them.
  */
-import { add } from "date-fns";
 
 import * as v from "valibot";
 import { ServerConfig } from "~/config.server";
@@ -194,9 +193,7 @@ async function jsonIfOk(res: Response) {
 	if (res.status === 429) {
 		const body = v.safeParse(discordRateLimitSchema, await res.clone().json());
 		const retryAfterSeconds = body.success ? body.output.retry_after : 60;
-		discordApiCooldownUntil = add(new Date(), {
-			seconds: retryAfterSeconds,
-		}).getTime();
+		discordApiCooldownUntil = performance.now() + retryAfterSeconds * 1000;
 		logger.warn(
 			`Discord API rate limited, cooldown for ${retryAfterSeconds}s${body.success ? "" : " (failed to parse retry_after)"}`,
 		);
@@ -210,7 +207,7 @@ async function jsonIfOk(res: Response) {
 }
 
 function fetchProfileViaDiscordApi(token: string) {
-	if (discordApiCooldownUntil && Date.now() < discordApiCooldownUntil) {
+	if (discordApiCooldownUntil && performance.now() < discordApiCooldownUntil) {
 		throw new Error("Discord API is rate limited");
 	}
 

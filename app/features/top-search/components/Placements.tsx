@@ -104,7 +104,6 @@ function PlacementSeasonSpan(props: {
 			to={span().to}
 			options={{ month: "numeric", year: "numeric" }}
 			class={props.class}
-			wallClock
 		/>
 	);
 }

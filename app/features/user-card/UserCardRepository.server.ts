@@ -76,7 +76,7 @@ export async function findAllByUserIdsCached({
 	if (ServerConfig.disableCache) return findAllByUserIds({ userIds });
 	if (userIds.length === 0) return { userCards: {} };
 
-	const now = Date.now();
+	const now = performance.now();
 	const pendingCards = new Map<number, Promise<UserCardData | undefined>>();
 	const missingIds: Array<number> = [];
 	for (const userId of userIds) {

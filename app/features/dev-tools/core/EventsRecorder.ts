@@ -47,10 +47,10 @@ function record(
 		| { type: "event"; event: ServerEvent }
 		| { type: "connection"; state: EventsReadyState },
 ) {
-	entries = [{ ...entry, id: nextId++, at: Date.now() }, ...entries].slice(
-		0,
-		MAX_ENTRIES,
-	);
+	entries = [
+		{ ...entry, id: nextId++, at: Temporal.Now.instant().epochMilliseconds },
+		...entries,
+	].slice(0, MAX_ENTRIES);
 	emit();
 }
 

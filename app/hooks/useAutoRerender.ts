@@ -7,7 +7,7 @@ import {
 import { renderTimeNow } from "~/utils/render-time";
 
 interface AutoRerenderOptions {
-	alignTo: Date;
+	alignTo: Temporal.Instant;
 }
 
 const EVERY_TO_MS = {
@@ -32,7 +32,7 @@ function getTickStore(everyMs: number, alignToMs: number): TickStore {
 	let timeout: ReturnType<typeof setTimeout>;
 
 	const scheduleNextTick = () => {
-		const elapsed = Date.now() - alignToMs;
+		const elapsed = Temporal.Now.instant().epochMilliseconds - alignToMs;
 		const remainder = ((elapsed % everyMs) + everyMs) % everyMs;
 		timeout = setTimeout(() => {
 			for (const listener of listeners) {
@@ -54,7 +54,10 @@ function getTickStore(everyMs: number, alignToMs: number): TickStore {
 				}
 			};
 		},
-		getSnapshot: () => Math.floor((Date.now() - alignToMs) / everyMs),
+		getSnapshot: () =>
+			Math.floor(
+				(Temporal.Now.instant().epochMilliseconds - alignToMs) / everyMs,
+			),
 	};
 	tickStores.set(key, store);
 	return store;
@@ -65,25 +68,25 @@ function tickOf(everyMs: number, alignToMs: number) {
 }
 
 /**
- * The latest tick's `Date`, updating periodically. Readers on the same interval and `alignTo` share one timer,
+ * The time of the latest tick, updating periodically. Readers on the same interval and `alignTo` share one timer,
  * ticking at exactly `alignTo + N*interval`. `options` can be an accessor. The server render and the hydration
  * read the server render's time, the real clock follows at once.
  */
 export function useAutoRerender(
 	every?: "second" | "ten seconds",
-): Accessor<Date>;
+): Accessor<Temporal.Instant>;
 export function useAutoRerender(
 	every: "minute",
 	options: AutoRerenderOptions | (() => AutoRerenderOptions),
-): Accessor<Date>;
+): Accessor<Temporal.Instant>;
 export function useAutoRerender(
 	every: "second" | "ten seconds" | "minute" = "second",
 	options?: AutoRerenderOptions | (() => AutoRerenderOptions),
-): Accessor<Date> {
+): Accessor<Temporal.Instant> {
 	const everyMs = EVERY_TO_MS[every];
 	const alignToMs = createMemo(() => {
 		const resolved = typeof options === "function" ? options() : options;
-		return resolved?.alignTo.getTime() ?? 0;
+		return resolved?.alignTo.epochMilliseconds ?? 0;
 	});
 	const [tick, setTick] = createSignal(() => tickOf(everyMs, alignToMs()));
 
@@ -94,5 +97,6 @@ export function useAutoRerender(
 		return store.subscribe(sync);
 	});
 
-	return () => new Date(alignToMs() + tick() * everyMs);
+	return () =>
+		Temporal.Instant.fromEpochMilliseconds(alignToMs() + tick() * everyMs);
 }

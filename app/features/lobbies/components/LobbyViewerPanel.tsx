@@ -1,4 +1,3 @@
-import { differenceInSeconds } from "date-fns";
 import { Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
@@ -8,6 +7,7 @@ import { useUser } from "~/features/auth/core/user";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { secondsBetween } from "~/utils/dates";
 import { formatMinutesSeconds } from "~/utils/duration";
 import * as mutations from "../api/lobby-mutations";
 import type { LobbyData } from "../api/lobby-queries";
@@ -235,11 +235,7 @@ function PriorityCountdown(props: { endsAt: Temporal.Instant }) {
 	const { t } = useTranslation(["lobbies"]);
 	const now = useAutoRerender("second");
 
-	const secondsLeft = () =>
-		Math.max(
-			0,
-			differenceInSeconds(new Date(props.endsAt.epochMilliseconds), now()),
-		);
+	const secondsLeft = () => Math.max(0, secondsBetween(now(), props.endsAt));
 
 	return (
 		<div

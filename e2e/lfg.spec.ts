@@ -1,10 +1,10 @@
-import { sub } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import type { Tables } from "~/db/tables";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import * as LFGPost from "~/features/lfg/core/LFGPost";
 import { LFG } from "~/features/lfg/lfg-constants";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
+import { timeAgo } from "~/utils/dates";
 import type { Factories } from "./helpers/factories";
 import {
 	expect,
@@ -532,7 +532,7 @@ function createPost(
 		{
 			updatedAt:
 				bumpedDaysAgo !== undefined
-					? sub(new Date(), { days: bumpedDaysAgo })
+					? timeAgo({ days: bumpedDaysAgo })
 					: undefined,
 		},
 	);

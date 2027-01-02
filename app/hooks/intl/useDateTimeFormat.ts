@@ -1,10 +1,6 @@
 import type { Accessor } from "solid-js";
 import { LRUCache } from "~/modules/cache";
-import {
-	epochMilliseconds,
-	localTimeZone,
-	type PointInTime,
-} from "~/utils/dates";
+import { epochMilliseconds, type PointInTime } from "~/utils/dates";
 import { useUserIntlPreference } from "./useUserIntlPreference";
 
 /** Rendered (via `invisible`) while the viewer's time zone is unknown to reserve one text line without an empty box's baseline quirks. */
@@ -39,19 +35,15 @@ const SSR_FORMATTER: DateTimeFormatter = {
 /**
  * SSR-safe `Intl.DateTimeFormat` using `useUserIntlPreference`: the server renders the viewer's time zone and
  * language already, only on a device's very first visit the methods return a zero-width space placeholder until
- * hydration. Takes a `Date`, a database timestamp (`number`) or any Temporal type but `ZonedDateTime`.
- *
- * Pass `wallClock` for dates built from local date parts (`new Date(year, month, day)`, date-fns `startOfDay`) to
- * format them in the zone they were built in, the server's own on the server.
+ * hydration. Takes a database timestamp (`number`) or any Temporal type but `ZonedDateTime`.
  *
  * `timeZone` is the zone instants are formatted in, for deciding e.g. whether two of them fall on the same day the same way
  * on the server: `time.toZonedDateTimeISO(timeZone())`.
  *
- * `options` and `wallClock` may be accessors; `formatter`, `isLoaded` and `timeZone` are accessors.
+ * `options` may be an accessor; `formatter`, `isLoaded` and `timeZone` are accessors.
  */
 export function useDateTimeFormat(
 	options: MaybeAccessor<Intl.DateTimeFormatOptions>,
-	settings: { wallClock?: MaybeAccessor<boolean | undefined> } = {},
 ): {
 	formatter: Accessor<DateTimeFormatter>;
 	isLoaded: Accessor<boolean>;
@@ -60,9 +52,7 @@ export function useDateTimeFormat(
 	const { language, hourCycle, timeZone, isLoaded } = useUserIntlPreference();
 
 	const resolvedOptions = () => access(options);
-	const formatTimeZone = () =>
-		resolvedOptions().timeZone ??
-		(access(settings.wallClock) ? localTimeZone() : timeZone());
+	const formatTimeZone = () => resolvedOptions().timeZone ?? timeZone();
 
 	// constructing an Intl.DateTimeFormat is expensive, so deferred to the first format call and cached
 	const formatterFor = (time: FormattableTime) =>

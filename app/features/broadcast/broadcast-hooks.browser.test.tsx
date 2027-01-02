@@ -267,7 +267,7 @@ function hello() {
 	return {
 		kind: "hello",
 		peer: { id: "peer", token: "token" },
-		now: Date.now(),
+		now: Temporal.Now.instant().epochMilliseconds,
 		broadcast: { tournamentId: 1, slug: "sendouink" },
 		v: BROADCAST_STATE_VERSION,
 		build: "",

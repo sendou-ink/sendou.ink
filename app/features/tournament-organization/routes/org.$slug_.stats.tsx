@@ -1,6 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
 import { defineFileRoute } from "@solidjs/router/fs";
-import { parse } from "date-fns";
 import { createMemo, For } from "solid-js";
 import { SendouSection } from "~/components/elements/Section";
 import { Main } from "~/components/Main";
@@ -9,10 +8,7 @@ import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { OrganizationStatsData } from "../api/organization-queries";
 import * as queries from "../api/organization-queries";
-import {
-	ESTABLISHED_ORG,
-	MONTH_PARAM_FORMAT,
-} from "../tournament-organization-constants";
+import { ESTABLISHED_ORG } from "../tournament-organization-constants";
 import styles from "./org.$slug_.stats.module.css";
 
 export const route = defineFileRoute("/org/:slug/stats", {
@@ -35,10 +31,7 @@ export default function OrganizationStatsPage(
 
 function EstablishedStatus(props: { data: OrganizationStatsData }) {
 	const { t } = useTranslation(["org"]);
-	const { formatter } = useDateTimeFormat(
-		{ month: "short", year: "numeric" },
-		{ wallClock: true },
-	);
+	const { formatter } = useDateTimeFormat({ month: "short", year: "numeric" });
 	const meetsThreshold = () =>
 		props.data.averageMonthlyParticipants >= ESTABLISHED_ORG.GAIN_THRESHOLD;
 
@@ -87,7 +80,7 @@ function EstablishedStatus(props: { data: OrganizationStatsData }) {
 				<div class={styles.breakdown}>
 					<For
 						each={props.data.monthlyStats}
-						keyed={(monthStat) => monthStat.month}
+						keyed={(monthStat) => String(monthStat.month)}
 					>
 						{(monthStat) => (
 							<div
@@ -95,11 +88,11 @@ function EstablishedStatus(props: { data: OrganizationStatsData }) {
 								aria-valuenow={monthStat().count}
 								aria-valuemin={0}
 								aria-valuemax={maxCount()}
-								aria-label={formatMonth(monthStat().month, formatter())}
+								aria-label={formatter().format(monthStat().month)}
 								class={styles.breakdownRow}
 							>
 								<span class={styles.breakdownLabel}>
-									{formatMonth(monthStat().month, formatter())}
+									{formatter().format(monthStat().month)}
 								</span>
 								<div class={styles.breakdownTrack}>
 									<div
@@ -117,12 +110,4 @@ function EstablishedStatus(props: { data: OrganizationStatsData }) {
 			</div>
 		</SendouSection>
 	);
-}
-
-function formatMonth(
-	monthString: string,
-	formatter: { format: (date: Date | number) => string | null },
-) {
-	const date = parse(monthString, MONTH_PARAM_FORMAT, new Date());
-	return formatter.format(date) ?? undefined;
 }

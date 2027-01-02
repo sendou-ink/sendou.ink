@@ -152,7 +152,7 @@ interface QueueablePair {
 export function build(
 	tournament: Tournament,
 	{
-		now = Date.now(),
+		now = Temporal.Now.instant().epochMilliseconds,
 		stations = null,
 	}: {
 		/** Timestamp in milliseconds the estimates count from. */

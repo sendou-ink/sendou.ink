@@ -56,9 +56,13 @@ export function LayoutDataProvider(props: {
 		const loadIfIdle = () => {
 			if (isLoading()) return;
 			// alt-tabbing back is not worth a full app shell rebuild if one just happened
-			if (Date.now() - lastRefreshedAt < ONE_MINUTE) return;
+			if (
+				Temporal.Now.instant().epochMilliseconds - lastRefreshedAt <
+				ONE_MINUTE
+			)
+				return;
 
-			lastRefreshedAt = Date.now();
+			lastRefreshedAt = Temporal.Now.instant().epochMilliseconds;
 			void refresh();
 		};
 

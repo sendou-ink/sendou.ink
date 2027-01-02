@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import * as Countdown from "./countdown";
 
-const NOW = new Date("2026-09-05T12:00:00Z");
+const NOW = Temporal.Instant.from("2026-09-05T12:00:00Z");
 
 describe("Countdown.remainingUntil", () => {
 	test.each([
@@ -26,13 +26,17 @@ describe("Countdown.remainingUntil", () => {
 			expected: { days: 365, hours: 0, minutes: 0, seconds: 0 },
 		},
 	])("splits the remaining time ($why)", ({ target, expected }) => {
-		expect(Countdown.remainingUntil(NOW, new Date(target))).toEqual(expected);
+		expect(
+			Countdown.remainingUntil(NOW, Temporal.Instant.from(target)),
+		).toEqual(expected);
 	});
 
 	test.each([
 		{ why: "same instant", target: "2026-09-05T12:00:00Z" },
 		{ why: "in the past", target: "2026-09-01T00:00:00Z" },
 	])("returns null once the target has passed ($why)", ({ target }) => {
-		expect(Countdown.remainingUntil(NOW, new Date(target))).toBeNull();
+		expect(
+			Countdown.remainingUntil(NOW, Temporal.Instant.from(target)),
+		).toBeNull();
 	});
 });

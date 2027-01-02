@@ -93,10 +93,8 @@ describe("friendActivityResolver", () => {
 
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(
-			new Date(
-				groupExpiresAt(Temporal.Now.instant()).add({ minutes: 1 })
-					.epochMilliseconds,
-			),
+			groupExpiresAt(Temporal.Now.instant()).add({ minutes: 1 })
+				.epochMilliseconds,
 		);
 		try {
 			expect((await activityOfFriend()).type).toBeNull();

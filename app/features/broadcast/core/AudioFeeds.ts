@@ -22,7 +22,7 @@ export function createStore() {
 	let staleCheck: ReturnType<typeof setInterval> | null = null;
 
 	const update = () => {
-		const now = Date.now();
+		const now = performance.now();
 		for (const [peerId, report] of reports) {
 			if (now - report.receivedAt > STALE_REPORT_MS) reports.delete(peerId);
 		}
@@ -34,7 +34,7 @@ export function createStore() {
 		/** The overlay's latest feeds, `null` once it's gone. */
 		report(peerId: string, reported: BroadcastAudioFeed[] | null) {
 			if (reported) {
-				reports.set(peerId, { feeds: reported, receivedAt: Date.now() });
+				reports.set(peerId, { feeds: reported, receivedAt: performance.now() });
 			} else if (!reports.delete(peerId)) {
 				return;
 			}

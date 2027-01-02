@@ -1,4 +1,3 @@
-import { differenceInMinutes } from "date-fns";
 import { Match, Show, Switch } from "solid-js";
 import { Flag, Hourglass, Users } from "~/components/icons/lucide";
 import {
@@ -15,7 +14,7 @@ import { MatchBannerTimer } from "~/components/match-page/MatchBannerTimer";
 import { MatchBannerTopRow } from "~/components/match-page/MatchBannerTopRow";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { latest } from "~/utils/dates";
+import { latest, minutesBetween } from "~/utils/dates";
 import * as LobbySet from "../core/LobbySet";
 import { PLAYERS_PER_SET } from "../lobbies-constants";
 import { type LobbySetData, useLobbyView } from "../lobbies-hooks";
@@ -134,13 +133,13 @@ function SetTopRow(props: { set: LobbySetData }) {
 
 	const score = () => LobbySet.score(props.set);
 	const isDecided = () => LobbySet.winnerSide(props.set) !== null;
-	const startedAt = () => new Date(props.set.createdAt.epochMilliseconds);
+	const startedAt = () => props.set.createdAt;
 	const lastReportedAt = () => {
 		const [first, ...rest] = props.set.games.flatMap(
 			(game) => game.reportedAt ?? [],
 		);
 
-		return first ? new Date(latest(first, ...rest).epochMilliseconds) : null;
+		return first ? latest(first, ...rest) : null;
 	};
 
 	return (
@@ -160,9 +159,9 @@ function SetTopRow(props: { set: LobbySetData }) {
 					time={{
 						currentMinutes: Math.max(
 							0,
-							differenceInMinutes(now(), lastReportedAt() ?? startedAt()),
+							minutesBetween(lastReportedAt() ?? startedAt(), now()),
 						),
-						totalMinutes: Math.max(0, differenceInMinutes(now(), startedAt())),
+						totalMinutes: Math.max(0, minutesBetween(startedAt(), now())),
 					}}
 				/>
 			)}

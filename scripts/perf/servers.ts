@@ -125,8 +125,8 @@ export async function probe(app: AppName, probePath: string) {
 }
 
 async function waitForHealth(app: AppName) {
-	const deadline = Date.now() + 120_000;
-	while (Date.now() < deadline) {
+	const deadline = performance.now() + 120_000;
+	while (performance.now() < deadline) {
 		try {
 			const response = await fetch(`${serverOrigin(app)}/health`);
 			if (response.ok) return;

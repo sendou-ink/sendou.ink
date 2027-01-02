@@ -22,11 +22,14 @@ export function playIgnoringSetting(soundCode: string) {
 	// silent until it actually starts, so a held back sound can be dropped before it's heard
 	audio.volume = 0;
 
-	const requestedAt = Date.now();
+	const requestedAt = Temporal.Now.instant().epochMilliseconds;
 	audio.addEventListener(
 		"playing",
 		() => {
-			if (Date.now() - requestedAt > MAX_START_DELAY_MS) {
+			if (
+				Temporal.Now.instant().epochMilliseconds - requestedAt >
+				MAX_START_DELAY_MS
+			) {
 				audio.pause();
 				return;
 			}

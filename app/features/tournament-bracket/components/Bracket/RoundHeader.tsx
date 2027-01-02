@@ -1,10 +1,10 @@
-import { differenceInMinutes } from "date-fns";
 import { type Accessor, createMemo } from "solid-js";
 import { LocaleTime } from "~/components/LocaleTime";
 import type { TournamentRoundMaps } from "~/db/tables-json";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { leagueRoundPlayableAt } from "~/features/tournament/tournament-utils";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
+import { minutesBetween } from "~/utils/dates";
 import type { Unpacked } from "~/utils/types";
 import * as Deadline from "../../core/Deadline";
 import type { TournamentData } from "../../core/Tournament.server";
@@ -89,21 +89,15 @@ function RoundTimer(props: {
 	bestOf: number;
 	matches: Array<Unpacked<TournamentData["data"]["match"]>>;
 }) {
-	const now = useAutoRerender("minute", () => ({
-		alignTo: new Date(props.startedAt.epochMilliseconds),
-	}));
+	const now = useAutoRerender("minute", () => ({ alignTo: props.startedAt }));
 
-	const elapsedMinutes = () =>
-		differenceInMinutes(now(), new Date(props.startedAt.epochMilliseconds));
+	const elapsedMinutes = () => minutesBetween(props.startedAt, now());
 
 	const worstStatus = () => {
 		const matchStatuses = props.matches
 			.filter((match) => match.startedAt)
 			.map((match) => {
-				const matchElapsedMinutes = differenceInMinutes(
-					now(),
-					new Date(match.startedAt!.epochMilliseconds),
-				);
+				const matchElapsedMinutes = minutesBetween(match.startedAt!, now());
 				const gamesCompleted =
 					(match.opponent1?.score ?? 0) + (match.opponent2?.score ?? 0);
 

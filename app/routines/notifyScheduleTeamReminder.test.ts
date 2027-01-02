@@ -15,20 +15,20 @@ vi.mock("~/features/notifications/core/notify.server", () => ({
 	notify: mockNotify,
 }));
 
-const MONDAY = new Date("2026-08-24T09:00:00Z");
-const WEDNESDAY = new Date("2026-08-26T09:00:00Z");
+const MONDAY = Temporal.Instant.from("2026-08-24T09:00:00Z");
+const WEDNESDAY = Temporal.Instant.from("2026-08-26T09:00:00Z");
 
 const reportCurrentWeek = (userId: number) =>
 	AvailabilityWeekFactory.create({
 		userId,
-		weekStartsAt: Availability.weekStartsAt(MONDAY.toTemporalInstant(), "UTC"),
+		weekStartsAt: Availability.weekStartsAt(MONDAY, "UTC"),
 		timezone: "UTC",
 	});
 
 describe("NotifyScheduleTeamReminderRoutine", () => {
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		vi.setSystemTime(MONDAY);
+		vi.setSystemTime(MONDAY.epochMilliseconds);
 		await users.create(2);
 		mockNotify.mockClear();
 	});
@@ -58,7 +58,7 @@ describe("NotifyScheduleTeamReminderRoutine", () => {
 	});
 
 	test("does nothing on a day that is not the first of the week", async () => {
-		vi.setSystemTime(WEDNESDAY);
+		vi.setSystemTime(WEDNESDAY.epochMilliseconds);
 		await TeamFactory.create({ memberUserIds: [users.id(1), users.id(2)] });
 		await reportCurrentWeek(users.id(1));
 

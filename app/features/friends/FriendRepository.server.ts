@@ -9,6 +9,7 @@ import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB, DBBoolean } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
+import { timeAgo } from "~/utils/dates";
 import { commonUserSelect } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
 import { FRIEND } from "./friends-constants";
@@ -131,9 +132,7 @@ export function deleteOldPendingRequests() {
 		.where(
 			"FriendRequest.createdAt",
 			"<",
-			Temporal.Now.zonedDateTimeISO("UTC")
-				.subtract({ months: FRIEND.PENDING_REQUEST_EXPIRES_IN_MONTHS })
-				.toInstant(),
+			timeAgo({ months: FRIEND.PENDING_REQUEST_EXPIRES_IN_MONTHS }),
 		)
 		.executeTakeFirst();
 }

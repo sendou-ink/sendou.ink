@@ -6,7 +6,7 @@ import type {
 import * as UpcomingMatches from "./UpcomingMatches";
 
 let nextMatchId = 1;
-const NOW = Date.UTC(2026, 11, 2, 12);
+const NOW = Temporal.Instant.from("2026-12-02T12:00:00Z").epochMilliseconds;
 const MINUTE = 60_000;
 
 const match = ({

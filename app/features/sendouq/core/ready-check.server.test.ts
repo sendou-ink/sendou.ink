@@ -1,4 +1,3 @@
-import { subMinutes } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { backdate } from "~/db/seed/core/backdate";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
@@ -7,6 +6,7 @@ import { db } from "~/db/sql";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as NotificationRepository from "~/features/notifications/NotificationRepository.server";
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
+import { timeAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	FULL_GROUP_SIZE,
@@ -353,7 +353,7 @@ describe("SendouQ ready check", () => {
 		invariant(readyCheck);
 
 		await backdate("GroupReadyCheck", readyCheck.id, {
-			createdAt: subMinutes(new Date(), SENDOUQ.READY_CHECK_MINUTES + 1),
+			createdAt: timeAgo({ minutes: SENDOUQ.READY_CHECK_MINUTES + 1 }),
 		});
 
 		expect(

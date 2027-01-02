@@ -1,15 +1,17 @@
-import { addMinutes } from "date-fns";
 import { flush } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { SidebarStream } from "~/features/core/streams/streams.server";
 import { render } from "~/utils/test-render";
 import { StreamListItems } from "./StreamListItems";
 
-const NOW = new Date("2026-12-24T12:00:30Z");
+const NOW = Temporal.Instant.from("2026-12-24T12:00:30Z");
 
 describe("StreamListItems", () => {
 	beforeEach(() => {
-		vi.useFakeTimers({ now: NOW, toFake: ["Date", "setTimeout"] });
+		vi.useFakeTimers({
+			now: NOW.epochMilliseconds,
+			toFake: ["Date", "setTimeout"],
+		});
 	});
 
 	afterEach(() => {
@@ -18,7 +20,7 @@ describe("StreamListItems", () => {
 
 	const badgeCount = () =>
 		document.body.textContent?.match(/LIVE/g)?.length ?? 0;
-	const renderStreams = (startTimes: Date[]) =>
+	const renderStreams = (startTimes: Temporal.Instant[]) =>
 		render(() => (
 			<StreamListItems
 				streams={startTimes.map((startsAt, i) =>
@@ -28,7 +30,7 @@ describe("StreamListItems", () => {
 		));
 
 	test("an upcoming tournament turns live when it starts", async () => {
-		await renderStreams([addMinutes(NOW, 2), addMinutes(NOW, 60)]);
+		await renderStreams([NOW.add({ minutes: 2 }), NOW.add({ minutes: 60 })]);
 		expect(badgeCount()).toBe(0);
 		expect(document.body.textContent).not.toContain("Upcoming");
 
@@ -51,7 +53,7 @@ function stream({
 	startsAt,
 }: {
 	id: string;
-	startsAt: Date;
+	startsAt: Temporal.Instant;
 }): SidebarStream {
 	return {
 		id,
@@ -59,7 +61,7 @@ function stream({
 		imageUrl: "",
 		url: "/",
 		subtitle: "",
-		startsAt: startsAt.toTemporalInstant(),
+		startsAt,
 		tier: null,
 	};
 }

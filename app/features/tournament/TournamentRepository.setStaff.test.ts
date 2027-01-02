@@ -31,7 +31,7 @@ describe("TournamentRepository.setStaff", () => {
 
 	test("keeps when existing staff were added and stamps the newly added ones", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(new Date("2026-08-01T12:00:00Z"));
+		vi.setSystemTime("2026-08-01T12:00:00Z");
 
 		const tournament = await TournamentFactory.create({
 			authorId: authorId(),
@@ -42,7 +42,7 @@ describe("TournamentRepository.setStaff", () => {
 		});
 		const before = await staffCreatedAtOf(tournament.id);
 
-		vi.setSystemTime(new Date("2026-08-02T12:00:00Z"));
+		vi.setSystemTime("2026-08-02T12:00:00Z");
 
 		await TournamentRepository.setStaff({
 			tournamentId: tournament.id,

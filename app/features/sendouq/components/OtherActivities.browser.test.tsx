@@ -37,7 +37,7 @@ function Harness(props: { initialLobbyIds: number[] }) {
 			{visibility.isShown() ? (
 				<OtherActivities
 					activities={activities()}
-					now={0}
+					now={Temporal.Instant.fromEpochMilliseconds(0)}
 					onDismiss={visibility.dismiss}
 				/>
 			) : null}

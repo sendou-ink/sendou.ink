@@ -17,3 +17,20 @@ export function calendarSlot(hoursFromNow = 0) {
 export function localDay(time: Temporal.Instant) {
 	return time.toZonedDateTimeISO(Temporal.Now.timeZoneId()).toPlainDate();
 }
+
+/** A time of day some days from now on the test machine's clock: never a fixed date that turns into the past. */
+export function upcomingTime({
+	inDays,
+	hour,
+}: {
+	inDays: number;
+	hour: number;
+}) {
+	return localDay(Temporal.Now.instant())
+		.add({ days: inDays })
+		.toZonedDateTime({
+			timeZone: Temporal.Now.timeZoneId(),
+			plainTime: { hour },
+		})
+		.toInstant();
+}

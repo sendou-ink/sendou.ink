@@ -25,6 +25,7 @@ import {
 } from "~/form/fields";
 import type { FormObjectSchema, SelectOption } from "~/form/types";
 import { GAME_BADGE_IDS } from "~/modules/in-game-lists/game-badge-ids";
+import { timeFromNow } from "~/utils/dates";
 import { superRefine } from "~/utils/schema";
 import { TIMEZONES } from "~/utils/timezones";
 import { SENS_OPTIONS, USER } from "../../user-page-constants";
@@ -244,10 +245,7 @@ export const countdownSchema = v.object({
 	}),
 	date: datetime({
 		label: "labels.date",
-		max: () =>
-			Temporal.Now.zonedDateTimeISO("UTC")
-				.add({ years: COUNTDOWN_MAX_YEARS_AHEAD })
-				.toInstant(),
+		max: () => timeFromNow({ years: COUNTDOWN_MAX_YEARS_AHEAD }),
 	}),
 });
 

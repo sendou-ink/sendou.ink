@@ -78,7 +78,7 @@ async function runPass(tournament: Tournament) {
 				),
 		}),
 		scheduled: scheduledByTournamentId.get(tournamentId) ?? [],
-		now: Date.now(),
+		now: Temporal.Now.instant().epochMilliseconds,
 		delayMs: STATION_NOTIFICATION_DELAY_MS,
 	});
 
@@ -129,7 +129,7 @@ function setScheduled(
 					logger.error("Failed to notify of match stations", err),
 				);
 		},
-		Math.max(0, nextDueAt - Date.now()),
+		Math.max(0, nextDueAt - Temporal.Now.instant().epochMilliseconds),
 	);
 	timer.unref();
 	timerByTournamentId.set(tournamentId, timer);

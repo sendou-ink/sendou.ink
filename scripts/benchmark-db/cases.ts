@@ -1,4 +1,4 @@
-import { eachDayOfInterval } from "date-fns";
+import * as R from "remeda";
 import * as AdminRepository from "~/features/admin/AdminRepository.server";
 import {
 	ADMIN_MODERATION_RECENT_LIMIT,
@@ -1377,12 +1377,7 @@ export function buildCases(fx: Fixtures): {
 		SQMatchRepository.findSeasonDaySummariesByUserId({
 			...sq,
 			// every day of the season, the worst case of a page spanning it all
-			dates: eachDayOfInterval({
-				start: new Date(
-					Seasons.nthToDateRange(sq.season).starts.epochMilliseconds,
-				),
-				end: new Date(Seasons.nthToDateRange(sq.season).ends.epochMilliseconds),
-			}).map((date) => date.toISOString().slice(0, 10)),
+			dates: daysOf(Seasons.nthToDateRange(sq.season)),
 		}),
 	);
 	add("SQMatchRepository.findSeasonCanceledMatchesByUserId", fx.sq, (sq) =>
@@ -2290,4 +2285,19 @@ function categoryWeaponIds(weaponSplId: MainWeaponId) {
 	const category = weaponIdToCategory(weaponSplId);
 
 	return [...weaponCategories.find(({ name }) => name === category)!.weaponIds];
+}
+
+function daysOf({
+	starts,
+	ends,
+}: {
+	starts: Temporal.Instant;
+	ends: Temporal.Instant;
+}) {
+	const firstDay = starts.toZonedDateTimeISO("UTC").toPlainDate();
+	const lastDay = ends.toZonedDateTimeISO("UTC").toPlainDate();
+
+	return R.range(0, firstDay.until(lastDay).days + 1).map((days) =>
+		firstDay.add({ days }).toString(),
+	);
 }

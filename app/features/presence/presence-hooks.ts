@@ -38,7 +38,7 @@ export function usePresenceActivityPings() {
 		const ping = () => {
 			if (document.visibilityState !== "visible") return;
 
-			const now = Date.now();
+			const now = Temporal.Now.instant().epochMilliseconds;
 			if (now - lastPingAt < PRESENCE.ACTIVITY_PING_THROTTLE_MS) return;
 			lastPingAt = now;
 

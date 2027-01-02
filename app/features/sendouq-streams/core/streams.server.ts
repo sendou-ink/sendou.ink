@@ -1,5 +1,4 @@
 import cachified from "@epic-web/cachified";
-import { minutesToMilliseconds } from "date-fns";
 import * as R from "remeda";
 import {
 	COMBINED_STREAMS_KEY,
@@ -17,6 +16,7 @@ import { halfTierIndex } from "~/features/mmr/mmr-utils";
 import { SendouQ } from "~/features/sendouq/core/SendouQ.server";
 import * as QStreamsRepository from "~/features/sendouq-streams/QStreamsRepository.server";
 import { cache, ttl } from "~/utils/cache.server";
+import { minutesToMilliseconds } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import { navIconUrl, SENDOUQ_STREAMS_PAGE, tierImageUrl } from "~/utils/urls";
 import { SENDOUQ_STREAMS_KEY } from "../q-streams-constants";

@@ -1,8 +1,6 @@
 export const TOURNAMENT_SERIES_EVENTS_PER_PAGE = 20;
 export const TOURNAMENT_SERIES_LEADERBOARD_SIZE = 50;
 
-export const MONTH_PARAM_FORMAT = "yyyy-MM";
-
 /** Id of the "Leagues Under The Ink" (LUTI) organization. */
 export const LUTI_ORGANIZATION_ID = 19;
 

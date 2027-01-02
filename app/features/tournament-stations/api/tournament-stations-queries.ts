@@ -33,14 +33,14 @@ export const tournamentStationsDisplay = query(async (tournamentId: string) => {
 					stations: state?.stations ?? [],
 					placements: state?.placements ?? [],
 					matchStarts: new Map(),
-					now: Date.now(),
+					now: Temporal.Now.instant().epochMilliseconds,
 				}),
 				matchStarts: state?.etas.matchStarts ?? new Map(),
 			});
 
 	return {
 		tournamentId: tournament.ctx.id,
-		loadedAt: Date.now(),
+		loadedAt: Temporal.Now.instant().epochMilliseconds,
 		tournamentName: tournament.ctx.name,
 		logoUrl: tournament.ctx.logoUrl,
 		isFinalized: Boolean(tournament.ctx.isFinalized),

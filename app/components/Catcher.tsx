@@ -75,7 +75,7 @@ export function Catcher(props: { error: unknown }) {
 		// on the server it is Solid's generic stand-in for the logged error, whose stack only names the server's files
 		const report = isServer ? error.message : (error.stack ?? error.message);
 
-		return `Session ID: ${getSessionId()}\nTime: ${new Date().toISOString()}\nURL: ${location.pathname}\nUser ID: ${user()?.id ?? "Not logged in"}\n${report}`;
+		return `Session ID: ${getSessionId()}\nTime: ${Temporal.Now.instant().toString()}\nURL: ${location.pathname}\nUser ID: ${user()?.id ?? "Not logged in"}\n${report}`;
 	};
 
 	return (
@@ -189,7 +189,10 @@ function ServiceUnavailable() {
 		setShouldReload(reload);
 		if (!reload) return;
 
-		PersistedState.write(maintenanceReloadedAtPersisted, Date.now());
+		PersistedState.write(
+			maintenanceReloadedAtPersisted,
+			Temporal.Now.instant().epochMilliseconds,
+		);
 		window.location.reload();
 	});
 
@@ -202,7 +205,8 @@ function ServiceUnavailable() {
 
 function isReloadDue() {
 	return (
-		Date.now() - PersistedState.read(maintenanceReloadedAtPersisted) >
+		Temporal.Now.instant().epochMilliseconds -
+			PersistedState.read(maintenanceReloadedAtPersisted) >
 		MAINTENANCE_RELOAD_COOLDOWN_MS
 	);
 }

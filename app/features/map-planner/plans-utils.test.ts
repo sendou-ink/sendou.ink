@@ -28,7 +28,7 @@ describe("planFileName", () => {
 		expect(
 			planFileName(
 				PlanDocument.empty({ stageId, mode }),
-				new Date(2026, 10, 21, 23, 30),
+				Temporal.PlainDate.from("2026-11-21"),
 			),
 		).toBe(expected);
 	});

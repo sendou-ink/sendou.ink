@@ -1,11 +1,11 @@
 import { cachified } from "@epic-web/cachified";
 import { query } from "@solidjs/router";
 import { respond } from "@solidjs/web";
-import { hoursToMilliseconds } from "date-fns";
 import * as R from "remeda";
 import * as v from "valibot";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { cache, ttl } from "~/utils/cache.server";
+import { hoursToMilliseconds } from "~/utils/dates";
 import {
 	notFound,
 	notFoundIfNullish,

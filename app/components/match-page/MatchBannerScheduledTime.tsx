@@ -1,8 +1,7 @@
 import { TimePopover } from "~/components/TimePopover";
-import type { PointInTime } from "~/utils/dates";
 
 interface MatchBannerScheduledTimeProps {
-	time: PointInTime;
+	time: Temporal.Instant;
 }
 
 export function MatchBannerScheduledTime(props: MatchBannerScheduledTimeProps) {

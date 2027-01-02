@@ -14,8 +14,8 @@ const fetchMock = vi.fn(respondFromYoutube);
 
 describe("getLiveStreams", () => {
 	beforeEach(async () => {
-		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(new Date("2026-10-10T12:00:00Z"));
+		vi.useFakeTimers({ toFake: ["Date", "performance"] });
+		vi.setSystemTime("2026-10-10T12:00:00Z");
 		vi.stubGlobal("fetch", fetchMock);
 		vi.spyOn(logger, "error").mockImplementation(() => {});
 		fetchMock.mockReset();
@@ -128,11 +128,11 @@ describe("getLiveStreams", () => {
 
 		expect(searchCallCount()).toBe(90);
 
-		vi.setSystemTime(new Date("2026-10-11T06:59:00Z"));
+		vi.setSystemTime("2026-10-11T06:59:00Z");
 		await getLiveStreams({ searchIntervalMinutes: 0 });
 		expect(searchCallCount()).toBe(90);
 
-		vi.setSystemTime(new Date("2026-10-11T07:00:00Z"));
+		vi.setSystemTime("2026-10-11T07:00:00Z");
 		await getLiveStreams({ searchIntervalMinutes: 0 });
 		expect(searchCallCount()).toBe(91);
 	});
@@ -225,7 +225,7 @@ function getLiveStreams({ searchIntervalMinutes = 10 } = {}) {
 }
 
 function advanceMinutes(minutes: number) {
-	vi.setSystemTime(Date.now() + minutes * 60_000);
+	vi.advanceTimersByTime(minutes * 60_000);
 }
 
 function searchCallCount() {

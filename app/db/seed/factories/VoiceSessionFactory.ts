@@ -10,8 +10,8 @@ type InsertArgs = Parameters<typeof VoiceRepository.insertOwnSession>[0] & {
 
 type Options = {
 	dailySessionId?: string;
-	connectedAt?: Date | Temporal.Instant;
-	createdAt?: Date | Temporal.Instant;
+	connectedAt?: Temporal.Instant;
+	createdAt?: Temporal.Instant;
 };
 
 export const { create } = defineFactory({

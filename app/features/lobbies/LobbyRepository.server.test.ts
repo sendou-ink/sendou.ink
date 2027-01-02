@@ -1,4 +1,3 @@
-import { addHours } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
 import * as FriendshipFactory from "~/db/seed/factories/FriendshipFactory";
@@ -6,6 +5,7 @@ import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as CalendarRepository from "~/features/calendar/CalendarRepository.server";
+import { timeFromNow } from "~/utils/dates";
 import { withNoUser, withUserId } from "~/utils/Test";
 import * as LobbySet from "./core/LobbySet";
 // preloaded: LobbyFactory imports it lazily, which would count against a test's timeout
@@ -263,7 +263,7 @@ describe("LobbyRepository.edit", () => {
 		});
 
 		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(addHours(new Date(), 1));
+		vi.setSystemTime(timeFromNow({ hours: 1 }).epochMilliseconds);
 		await LobbyRepository.edit(
 			editArgs({ id: lobby.id, ownerId: hostId(), visibility }),
 		);

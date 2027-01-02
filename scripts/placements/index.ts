@@ -128,15 +128,11 @@ function parsePlayerId(encoded: string) {
 }
 
 function resolveMonthYear(number: number) {
-	const start = new Date("2023-03-15");
 	// 2 is the first X Rank month
 	// 3 is the length of x rank season
-	const monthsToAdd = (number - 2) * 3;
+	const { month, year } = Temporal.PlainYearMonth.from("2023-03").add({
+		months: (number - 2) * 3,
+	});
 
-	start.setMonth(start.getMonth() + monthsToAdd);
-
-	return {
-		month: start.getMonth() + 1,
-		year: start.getFullYear(),
-	};
+	return { month, year };
 }

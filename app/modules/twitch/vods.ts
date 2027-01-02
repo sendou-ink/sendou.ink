@@ -114,13 +114,13 @@ export function archiveVideoCheckAfter({
 	createdAt,
 	broadcasterType,
 }: {
-	createdAt: Date;
+	createdAt: Temporal.Instant;
 	/** `broadcaster_type` of the Get Users response. */
 	broadcasterType: string;
 }) {
 	const retentionDays = archiveRetentionDays(broadcasterType);
 
-	return createdAt.toTemporalInstant().add({ hours: 24 * retentionDays });
+	return createdAt.add({ hours: 24 * retentionDays });
 }
 
 const DURATION_REGEX = /(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?/;

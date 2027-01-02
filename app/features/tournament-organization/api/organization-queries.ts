@@ -1,5 +1,4 @@
 import { query } from "@solidjs/router";
-import { addMonths, format, startOfMonth, subMonths } from "date-fns";
 import * as R from "remeda";
 import * as v from "valibot";
 import { getUser } from "~/features/auth/core/user.server";
@@ -15,7 +14,6 @@ import { getSeriesTentativeTier } from "../core/tentativeTiers.server";
 import * as TournamentOrganizationRepository from "../TournamentOrganizationRepository.server";
 import {
 	ESTABLISHED_ORG,
-	MONTH_PARAM_FORMAT,
 	TOURNAMENT_SERIES_LEADERBOARD_SIZE,
 } from "../tournament-organization-constants";
 import type { tournamentOrganizationSearchParams } from "../tournament-organization-search-params";
@@ -112,8 +110,9 @@ export const organizationEvents = query(
 		);
 		if (!parsedSearchParams.success) notFound();
 		const { page } = parsedSearchParams.output;
-		const month = parsedSearchParams.output.month ?? new Date().getMonth();
-		const year = parsedSearchParams.output.year ?? new Date().getFullYear();
+		const today = Temporal.Now.plainDateISO("UTC");
+		const month = parsedSearchParams.output.month ?? today.month - 1;
+		const year = parsedSearchParams.output.year ?? today.year;
 
 		const org = await organizationBySlug(slug, {
 			allowArchived: true,
@@ -221,14 +220,17 @@ export const organizationStats = query(async (slug: string) => {
 
 	const fullMonths = recentFullMonths(ESTABLISHED_ORG.MONTHS_CONSIDERED);
 
-	const monthlyStats: Array<{ month: string; count: number }> = [];
+	const monthlyStats: Array<{
+		month: Temporal.PlainYearMonth;
+		count: number;
+	}> = [];
 	for (const month of fullMonths) {
 		monthlyStats.push({
-			month: format(month, MONTH_PARAM_FORMAT),
+			month,
 			count: await TournamentOrganizationRepository.countActiveParticipants({
 				organizationId: org.id,
-				startTime: month.toTemporalInstant(),
-				endTime: addMonths(month, 1).toTemporalInstant(),
+				startTime: startOfMonth(month),
+				endTime: startOfMonth(month.add({ months: 1 })),
 			}),
 		});
 	}
@@ -315,12 +317,11 @@ async function seriesStuff({
 }
 
 function recentFullMonths(count: number) {
-	const months: Date[] = [];
-	const thisMonthStart = startOfMonth(new Date());
+	const thisMonth = Temporal.Now.plainDateISO("UTC").toPlainYearMonth();
 
-	for (let index = 0; index < count; index++) {
-		months.push(subMonths(thisMonthStart, index + 1));
-	}
+	return R.times(count, (index) => thisMonth.subtract({ months: index + 1 }));
+}
 
-	return months;
+function startOfMonth(month: Temporal.PlainYearMonth) {
+	return month.toPlainDate({ day: 1 }).toZonedDateTime("UTC").toInstant();
 }

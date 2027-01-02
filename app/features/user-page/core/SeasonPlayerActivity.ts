@@ -1,4 +1,4 @@
-import { addWeeks, startOfWeek } from "date-fns";
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface SetParticipant {
 	otherUserId: number;
@@ -11,7 +11,8 @@ type SetsPerWeek = Array<[number, number]>;
 
 /**
  * Buckets the user's sets per week and per player they played with or against.
- * The weeks span from the week of the user's first set to the week of their last.
+ * The weeks span from the week of the user's first set to the week of their last, each given as the epoch milliseconds
+ * its Monday starts at in UTC.
  */
 export function summarize(participants: SetParticipant[]) {
 	const weeks = weekStartsBetween(participants.map((p) => p.playedAt));
@@ -69,7 +70,7 @@ function weekStartsBetween(playedAts: Temporal.Instant[]) {
 	const last = Math.max(...weekStarts);
 
 	const result: number[] = [];
-	for (let week = first; week <= last; week = addWeeks(week, 1).getTime()) {
+	for (let week = first; week <= last; week += WEEK_MS) {
 		result.push(week);
 	}
 
@@ -77,7 +78,7 @@ function weekStartsBetween(playedAts: Temporal.Instant[]) {
 }
 
 function weekStart(playedAt: Temporal.Instant) {
-	return startOfWeek(new Date(playedAt.epochMilliseconds), {
-		weekStartsOn: 1,
-	}).getTime();
+	const day = playedAt.toZonedDateTimeISO("UTC").startOfDay();
+
+	return day.subtract({ days: day.dayOfWeek - 1 }).epochMilliseconds;
 }

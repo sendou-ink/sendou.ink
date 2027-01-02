@@ -177,7 +177,7 @@ async function cut(
 			const thumbnail = (await vodFrameThumbnail(file, window.t)) ?? undefined;
 			const stored = await saveClip(
 				{
-					createdAt: Date.now(),
+					createdAt: Temporal.Now.instant().epochMilliseconds,
 					bucket: "vod",
 					source: { kind: "vod", name, visit: VISIT_ID },
 					start: clip.start,

@@ -1,4 +1,4 @@
-import { add } from "date-fns";
+import { timeFromNow } from "~/utils/dates";
 import { faker } from "../core/faker";
 import * as showcaseNames from "../core/showcaseNames";
 import * as AssociationFactory from "../factories/AssociationFactory";
@@ -69,8 +69,8 @@ async function seedScrimPosts(users: SeededUsers, teams: SeededTeams) {
 				? Temporal.Now.instant()
 				: faker.date
 						.between({
-							from: new Date(),
-							to: add(new Date(), { days: 7 }),
+							from: Temporal.Now.instant().epochMilliseconds,
+							to: timeFromNow({ days: 7 }).epochMilliseconds,
 						})
 						.toTemporalInstant();
 

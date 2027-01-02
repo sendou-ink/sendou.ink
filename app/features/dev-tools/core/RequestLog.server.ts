@@ -65,7 +65,7 @@ export async function track(
 		path: description?.path ?? displayPath(url),
 		kind: description?.kind ?? requestKind(request),
 		status: null,
-		startedAt: Date.now(),
+		startedAt: Temporal.Now.instant().epochMilliseconds,
 		durationMs: null,
 		queries: [],
 		droppedQueryCount: 0,

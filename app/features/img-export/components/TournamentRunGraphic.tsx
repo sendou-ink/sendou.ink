@@ -34,7 +34,7 @@ const SERIES_WIN_DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
 
 export interface TournamentRunGraphicSeriesWin {
 	name: string;
-	startTime: Date;
+	startTime: Temporal.Instant;
 }
 
 export interface TournamentRunGraphicMatch {
@@ -49,7 +49,7 @@ export function TournamentRunGraphic(props: {
 	tournamentId: number;
 	tournamentTeamId: number;
 	tournamentName: string;
-	startTime: Date;
+	startTime: Temporal.Instant;
 	logoUrl?: string;
 	tier?: number;
 	organization?: { name: string; avatarUrl?: string };

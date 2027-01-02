@@ -24,21 +24,21 @@ declare module "@solidjs/web" {
 // browser only: the page's server render time, taken once from the hydration data
 let serverRenderTime: number | undefined;
 
-/** `Date.now()`, except on the server and while hydrating: the server render's fixed time. */
+/** Now in epoch milliseconds, except on the server and while hydrating: the server render's fixed time. */
 export function renderTimeNow(): number {
 	if (isServer) return serverTimeOfRequest();
-	if (!isHydrating()) return Date.now();
+	if (!isHydrating()) return Temporal.Now.instant().epochMilliseconds;
 
 	serverRenderTime ??= takeServerRenderTime();
-	return serverRenderTime ?? Date.now();
+	return serverRenderTime ?? Temporal.Now.instant().epochMilliseconds;
 }
 
 function serverTimeOfRequest() {
 	const event = getRequestEvent();
-	if (!event) return Date.now();
+	if (!event) return Temporal.Now.instant().epochMilliseconds;
 
 	if (event.locals.renderTime === undefined) {
-		event.locals.renderTime = Date.now();
+		event.locals.renderTime = Temporal.Now.instant().epochMilliseconds;
 	}
 	getHydrationWriter()?.write(HYDRATION_KEY, event.locals.renderTime);
 

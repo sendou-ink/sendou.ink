@@ -136,7 +136,7 @@ export const sqLookingGroups = query(async (preview: boolean) => {
 			userId: user.id,
 			isFullGroup: ownGroup?.members.length === FULL_GROUP_SIZE,
 		}),
-		lastUpdated: Date.now(),
+		lastUpdated: Temporal.Now.instant(),
 		streamsCount: (await cachedStreams()).length,
 	};
 }, "sqLookingGroups");

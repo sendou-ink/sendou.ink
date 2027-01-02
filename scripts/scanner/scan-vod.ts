@@ -127,7 +127,7 @@ const cueRows: unknown[][] = [];
 let framesDecoded = 0;
 let framesAnalyzed = 0;
 let nextProgressT = start;
-const startedAt = Date.now();
+const startedAt = performance.now();
 
 const events =
 	replayPath === undefined
@@ -726,7 +726,8 @@ function reportProgress(
 		endT === null || endT <= fromT
 			? ""
 			: ` (${Math.round(((t - fromT) / (endT - fromT)) * 100)}%)`;
-	const rate = (t - fromT) / Math.max(0.001, (Date.now() - startedAt) / 1000);
+	const rate =
+		(t - fromT) / Math.max(0.001, (performance.now() - startedAt) / 1000);
 	console.error(
 		`${verb} t=${Math.round(t)}s${percent} · ${rate.toFixed(1)}x realtime · ${eventCount} events`,
 	);
@@ -820,7 +821,7 @@ function printSummary(): void {
 		[...counts.entries()].map(([type, n]) => `${type} ${n}`).join(", ") ||
 		"none";
 	console.error(
-		`analyzed ${framesAnalyzed}/${framesDecoded} decoded frames in ${Math.round((Date.now() - startedAt) / 1000)}s`,
+		`analyzed ${framesAnalyzed}/${framesDecoded} decoded frames in ${Math.round((performance.now() - startedAt) / 1000)}s`,
 	);
 	console.error(`timeline events: ${events.length} (${countText})`);
 	console.error(`wrote ${outPath}`);
@@ -834,7 +835,7 @@ function printSummary(): void {
 /** The VoD tab's ?telemetry=true panel, as an aligned stderr table. */
 function printTelemetry(): void {
 	if (!telemetry) return;
-	telemetry.wallMs = Date.now() - startedAt;
+	telemetry.wallMs = performance.now() - startedAt;
 	console.error(
 		`telemetry · analyzed ${telemetry.analyzedFrames}/${telemetry.decodedFrames} decoded frames · ${(telemetry.wallMs / 1000).toFixed(1)}s wall · ${telemetry.activeVideoS.toFixed(0)}s video covered (dense, no skim in CLI)`,
 	);

@@ -2,11 +2,13 @@
  * The clip list every view reads (landing strip, session strips, clip
  * history), refreshed after each save/delete/roll and readable through a hook.
  */
+
 import type { Accessor } from "solid-js";
 import { useExternalStore } from "~/hooks/useExternalStore";
 import { formatDuration } from "~/utils/duration";
 import { clipTitle } from "../core/labels";
 import { listClips, type ScannerClip } from "../store/clips";
+import { utcDay } from "./format";
 
 const EMPTY: ScannerClip[] = [];
 
@@ -52,7 +54,7 @@ export function clipFileName(clip: ScannerClip): string {
 	const source =
 		clip.source.kind === "vod"
 			? clip.source.name.replace(/\.[^.]+$/, "")
-			: new Date(clip.createdAt).toISOString().slice(0, 10);
+			: utcDay(clip.createdAt);
 	const at = formatDuration(clip.t).replaceAll(":", "-");
 	const shows = clipTitle(clip)
 		.toLowerCase()

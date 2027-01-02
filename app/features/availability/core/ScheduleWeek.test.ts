@@ -1,5 +1,5 @@
-import { addWeeks } from "date-fns";
 import { describe, expect, test } from "vitest";
+import { timeFromNow } from "~/utils/dates";
 import type {
 	BusyBlock,
 	PlayableWindowTier,
@@ -253,7 +253,7 @@ describe("ScheduleWeek.bestWindowTierOfDay", () => {
 
 function nextWeek() {
 	const weekStartsAt = Availability.weekStartsAt(
-		addWeeks(new Date(), 1).toTemporalInstant(),
+		timeFromNow({ weeks: 1 }),
 		TIMEZONE,
 	);
 	const range = {

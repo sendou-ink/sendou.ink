@@ -1,10 +1,10 @@
-import { subMinutes } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as ChatRoomFactory from "~/db/seed/factories/ChatRoomFactory";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as VoiceSessionFactory from "~/db/seed/factories/VoiceSessionFactory";
 import { db } from "~/db/sql";
+import { timeAgo } from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import * as VoiceRepository from "./VoiceRepository.server";
 
@@ -31,7 +31,7 @@ describe("VoiceRepository.sumParticipantMinutesSince", () => {
 	test("counts Daily's billed duration over the reported times", async () => {
 		await VoiceSessionFactory.create(
 			{ userId: playerId() },
-			{ dailySessionId: "daily-1", connectedAt: subMinutes(new Date(), 30) },
+			{ dailySessionId: "daily-1", connectedAt: timeAgo({ minutes: 30 }) },
 		);
 		await VoiceRepository.updateFromLeftWebhook({
 			dailySessionId: "daily-1",
@@ -48,7 +48,7 @@ describe("VoiceRepository.sumParticipantMinutesSince", () => {
 	test("counts an ongoing session up to now", async () => {
 		await VoiceSessionFactory.create(
 			{ userId: playerId() },
-			{ dailySessionId: "daily-1", connectedAt: subMinutes(new Date(), 20) },
+			{ dailySessionId: "daily-1", connectedAt: timeAgo({ minutes: 20 }) },
 		);
 
 		expect(
@@ -77,7 +77,7 @@ describe("VoiceRepository.sumParticipantMinutesByFeatureSince", () => {
 	test("counts each session towards its own feature", async () => {
 		await VoiceSessionFactory.create(
 			{ userId: playerId(), roomType: "TOURNAMENT_TEAM", feature: "LFG" },
-			{ dailySessionId: "daily-1", connectedAt: subMinutes(new Date(), 30) },
+			{ dailySessionId: "daily-1", connectedAt: timeAgo({ minutes: 30 }) },
 		);
 		await VoiceSessionFactory.create(
 			{
@@ -85,7 +85,7 @@ describe("VoiceRepository.sumParticipantMinutesByFeatureSince", () => {
 				roomType: "TOURNAMENT_TEAM",
 				feature: "TOURNAMENTS",
 			},
-			{ dailySessionId: "daily-2", connectedAt: subMinutes(new Date(), 10) },
+			{ dailySessionId: "daily-2", connectedAt: timeAgo({ minutes: 10 }) },
 		);
 
 		const minutes = await VoiceRepository.sumParticipantMinutesByFeatureSince(
@@ -151,7 +151,7 @@ describe("VoiceRepository.insertOwnSession", () => {
 	test("ends the user's other open sessions so they stop counting toward the budget", async () => {
 		const previous = await VoiceSessionFactory.create(
 			{ userId: playerId() },
-			{ dailySessionId: "daily-1", connectedAt: subMinutes(new Date(), 30) },
+			{ dailySessionId: "daily-1", connectedAt: timeAgo({ minutes: 30 }) },
 		);
 		const othersSession = await VoiceSessionFactory.create(
 			{ userId: otherPlayerId() },

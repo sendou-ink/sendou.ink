@@ -476,7 +476,7 @@ function report() {
 		);
 	}
 	const summary = [
-		`Perf comparison ${new Date().toISOString()}${values.label ? ` (${values.label})` : ""}`,
+		`Perf comparison ${Temporal.Now.instant().toString({ smallestUnit: "second" })}${values.label ? ` (${values.label})` : ""}`,
 		`load average at start ${loadAverageAtStart.map((value) => value.toFixed(1)).join(" ")}, at end ${os
 			.loadavg()
 			.map((value) => value.toFixed(1))
@@ -497,7 +497,9 @@ function report() {
 	console.log(`\n${output}`);
 
 	fs.mkdirSync(resultsDir(), { recursive: true });
-	const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+	const stamp = Temporal.Now.instant()
+		.toString({ smallestUnit: "second" })
+		.replace(/[:.]/g, "-");
 	const base = path.join(
 		resultsDir(),
 		`${stamp}${values.label ? `-${values.label}` : ""}`,

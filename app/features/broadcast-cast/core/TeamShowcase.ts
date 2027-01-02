@@ -3,7 +3,6 @@
  * either in the tournament's series or of the ones they highlighted on their profile. The producer picks one, the
  * scene falls back to the first available one when the pick isn't (no team picked maps, no series).
  */
-import { differenceInDays } from "date-fns";
 import * as R from "remeda";
 import {
 	BEST_TIER_NUMBER,
@@ -20,6 +19,7 @@ import type {
 
 /** A result this many days older is worth half as much. */
 const RECENCY_HALF_LIFE_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** One result of one member, as read from the database. */
 export interface MemberResult {
@@ -83,7 +83,8 @@ export function bestResults({
 	results: MemberResult[];
 	/** The active roster in its order. */
 	userIds: number[];
-	now: Date;
+	/** Epoch milliseconds, as is a result's `startTime` */
+	now: number;
 	/** The tournament's tier counts, see {@link score}. */
 	weighsTier: boolean;
 }): BroadcastPlayerResult[] {
@@ -148,9 +149,10 @@ function score({
 	sharedCount: number;
 	startTime: number;
 	tier: number | null;
-	now: Date;
+	/** Epoch milliseconds, as is a result's `startTime` */
+	now: number;
 }) {
-	const ageInDays = Math.max(0, differenceInDays(now, startTime));
+	const ageInDays = Math.max(0, Math.trunc((now - startTime) / DAY_MS));
 	const recency = 0.5 ** (ageInDays / RECENCY_HALF_LIFE_DAYS);
 	const tierWeight =
 		tier === null

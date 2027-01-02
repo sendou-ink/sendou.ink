@@ -1,9 +1,9 @@
-import { addHours, addMinutes, subHours, subMinutes } from "date-fns";
 import * as R from "remeda";
 import { describe, expect, test } from "vitest";
 import type { PreparedMaps as PreparedMapsType } from "~/db/tables-json";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import type { StageId } from "~/modules/in-game-lists/types";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import { isDeepEqual } from "~/utils/deep-equal";
 import * as Engine from "./engine";
 import type { BracketData } from "./engine/types";
@@ -974,8 +974,8 @@ describe("PreparedMaps - eliminationTeamCountPrefill", () => {
 		data,
 	}: {
 		bracketProgression: Progression.ParsedBracket[];
-		startsAt: Date;
-		regClosesAt?: Date;
+		startsAt: Temporal.Instant;
+		regClosesAt?: Temporal.Instant;
 		isInvitational?: boolean;
 		teams: TournamentData["ctx"]["teams"];
 		data?: BracketData;
@@ -983,13 +983,11 @@ describe("PreparedMaps - eliminationTeamCountPrefill", () => {
 		testTournament({
 			data,
 			ctx: {
-				startsAt: startsAt.toTemporalInstant(),
+				startsAt,
 				teams,
 				settings: {
 					bracketProgression,
-					regClosesAt: regClosesAt
-						? regClosesAt.toTemporalInstant()
-						: undefined,
+					regClosesAt: regClosesAt ? regClosesAt : undefined,
 					isInvitational,
 				},
 			},
@@ -1007,7 +1005,7 @@ describe("PreparedMaps - eliminationTeamCountPrefill", () => {
 	test("prefills with the registered team count when registration has closed", () => {
 		const tournament = tournamentWith({
 			bracketProgression: DOUBLE_ELIMINATION_ONLY,
-			startsAt: subHours(new Date(), 1),
+			startsAt: timeAgo({ hours: 1 }),
 			teams: teamsOf({ count: 12 }),
 		});
 
@@ -1019,8 +1017,8 @@ describe("PreparedMaps - eliminationTeamCountPrefill", () => {
 	test("does not count teams that never filled their roster", () => {
 		const tournament = tournamentWith({
 			bracketProgression: DOUBLE_ELIMINATION_ONLY,
-			startsAt: addMinutes(new Date(), 30),
-			regClosesAt: subMinutes(new Date(), 10),
+			startsAt: timeFromNow({ minutes: 30 }),
+			regClosesAt: timeAgo({ minutes: 10 }),
 			teams: [
 				...teamsOf({ count: 12 }),
 				...teamsOf({ count: 5, firstId: 13, memberCount: 2 }),
@@ -1035,7 +1033,7 @@ describe("PreparedMaps - eliminationTeamCountPrefill", () => {
 	test("prefills invitational tournaments even if the start time is far away", () => {
 		const tournament = tournamentWith({
 			bracketProgression: DOUBLE_ELIMINATION_ONLY,
-			startsAt: addHours(new Date(), 5),
+			startsAt: timeFromNow({ hours: 5 }),
 			isInvitational: true,
 			teams: teamsOf({ count: 8 }),
 		});
@@ -1048,7 +1046,7 @@ describe("PreparedMaps - eliminationTeamCountPrefill", () => {
 	test("counts every team of an invitational tournament even if their roster is not full", () => {
 		const tournament = tournamentWith({
 			bracketProgression: DOUBLE_ELIMINATION_ONLY,
-			startsAt: addMinutes(new Date(), 30),
+			startsAt: timeFromNow({ minutes: 30 }),
 			isInvitational: true,
 			teams: [
 				...teamsOf({ count: 7 }),
@@ -1064,7 +1062,7 @@ describe("PreparedMaps - eliminationTeamCountPrefill", () => {
 	test("does not prefill while registration is still open", () => {
 		const tournament = tournamentWith({
 			bracketProgression: DOUBLE_ELIMINATION_ONLY,
-			startsAt: addHours(new Date(), 3),
+			startsAt: timeFromNow({ hours: 3 }),
 			teams: teamsOf({ count: 12 }),
 		});
 
@@ -1076,7 +1074,7 @@ describe("PreparedMaps - eliminationTeamCountPrefill", () => {
 	test("prefills with the registered team count when registration is about to close", () => {
 		const tournament = tournamentWith({
 			bracketProgression: DOUBLE_ELIMINATION_ONLY,
-			startsAt: addMinutes(new Date(), 45),
+			startsAt: timeFromNow({ minutes: 45 }),
 			teams: teamsOf({ count: 12 }),
 		});
 
@@ -1088,7 +1086,7 @@ describe("PreparedMaps - eliminationTeamCountPrefill", () => {
 	test("overestimates if registration is about to close with the team count near the range max", () => {
 		const tournament = tournamentWith({
 			bracketProgression: DOUBLE_ELIMINATION_ONLY,
-			startsAt: addMinutes(new Date(), 45),
+			startsAt: timeFromNow({ minutes: 45 }),
 			teams: teamsOf({ count: 15 }),
 		});
 
@@ -1114,7 +1112,7 @@ describe("PreparedMaps - eliminationTeamCountPrefill", () => {
 					sources: [{ bracketIdx: 0, placements: [1, 2] }],
 				},
 			],
-			startsAt: subHours(new Date(), 1),
+			startsAt: timeAgo({ hours: 1 }),
 			teams: teamsOf({ count: 16 }),
 		});
 
@@ -1146,7 +1144,7 @@ describe("PreparedMaps - eliminationTeamCountPrefill", () => {
 					sources: [{ bracketIdx: 0, placements: [1, 2] }],
 				},
 			],
-			startsAt: subHours(new Date(), 1),
+			startsAt: timeAgo({ hours: 1 }),
 			// 8 of the registered teams never checked in, so they are not in the started bracket
 			teams: teamsOf({ count: 20 }),
 			data: startedGroups,
@@ -1186,7 +1184,7 @@ describe("PreparedMaps - eliminationTeamCountPrefill", () => {
 					sources: [{ bracketIdx: 0, placements: [2], rest: true }],
 				},
 			],
-			startsAt: subHours(new Date(), 1),
+			startsAt: timeAgo({ hours: 1 }),
 			teams: teamsOf({ count: 16 }),
 		});
 
@@ -1207,7 +1205,7 @@ describe("PreparedMaps - eliminationTeamCountPrefill", () => {
 					sources: [{ bracketIdx: 0, placements: [-1] }],
 				},
 			],
-			startsAt: subHours(new Date(), 1),
+			startsAt: timeAgo({ hours: 1 }),
 			teams: teamsOf({ count: 16 }),
 		});
 
@@ -1233,7 +1231,7 @@ describe("PreparedMaps - eliminationTeamCountPrefill", () => {
 					sources: [{ bracketIdx: 0, placements: [] }],
 				},
 			],
-			startsAt: subHours(new Date(), 1),
+			startsAt: timeAgo({ hours: 1 }),
 			teams: teamsOf({ count: 16 }),
 		});
 
@@ -1252,7 +1250,7 @@ describe("PreparedMaps - eliminationTeamCountPrefill", () => {
 					settings: {},
 				},
 			],
-			startsAt: subHours(new Date(), 1),
+			startsAt: timeAgo({ hours: 1 }),
 			teams: teamsOf({ count: 16 }),
 		});
 

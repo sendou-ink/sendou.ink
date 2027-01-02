@@ -346,7 +346,7 @@ async function resolveIngestContext({
 	if (best) {
 		logger.debug(
 			`ingest: resolved ${Scoreboards.contextKey(best.candidate.context)} for user ${povUserId} ` +
-				`from activity at ${new Date(at).toISOString()} (${best.matched} matches aligned, ${candidates.length} candidates)`,
+				`from activity at ${Temporal.Instant.fromEpochMilliseconds(at)} (${best.matched} matches aligned, ${candidates.length} candidates)`,
 		);
 		return {
 			context: best.candidate.context,
@@ -389,7 +389,7 @@ async function resolveIngestContext({
 	}
 
 	logger.debug(
-		`ingest: no context for user ${povUserId} at ${new Date(at).toISOString()}`,
+		`ingest: no context for user ${povUserId} at ${Temporal.Instant.fromEpochMilliseconds(at)}`,
 	);
 	return null;
 }
@@ -482,7 +482,7 @@ function activityAnchors(matches: ScannerMatch[]): number[] {
 		matches.filter((match) => match.playedAt !== null),
 		[(match) => match.playedAt!, "desc"],
 	);
-	if (!latest) return [Date.now()];
+	if (!latest) return [Temporal.Now.instant().epochMilliseconds];
 
 	const startedAt = Matches.gameStartedAt(latest);
 	return startedAt === null

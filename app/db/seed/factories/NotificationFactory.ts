@@ -12,7 +12,7 @@ type InsertArgs = {
 
 type Options = {
 	/** When the notification was sent, for one that should look older than now. */
-	createdAt?: Date;
+	createdAt?: Temporal.Instant;
 };
 
 /** Creates notifications, delivered to `users` the way `notify` delivers them. */

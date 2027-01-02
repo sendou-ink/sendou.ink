@@ -1,4 +1,3 @@
-import { add } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
 import * as ScrimPostFactory from "~/db/seed/factories/ScrimPostFactory";
@@ -6,6 +5,7 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
+import { timeFromNow } from "~/utils/dates";
 import { toDBBoolean } from "~/utils/sql";
 import {
 	assertResponseErrored,
@@ -197,7 +197,7 @@ describe("requestScrim", () => {
 	});
 
 	test("doesn't store a requester-chosen time for a post without a flexible time range", async () => {
-		const postStartsAt = add(new Date(), { days: 1 });
+		const postStartsAt = timeFromNow({ days: 1 });
 		const postOwner = await UserFactory.createRegular();
 		const postMembers = await UserFactory.createMany(3);
 		await UserFactory.createAdmin();
@@ -205,7 +205,7 @@ describe("requestScrim", () => {
 			(user) => user.id,
 		);
 		const post = await ScrimPostFactory.create({
-			startsAt: postStartsAt.toTemporalInstant(),
+			startsAt: postStartsAt,
 			users: [
 				{ userId: postOwner.id, isOwner: toDBBoolean(true) },
 				...postMembers.map((member) => ({
@@ -221,7 +221,7 @@ describe("requestScrim", () => {
 					scrimPostId: post.id,
 					from: { mode: "PICKUP", users: requesterPickupUserIds },
 					message: null,
-					at: add(postStartsAt, { hours: 5 }).toISOString(),
+					at: postStartsAt.add({ hours: 5 }).toString(),
 				}),
 			{ user: "admin" },
 		);
@@ -236,10 +236,10 @@ describe("requestScrim", () => {
 
 	test("refreshes the posts when the picked time is not available anymore", async () => {
 		const [postOwner, requester, ...pickup] = await UserFactory.createMany(5);
-		const startsAt = add(new Date(), { days: 1 });
+		const startsAt = timeFromNow({ days: 1 });
 		const post = await ScrimPostFactory.create({
-			startsAt: startsAt.toTemporalInstant(),
-			rangeEndsAt: startsAt.toTemporalInstant().add({ hours: 2 }),
+			startsAt,
+			rangeEndsAt: startsAt.add({ hours: 2 }),
 			users: [{ userId: postOwner.id, isOwner: 1 }],
 		});
 
@@ -249,7 +249,7 @@ describe("requestScrim", () => {
 					scrimPostId: post.id,
 					from: { mode: "PICKUP", users: pickup.map((user) => user.id) },
 					message: null,
-					at: add(startsAt, { hours: 5 }).toISOString(),
+					at: startsAt.add({ hours: 5 }).toString(),
 				});
 
 				return (answer as unknown as Response).headers.get("X-Revalidate");

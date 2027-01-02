@@ -31,11 +31,11 @@ export const { create, createMany } = defineFactory({
 	insert: BuildRepository.insert,
 });
 
-export async function backdate(buildId: number, updatedAt: Date) {
+export async function backdate(buildId: number, updatedAt: Temporal.Instant) {
 	await backdateRow("Build", buildId, { updatedAt });
 	await db
 		.updateTable("BuildWeapon")
-		.set({ updatedAt: updatedAt.toTemporalInstant() })
+		.set({ updatedAt })
 		.where("buildId", "=", buildId)
 		.execute();
 }

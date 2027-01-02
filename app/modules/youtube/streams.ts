@@ -1,5 +1,5 @@
-import { differenceInMinutes } from "date-fns";
 import * as R from "remeda";
+import { minutesToMilliseconds } from "~/utils/dates";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { logger } from "~/utils/logger";
 import * as Quota from "./quota";
@@ -11,11 +11,12 @@ const STREAM_TAG = "#sendouink";
 const MAX_SEARCH_PAGES = 3;
 /** Left unspent by searches so tracking already found streams keeps working all day. */
 const TRACKING_RESERVE_UNITS = 1_000;
-const FAILED_FETCH_FALLBACK_MAX_AGE_MINS = 12;
+const FAILED_FETCH_FALLBACK_MAX_AGE_MS = minutesToMilliseconds(12);
 
 const trackedVideoIds = new Set<string>();
-let lastSearchAt: Date | null = null;
-let lastFetched: { streams: YoutubeLiveStream[]; fetchedAt: Date } | null =
+/** `performance.now()`, as is `fetchedAt` */
+let lastSearchAt: number | null = null;
+let lastFetched: { streams: YoutubeLiveStream[]; fetchedAt: number } | null =
 	null;
 
 export interface YoutubeLiveStream {
@@ -55,7 +56,7 @@ export async function getLiveStreams({
 			R.sortBy([(stream) => stream.viewerCount, "desc"]),
 			R.uniqueBy((stream) => stream.channelId),
 		);
-		lastFetched = { streams, fetchedAt: new Date() };
+		lastFetched = { streams, fetchedAt: performance.now() };
 
 		return streams;
 	} catch (e) {
@@ -63,8 +64,8 @@ export async function getLiveStreams({
 
 		if (
 			!lastFetched ||
-			differenceInMinutes(new Date(), lastFetched.fetchedAt) >=
-				FAILED_FETCH_FALLBACK_MAX_AGE_MINS
+			performance.now() - lastFetched.fetchedAt >=
+				FAILED_FETCH_FALLBACK_MAX_AGE_MS
 		) {
 			return [];
 		}
@@ -74,18 +75,17 @@ export async function getLiveStreams({
 }
 
 async function searchNewStreamsIfDue(searchIntervalMinutes: number) {
-	const now = new Date();
+	const now = performance.now();
+	// half a minute early is fine, the routine calling this doesn't run to the second
 	if (
-		lastSearchAt &&
-		differenceInMinutes(now, lastSearchAt, { roundingMethod: "round" }) <
-			searchIntervalMinutes
+		lastSearchAt !== null &&
+		now - lastSearchAt < minutesToMilliseconds(searchIntervalMinutes - 0.5)
 	) {
 		return;
 	}
 
 	const affordablePages = Math.floor(
-		(Quota.remainingUnits(now) - TRACKING_RESERVE_UNITS) /
-			Quota.QUOTA_COST.search,
+		(Quota.remainingUnits() - TRACKING_RESERVE_UNITS) / Quota.QUOTA_COST.search,
 	);
 	if (affordablePages < 1) return;
 

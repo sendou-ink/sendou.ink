@@ -40,7 +40,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * running session's clips in along with them). Resolves to how many were saved.
  */
 export async function addRandomHistoryClips(count: number): Promise<number> {
-	const sessionKey = Date.now();
+	const sessionKey = Temporal.Now.instant().epochMilliseconds;
 	let saved = 0;
 	for (let i = 0; i < count; i++) {
 		const { clip, blob } = await randomClip(sessionKey);
@@ -74,7 +74,9 @@ async function randomClip(
 
 	return {
 		clip: {
-			createdAt: Date.now() - R.randomInteger(0, 7 * DAY_MS),
+			createdAt:
+				Temporal.Now.instant().epochMilliseconds -
+				R.randomInteger(0, 7 * DAY_MS),
 			bucket: "session",
 			source: { kind: "live", sessionKey },
 			start,

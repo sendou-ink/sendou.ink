@@ -8,7 +8,6 @@ import { scrimsSearchParams } from "~/features/scrims/scrims-search-params";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
-import { epochMilliseconds, type PointInTime } from "~/utils/dates";
 import {
 	LOBBIES_ICON_URL,
 	lobbyPage,
@@ -26,13 +25,13 @@ type OtherActivitiesData = SendouQLookingData["otherActivities"];
 export function OtherActivities(props: {
 	activities: OtherActivitiesData;
 	/** When the activities were loaded, deciding which have started. */
-	now: PointInTime;
+	now: Temporal.Instant;
 	onDismiss: () => void;
 }) {
 	const { t } = useTranslation(["q", "common"]);
 
-	const startTime = (startsAt: PointInTime) =>
-		epochMilliseconds(startsAt) <= epochMilliseconds(props.now) ? (
+	const startTime = (startsAt: Temporal.Instant) =>
+		Temporal.Instant.compare(startsAt, props.now) <= 0 ? (
 			<span class={`${styles.time} ${styles.now}`}>
 				{t("q:looking.otherActivities.now")}
 			</span>

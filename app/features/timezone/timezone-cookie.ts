@@ -69,7 +69,7 @@ async function writeCookie() {
 			name: COOKIE_NAME,
 			value: timezone,
 			path: "/",
-			expires: Date.now() + TEN_YEARS_IN_MS,
+			expires: Temporal.Now.instant().epochMilliseconds + TEN_YEARS_IN_MS,
 			sameSite: "lax",
 		});
 	} catch (error) {

@@ -22,13 +22,14 @@
  * A bracket yet to start is estimated to start at its start time, or once its source brackets end if later (swiss
  * rounds not generated yet aren't counted).
  */
-import { minutesToMilliseconds } from "date-fns";
+
 import * as R from "remeda";
 import type { TournamentRoundMaps } from "~/db/tables-json";
 import * as Engine from "~/features/tournament-bracket/core/engine";
 import type { MatchData } from "~/features/tournament-bracket/core/engine/types";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import * as MatchRating from "~/features/tournament-stream-queue/core/MatchRating";
+import { minutesToMilliseconds } from "~/utils/dates";
 import * as PlayOrder from "./PlayOrder";
 
 /** LAN: minutes one game takes, getting the next game going included. */

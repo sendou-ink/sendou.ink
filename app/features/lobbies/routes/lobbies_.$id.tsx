@@ -177,7 +177,7 @@ function metaDescription(lobby: LobbyData["lobby"]) {
 		hour: "numeric",
 		minute: "numeric",
 		timeZoneName: "short",
-	}).format(new Date(lobby.startsAt.epochMilliseconds));
+	}).format(lobby.startsAt.epochMilliseconds);
 	const summary = [
 		`Hosted by ${lobby.hostUsername}`,
 		`Bo${lobby.bestOf} ${lobby.modes.join("/")}`,

@@ -298,7 +298,7 @@ export const playMusic = defineMutation(
 		await BroadcastRepository.updateProducer({
 			...cast.key,
 			change: (state) => {
-				const now = Date.now();
+				const now = Temporal.Now.instant().epochMilliseconds;
 
 				return {
 					...state,
@@ -465,7 +465,7 @@ export const take = defineMutation(schemas.take, async (input, { user }) => {
 		change: (state) => {
 			if (state.takeId !== input.takeId) return null;
 
-			const now = Date.now();
+			const now = Temporal.Now.instant().epochMilliseconds;
 			const refusal = Producer.takeRefusal(state, now);
 			if (refusal) {
 				message =
@@ -746,7 +746,9 @@ async function castChannelOf(
 		BroadcastRepository.updateProducer({
 			...key,
 			change: (state) => {
-				const music = state.music && change(state.music, Date.now());
+				const music =
+					state.music &&
+					change(state.music, Temporal.Now.instant().epochMilliseconds);
 				if (!music || music === state.music) return null;
 
 				return { ...state, music };

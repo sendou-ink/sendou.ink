@@ -1,12 +1,11 @@
 // org stats for the last 6 finished months, deciding which orgs are "established":
 // 150 average monthly active players to gain it, dropping below 100 loses it
 
+import * as R from "remeda";
 import { db } from "~/db/sql";
 import { logger } from "~/utils/logger";
 
 interface MonthData {
-	year: number;
-	month: number;
 	label: string;
 	startsAt: Temporal.Instant;
 	endsAt: Temporal.Instant;
@@ -21,33 +20,23 @@ interface OrgMonthlyData {
 }
 
 function getLastSixFinishedMonths(): MonthData[] {
-	const now = new Date();
-	const currentYear = now.getFullYear();
-	const currentMonth = now.getMonth();
+	const currentMonth = Temporal.Now.plainDateISO("UTC").toPlainYearMonth();
 
-	const months: MonthData[] = [];
+	return R.range(1, 7).map((monthsAgo) => {
+		const month = currentMonth.subtract({ months: monthsAgo });
 
-	for (let i = 1; i <= 6; i++) {
-		const date = new Date(currentYear, currentMonth - i, 1);
-		const year = date.getFullYear();
-		const month = date.getMonth();
+		return {
+			label: month
+				.toPlainDate({ day: 1 })
+				.toLocaleString("en-US", { year: "numeric", month: "short" }),
+			startsAt: startOfMonth(month),
+			endsAt: startOfMonth(month.add({ months: 1 })),
+		};
+	});
+}
 
-		const startsAt = new Date(year, month, 1).toTemporalInstant();
-		const endsAt = new Date(year, month + 1, 1).toTemporalInstant();
-
-		months.push({
-			year,
-			month,
-			label: date.toLocaleDateString("en-US", {
-				year: "numeric",
-				month: "short",
-			}),
-			startsAt,
-			endsAt,
-		});
-	}
-
-	return months;
+function startOfMonth(month: Temporal.PlainYearMonth) {
+	return month.toPlainDate({ day: 1 }).toZonedDateTime("UTC").toInstant();
 }
 
 async function getParticipantsForOrgInMonth(

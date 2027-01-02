@@ -51,9 +51,11 @@ export async function flaggedRefresh(
 export function isOnCooldown(userId: number) {
 	const refreshedAt = lastRefreshedAt.get(userId);
 
-	return refreshedAt !== undefined && Date.now() - refreshedAt < COOLDOWN_MS;
+	return (
+		refreshedAt !== undefined && performance.now() - refreshedAt < COOLDOWN_MS
+	);
 }
 
 export function startCooldown(userId: number) {
-	lastRefreshedAt.set(userId, Date.now());
+	lastRefreshedAt.set(userId, performance.now());
 }

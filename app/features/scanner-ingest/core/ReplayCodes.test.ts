@@ -1,8 +1,6 @@
 import { describe, expect, test } from "vitest";
 import * as ReplayCodes from "./ReplayCodes";
 
-const uploadedAt = (iso: string) => new Date(iso).toTemporalInstant();
-
 describe("ReplayCodes.isViewable", () => {
 	test.each([
 		{
@@ -32,8 +30,8 @@ describe("ReplayCodes.isViewable", () => {
 	])("$why: $expected", ({ uploaded, now, expected }) => {
 		expect(
 			ReplayCodes.isViewable({
-				uploadedAt: uploadedAt(uploaded),
-				now: new Date(now).toTemporalInstant(),
+				uploadedAt: Temporal.Instant.from(uploaded),
+				now: Temporal.Instant.from(now),
 			}),
 		).toBe(expected);
 	});

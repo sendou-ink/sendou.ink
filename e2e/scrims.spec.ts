@@ -1,18 +1,12 @@
-import {
-	addDays,
-	addHours,
-	addWeeks,
-	setHours,
-	setMinutes,
-	startOfHour,
-} from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import * as Availability from "~/features/availability/core/Availability";
 import { serializeLutiDiv } from "~/features/scrims/scrims-utils";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
+import { timeFromNow } from "~/utils/dates";
 import { toDBBoolean } from "~/utils/sql";
 import { scrimPage } from "~/utils/urls";
+import { upcomingTime } from "./helpers/calendar-slot";
 import type { Factories } from "./helpers/factories";
 import {
 	datetimeLocalValue,
@@ -199,8 +193,8 @@ test.describe("Scrims", () => {
 			const at = tomorrowEvening();
 			await factories.ScrimPostFactory.create({
 				users: await createGroup(factories, ADMIN_ID),
-				startsAt: at.toTemporalInstant(),
-				rangeEndsAt: at.toTemporalInstant().add({ hours: 2 }),
+				startsAt: at,
+				rangeEndsAt: at.add({ hours: 2 }),
 				isScheduledForFuture: true,
 			});
 			await createNamedUsers(factories, PICKUP_NAMES);
@@ -304,9 +298,9 @@ test.describe("Scrims", () => {
 
 			const bookedAt = tomorrowEvening();
 			// within ±1h of the booked time
-			const overlappingAt = setMinutes(bookedAt, 30);
+			const overlappingAt = bookedAt.add({ minutes: 30 });
 			// outside the ±1h window
-			const farAwayAt = setHours(bookedAt, 22);
+			const farAwayAt = bookedAt.add({ hours: 4 });
 
 			await impersonate(page, ADMIN_ID);
 
@@ -355,7 +349,7 @@ test.describe("Scrims", () => {
 		}) => {
 			await createPostWithRequest(factories, {
 				ownerUserId: ADMIN_ID,
-				at: addHours(new Date(), 4),
+				at: timeFromNow({ hours: 4 }),
 			});
 
 			await impersonate(page, ADMIN_ID);
@@ -694,7 +688,7 @@ function createTournament(factories: Factories) {
 
 /** 18:00 tomorrow, a start always ahead of "now". */
 function tomorrowEvening() {
-	return startOfHour(setHours(addDays(new Date(), 1), 18));
+	return upcomingTime({ inDays: 1, hour: 18 });
 }
 
 async function createTeamFor(factories: Factories, userId: number) {
@@ -706,10 +700,7 @@ async function createTeamFor(factories: Factories, userId: number) {
 }
 
 function nextWeek() {
-	return Availability.weekRange(
-		addWeeks(new Date(), 1).toTemporalInstant(),
-		MACHINE_TIMEZONE,
-	);
+	return Availability.weekRange(timeFromNow({ weeks: 1 }), MACHINE_TIMEZONE);
 }
 
 /** Wall-clock range on a day of the week, next week's being always ahead of "now". */
@@ -755,7 +746,7 @@ async function createPostWithRequest(
 	}: {
 		ownerUserId: number;
 		requesterUserId?: number;
-		at?: Date;
+		at?: Temporal.Instant;
 		mapsTournamentId?: number;
 		isAccepted?: boolean;
 	},
@@ -766,7 +757,7 @@ async function createPostWithRequest(
 	return factories.ScrimPostFactory.create(
 		{
 			users,
-			startsAt: (at ?? new Date()).toTemporalInstant(),
+			startsAt: at ?? Temporal.Now.instant(),
 			isScheduledForFuture: Boolean(at),
 			mapsTournamentId: mapsTournamentId ?? null,
 		},

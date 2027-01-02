@@ -71,7 +71,9 @@ export class BroadcastProgramPage {
 	 */
 	async holdWatchdog() {
 		await this.page.clock.install();
-		await this.page.clock.pauseAt(Date.now() + CLOCK_PAUSE_LEAD_MS);
+		await this.page.clock.pauseAt(
+			Temporal.Now.instant().epochMilliseconds + CLOCK_PAUSE_LEAD_MS,
+		);
 
 		return async () => {
 			await this.page.clock.fastForward(WATCHDOG_WAIT_MS);

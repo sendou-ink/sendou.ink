@@ -6,6 +6,7 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import type { TournamentSettings } from "~/db/tables-json";
 import type { StreamPlatform } from "~/features/live-streams/live-streams-constants";
+import { isoString } from "~/utils/dates";
 
 const { mockGetUsersByLogin, mockGetArchiveVideos, mockFindRecentLiveStreams } =
 	vi.hoisted(() => ({
@@ -177,7 +178,7 @@ describe("syncTournamentVods", () => {
 		// video ends well before match started
 		mockGetArchiveVideos.mockResolvedValue([
 			twitchVideo({
-				createdAt: new Date((MATCH_START_SECONDS - 50000) * 1000).toISOString(),
+				createdAt: isoString(MATCH_START_SECONDS - 50000),
 				duration: "1h0m0s",
 			}),
 		]);
@@ -420,7 +421,7 @@ describe("vodTimestampOffsetSeconds", () => {
 
 function twitchVideo({
 	id = "video1",
-	createdAt = new Date((MATCH_START_SECONDS - 600) * 1000).toISOString(),
+	createdAt = isoString(MATCH_START_SECONDS - 600),
 	duration = "2h0m0s",
 	viewCount = 100,
 } = {}) {
@@ -434,8 +435,12 @@ function twitchVideo({
 
 function youtubeStream({
 	videoId = "yt-video1",
-	startedAt = new Date((MATCH_START_SECONDS - 600) * 1000),
-	endedAt = new Date((MATCH_START_SECONDS + 2 * 60 * 60) * 1000) as Date | null,
+	startedAt = Temporal.Instant.fromEpochMilliseconds(
+		(MATCH_START_SECONDS - 600) * 1000,
+	),
+	endedAt = Temporal.Instant.fromEpochMilliseconds(
+		(MATCH_START_SECONDS + 2 * 60 * 60) * 1000,
+	) as Temporal.Instant | null,
 	viewCount = 50,
 } = {}) {
 	return { videoId, startedAt, endedAt, viewCount };
@@ -467,10 +472,14 @@ async function seedTournamentWithMatches({
 	[firstMatch, secondMatch] = tournament.matches;
 
 	await backdate("TournamentMatch", firstMatch.id, {
-		startedAt: new Date(MATCH_START_SECONDS * 1000),
+		startedAt: Temporal.Instant.fromEpochMilliseconds(
+			MATCH_START_SECONDS * 1000,
+		),
 	});
 	await backdate("TournamentMatch", secondMatch.id, {
-		startedAt: new Date(SECOND_MATCH_START_SECONDS * 1000),
+		startedAt: Temporal.Instant.fromEpochMilliseconds(
+			SECOND_MATCH_START_SECONDS * 1000,
+		),
 	});
 
 	if (castedOn) {

@@ -1,4 +1,3 @@
-import { addMinutes } from "date-fns";
 import { sql } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
@@ -711,7 +710,7 @@ export async function backdateMatch({
 	playedAt,
 }: {
 	matchId: number;
-	playedAt: Date;
+	playedAt: Temporal.Instant;
 }) {
 	const match = await findMatch(matchId);
 	await backdate("TournamentMatch", matchId, {
@@ -722,7 +721,7 @@ export async function backdateMatch({
 	const results = await TournamentMatchRepository.findResultsByMatchId(matchId);
 	for (const [index, result] of results.entries()) {
 		await backdate("TournamentMatchGameResult", result.id, {
-			createdAt: addMinutes(playedAt, (index + 1) * MINUTES_PER_GAME),
+			createdAt: playedAt.add({ minutes: (index + 1) * MINUTES_PER_GAME }),
 		});
 	}
 }

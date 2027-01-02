@@ -63,7 +63,7 @@ export class AdminActionsPage {
 
 	async forcePatron(
 		userName: string,
-		{ tier, expiresAt }: { tier: PatronTierLabel; expiresAt: Date },
+		{ tier, expiresAt }: { tier: PatronTierLabel; expiresAt: Temporal.Instant },
 	) {
 		const form = this.form("Force patron");
 		await this.selectFormUser(form, userName);

@@ -72,19 +72,19 @@ function SendouQSeason() {
 			<EventSchedule
 				name="In The Zone 44"
 				imgId="itz"
-				date={new Date("2025-07-05T12:00:00Z")}
+				date={Temporal.PlainDate.from("2025-07-05")}
 			/>
 
 			<EventSchedule
 				name="In The Zone 45"
 				imgId="itz"
-				date={new Date("2025-08-16T12:00:00Z")}
+				date={Temporal.PlainDate.from("2025-08-16")}
 			/>
 
 			<EventSchedule
 				name="Season Finale"
 				imgId="sf"
-				date={new Date("2025-08-30T12:00:00Z")}
+				date={Temporal.PlainDate.from("2025-08-30")}
 			/>
 
 			<div class="text-xs font-semi-bold mt-6">
@@ -118,7 +118,11 @@ function InfoSquare(props: { title: string; children: JSX.Element }) {
 	);
 }
 
-function EventSchedule(props: { name: string; date: Date; imgId: string }) {
+function EventSchedule(props: {
+	name: string;
+	date: Temporal.PlainDate;
+	imgId: string;
+}) {
 	return (
 		<div class="stack md horizontal items-center mx-auto">
 			<img

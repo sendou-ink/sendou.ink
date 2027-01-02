@@ -1109,7 +1109,8 @@ function mockShowcase({
 					{
 						eventName: "In The Zone 52",
 						logoUrl: tournament.logoUrl,
-						startTime: Date.UTC(2026, 9, 18),
+						startTime:
+							Temporal.Instant.from("2026-10-18T00:00Z").epochMilliseconds,
 						placement: 2,
 						participantCount: 64,
 						playerIdxs: [0, 1, 2],
@@ -1117,7 +1118,8 @@ function mockShowcase({
 					{
 						eventName: "In The Zone 49",
 						logoUrl: tournament.logoUrl,
-						startTime: Date.UTC(2026, 6, 12),
+						startTime:
+							Temporal.Instant.from("2026-07-12T00:00Z").epochMilliseconds,
 						placement: 7,
 						participantCount: 48,
 						playerIdxs: [3],
@@ -1131,7 +1133,8 @@ function mockShowcase({
 					{
 						eventName: "Splatoon 3 World Championship",
 						logoUrl: null,
-						startTime: Date.UTC(2026, 7, 2),
+						startTime:
+							Temporal.Instant.from("2026-08-02T00:00Z").epochMilliseconds,
 						placement: 1,
 						participantCount: 24,
 						playerIdxs: [0, 1],
@@ -1139,7 +1142,8 @@ function mockShowcase({
 					{
 						eventName: "Swim or Sink 104",
 						logoUrl: null,
-						startTime: Date.UTC(2026, 5, 20),
+						startTime:
+							Temporal.Instant.from("2026-06-20T00:00Z").epochMilliseconds,
 						placement: 3,
 						participantCount: 112,
 						playerIdxs: [2],
@@ -1147,7 +1151,8 @@ function mockShowcase({
 					{
 						eventName: "Paddling Pool Weekly 233",
 						logoUrl: null,
-						startTime: Date.UTC(2025, 11, 7),
+						startTime:
+							Temporal.Instant.from("2025-12-07T00:00Z").epochMilliseconds,
 						placement: 5,
 						participantCount: 36,
 						playerIdxs: [3],

@@ -1,7 +1,7 @@
-import { addHours, subMonths } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { ESTABLISHED_ORG } from "~/features/tournament-organization/tournament-organization-constants";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import {
 	expect,
 	impersonate,
@@ -118,7 +118,7 @@ test.describe("Tournament Organization", () => {
 		await banModal.selectUser(PLAYER_NAME);
 		await banModal.form.fill("privateNote", "Test reason");
 		// a future expiration date to avoid validation issues
-		await banModal.form.setDateTime("expiresAt", addHours(new Date(), 24));
+		await banModal.form.setDateTime("expiresAt", timeFromNow({ hours: 24 }));
 		await banModal.save();
 
 		await expect(organization.locators.bannedUsersTable).toContainText(
@@ -185,13 +185,13 @@ test.describe("Tournament Organization", () => {
 		});
 
 		// only full months before the current one count towards the stats
-		const lastMonth = subMonths(new Date(), 1);
+		const lastMonth = timeAgo({ months: 1 });
 		await factories.TournamentFactory.createPlayed(
 			{
 				authorId: ADMIN_ID,
 				name: TOURNAMENT_NAME,
 				organizationId: org.id,
-				startTimes: [lastMonth.toTemporalInstant()],
+				startTimes: [lastMonth],
 			},
 			{ teamRosters },
 		);
@@ -217,10 +217,11 @@ test.describe("Tournament Organization", () => {
 		await expect(stats.locators.establishedStatus).toContainText(
 			`/ ${ESTABLISHED_ORG.GAIN_THRESHOLD}`,
 		);
-		await expect(stats.monthRow(lastMonth)).toHaveAttribute(
-			"aria-valuenow",
-			String(PLAYER_COUNT),
-		);
+		await expect(
+			stats.monthRow(
+				lastMonth.toZonedDateTimeISO("UTC").toPlainDate().toPlainYearMonth(),
+			),
+		).toHaveAttribute("aria-valuenow", String(PLAYER_COUNT));
 	});
 
 	test("admin archives an organization with a played tournament, its tournament page stays the same", async ({

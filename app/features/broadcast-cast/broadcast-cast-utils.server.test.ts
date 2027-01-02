@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import * as R from "remeda";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentBroadcastFactory from "~/db/seed/factories/TournamentBroadcastFactory";
@@ -6,6 +5,7 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
 import { createStartedLanTournament } from "~/features/tournament-stations/tests/fixtures";
+import { timeFromNow } from "~/utils/dates";
 import {
 	findCastProgram,
 	findScannerBroadcast,
@@ -79,7 +79,7 @@ describe("findScannerBroadcast", () => {
 	});
 
 	test("is null while the tournament is days away", async () => {
-		const tournament = await createTournament(addDays(new Date(), 5));
+		const tournament = await createTournament(timeFromNow({ days: 5 }));
 		await TournamentBroadcastFactory.pointProgram({
 			userId: users.id(1),
 			tournamentId: tournament.id,
@@ -90,11 +90,11 @@ describe("findScannerBroadcast", () => {
 	});
 });
 
-function createTournament(startsAt = new Date()) {
+function createTournament(startsAt = Temporal.Now.instant()) {
 	return TournamentFactory.create(
 		{
 			authorId: users.id(1),
-			startTimes: [startsAt.toTemporalInstant()],
+			startTimes: [startsAt],
 		},
 		{ castAccounts: [CAST_ACCOUNT] },
 	);

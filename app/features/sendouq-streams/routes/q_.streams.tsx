@@ -92,7 +92,7 @@ function RelativeStartTime(props: { startedAt: Temporal.Instant }) {
 
 	const minutesAgo = createMemo(() =>
 		Math.floor(
-			(props.startedAt.epochMilliseconds - now().getTime()) / 1000 / 60,
+			(props.startedAt.epochMilliseconds - now().epochMilliseconds) / 1000 / 60,
 		),
 	);
 	const formatted = () => {

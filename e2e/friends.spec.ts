@@ -246,9 +246,9 @@ async function friendsWithSchedules(factories: Factories) {
 	);
 	await factories.SQGroupFactory.create({ memberUserIds: [queueing.id] });
 
-	const now = new Date();
+	const now = Temporal.Now.instant();
 	const daySlot = (dayIndex: number, start: string, end: string) => {
-		const date = weekDates(now.toTemporalInstant())[dayIndex];
+		const date = weekDates(now)[dayIndex];
 		const toTimestamp = (time: string) =>
 			Availability.localToInstant({ date, time, timezone: MACHINE_TIMEZONE });
 
@@ -257,7 +257,7 @@ async function friendsWithSchedules(factories: Factories) {
 
 	await factories.AvailabilityWeekFactory.create({
 		userId: scheduled.id,
-		weekStartsAt: weekRange(now.toTemporalInstant()).startsAt,
+		weekStartsAt: weekRange(now).startsAt,
 		timezone: MACHINE_TIMEZONE,
 		slots: [daySlot(WEDNESDAY, "18:00", "22:00")],
 	});

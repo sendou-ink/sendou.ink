@@ -1,4 +1,3 @@
-import { subMonths } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as MapNoteFactory from "~/db/seed/factories/MapNoteFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
@@ -7,6 +6,7 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import * as PlanDocument from "~/features/map-planner/core/PlanDocument";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
+import { timeAgo } from "~/utils/dates";
 import { readQuery } from "~/utils/Test";
 import * as queries from "./q-match-queries";
 
@@ -23,7 +23,7 @@ beforeEach(async () => {
 });
 
 const createMatch = (
-	options: { isConcluded?: boolean; createdAt?: Date } = {},
+	options: { isConcluded?: boolean; createdAt?: Temporal.Instant } = {},
 ) =>
 	SQMatchFactory.create(
 		{
@@ -148,7 +148,7 @@ describe("sqMatchDetails", () => {
 		});
 
 		test("hides them from a participant once the match is over a month old", async () => {
-			const match = await createMatch({ createdAt: subMonths(new Date(), 2) });
+			const match = await createMatch({ createdAt: timeAgo({ months: 2 }) });
 
 			const data = await loadAs(alphaUserIds()[0], match.id);
 
@@ -156,7 +156,7 @@ describe("sqMatchDetails", () => {
 		});
 
 		test("keeps revealing them to staff for an old match", async () => {
-			const match = await createMatch({ createdAt: subMonths(new Date(), 2) });
+			const match = await createMatch({ createdAt: timeAgo({ months: 2 }) });
 
 			const data = await loadAs(staffId(), match.id);
 

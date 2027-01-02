@@ -1,11 +1,10 @@
-import { addDays, addWeeks, startOfWeek } from "date-fns";
 import { describe, expect, test } from "vitest";
 import * as SeasonPlayerActivity from "./SeasonPlayerActivity";
 
-const FIRST_WEEK = startOfWeek(new Date(2026, 5, 3), { weekStartsOn: 1 });
+const FIRST_WEEK = Temporal.Instant.from("2026-06-01T00:00:00Z");
 
 const playedAt = ({ week, day = 2 }: { week: number; day?: number }) =>
-	addDays(addWeeks(FIRST_WEEK, week), day).toTemporalInstant();
+	FIRST_WEEK.add({ hours: (week * 7 + day) * 24 });
 
 describe("SeasonPlayerActivity.summarize", () => {
 	test("spans the weeks from the first set to the last, including the empty ones", () => {
@@ -15,7 +14,9 @@ describe("SeasonPlayerActivity.summarize", () => {
 		]);
 
 		expect(weeks).toEqual(
-			[0, 1, 2].map((week) => addWeeks(FIRST_WEEK, week).getTime()),
+			[0, 1, 2].map(
+				(week) => FIRST_WEEK.add({ hours: week * 7 * 24 }).epochMilliseconds,
+			),
 		);
 	});
 
@@ -49,7 +50,9 @@ describe("SeasonPlayerActivity.summarize", () => {
 
 describe("SeasonPlayerActivity.weeklyPoints", () => {
 	test("fills the weeks without sets with zero", () => {
-		const weeks = [0, 1, 2].map((week) => addWeeks(FIRST_WEEK, week).getTime());
+		const weeks = [0, 1, 2].map(
+			(week) => FIRST_WEEK.add({ hours: week * 7 * 24 }).epochMilliseconds,
+		);
 
 		expect(
 			SeasonPlayerActivity.weeklyPoints({ weeks, setsPerWeek: [[1, 3]] }),

@@ -1,4 +1,3 @@
-import { differenceInMinutes } from "date-fns";
 import { Show } from "solid-js";
 import { Ban } from "~/components/icons/lucide";
 import {
@@ -18,7 +17,7 @@ import { useUser } from "~/features/auth/core/user";
 import { SENDOUQ_BEST_OF } from "~/features/sendouq/q-constants";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { latest } from "~/utils/dates";
+import { latest, minutesBetween } from "~/utils/dates";
 import { resolveGroupNames } from "../core/match-timeline";
 import * as SendouQMatch from "../core/SendouQMatch";
 import { useSendouQMatch } from "../q-match-hooks";
@@ -139,7 +138,7 @@ function SendouQMatchBannerTopRow(props: { awaitingConfirmation: boolean }) {
 	const match = () => data.match;
 	const score = () => SendouQMatch.score(match());
 
-	const startedAt = () => new Date(match().createdAt.epochMilliseconds);
+	const startedAt = () => match().createdAt;
 
 	const lastMapReportedAt = () => {
 		const [first, ...rest] = match().mapList.flatMap(
@@ -148,11 +147,6 @@ function SendouQMatchBannerTopRow(props: { awaitingConfirmation: boolean }) {
 
 		return first ? latest(first, ...rest) : null;
 	};
-	const lastReportAt = () => {
-		const reportedAt = lastMapReportedAt();
-		return reportedAt ? new Date(reportedAt.epochMilliseconds) : startedAt();
-	};
-
 	return (
 		<MatchBannerTopRow
 			score={{
@@ -166,20 +160,16 @@ function SendouQMatchBannerTopRow(props: { awaitingConfirmation: boolean }) {
 			{match().isLocked || props.awaitingConfirmation ? (
 				<MatchBannerStartedAt
 					time={startedAt()}
-					endTime={
-						lastMapReportedAt()
-							? new Date(lastMapReportedAt()!.epochMilliseconds)
-							: null
-					}
+					endTime={lastMapReportedAt()}
 				/>
 			) : (
 				<MatchBannerTimer
 					time={{
 						currentMinutes: Math.max(
 							0,
-							differenceInMinutes(now(), lastReportAt()),
+							minutesBetween(lastMapReportedAt() ?? startedAt(), now()),
 						),
-						totalMinutes: Math.max(0, differenceInMinutes(now(), startedAt())),
+						totalMinutes: Math.max(0, minutesBetween(startedAt(), now())),
 					}}
 				/>
 			)}

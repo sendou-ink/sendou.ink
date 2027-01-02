@@ -1,4 +1,3 @@
-import { subHours } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { backdate } from "~/db/seed/core/backdate";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
@@ -10,13 +9,14 @@ import type {
 	TournamentTeamMemberProgressStatus,
 } from "~/features/tournament-bracket/core/Tournament";
 import { runningTournamentWithMatch } from "~/features/tournament-bracket/core/tests/test-utils";
+import { timeAgo } from "~/utils/dates";
 import * as UserActivity from "./UserActivity.server";
 
 const { mockSeasonCurrentOrPrevious } = vi.hoisted(() => ({
 	mockSeasonCurrentOrPrevious: vi.fn(() => ({
 		nth: 1,
-		starts: new Date("2023-01-01"),
-		ends: new Date("2030-12-31"),
+		starts: Temporal.Instant.from("2023-01-01T00:00:00Z"),
+		ends: Temporal.Instant.from("2030-12-31T00:00:00Z"),
 	})),
 }));
 
@@ -81,7 +81,7 @@ describe("UserActivity.resolve", () => {
 			memberUserIds: [users.id(1)],
 		});
 		await backdate("Group", group.id, {
-			latestActionAt: subHours(new Date(), 2),
+			latestActionAt: timeAgo({ hours: 2 }),
 		});
 		await refreshSendouQInstance();
 

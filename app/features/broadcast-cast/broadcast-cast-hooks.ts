@@ -137,7 +137,7 @@ export function useVolumeFader(options: {
 		volume: number;
 		isReleased: boolean;
 	} | null>(null);
-	let lastSaveAt = 0;
+	let lastSaveAt = Number.NEGATIVE_INFINITY;
 	let pendingSave: ReturnType<typeof setTimeout> | null = null;
 	const volume = () => {
 		const current = draft();
@@ -151,7 +151,7 @@ export function useVolumeFader(options: {
 	const saveNow = (newVolume: number) => {
 		if (pendingSave) clearTimeout(pendingSave);
 		pendingSave = null;
-		lastSaveAt = Date.now();
+		lastSaveAt = performance.now();
 		options.save(newVolume);
 	};
 
@@ -159,7 +159,7 @@ export function useVolumeFader(options: {
 		// shown now, not once the save has landed
 		onFlush(() => setDraft({ volume: newVolume, isReleased: false }));
 
-		const sinceLastSave = Date.now() - lastSaveAt;
+		const sinceLastSave = performance.now() - lastSaveAt;
 		if (sinceLastSave >= BROADCAST_VOLUME_SAVE_INTERVAL_MS) {
 			saveNow(newVolume);
 		} else {

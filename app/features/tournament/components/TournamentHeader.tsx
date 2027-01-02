@@ -1,5 +1,3 @@
-import { tz } from "@date-fns/tz";
-import { isThisYear } from "date-fns";
 import * as R from "remeda";
 import { For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
@@ -81,15 +79,14 @@ function StartTime(props: {
 	venueTimezone: string | null;
 }) {
 	const { timeZone } = useUserIntlPreference();
+	const isThisYear = () =>
+		props.date.toZonedDateTimeISO(timeZone()).year ===
+		Temporal.Now.zonedDateTimeISO(timeZone()).year;
 	const options = (): Intl.DateTimeFormatOptions => ({
 		weekday: "long",
 		day: "numeric",
 		month: "long",
-		year: isThisYear(new Date(props.date.epochMilliseconds), {
-			in: tz(timeZone()),
-		})
-			? undefined
-			: "numeric",
+		year: isThisYear() ? undefined : "numeric",
 		hour: "numeric",
 		minute: "numeric",
 	});

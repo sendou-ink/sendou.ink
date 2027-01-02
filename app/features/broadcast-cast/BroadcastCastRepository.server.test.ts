@@ -11,7 +11,7 @@ const users = UserFactory.pool();
 const playerId = () => users.id(1);
 const opponentId = () => users.id(2);
 
-const SERIES_START = new Date(Date.UTC(2026, 5, 1));
+const SERIES_START = Temporal.Instant.from("2026-06-01T00:00:00Z");
 
 beforeEach(async () => {
 	await users.create(2);
@@ -59,7 +59,7 @@ describe("BroadcastCastRepository.findAllSeriesResultsByUserIds", () => {
 		).toMatchObject({
 			userId: playerId(),
 			teamKey: `hosted-${hosted.teams[0].id}`,
-			startTime: SERIES_START.getTime(),
+			startTime: SERIES_START.epochMilliseconds,
 		});
 		expect(
 			results.find((result) => result.eventName === "Zone Cup 2"),
@@ -125,7 +125,7 @@ function playedTournament({
 			name,
 			organizationId,
 			authorId: playerId(),
-			startTimes: [SERIES_START.toTemporalInstant()],
+			startTimes: [SERIES_START],
 			minMembersPerTeam: 1,
 		},
 		{ teamRosters: [[playerId()], [opponentId()]], playedOut: "all", tier },
@@ -145,7 +145,7 @@ function reportedEvent({
 		name,
 		organizationId,
 		authorId: playerId(),
-		startTimes: [SERIES_START.toTemporalInstant()],
+		startTimes: [SERIES_START],
 	}).then(({ id: eventId }) =>
 		CalendarEventResultFactory.create({
 			eventId,

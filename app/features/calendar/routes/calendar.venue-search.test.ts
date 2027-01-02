@@ -53,7 +53,7 @@ describe("GET /calendar/venue-search", () => {
 		await users.create(4, (index) =>
 			// a Discord account created now is too new to add calendar events
 			index === 2
-				? { discordId: UserFactory.discordIdCreatedAt(new Date()) }
+				? { discordId: UserFactory.discordIdCreatedAt(Temporal.Now.instant()) }
 				: {},
 		);
 		await UserFactory.grant(tournamentAdderId(), { patronTier: 2 });

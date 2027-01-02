@@ -100,9 +100,14 @@ function ClipOption(props: {
 							: null,
 						formatClock(props.clip.durationMs),
 						props.scannerClip
-							? formatDistanceToNow(new Date(props.scannerClip.createdAt), {
-									addSuffix: true,
-								})
+							? formatDistanceToNow(
+									Temporal.Instant.fromEpochMilliseconds(
+										props.scannerClip.createdAt,
+									),
+									{
+										addSuffix: true,
+									},
+								)
 							: null,
 					]
 						.filter(Boolean)

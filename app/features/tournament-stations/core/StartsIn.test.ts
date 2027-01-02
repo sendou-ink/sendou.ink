@@ -1,8 +1,8 @@
-import { minutesToMilliseconds } from "date-fns";
 import { describe, expect, test } from "vitest";
+import { minutesToMilliseconds } from "~/utils/dates";
 import * as StartsIn from "./StartsIn";
 
-const NOW = Date.UTC(2026, 10, 14, 12);
+const NOW = Temporal.Instant.from("2026-11-14T12:00:00Z").epochMilliseconds;
 
 describe("StartsIn.minutesFromNow", () => {
 	test.each([

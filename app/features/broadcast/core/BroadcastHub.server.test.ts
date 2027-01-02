@@ -153,7 +153,7 @@ describe("BroadcastHub stale rebuild", () => {
 	test("rebuilds when the built state goes stale by itself", async () => {
 		const build = vi.fn(async () => ({
 			...built(snapshot()),
-			staleAt: Date.now() + 30_000,
+			staleAt: Temporal.Now.instant().epochMilliseconds + 30_000,
 		}));
 		connect({ build });
 		await vi.advanceTimersByTimeAsync(0);

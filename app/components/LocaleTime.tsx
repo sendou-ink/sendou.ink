@@ -3,7 +3,7 @@ import {
 	isCalendarTime,
 	useDateTimeFormat,
 } from "~/hooks/intl/useDateTimeFormat";
-import { epochMilliseconds } from "~/utils/dates";
+import { isoString } from "~/utils/dates";
 
 interface LocaleTimeProps {
 	/** A `string` is a calendar date without a time (`2026-12-27`), the same day everywhere */
@@ -11,8 +11,6 @@ interface LocaleTimeProps {
 	options: Intl.DateTimeFormatOptions;
 	class?: string;
 	inline?: boolean;
-	/** The date is built from local date parts, see `useDateTimeFormat` */
-	wallClock?: boolean;
 	"data-testid"?: string;
 }
 
@@ -21,9 +19,7 @@ interface LocaleTimeProps {
  * the text is `invisible` but still reserves one line of height to avoid layout shift.
  */
 export function LocaleTime(props: LocaleTimeProps) {
-	const { formatter, isLoaded } = useDateTimeFormat(() => props.options, {
-		wallClock: () => props.wallClock,
-	});
+	const { formatter, isLoaded } = useDateTimeFormat(() => props.options);
 
 	const time = () =>
 		typeof props.date === "string"
@@ -48,7 +44,5 @@ export function LocaleTime(props: LocaleTimeProps) {
 }
 
 function machineReadable(time: FormattableTime) {
-	return isCalendarTime(time)
-		? time.toString()
-		: new Date(epochMilliseconds(time)).toISOString();
+	return isCalendarTime(time) ? time.toString() : isoString(time);
 }

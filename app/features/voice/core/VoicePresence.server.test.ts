@@ -12,7 +12,7 @@ let nextRoomId = 1;
 const newRoom = () => ({ roomId: nextRoomId++, participantUserIds: [5, 6] });
 
 beforeEach(() => {
-	vi.useFakeTimers({ toFake: ["Date"] });
+	vi.useFakeTimers({ toFake: ["performance"] });
 });
 
 afterEach(() => {

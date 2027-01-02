@@ -175,7 +175,7 @@ describe("private fields of the rosters", () => {
 
 	beforeEach(async () => {
 		await users.create(3, (index) => ({
-			discordId: UserFactory.discordIdCreatedAt(new Date(), index),
+			discordId: UserFactory.discordIdCreatedAt(Temporal.Now.instant(), index),
 		}));
 	});
 

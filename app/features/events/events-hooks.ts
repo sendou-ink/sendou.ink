@@ -129,7 +129,7 @@ function useCatchUpOnConnect(
 				return;
 			}
 			if (listeningSince === null) {
-				listeningSince = Date.now();
+				listeningSince = Temporal.Now.instant().epochMilliseconds;
 			}
 
 			if (!isConnected) return;
@@ -138,7 +138,9 @@ function useCatchUpOnConnect(
 			hasConnected = true;
 			if (
 				isFirstConnect &&
-				Date.now() - (heldSince ?? listeningSince) < LATE_FIRST_CONNECT_MS
+				Temporal.Now.instant().epochMilliseconds -
+					(heldSince ?? listeningSince) <
+					LATE_FIRST_CONNECT_MS
 			) {
 				return;
 			}
@@ -161,7 +163,7 @@ let lastForegroundTickAt = 0;
 function subscribeToPageReturn(listener: () => void) {
 	returnListeners.add(listener);
 	if (returnListeners.size === 1) {
-		lastForegroundTickAt = Date.now();
+		lastForegroundTickAt = Temporal.Now.instant().epochMilliseconds;
 		foregroundTicker = setInterval(noticeReturn, FOREGROUND_TICK_MS);
 		document.addEventListener("visibilitychange", noticeReturn);
 		// bfcache restores resume the page without a visibility change of their own
@@ -182,8 +184,9 @@ function subscribeToPageReturn(listener: () => void) {
 function noticeReturn() {
 	if (document.visibilityState !== "visible") return;
 
-	const awayFor = Date.now() - lastForegroundTickAt;
-	lastForegroundTickAt = Date.now();
+	const awayFor =
+		Temporal.Now.instant().epochMilliseconds - lastForegroundTickAt;
+	lastForegroundTickAt = Temporal.Now.instant().epochMilliseconds;
 
 	// a quick tab away misses nothing the stream won't still deliver; catching up would be pure server load
 	if (awayFor < CATCH_UP_AWAY_MS) return;
