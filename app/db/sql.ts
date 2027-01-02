@@ -8,13 +8,12 @@ import { devToolsServerHooks } from "~/features/dev-tools/dev-tools-server-hooks
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { logger } from "~/utils/logger";
 import { removeDiacritics } from "~/utils/strings";
+import { computedColumns } from "./computed-columns";
 import { EmptyValuesNoopPlugin } from "./empty-values-noop-plugin";
 import { JSON_COLUMNS } from "./json-columns";
-import { computedJsonColumns } from "./json-selections";
 import { NodeSqliteDialect } from "./node-sqlite-dialect";
 import type { DB } from "./tables";
 import { TIMESTAMP_COLUMNS } from "./timestamp-columns";
-import { computedTimestampsFinder } from "./timestamp-selections";
 import { WriteTrackerPlugin } from "./write-tracker";
 
 const sql = new DatabaseSync(
@@ -55,9 +54,8 @@ export const db = new Kysely<DB>({
 		database: sql,
 		cacheStatements: true,
 		jsonColumns: JSON_COLUMNS,
-		computedJsonColumns,
 		timestampColumns: TIMESTAMP_COLUMNS,
-		computedTimestamps: computedTimestampsFinder(TIMESTAMP_COLUMNS),
+		computedColumns,
 		onUnclassifiedTimestamp,
 	}),
 	log,

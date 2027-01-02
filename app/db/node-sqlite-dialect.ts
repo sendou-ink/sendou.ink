@@ -21,6 +21,7 @@ import {
 	SqliteIntrospector,
 	SqliteQueryCompiler,
 } from "kysely";
+import type { ComputedColumn } from "./computed-columns.ts";
 import {
 	instantToSeconds,
 	readInstants,
@@ -57,9 +58,7 @@ const SCHEMA_PRESERVING_RAW_COMMANDS = new Set([
 
 const STATEMENT_CACHE_SIZE = 5000;
 
-const NO_JSON_OUTPUT_NAMES: ReadonlySet<string> = new Set();
-const NO_TIMESTAMP_OUTPUT_NAMES: ReadonlyMap<string, TimestampShape> =
-	new Map();
+const NO_COMPUTED_COLUMNS: ReadonlyMap<string, ComputedColumn> = new Map();
 
 export interface NodeSqliteDialectConfig {
 	database: DatabaseSync;
@@ -70,21 +69,16 @@ export interface NodeSqliteDialectConfig {
 	 * Origin metadata sees through aliases, views, subqueries and CTEs, so use underlying table names (`AllTeam`, not `Team`).
 	 */
 	jsonColumns?: ReadonlySet<string>;
-	/**
-	 * Output names of computed JSON result columns (`jsonArrayFrom`/`jsonObjectFrom` subqueries). SQLite reports no
-	 * origin for computed expressions, so only the AST tells them from a `coalesce(...)` over user text.
-	 * Called once per prepared statement.
-	 */
-	computedJsonColumns?: (query: RootOperationNode) => ReadonlySet<string>;
 	/** Columns read as `Temporal.Instant`, found by origin like {@link jsonColumns}. An `Instant` parameter is always written as seconds. */
 	timestampColumns?: TimestampColumns;
 	/**
-	 * Times of computed result columns by output name, as {@link computedJsonColumns}. `"unclassified"` ones are
-	 * reported to {@link onUnclassifiedTimestamp} and read as they are.
+	 * Computed result columns that are JSON or have times, by output name. SQLite reports no origin for computed
+	 * expressions, so only the AST tells a `jsonArrayFrom` subquery from a `coalesce(...)` over user text. Called once
+	 * per prepared statement. `"unclassified"` times are reported to {@link onUnclassifiedTimestamp} and read as they are.
 	 */
-	computedTimestamps?: (
+	computedColumns?: (
 		query: RootOperationNode,
-	) => ReadonlyMap<string, TimestampShape | "unclassified">;
+	) => ReadonlyMap<string, ComputedColumn>;
 	onUnclassifiedTimestamp?: (outputName: string, sql: string) => void;
 }
 
@@ -193,9 +187,8 @@ class NodeSqliteDriver implements Driver {
 /** Which result columns of one query hold a JSON document or a time: by column origin, and by output name for the columns that have no origin. */
 interface ConvertedColumns {
 	jsonByOrigin?: ReadonlySet<string>;
-	jsonByOutputName: ReadonlySet<string>;
 	timestampsByOrigin?: TimestampColumns;
-	timestampsByOutputName: ReadonlyMap<string, TimestampShape | "unclassified">;
+	byOutputName: ReadonlyMap<string, ComputedColumn>;
 }
 
 interface PreparedStatement {
@@ -298,18 +291,16 @@ class NodeSqliteConnection implements DatabaseConnection {
 
 		const convertedColumns: ConvertedColumns = {
 			jsonByOrigin: this.#config.jsonColumns,
-			jsonByOutputName:
-				this.#config.computedJsonColumns?.(query) ?? NO_JSON_OUTPUT_NAMES,
 			timestampsByOrigin: this.#config.timestampColumns,
-			timestampsByOutputName:
-				this.#config.computedTimestamps?.(query) ?? NO_TIMESTAMP_OUTPUT_NAMES,
+			byOutputName:
+				this.#config.computedColumns?.(query) ?? NO_COMPUTED_COLUMNS,
 		};
 
 		const columns = statement.columns();
 		for (const { column, name } of columns) {
 			if (
 				column === null &&
-				convertedColumns.timestampsByOutputName.get(name) === "unclassified"
+				convertedColumns.byOutputName.get(name)?.time === "unclassified"
 			) {
 				this.#config.onUnclassifiedTimestamp?.(name, sql);
 			}
@@ -334,26 +325,21 @@ function canChangeSchema(sql: string) {
 
 function columnMetadata(
 	columns: ReturnType<StatementSync["columns"]>,
-	{
-		jsonByOrigin,
-		jsonByOutputName,
-		timestampsByOrigin,
-		timestampsByOutputName,
-	}: ConvertedColumns,
+	{ jsonByOrigin, timestampsByOrigin, byOutputName }: ConvertedColumns,
 ) {
 	// null origin = computed expression (jsonArrayFrom subquery, or a coalesce over user text)
 	const timestampShapes = columns.map((it) => {
 		if (it.column !== null) return timestampsByOrigin?.[it.table!]?.[it.column];
 
-		const shape = timestampsByOutputName.get(it.name);
-		return shape === "unclassified" ? undefined : shape;
+		const time = byOutputName.get(it.name)?.time;
+		return time === "unclassified" ? undefined : time;
 	});
 
 	return {
 		columnNames: columns.map((it) => it.name),
 		jsonColumnFlags: columns.map((it) =>
 			it.column === null
-				? jsonByOutputName.has(it.name)
+				? Boolean(byOutputName.get(it.name)?.isJson)
 				: Boolean(jsonByOrigin?.has(`${it.table}.${it.column}`)),
 		),
 		timestampShapes: timestampShapes.some(Boolean) ? timestampShapes : null,

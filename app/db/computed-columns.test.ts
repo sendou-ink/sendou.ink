@@ -1,17 +1,31 @@
 import { DatabaseSync } from "node:sqlite";
-import { type GeneratedAlways, Kysely, type Selectable, sql } from "kysely";
+import {
+	type CompiledQuery,
+	type ExpressionBuilder,
+	type GeneratedAlways,
+	Kysely,
+	type Selectable,
+	sql,
+} from "kysely";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
+import * as UserFactory from "~/db/seed/factories/UserFactory";
+import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamRepository.server";
 import {
 	asTimestamp,
+	commonUserSelect,
 	type JSONColumnTypeNullable,
 	jsonArrayFrom,
 	jsonBuildObject,
 	jsonObjectFrom,
 	notTimestamp,
 } from "~/utils/kysely.server";
+import { withUserId } from "~/utils/Test";
+import { computedColumns, databaseScope } from "./computed-columns";
 import { NodeSqliteDialect } from "./node-sqlite-dialect";
+import { db } from "./sql";
+import type { DB, Tables } from "./tables";
 import type { TimestampFields } from "./timestamp-columns";
-import { computedTimestampsFinder } from "./timestamp-selections";
 
 interface Settings {
 	name: string;
@@ -46,7 +60,14 @@ const TEST_COLUMNS: TimestampFields<{
 	Clip: { createdAt: true },
 };
 
-const computedTimestamps = computedTimestampsFinder(TEST_COLUMNS);
+const TEST_JSON_COLUMNS = new Set(["Event.settings"]);
+
+const TEST_DATABASE = databaseScope({
+	jsonColumns: TEST_JSON_COLUMNS,
+	timestampColumns: TEST_COLUMNS,
+});
+
+const JSON_SHAPED_TEXT = '{"note":"gg"}';
 
 const T1 = Temporal.Instant.from("2027-01-01T12:00:00Z");
 const T2 = Temporal.Instant.from("2027-01-02T12:00:00Z");
@@ -75,10 +96,9 @@ beforeEach(async () => {
 		dialect: new NodeSqliteDialect({
 			database: sqlite,
 			cacheStatements: true,
-			jsonColumns: new Set(["Event.settings"]),
-			computedJsonColumns: () => new Set(["nested", "nestedOne", "built"]),
+			jsonColumns: TEST_JSON_COLUMNS,
 			timestampColumns: TEST_COLUMNS,
-			computedTimestamps,
+			computedColumns: (query) => computedColumns(query, TEST_DATABASE),
 			onUnclassifiedTimestamp: (outputName) => {
 				throw new Error(`unclassified: ${outputName}`);
 			},
@@ -331,12 +351,15 @@ describe("reading", () => {
 	});
 });
 
-describe("computedTimestampsFinder", () => {
+describe("computedColumns", () => {
 	const unclassifiedOf = (
 		build: (eventQuery: ReturnType<typeof events>) => {
-			compile: () => { query: Parameters<typeof computedTimestamps>[0] };
+			compile: () => { query: Parameters<typeof computedColumns>[0] };
 		},
-	) => computedTimestamps(build(events()).compile().query);
+	) =>
+		[...computedColumns(build(events()).compile().query, TEST_DATABASE)]
+			.filter(([, { time }]) => time === "unclassified")
+			.map(([name]) => name);
 	const events = () => testDb.selectFrom("Event");
 
 	test.each([
@@ -358,7 +381,7 @@ describe("computedTimestampsFinder", () => {
 		const query = (eventQuery: ReturnType<typeof events>) =>
 			eventQuery.select(expression.as("value"));
 
-		expect(unclassifiedOf(query)).toEqual(new Map([["value", "unclassified"]]));
+		expect(unclassifiedOf(query)).toEqual(["value"]);
 	});
 
 	test("can't classify a time mixed with a number", () => {
@@ -368,7 +391,7 @@ describe("computedTimestampsFinder", () => {
 					eb.fn.coalesce("Event.endsAt", eb.val(0)).as("value"),
 				),
 			),
-		).toEqual(new Map([["value", "unclassified"]]));
+		).toEqual(["value"]);
 	});
 
 	test("the dialect reports an unclassified column", async () => {
@@ -384,5 +407,236 @@ describe("computedTimestampsFinder", () => {
 			.execute();
 
 		expect(rows).toEqual([{ raw: T1 }, { raw: T2 }]);
+	});
+
+	const jsonNamesOf = ({ query }: CompiledQuery) =>
+		[...computedColumns(query)]
+			.filter(([, { isJson }]) => isJson)
+			.map(([name]) => name);
+
+	test("recognizes a json helper selection but not a coalesce over user text", () => {
+		const query = db
+			.selectFrom("User")
+			.select((eb) => [
+				...commonUserSelect(eb, { inTournament: true }),
+				jsonArrayFrom(
+					eb
+						.selectFrom("UserWeaponPool")
+						.select("UserWeaponPool.weaponSplId")
+						.whereRef("UserWeaponPool.userId", "=", "User.id"),
+				).as("weapons"),
+			]);
+
+		// `username` is a `coalesce(...)`, reported by SQLite as a computed column like the weapons subquery
+		expect(jsonNamesOf(query.compile())).toEqual(["weapons"]);
+	});
+
+	test("recognizes a json column contributed by another branch of a compound select", () => {
+		const query = db
+			.selectFrom("CalendarEventResultTeam")
+			.select([
+				sql<Tables["TournamentResult"]["setResults"]>`null`.as("setResults"),
+			])
+			.unionAll(
+				db.selectFrom("TournamentResult").select("TournamentResult.setResults"),
+			);
+
+		expect(jsonNamesOf(query.compile())).toEqual(["setResults"]);
+	});
+});
+
+describe("reading a json helper selection", () => {
+	const selfList = (eb: ExpressionBuilder<DB, "User">) =>
+		jsonArrayFrom(
+			eb
+				.selectFrom("User as Self")
+				.select("Self.id")
+				.whereRef("Self.id", "=", "User.id"),
+		);
+	const users = () =>
+		db.selectFrom("User").select((eb) => ["User.id", selfList(eb).as("list")]);
+
+	test.each([
+		[
+			"qualified from a subquery",
+			() => db.selectFrom(users().as("Inner")).select("Inner.list"),
+		],
+		[
+			"with selectAll from a subquery",
+			() => db.selectFrom(users().as("Inner")).selectAll(),
+		],
+		[
+			"with a qualified selectAll from a subquery",
+			() => db.selectFrom(users().as("Inner")).selectAll("Inner"),
+		],
+		[
+			"unqualified from a subquery",
+			() => db.selectFrom(users().as("Inner")).select("list"),
+		],
+		[
+			"from a CTE under an alias",
+			() =>
+				db
+					.with("Cte", users)
+					.selectFrom("Cte as Aliased")
+					.select("Aliased.list"),
+		],
+		[
+			"from a CTE through another one",
+			() =>
+				db
+					.with("Cte", users)
+					.with("Outer", (cte) => cte.selectFrom("Cte").select("Cte.list"))
+					.selectFrom("Outer")
+					.select("Outer.list"),
+		],
+		[
+			"from a CTE through a subquery",
+			() =>
+				db
+					.with("Cte", users)
+					.selectFrom((eb) =>
+						eb.selectFrom("Cte").select("Cte.list").as("Inner"),
+					)
+					.select("Inner.list"),
+		],
+		[
+			"inside a case",
+			() =>
+				db
+					.selectFrom("User")
+					.select((eb) =>
+						eb
+							.case()
+							.when("User.id", ">", 0)
+							.then(selfList(eb))
+							.else(null)
+							.end()
+							.as("list"),
+					),
+		],
+		[
+			"inside a coalesce",
+			() =>
+				db
+					.selectFrom("User")
+					.select((eb) =>
+						eb.fn
+							.coalesce(selfList(eb), sql<Array<{ id: number }>>`'[]'`)
+							.as("list"),
+					),
+		],
+	])("parses it %s", async (_why, query) => {
+		const user = await UserFactory.create();
+
+		const row = await query().executeTakeFirstOrThrow();
+
+		expect(row.list).toEqual([{ id: user.id }]);
+	});
+
+	test.each([
+		[
+			"a helper's list in a subquery",
+			() => db.selectFrom(users().as("Inner")).select("Inner.list"),
+		],
+		[
+			"a helper's list under its unqualified name",
+			() => db.selectFrom(users().as("Inner")).select("list"),
+		],
+		[
+			"a json column of an aliased table, through a subquery",
+			() =>
+				db
+					.selectFrom((eb) =>
+						eb
+							.selectFrom("User as Aliased")
+							.select("Aliased.languages as list")
+							.as("Inner"),
+					)
+					.select("Inner.list"),
+		],
+		[
+			"a json column of an aliased table",
+			() =>
+				db.selectFrom("User as Aliased").select("Aliased.languages as list"),
+		],
+	])("nests %s as a document", async (_why, nested) => {
+		await UserFactory.create(undefined, {
+			matchProfile: { languages: ["en"] },
+		});
+
+		const row = await db
+			.selectFrom("User")
+			.select([
+				jsonArrayFrom<{ list: unknown }>(nested()).as("array"),
+				jsonObjectFrom<{ list: unknown }>(nested()).as("object"),
+				jsonBuildObject({ list: nested() }).as("built"),
+			])
+			.executeTakeFirstOrThrow();
+
+		const document = { list: expect.any(Array) };
+		expect(row).toEqual({
+			array: [document],
+			object: document,
+			built: document,
+		});
+	});
+});
+
+describe("reading rows", () => {
+	test("keeps a JSON-object-shaped in-tournament name as text", async () => {
+		const [organizer, member] = await UserFactory.createMany(2);
+		const tournament = await TournamentFactory.create({
+			authorId: organizer.id,
+		});
+
+		await withUserId(organizer.id, () =>
+			TournamentTeamRepository.upsertRegistration({
+				tournamentId: tournament.id,
+				name: "Team Olive",
+				teamId: null,
+				avatarImgId: null,
+				ownerUserId: member.id,
+				ownerChange: null,
+				membersToAdd: [member.id],
+				membersToRemove: [],
+				inGameNameUpdates: [],
+				tournamentNameUpdates: [
+					{ userId: member.id, tournamentName: JSON_SHAPED_TEXT },
+				],
+			}),
+		);
+
+		const row = await db
+			.selectFrom("User")
+			.select((eb) => commonUserSelect(eb, { inTournament: true }))
+			.where("User.id", "=", member.id)
+			.executeTakeFirstOrThrow();
+
+		// rendered as a bare JSX child on public pages; an object here would break the page for every viewer
+		expect(row.username).toBe(JSON_SHAPED_TEXT);
+	});
+
+	test("parses json columns and json helper selections", async () => {
+		const user = await UserFactory.create(undefined, {
+			matchProfile: { languages: ["en", "ja"] },
+		});
+
+		const row = await db
+			.selectFrom("User")
+			.select((eb) => [
+				"User.languages",
+				jsonArrayFrom(
+					eb
+						.selectFrom("User as Self")
+						.select("Self.id")
+						.whereRef("Self.id", "=", "User.id"),
+				).as("self"),
+			])
+			.where("User.id", "=", user.id)
+			.executeTakeFirstOrThrow();
+
+		expect(row.languages).toEqual(["en", "ja"]);
+		expect(row.self).toEqual([{ id: user.id }]);
 	});
 });

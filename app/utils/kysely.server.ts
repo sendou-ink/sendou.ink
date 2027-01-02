@@ -14,17 +14,21 @@ import type {
 } from "kysely/helpers/sqlite";
 import { Config } from "~/config";
 import {
-	jsonValuedNode,
-	jsonValuedSelection,
+	isJsonExpression,
+	jsonOutputNames,
 	selectionOutputName,
-} from "~/db/json-selections";
+} from "~/db/computed-columns";
+import {
+	type JsonField,
+	jsonArrayOfRowsSql,
+	jsonObjectOfRowSql,
+	jsonObjectSql,
+	notTimestampSql,
+	timestampSql,
+} from "~/db/marked-sql";
 import { db } from "~/db/sql";
 import type { DB, DBBoolean, Tables } from "~/db/tables";
 import type { CustomTheme } from "~/db/tables-json";
-import {
-	NOT_TIMESTAMP_MARKER,
-	TIMESTAMP_MARKER,
-} from "~/db/timestamp-selections";
 import * as AvatarAccessory from "~/features/avatar-accessory/core/AvatarAccessory";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import type { TournamentStatus } from "~/features/tournament/tournament-urls";
@@ -894,16 +898,15 @@ type SelectQueryBuilderExpression<O> = Parameters<
 
 /**
  * Drop-in replacement for kysely's sqlite `jsonArrayFrom` that wraps JSON-valued selections
- * (per {@link jsonValuedSelection}) in `json(...)`. SQLite's JSON subtype doesn't survive a
+ * (per {@link jsonOutputNames}) in `json(...)`. SQLite's JSON subtype doesn't survive a
  * subquery boundary, so without it nested documents would arrive as strings; the dialect parses
- * each result column exactly once. Always use this over the kysely one.
+ * each result column exactly once. Always use this over the kysely one. A JSON column of a CTE or
+ * subquery outside of `expr` can't be told and arrives as a string.
  */
 export function jsonArrayFrom<O>(
 	expr: SelectQueryBuilderExpression<O>,
 ): ReturnType<typeof sqliteJsonArrayFrom<O>> {
-	return sql`(select coalesce(json_group_array(json_object(${sql.join(
-		jsonObjectArgs(expr, "agg"),
-	)})), '[]') from ${expr} as agg)` as ReturnType<
+	return jsonArrayOfRowsSql(expr, fieldsOfRow(expr, "agg")) as ReturnType<
 		typeof sqliteJsonArrayFrom<O>
 	>;
 }
@@ -912,23 +915,21 @@ export function jsonArrayFrom<O>(
 export function jsonObjectFrom<O>(
 	expr: SelectQueryBuilderExpression<O>,
 ): ReturnType<typeof sqliteJsonObjectFrom<O>> {
-	return sql`(select json_object(${sql.join(
-		jsonObjectArgs(expr, "obj"),
-	)}) from ${expr} as obj)` as ReturnType<typeof sqliteJsonObjectFrom<O>>;
+	return jsonObjectOfRowSql(expr, fieldsOfRow(expr, "obj")) as ReturnType<
+		typeof sqliteJsonObjectFrom<O>
+	>;
 }
 
 /** Drop-in replacement for kysely's sqlite `jsonBuildObject`, see {@link jsonArrayFrom}. */
 export function jsonBuildObject<O extends Record<string, Expression<unknown>>>(
 	obj: O,
 ): ReturnType<typeof sqliteJsonBuildObject<O>> {
-	return sql`json_object(${sql.join(
-		Object.keys(obj).flatMap((key) => [
-			sql.lit(key),
-			jsonValuedNode(obj[key].toOperationNode())
-				? sql`json(${obj[key]})`
-				: obj[key],
+	return jsonObjectSql(
+		Object.entries(obj).map(([name, value]) => [
+			name,
+			isJsonExpression(value.toOperationNode()) ? asJson(value) : value,
 		]),
-	)})` as ReturnType<typeof sqliteJsonBuildObject<O>>;
+	) as ReturnType<typeof sqliteJsonBuildObject<O>>;
 }
 
 /**
@@ -949,23 +950,24 @@ function asJson<T>(expr: Expression<T>): RawBuilder<T> {
 export function asTimestamp<T extends Temporal.Instant | null>(
 	expr: Expression<T>,
 ): RawBuilder<T> {
-	return sql<T>`${expr}${sql.raw(TIMESTAMP_MARKER)}`;
+	return timestampSql(expr);
 }
 
 /**
  * Marks an expression over a time as not being one itself, e.g. a length of time or a `date()`. See {@link asTimestamp}.
  */
 export function notTimestamp<T>(expr: Expression<T>): RawBuilder<T> {
-	return sql<T>`${expr}${sql.raw(NOT_TIMESTAMP_MARKER)}`;
+	return notTimestampSql(expr);
 }
 
-function jsonObjectArgs(
-	expr: SelectQueryBuilderExpression<unknown>,
-	table: string,
-) {
-	const args: Expression<unknown>[] = [];
+function fieldsOfRow(
+	row: SelectQueryBuilderExpression<unknown>,
+	alias: string,
+): JsonField[] {
+	const select = row.toOperationNode();
+	const jsonNames = jsonOutputNames(select);
 
-	for (const { selection } of expr.toOperationNode().selections ?? []) {
+	return (select.selections ?? []).map(({ selection }) => {
 		const name = selectionOutputName(selection);
 		if (!name) {
 			throw new Error(
@@ -973,15 +975,10 @@ function jsonObjectArgs(
 			);
 		}
 
-		const ref = sql.ref(`${table}.${name}`);
+		const ref = sql.ref(`${alias}.${name}`);
 
-		args.push(
-			sql.lit(name),
-			jsonValuedSelection(selection) ? sql`json(${ref})` : ref,
-		);
-	}
-
-	return args;
+		return [name, jsonNames.has(name) ? asJson(ref) : ref];
+	});
 }
 
 /**
