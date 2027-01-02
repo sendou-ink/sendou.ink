@@ -53,10 +53,10 @@ interface ValueKind {
 
 type Columns = ReadonlyMap<string, ValueKind>;
 
-/** What the names in a select refer to. The outermost scope has the tables of the database. */
+/** What the names in a select refer to. The outermost scope has the tables of the database that have times or JSON as both. */
 interface Scope {
 	parent: Scope | null;
-	/** What can be selected from, by name: CTEs, and tables that have times or JSON. */
+	/** What can be selected from, by name. */
 	tables: Map<string, Columns>;
 	/** What is being selected from, by the name its columns are qualified with. */
 	sources: Map<string, Columns>;
@@ -168,7 +168,7 @@ export function databaseScope({
 		}
 	}
 
-	return { parent: null, tables, sources: new Map() };
+	return { parent: null, tables, sources: tables };
 }
 
 function outputColumns(select: SelectQueryNode, parent: Scope): Columns {
@@ -283,7 +283,7 @@ function classify(node: OperationNode, scope: Scope): ValueKind {
 	if (RawNode.is(node)) return classifyRaw(node, scope);
 	if (isCondition(node)) return PLAIN_VALUE;
 
-	return { isJson: false, time: timeOfUnfollowed(node, scope) };
+	return { isJson: false, time: timeOfUnfollowed(childrenOf(node), scope) };
 }
 
 function classifyCall(
@@ -301,7 +301,8 @@ function classifyCall(
 
 	return {
 		isJson: node.func.startsWith("json"),
-		time: timeOfUnfollowed(node, scope),
+		// not the window or filter of an aggregate
+		time: timeOfUnfollowed(args, scope),
 	};
 }
 
@@ -350,7 +351,7 @@ function classifyRaw(node: RawNode, scope: Scope): ValueKind {
 		return { isJson: isJson || wrapped.isJson, time: wrapped.time };
 	}
 
-	return { isJson, time: timeOfUnfollowed(node, scope) };
+	return { isJson, time: timeOfUnfollowed(parameters, scope, sqlFragments) };
 }
 
 function classifyColumn({
@@ -362,28 +363,24 @@ function classifyColumn({
 	column: string;
 	scope: Scope;
 }): ValueKind {
-	if (table) {
-		const columns =
-			find(scope, "sources", table) ?? find(scope, "tables", table);
-		return columns?.get(column) ?? PLAIN_VALUE;
-	}
+	const columns = table
+		? find(scope, "sources", table)
+		: [...scope.sources.values()].find((it) => it.has(column));
+	if (columns) return columns.get(column) ?? PLAIN_VALUE;
 
-	for (const columns of scope.sources.values()) {
-		const kind = columns.get(column);
-		if (kind) return kind;
-	}
+	// from an outer select or one inside raw SQL, or only shares its name with a time
+	return isTimeSomewhere(column, scope)
+		? { isJson: false, time: UNCLASSIFIED }
+		: PLAIN_VALUE;
+}
 
-	// from an outer select, or a column of these sources that only shares its name with a time of an outer one
-	for (let outer = scope.parent; outer; outer = outer.parent) {
-		for (const columns of outer.sources.values()) {
-			const kind = columns.get(column);
-			if (kind && isTime(kind.time)) {
-				return { isJson: false, time: UNCLASSIFIED };
-			}
-		}
-	}
-
-	return PLAIN_VALUE;
+function isTimeSomewhere(column: string, scope: Scope): boolean {
+	return (
+		[...scope.tables.values(), ...scope.sources.values()].some((columns) =>
+			isTime(columns.get(column)?.time ?? NOT_A_TIME),
+		) ||
+		(scope.parent !== null && isTimeSomewhere(column, scope.parent))
+	);
 }
 
 function timeOfValue(value: unknown): TimeKind {
@@ -425,8 +422,43 @@ function timesOfObject(
 	return Object.keys(shape).length > 0 ? shape : NOT_A_TIME;
 }
 
-function timeOfUnfollowed(node: OperationNode, scope: Scope): TimeKind {
-	return mentionsTime(node, scope) ? UNCLASSIFIED : NOT_A_TIME;
+/** Of an expression whose value may come from any time in its parts. */
+function timeOfUnfollowed(
+	parts: readonly OperationNode[],
+	scope: Scope,
+	sqlFragments: readonly string[] = [],
+): TimeKind {
+	const times = [
+		...parts.map((part) => classify(part, scope).time),
+		...sqlFragments.flatMap((fragment) => timesInSql(fragment, scope)),
+	];
+	const mayBeTime = times.some((time) => {
+		if (!isShape(time) || time === true) return isTime(time);
+
+		// a JSON column is mostly read for its other fields
+		const texts = stringsIn([parts, sqlFragments]);
+		return timeFieldNames(time).some((field) =>
+			texts.some((text) => text.includes(field)),
+		);
+	});
+
+	return mayBeTime ? UNCLASSIFIED : NOT_A_TIME;
+}
+
+function timesInSql(text: string, scope: Scope): TimeKind[] {
+	return [...text.matchAll(COLUMN_IN_SQL)].map(([, first, second]) => {
+		const name = second ? { table: first, column: second } : { column: first };
+
+		return classifyColumn({ ...name, scope }).time;
+	});
+}
+
+function stringsIn(value: unknown): string[] {
+	if (typeof value === "string") return [value];
+
+	return typeof value === "object" && value !== null
+		? Object.values(value).flatMap(stringsIn)
+		: [];
 }
 
 function isCondition(node: OperationNode) {
@@ -438,89 +470,6 @@ function isCondition(node: OperationNode) {
 		BinaryOperationNode.is(node) &&
 		OperatorNode.is(node.operator) &&
 		!VALUE_OPERATORS.has(node.operator.operator)
-	);
-}
-
-/** Whether the expression's value may come from a time. What a subquery only filters or sorts by doesn't count. */
-function mentionsTime(node: OperationNode, scope: Scope): boolean {
-	const times: TimeKind[] = [];
-	const texts: string[] = [];
-	collectMentions(node, scope, { times, texts });
-
-	return times.some(
-		(time) =>
-			time === UNCLASSIFIED ||
-			time === true ||
-			// a JSON column is mostly read for its other fields
-			(isShape(time) &&
-				timeFieldNames(time).some((field) =>
-					texts.some((text) => text.includes(field)),
-				)),
-	);
-}
-
-function collectMentions(
-	node: OperationNode,
-	scope: Scope,
-	mentions: { times: TimeKind[]; texts: string[] },
-) {
-	if (SelectQueryNode.is(node)) {
-		for (const { time } of outputColumns(node, scope).values()) {
-			mentions.times.push(time);
-		}
-		return;
-	}
-	if (
-		(ReferenceNode.is(node) || ColumnNode.is(node)) &&
-		(ColumnNode.is(node) || ColumnNode.is(node.column))
-	) {
-		mentions.times.push(classify(node, scope).time);
-		return;
-	}
-	if (AggregateFunctionNode.is(node)) {
-		// not what a window or filter goes by
-		for (const argument of node.aggregated) {
-			collectMentions(argument, scope, mentions);
-		}
-		return;
-	}
-	if (ValueNode.is(node)) {
-		mentions.times.push(timeOfValue(node.value));
-		if (typeof node.value === "string") mentions.texts.push(node.value);
-		return;
-	}
-	if (RawNode.is(node)) {
-		for (const text of node.sqlFragments) {
-			mentions.texts.push(text);
-			mentions.times.push(...timesInSql(text, scope));
-		}
-	}
-
-	for (const child of Object.values(node).flat()) {
-		if (isNode(child)) collectMentions(child, scope, mentions);
-	}
-}
-
-/** Raw SQL can have selects of its own, whose tables aren't in the scope: a name of theirs counts when any table has a time by it. */
-function timesInSql(text: string, scope: Scope): TimeKind[] {
-	return [...text.matchAll(COLUMN_IN_SQL)].map(([, first, second]) => {
-		const [table, column] = second ? [first, second] : [undefined, first];
-
-		const isInScope = table
-			? (find(scope, "sources", table) ?? find(scope, "tables", table))
-			: [...scope.sources.values()].some((columns) => columns.has(column));
-		if (isInScope) return classifyColumn({ table, column, scope }).time;
-
-		return isTimeOfAnyTable(column, scope) ? UNCLASSIFIED : NOT_A_TIME;
-	});
-}
-
-function isTimeOfAnyTable(column: string, scope: Scope): boolean {
-	return (
-		[...scope.tables.values()].some(
-			(columns) => columns.get(column)?.time === true,
-		) ||
-		(scope.parent !== null && isTimeOfAnyTable(column, scope.parent))
 	);
 }
 
@@ -551,6 +500,10 @@ function isShape(time: TimeKind): time is TimestampShape {
 	return typeof time !== "string";
 }
 
-function isNode(value: unknown): value is OperationNode {
-	return typeof value === "object" && value !== null && "kind" in value;
+function childrenOf(node: OperationNode): OperationNode[] {
+	return Object.values(node)
+		.flat()
+		.filter(
+			(value) => typeof value === "object" && value !== null && "kind" in value,
+		);
 }
