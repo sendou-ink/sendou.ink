@@ -6,7 +6,6 @@ import {
 	editTeamEventSchema,
 } from "~/features/availability/availability-schemas";
 import * as Availability from "~/features/availability/core/Availability";
-import { daysAgo, instantToDate } from "~/utils/dates";
 import { weekDates, weekRange } from "./helpers/availability";
 import type { Factories } from "./helpers/factories";
 import {
@@ -178,7 +177,7 @@ test.describe("My schedule", () => {
 			page,
 			factories,
 		}) => {
-			const lastWeek = daysAgo(7);
+			const lastWeek = Temporal.Now.instant().subtract({ hours: 24 * 7 });
 			await factories.AvailabilityWeekFactory.create({
 				userId: ADMIN_ID,
 				weekStartsAt: weekRange(lastWeek).startsAt,
@@ -288,7 +287,7 @@ test.describe("My schedule", () => {
 			page,
 			factories,
 		}) => {
-			const nextWeek = daysAgo(-7);
+			const nextWeek = Temporal.Now.instant().add({ hours: 24 * 7 });
 			const tournament = await factories.TournamentFactory.create({
 				authorId: NZAP_TEST_ID,
 				name: JOINED_TOURNAMENT_NAME,
@@ -697,7 +696,12 @@ test.describe("Team schedule", () => {
 				teamId: team.id,
 				authorId: ADMIN_ID,
 				name: TEAM_EVENT_NAME,
-				...daySlot(WEDNESDAY, "20:00", "21:30", daysAgo(-7)),
+				...daySlot(
+					WEDNESDAY,
+					"20:00",
+					"21:30",
+					Temporal.Now.instant().add({ hours: 24 * 7 }),
+				),
 			});
 
 			await impersonate(page, ADMIN_ID);
@@ -727,7 +731,12 @@ test.describe("Team schedule", () => {
 				teamId: team.id,
 				authorId: ADMIN_ID,
 				name: TEAM_EVENT_NAME,
-				...daySlot(WEDNESDAY, "20:00", "21:30", daysAgo(-7)),
+				...daySlot(
+					WEDNESDAY,
+					"20:00",
+					"21:30",
+					Temporal.Now.instant().add({ hours: 24 * 7 }),
+				),
 			});
 
 			await impersonate(page, ADMIN_ID);
@@ -824,5 +833,8 @@ function daySlot(
 
 /** Wall-clock time on a day of next week, always ahead of "now" so the add-event form accepts it. */
 function nextWeekTime(dayIndex: number, time: string) {
-	return instantToDate(daySlot(dayIndex, time, time, daysAgo(-7)).startsAt);
+	return new Date(
+		daySlot(dayIndex, time, time, Temporal.Now.instant().add({ hours: 24 * 7 }))
+			.startsAt.epochMilliseconds,
+	);
 }

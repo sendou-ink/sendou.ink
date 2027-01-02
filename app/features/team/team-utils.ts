@@ -4,7 +4,6 @@ import type {
 	MemberRoleType,
 } from "~/features/team/team-constants";
 import { isSupporter } from "~/modules/permissions/utils";
-import { isAfter, isBefore } from "~/utils/dates";
 import { SHORT_NANOID_LENGTH } from "~/utils/id";
 import { mySlugify } from "~/utils/slugify";
 import type * as TeamRepository from "./TeamRepository.server";
@@ -157,9 +156,9 @@ export function subsOfResult<T extends { id: number }>(
 			pastMembers.some(
 				(member) =>
 					member.userId === cur.id &&
-					isBefore(member.createdAt, result.startsAt) &&
+					Temporal.Instant.compare(member.createdAt, result.startsAt) < 0 &&
 					member.leftAt &&
-					isAfter(member.leftAt, result.startsAt),
+					Temporal.Instant.compare(member.leftAt, result.startsAt) > 0,
 			)
 		) {
 			return acc;

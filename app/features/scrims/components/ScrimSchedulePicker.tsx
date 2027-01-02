@@ -17,7 +17,7 @@ import * as Availability from "~/features/availability/core/Availability";
 import type { RosterScheduleData } from "~/features/availability/core/ScheduleViews.server";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { isBefore, latest } from "~/utils/dates";
+import { latest } from "~/utils/dates";
 import type { ScrimPostFormData } from "../api/scrim-post-queries";
 import * as Scrim from "../core/Scrim";
 import { SCRIM } from "../scrims-constants";
@@ -398,7 +398,8 @@ function slotsOfDay({
 }
 
 const withinDay = (time: Temporal.Instant, day: Day) =>
-	!isBefore(time, day.startsAt) && isBefore(time, day.endsAt);
+	Temporal.Instant.compare(time, day.startsAt) >= 0 &&
+	Temporal.Instant.compare(time, day.endsAt) < 0;
 
 const dayRange = (range: TimeRange, day: Day) => ({
 	start: Availability.durationMinutes({

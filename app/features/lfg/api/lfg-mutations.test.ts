@@ -4,7 +4,6 @@ import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type { Tables } from "~/db/tables";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
-import { daysAgo } from "~/utils/dates";
 import {
 	assertResponseErrored,
 	callMutation,
@@ -237,7 +236,9 @@ describe("deletePost and bumpPost", () => {
 	});
 
 	test("the author bumps their post", async () => {
-		const { id: postId } = await createPost(daysAgo(28));
+		const { id: postId } = await createPost(
+			Temporal.Now.instant().subtract({ hours: 24 * 28 }),
+		);
 		const [before] = await ownPosts();
 
 		await callMutation(() => mutations.bumpPost(postId), { user: authorId() });
@@ -305,7 +306,11 @@ describe("free agent mark on the author's user card", () => {
 	test("is back right away after bumping an expired post", async () => {
 		const { id: postId } = await LFGPostFactory.create(
 			{ type: "PLAYER_FOR_TEAM", authorId: authorId() },
-			{ updatedAt: daysAgo(LFG.POST_FRESHNESS_DAYS + 1) },
+			{
+				updatedAt: Temporal.Now.instant().subtract({
+					hours: 24 * (LFG.POST_FRESHNESS_DAYS + 1),
+				}),
+			},
 		);
 		const before = await cardFreeAgentPostId();
 

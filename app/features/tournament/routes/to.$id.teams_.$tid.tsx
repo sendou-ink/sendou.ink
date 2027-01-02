@@ -38,7 +38,6 @@ import {
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { TournamentMaplistSource } from "~/modules/tournament-map-list-generator/types";
-import { instantToDate } from "~/utils/dates";
 import {
 	SENDOU_INK_BASE_URL,
 	teamPage,
@@ -304,7 +303,7 @@ function RunImageExport() {
 			previousWins: comps()?.previousSeriesWins,
 			currentWin: {
 				name: tournament().ctx.name,
-				startTime: instantToDate(tournament().ctx.startsAt),
+				startTime: new Date(tournament().ctx.startsAt.epochMilliseconds),
 			},
 		});
 
@@ -375,7 +374,7 @@ function RunImageExport() {
 						tournamentId={tournament().ctx.id}
 						tournamentTeamId={data().tournamentTeamId}
 						tournamentName={tournament().ctx.name}
-						startTime={instantToDate(tournament().ctx.startsAt)}
+						startTime={new Date(tournament().ctx.startsAt.epochMilliseconds)}
 						logoUrl={tournament().ctx.logoUrl ?? undefined}
 						tier={tournament().ctx.tier ?? undefined}
 						organization={
@@ -545,7 +544,7 @@ function seriesWinsForGraphic({
 
 	const previousWinsWithDates = previousWins.map((win) => ({
 		name: win.name,
-		startTime: instantToDate(win.startTime),
+		startTime: new Date(win.startTime.epochMilliseconds),
 	}));
 
 	return {

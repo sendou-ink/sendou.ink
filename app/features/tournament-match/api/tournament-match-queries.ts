@@ -32,7 +32,6 @@ import { showsOneGroupAtATime } from "~/features/tournament-bracket/tournament-b
 import { tournamentStationsState } from "~/features/tournament-stations/core/tournamentStationsState.server";
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
-import { isAfter, isBefore } from "~/utils/dates";
 import { redirect } from "~/utils/http";
 import { notFound, notFoundIfNullish } from "~/utils/http-errors.server";
 import { executeRoll } from "../core/executeRoll.server";
@@ -676,8 +675,11 @@ async function ownTeamAvailability({
 				userId,
 				reported: memberWeeks.some(
 					(week) =>
-						isBefore(week.weekStartsAt, window.endsAt) &&
-						isAfter(week.weekStartsAt.add({ hours: 7 * 24 }), window.startsAt),
+						Temporal.Instant.compare(week.weekStartsAt, window.endsAt) < 0 &&
+						Temporal.Instant.compare(
+							week.weekStartsAt.add({ hours: 7 * 24 }),
+							window.startsAt,
+						) > 0,
 				),
 				ranges: Availability.subtract(
 					Availability.clip(

@@ -16,7 +16,7 @@ import * as R from "remeda";
 import { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentData } from "~/features/tournament-bracket/core/Tournament.server";
 import * as EtaSimulation from "~/features/tournament-stations/core/EtaSimulation";
-import { earliest, isAfter, isBefore, latest } from "~/utils/dates";
+import { earliest, latest } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import { seededRandom } from "~/utils/random";
 import { bracketDataAt } from "./backtest-etas/bracket-data-at";
@@ -152,7 +152,7 @@ async function backtestTournament({
 
 	for (
 		let at = firstAt;
-		isBefore(at, lastAt);
+		Temporal.Instant.compare(at, lastAt) < 0;
 		at = at.add({ minutes: stepMinutes })
 	) {
 		const data = bracketDataAt({ data: raw.data, games, at });
@@ -163,7 +163,7 @@ async function backtestTournament({
 				(candidate) => candidate.id === match.id,
 			)?.startedAt;
 			const isBye = !match.opponent1 || !match.opponent2;
-			return !isBye && actual && isAfter(actual, at)
+			return !isBye && actual && Temporal.Instant.compare(actual, at) > 0
 				? [{ matchId: match.id, actual }]
 				: [];
 		});

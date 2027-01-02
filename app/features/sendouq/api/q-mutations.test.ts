@@ -17,7 +17,6 @@ import * as Seasons from "~/features/mmr/core/Seasons";
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
-import { instantToDate } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	assertResponseErrored,
@@ -198,7 +197,9 @@ describe("matchUp", () => {
 		vi.useFakeTimers();
 		try {
 			// both groups were queueing when the season ended a moment ago
-			vi.setSystemTime(instantToDate(season.ends.add({ minutes: 10 })));
+			vi.setSystemTime(
+				new Date(season.ends.add({ minutes: 10 }).epochMilliseconds),
+			);
 			// biome-ignore lint/plugin: no production write reaches this state, it is produced by time passing while the group idles in the queue
 			await db
 				.updateTable("Group")

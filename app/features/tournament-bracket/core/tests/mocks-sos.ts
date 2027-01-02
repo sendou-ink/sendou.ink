@@ -1,4 +1,3 @@
-import { databaseTimestampToInstant } from "~/utils/dates";
 import type { TournamentData } from "../Tournament.server";
 import {
 	checkedInTo,
@@ -323,7 +322,7 @@ const DATA = expandBracketData({
 			number: 1,
 			settings: { groupCount: 11 },
 			type: "round_robin",
-			createdAt: databaseTimestampToInstant(1730941256),
+			createdAt: Temporal.Instant.fromEpochMilliseconds(1730941256 * 1000),
 		},
 	],
 	group: [

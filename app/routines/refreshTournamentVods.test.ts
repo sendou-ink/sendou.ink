@@ -4,7 +4,6 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentMatchVodFactory from "~/db/seed/factories/TournamentMatchVodFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
-import { databaseTimestampToInstant, daysAgo } from "~/utils/dates";
 import { RefreshTournamentVodsRoutine } from "./refreshTournamentVods";
 
 const { mockTwitchFetch } = vi.hoisted(() => ({
@@ -72,7 +71,10 @@ describe("RefreshTournamentVodsRoutine", () => {
 		await RefreshTournamentVodsRoutine.run();
 
 		expect(await findAllVods()).toMatchObject([
-			{ platformVideoId: "video", checkAfter: databaseTimestampToInstant(0) },
+			{
+				platformVideoId: "video",
+				checkAfter: Temporal.Instant.fromEpochMilliseconds(0),
+			},
 		]);
 	});
 
@@ -127,7 +129,7 @@ describe("RefreshTournamentVodsRoutine", () => {
 		await TournamentMatchVodFactory.create({
 			matchId,
 			platformVideoId: "not-due",
-			checkAfter: daysAgo(-3),
+			checkAfter: Temporal.Now.instant().add({ hours: 24 * 3 }),
 		});
 		await TournamentMatchVodFactory.create({
 			matchId,

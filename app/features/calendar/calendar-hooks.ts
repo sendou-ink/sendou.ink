@@ -8,7 +8,6 @@ import {
 import type { EventFormData } from "~/features/calendar/api/calendar-event-queries";
 import type { CalendarWeekData } from "~/features/calendar/api/calendar-queries";
 import * as CalendarEvent from "~/features/calendar/core/CalendarEvent";
-import { isAfter, isBefore } from "~/utils/dates";
 
 /** The event form of `/calendar/new` (`queries.eventForm`), for the page's fields and steps. */
 export const EventFormContext = createContext<Accessor<EventFormData>>();
@@ -93,7 +92,10 @@ export function useCollapsableEvents(
 				hiddenCount: !date.to
 					? eventTime.events.hidden.length
 					: times.reduce((acc, cur) => {
-							if (isBefore(cur.at, eventTime.at) || isAfter(cur.at, date.to)) {
+							if (
+								Temporal.Instant.compare(cur.at, eventTime.at) < 0 ||
+								Temporal.Instant.compare(cur.at, date.to) > 0
+							) {
 								return acc;
 							}
 							return acc + cur.events.hidden.length;

@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, test } from "vitest";
-import { instantToDate, isAfter } from "~/utils/dates";
 import {
 	formatFlexTimeDisplay,
 	generateTimeOptions,
@@ -76,7 +75,7 @@ describe("generateTimeOptions", () => {
 		const result = generateTimeOptions(start, end);
 
 		for (const time of result) {
-			const date = instantToDate(time);
+			const date = new Date(time.epochMilliseconds);
 			expect(date.getSeconds()).toBe(0);
 			expect(date.getMilliseconds()).toBe(0);
 		}
@@ -89,7 +88,7 @@ describe("generateTimeOptions", () => {
 		const result = generateTimeOptions(start, end);
 
 		for (let i = 1; i < result.length; i++) {
-			expect(isAfter(result[i], result[i - 1])).toBe(true);
+			expect(Temporal.Instant.compare(result[i], result[i - 1]) > 0).toBe(true);
 		}
 	});
 

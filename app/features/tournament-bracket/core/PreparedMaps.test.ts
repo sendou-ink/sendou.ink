@@ -4,7 +4,6 @@ import { describe, expect, test } from "vitest";
 import type { PreparedMaps as PreparedMapsType } from "~/db/tables-json";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import type { StageId } from "~/modules/in-game-lists/types";
-import { databaseTimestampToInstant } from "~/utils/dates";
 import { isDeepEqual } from "~/utils/deep-equal";
 import * as Engine from "./engine";
 import type { BracketData } from "./engine/types";
@@ -76,7 +75,7 @@ describe("PreparedMaps - resolvePreparedForTheBracket", () => {
 			preparedByBracket: [
 				{
 					authorId: 1,
-					createdAt: databaseTimestampToInstant(1),
+					createdAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000),
 					maps: [],
 				},
 				null,
@@ -95,7 +94,7 @@ describe("PreparedMaps - resolvePreparedForTheBracket", () => {
 				null,
 				{
 					authorId: 1,
-					createdAt: databaseTimestampToInstant(1),
+					createdAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000),
 					maps: [],
 				},
 				null,
@@ -114,7 +113,7 @@ describe("PreparedMaps - resolvePreparedForTheBracket", () => {
 				null,
 				{
 					authorId: 1,
-					createdAt: databaseTimestampToInstant(1),
+					createdAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000),
 					maps: [],
 				},
 			],
@@ -134,7 +133,7 @@ describe("PreparedMaps - resolvePreparedForTheBracket", () => {
 				null,
 				{
 					authorId: 1,
-					createdAt: databaseTimestampToInstant(1),
+					createdAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000),
 					maps: [],
 				},
 			],
@@ -195,7 +194,11 @@ describe("PreparedMaps - resolvePreparedForTheBracket", () => {
 			preparedByBracket: [
 				null,
 				null,
-				{ authorId: 1, createdAt: databaseTimestampToInstant(1), maps: [] },
+				{
+					authorId: 1,
+					createdAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000),
+					maps: [],
+				},
 				null,
 			],
 		});
@@ -607,7 +610,7 @@ describe("PreparedMaps - trimPreparedEliminationMaps", () => {
 		],
 		authorId: 274,
 		eliminationTeamCount: 4,
-		createdAt: databaseTimestampToInstant(1724481143),
+		createdAt: Temporal.Instant.fromEpochMilliseconds(1724481143 * 1000),
 	};
 
 	const EIGHT_TEAM_SE_PREPARED: PreparedMapsType = {
@@ -719,7 +722,7 @@ describe("PreparedMaps - trimPreparedEliminationMaps", () => {
 		],
 		authorId: 274,
 		eliminationTeamCount: 8,
-		createdAt: databaseTimestampToInstant(1724481176),
+		createdAt: Temporal.Instant.fromEpochMilliseconds(1724481176 * 1000),
 	};
 
 	const EIGHT_TEAM_DE_PREPARED: PreparedMapsType = {
@@ -939,7 +942,7 @@ describe("PreparedMaps - trimPreparedEliminationMaps", () => {
 		],
 		authorId: 274,
 		eliminationTeamCount: 8,
-		createdAt: databaseTimestampToInstant(1724482944),
+		createdAt: Temporal.Instant.fromEpochMilliseconds(1724482944 * 1000),
 	};
 });
 
@@ -1646,7 +1649,7 @@ function preparedMapsFor(
 ): PreparedMapsType {
 	return {
 		authorId: 1,
-		createdAt: databaseTimestampToInstant(1),
+		createdAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000),
 		eliminationTeamCount: args.teamCount,
 		maps: PreparedMaps.mapListRounds(eliminationData(args)).map((round, i) => ({
 			roundId: round.id,

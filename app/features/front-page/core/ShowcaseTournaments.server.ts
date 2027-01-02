@@ -13,7 +13,6 @@ import * as SeriesTeamCount from "~/features/tournament-organization/core/Series
 import { getTentativeTier } from "~/features/tournament-organization/core/tentativeTiers.server";
 import { truncateWithOverflow } from "~/utils/arrays";
 import { cache, ttl } from "~/utils/cache.server";
-import { daysAgo, isAfter, isBefore } from "~/utils/dates";
 import type { CommonUser } from "~/utils/kysely.server";
 
 interface ParticipationInfo {
@@ -35,7 +34,7 @@ export async function frontPageTournaments(): Promise<{
 	return {
 		showcase: await showcaseTournamentsBetween({
 			from: Temporal.Now.instant().subtract({ hours: 6 }),
-			to: daysAgo(-7),
+			to: Temporal.Now.instant().add({ hours: 24 * 7 }),
 		}),
 		results: tournaments.results,
 	};
@@ -186,12 +185,12 @@ async function cachedTournaments() {
 }
 
 function deleteExtraResults(tournaments: ShowcaseCalendarEvent[]) {
-	const threeDaysAgo = daysAgo(3);
+	const threeDaysAgo = Temporal.Now.instant().subtract({ hours: 24 * 3 });
 	const nonResults = tournaments.filter(
 		(tournament) =>
 			tournament.firstPlacers.length === 0 &&
 			!tournament.isFinalized &&
-			isAfter(tournament.startsAt, threeDaysAgo),
+			Temporal.Instant.compare(tournament.startsAt, threeDaysAgo) > 0,
 	);
 
 	const rankedResults = tournaments
@@ -229,7 +228,8 @@ async function resolveShowcaseTournaments(
 	const sorted = R.sortBy(
 		tournaments.filter(
 			(tournament) =>
-				isAfter(tournament.startsAt, from) && isBefore(tournament.startsAt, to),
+				Temporal.Instant.compare(tournament.startsAt, from) > 0 &&
+				Temporal.Instant.compare(tournament.startsAt, to) < 0,
 		),
 		[
 			(tournament) =>

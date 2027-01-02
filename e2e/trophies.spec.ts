@@ -2,7 +2,6 @@ import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { TROPHY_APPROVALS_REQUIRED } from "~/features/trophies/trophies-constants";
 import { decompressFromBase64 } from "~/utils/compression";
-import { daysAgo } from "~/utils/dates";
 import type { Factories } from "./helpers/factories";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import { createRosters } from "./helpers/rosters";
@@ -107,7 +106,9 @@ test.describe("Trophies", () => {
 			name: `${TROPHY_NAME} 2`,
 			authorId: ADMIN_ID,
 			organizationId: organization.id,
-			startTimes: [daysAgo(-UPCOMING_IN_DAYS)],
+			startTimes: [
+				Temporal.Now.instant().add({ hours: 24 * UPCOMING_IN_DAYS }),
+			],
 			trophyId: trophy.id,
 		});
 
@@ -363,7 +364,7 @@ async function playTrophyTournament(
 			name,
 			authorId: ADMIN_ID,
 			organizationId,
-			startTimes: [daysAgo(21)],
+			startTimes: [Temporal.Now.instant().subtract({ hours: 24 * 21 })],
 			trophyId,
 		},
 		{ teamRosters, playedOut: "all", tier: 3 },

@@ -49,7 +49,6 @@ import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.s
 import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
-import { daysAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { toDBBoolean } from "~/utils/sql";
 import {
@@ -440,7 +439,7 @@ const SCENARIOS: Scenario[] = [
 				start === "later-today"
 					? Temporal.Now.instant().add({ hours: 3 })
 					: start === "tomorrow"
-						? daysAgo(-1)
+						? Temporal.Now.instant().add({ hours: 24 })
 						: null;
 
 			const tournament = await TournamentFactory.create({
@@ -1324,7 +1323,9 @@ const SCENARIOS: Scenario[] = [
 				await TournamentFactory.createPlayed(
 					{
 						authorId: organizerId,
-						startTimes: [daysAgo(7 * (i + 1))],
+						startTimes: [
+							Temporal.Now.instant().subtract({ hours: 24 * 7 * (i + 1) }),
+						],
 					},
 					{ teamRosters, playedOut: "all" },
 				);
@@ -1388,7 +1389,10 @@ const SCENARIOS: Scenario[] = [
 				{ discordId: freshDiscordId() },
 				{
 					ban: {
-						bannedUntil: duration === "permanent" ? null : daysAgo(-1),
+						bannedUntil:
+							duration === "permanent"
+								? null
+								: Temporal.Now.instant().add({ hours: 24 }),
 						bannedReason:
 							bannedBy === "automatic"
 								? "[automatic ban] This friend code is already in use by some other account."

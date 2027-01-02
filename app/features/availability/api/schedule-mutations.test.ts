@@ -5,7 +5,6 @@ import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { viewerTimezoneAsyncLocalStorage } from "~/features/timezone/timezone-context.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { daysAgo } from "~/utils/dates";
 import { assertResponseErrored, callMutation } from "~/utils/Test";
 import * as AvailabilityRepository from "../AvailabilityRepository.server";
 import { SCHEDULE_VISIBILITY_FRIENDS_VALUE } from "../availability-constants";
@@ -60,7 +59,7 @@ const savedSlotsOf = async (userId: number) => {
 	const weeks = await AvailabilityRepository.findAllWeeksByUserIds({
 		userIds: [userId],
 		startsAt: Temporal.Instant.fromEpochMilliseconds(0),
-		endsAt: daysAgo(-365),
+		endsAt: Temporal.Now.instant().add({ hours: 24 * 365 }),
 	});
 
 	return weeks.map((week) => ({ timezone: week.timezone, slots: week.slots }));

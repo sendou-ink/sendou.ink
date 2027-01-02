@@ -19,7 +19,7 @@ import type {
 	MemberRoleType,
 } from "~/features/team/team-constants";
 import { getMemberRoleType } from "~/features/team/team-utils";
-import { earliest, isBefore, latest } from "~/utils/dates";
+import { earliest, latest } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import {
 	LUTI_DIVS,
@@ -186,9 +186,11 @@ export function isTrackingLocked({
 		reportTimes.length > 0 ? reportTimes : mapLists.map((l) => l.updatedAt);
 	if (activityTimes.length === 0) return false;
 
-	return isBefore(
-		latest(startTime, ...activityTimes),
-		now.subtract({ hours: SCRIM_TRACKING_AUTO_LOCK_HOURS }),
+	return (
+		Temporal.Instant.compare(
+			latest(startTime, ...activityTimes),
+			now.subtract({ hours: SCRIM_TRACKING_AUTO_LOCK_HOURS }),
+		) < 0
 	);
 }
 

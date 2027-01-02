@@ -1,7 +1,6 @@
 import * as R from "remeda";
 import { db } from "~/db/sql";
 import { actorId } from "~/features/auth/core/user.server";
-import { monthsAgo } from "~/utils/dates";
 import { isDeepEqual } from "~/utils/deep-equal";
 import { commonUserSelect, jsonArrayFrom } from "~/utils/kysely.server";
 import { SCRIM } from "./scrims-constants";
@@ -109,7 +108,9 @@ export function deleteOld() {
 		.where(
 			"ScrimPickupRoster.usedAt",
 			"<",
-			monthsAgo(SCRIM.PICKUP_ROSTER_EXPIRES_IN_MONTHS),
+			Temporal.Now.zonedDateTimeISO("UTC")
+				.subtract({ months: SCRIM.PICKUP_ROSTER_EXPIRES_IN_MONTHS })
+				.toInstant(),
 		)
 		.executeTakeFirst();
 }

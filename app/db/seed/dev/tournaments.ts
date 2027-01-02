@@ -15,7 +15,6 @@ import * as LeagueScheduling from "~/features/tournament-match/core/LeagueSchedu
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
-import { dateToYYYYMMDD, instantToDate } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { NZAP_YOUTUBE_ID } from "../constants";
 import { faker, unique } from "../core/faker";
@@ -700,8 +699,8 @@ async function seedLuti({
 	seriesLogoImgIds,
 }: Ctx & { seriesLogoImgIds: Map<string, number> }) {
 	const now = new Date();
-	const thisMonday = instantToDate(
-		Availability.weekStartsAt(now.toTemporalInstant(), "UTC"),
+	const thisMonday = new Date(
+		Availability.weekStartsAt(now.toTemporalInstant(), "UTC").epochMilliseconds,
 	);
 	const roundMonday = (roundNumber: number) =>
 		addWeeks(thisMonday, roundNumber - LUTI_CURRENT_ROUND);
@@ -797,7 +796,9 @@ async function seedLuti({
 			maps: lutiRoundMaps,
 			isPlayableAt: (roundNumber) =>
 				LeagueScheduling.playableAtFromDate(
-					Temporal.PlainDate.from(dateToYYYYMMDD(roundMonday(roundNumber))),
+					Temporal.PlainDate.from(
+						roundMonday(roundNumber).toISOString().slice(0, 10),
+					),
 				),
 		});
 	}

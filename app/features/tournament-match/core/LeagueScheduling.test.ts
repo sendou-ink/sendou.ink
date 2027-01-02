@@ -1,11 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { databaseTimestampToInstant } from "~/utils/dates";
 import * as LeagueScheduling from "./LeagueScheduling";
 
 const HOUR = 60 * 60;
 const DAY = 24 * HOUR;
 /** Monday 2027-01-25 00:00 UTC; any fixed point works. */
-const PLAYABLE_AT = databaseTimestampToInstant(1_800_000_000);
+const PLAYABLE_AT = Temporal.Instant.fromEpochMilliseconds(
+	1_800_000_000 * 1000,
+);
 
 describe("LeagueScheduling.phase", () => {
 	const base = {
@@ -49,7 +50,11 @@ describe("LeagueScheduling.phase", () => {
 		},
 		{
 			why: "no playable time at all",
-			args: { ...base, isPlayableAt: null, now: databaseTimestampToInstant(0) },
+			args: {
+				...base,
+				isPlayableAt: null,
+				now: Temporal.Instant.fromEpochMilliseconds(0),
+			},
 			expected: "UNSCHEDULED",
 		},
 		{
@@ -76,7 +81,7 @@ describe("LeagueScheduling.phase", () => {
 				...base,
 				isPlayableAt: null,
 				scheduledAt: PLAYABLE_AT,
-				now: databaseTimestampToInstant(0),
+				now: Temporal.Instant.fromEpochMilliseconds(0),
 			},
 			expected: "SCHEDULED",
 		},
@@ -220,7 +225,9 @@ describe("LeagueScheduling.playableAtsAreAscending", () => {
 			LeagueScheduling.playableAtsAreAscending(
 				playableAts.map((day) => ({
 					section: null,
-					isPlayableAt: day ? databaseTimestampToInstant(day) : null,
+					isPlayableAt: day
+						? Temporal.Instant.fromEpochMilliseconds(day * 1000)
+						: null,
 				})),
 			),
 		).toBe(expected);
@@ -231,9 +238,12 @@ describe("LeagueScheduling.playableAtsAreAscending", () => {
 			LeagueScheduling.playableAtsAreAscending([
 				{
 					section: "winners",
-					isPlayableAt: databaseTimestampToInstant(2 * DAY),
+					isPlayableAt: Temporal.Instant.fromEpochMilliseconds(2 * DAY * 1000),
 				},
-				{ section: "losers", isPlayableAt: databaseTimestampToInstant(DAY) },
+				{
+					section: "losers",
+					isPlayableAt: Temporal.Instant.fromEpochMilliseconds(DAY * 1000),
+				},
 			]),
 		).toBe(true);
 	});

@@ -6,7 +6,6 @@ import { DEV_IDS } from "~/features/admin/admin-constants";
 import type { EventNameFilter } from "~/features/tournament-organization/core/Series";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { isSupporter } from "~/modules/permissions/utils";
-import { daysAgo, isBefore, isPast } from "~/utils/dates";
 import { ConcurrentModificationError } from "~/utils/errors";
 import {
 	calendarEventNameMatchesSeries,
@@ -79,14 +78,22 @@ function nextUpcomingStartTime(tournaments: Array<TrophyRecentTournament>) {
 	// ordered newest first, so the last future start time is the next one up
 	const futureStartTimes = tournaments
 		.map((tournament) => tournament.startTime)
-		.filter((startTime) => startTime !== null && !isPast(startTime));
+		.filter(
+			(startTime) =>
+				startTime !== null &&
+				Temporal.Instant.compare(startTime, Temporal.Now.instant()) >= 0,
+		);
 
 	return futureStartTimes.at(-1) ?? null;
 }
 
 function tournamentTierInfo(tournament: TrophyRecentTournament) {
 	const isPastEvent =
-		tournament.startTime !== null && isBefore(tournament.startTime, daysAgo(1));
+		tournament.startTime !== null &&
+		Temporal.Instant.compare(
+			tournament.startTime,
+			Temporal.Now.instant().subtract({ hours: 24 }),
+		) < 0;
 
 	const tentativeTier =
 		tournament.tier === null &&

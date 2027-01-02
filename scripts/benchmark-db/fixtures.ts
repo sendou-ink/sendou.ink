@@ -13,7 +13,6 @@ import type {
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
-import { daysAgo, instantToDate } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 
 export interface Fixtures {
@@ -999,7 +998,7 @@ async function resolveHeavyOrg() {
 		.executeTakeFirst();
 	if (!latestEvent) return null;
 
-	const latestEventDate = instantToDate(latestEvent.startsAt);
+	const latestEventDate = new Date(latestEvent.startsAt.epochMilliseconds);
 	const windowStart = latestEvent.startsAt.subtract({ hours: 90 * 24 });
 
 	return {
@@ -1320,7 +1319,11 @@ async function resolveLfgPostId() {
 	const row = await db
 		.selectFrom("LFGPost")
 		.select("id")
-		.where("updatedAt", ">", daysAgo(LFG.POST_FRESHNESS_DAYS))
+		.where(
+			"updatedAt",
+			">",
+			Temporal.Now.instant().subtract({ hours: 24 * LFG.POST_FRESHNESS_DAYS }),
+		)
 		.where("plusTierVisibility", "is", null)
 		.orderBy("updatedAt", "asc")
 		.limit(1)

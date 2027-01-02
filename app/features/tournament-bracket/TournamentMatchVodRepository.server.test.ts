@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { daysAgo } from "~/utils/dates";
 import * as TournamentMatchVodRepository from "./TournamentMatchVodRepository.server";
 
 const users = UserFactory.pool();
@@ -21,7 +20,9 @@ describe("TournamentMatchVodRepository.findTournamentsNeedingVodSync", () => {
 		TournamentFactory.createPlayed(
 			{
 				authorId: users.id(1),
-				startTimes: [daysAgo(startedDaysAgo)],
+				startTimes: [
+					Temporal.Now.instant().subtract({ hours: 24 * startedDaysAgo }),
+				],
 				minMembersPerTeam: 1,
 			},
 			{

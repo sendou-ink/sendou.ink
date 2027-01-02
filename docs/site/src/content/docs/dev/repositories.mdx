@@ -68,7 +68,7 @@ export async function addInitialSkill(args: AddInitialSkillArgs, trx?: Transacti
 
 - A missing row is `undefined` — what Kysely already gives us. Don't map it to `null`.
 - Return plain data. Never return a Kysely query builder or a raw `sql` fragment from a repository; shared SQL fragments live in `~/utils/kysely.server`.
-- Convert at the boundary so callers deal in domain values: take a `boolean` and write it with `toDBBoolean`, take a `Date` and write it with `dateToDatabaseTimestamp`.
+- Convert at the boundary so callers deal in domain values: take a `boolean` and write it with `toDBBoolean`. A `Temporal.Instant` is written as it is, the dialect converts it.
 - **A write returns the inserted row's id when the row has an id** — that is, when other rows can reference it. `insert`, `upsert`, `addInitialSkill`, `insertFriendship` and friends all `.returning("id")` (or `.returningAll()` where the caller wants the row), and a bulk insert returns an array in insertion order. Writes to join and detail tables, keyed by their foreign keys rather than an id of their own (`GroupMember`, `MapPoolMap`, `PlusVote`, `AllTeamMember`), return nothing — there is no value a caller could use.
 
 ## Types

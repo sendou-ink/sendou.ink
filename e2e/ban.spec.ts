@@ -1,7 +1,6 @@
 import { addDays, format, setHours, startOfHour } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
-import { daysAgo } from "~/utils/dates";
 import { SUSPENDED_PAGE } from "~/utils/urls";
 import type { Factories } from "./helpers/factories";
 import { expect, impersonate, navigate, test } from "./helpers/playwright";
@@ -75,7 +74,9 @@ test.describe("Ban", () => {
 			page,
 			factories,
 		}) => {
-			await banNZap(factories, { bannedUntil: daysAgo(1) });
+			await banNZap(factories, {
+				bannedUntil: Temporal.Now.instant().subtract({ hours: 24 }),
+			});
 
 			await impersonate(page, NZAP_TEST_ID);
 			await navigate({ page, url: "/" });

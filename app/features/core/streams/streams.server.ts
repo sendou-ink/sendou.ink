@@ -9,7 +9,6 @@ import type {
 import { fetchTournamentStreams } from "~/features/tournament-bracket/core/Tournament.server";
 import * as LeagueScheduling from "~/features/tournament-match/core/LeagueScheduling";
 import { cache } from "~/utils/cache.server";
-import { daysAgo, isAfter, isPast } from "~/utils/dates";
 import { tournamentMatchPage, tournamentStreamsPage } from "~/utils/urls";
 
 export const COMBINED_STREAMS_KEY = "combined-streams";
@@ -88,7 +87,9 @@ export function getLiveTournamentStreams(
 export function getUpcomingLeagueCastStreams(
 	runningTournaments: RunningTournamentStreams,
 ): SidebarStream[] {
-	const horizon = daysAgo(-UPCOMING_LEAGUE_CAST_WINDOW_DAYS);
+	const horizon = Temporal.Now.instant().add({
+		hours: 24 * UPCOMING_LEAGUE_CAST_WINDOW_DAYS,
+	});
 	const liveIds = new Set(
 		getLiveTournamentStreams(runningTournaments).map((stream) => stream.id),
 	);
@@ -101,7 +102,10 @@ export function getUpcomingLeagueCastStreams(
 			if (liveIds.has(stream.id)) return [];
 			if (set.castAccount === null) return [];
 			if (set.hasWinner) return [];
-			if (isPast(set.scheduledAt) || isAfter(set.scheduledAt, horizon)) {
+			if (
+				Temporal.Instant.compare(set.scheduledAt, Temporal.Now.instant()) < 0 ||
+				Temporal.Instant.compare(set.scheduledAt, horizon) > 0
+			) {
 				return [];
 			}
 

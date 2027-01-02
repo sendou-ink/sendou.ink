@@ -4,11 +4,6 @@ import * as TeamEventFactory from "~/db/seed/factories/TeamEventFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import {
-	databaseTimestampToInstant,
-	dateToDatabaseTimestamp,
-	daysAgo,
-} from "~/utils/dates";
-import {
 	assertResponseErrored,
 	callMutationAnswer,
 	readQuery,
@@ -35,7 +30,9 @@ describe("team schedule", () => {
 	const newEvent = (participantUserIds: string[] = []) => ({
 		customUrl,
 		name: "Practice",
-		startsAt: databaseTimestampToInstant(dateToDatabaseTimestamp(tomorrow())),
+		startsAt: tomorrow()
+			.toTemporalInstant()
+			.round({ smallestUnit: "second", roundingMode: "floor" }),
 		duration: "60" as const,
 		participants:
 			participantUserIds.length > 0 ? ("SELECTED" as const) : ("ALL" as const),
@@ -46,7 +43,7 @@ describe("team schedule", () => {
 		AvailabilityRepository.findTeamEventsByTeamId({
 			teamId: id,
 			startsAt: Temporal.Instant.fromEpochMilliseconds(0),
-			endsAt: daysAgo(-30),
+			endsAt: Temporal.Now.instant().add({ hours: 24 * 30 }),
 		});
 
 	beforeEach(async () => {

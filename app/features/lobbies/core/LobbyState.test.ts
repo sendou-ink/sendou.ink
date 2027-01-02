@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { databaseTimestampToInstant } from "~/utils/dates";
 import * as LobbyState from "./LobbyState";
 
 const STARTS_AT = Temporal.Instant.from("2026-06-01T18:00:00Z");
@@ -164,8 +163,14 @@ describe("LobbyState.nextHost", () => {
 	test("the earliest to sign up", () => {
 		expect(
 			LobbyState.nextHost([
-				{ userId: 3, joinedAt: databaseTimestampToInstant(20) },
-				{ userId: 2, joinedAt: databaseTimestampToInstant(10) },
+				{
+					userId: 3,
+					joinedAt: Temporal.Instant.fromEpochMilliseconds(20 * 1000),
+				},
+				{
+					userId: 2,
+					joinedAt: Temporal.Instant.fromEpochMilliseconds(10 * 1000),
+				},
 			]),
 		).toBe(2);
 	});

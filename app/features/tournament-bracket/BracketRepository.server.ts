@@ -9,7 +9,6 @@ import type { DB, DBBoolean } from "~/db/tables";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import * as TournamentStreamQueueRepository from "~/features/tournament-stream-queue/TournamentStreamQueueRepository.server";
-import { daysAgo } from "~/utils/dates";
 import {
 	avoidsScreen,
 	opponentOneId,
@@ -436,12 +435,14 @@ async function syncChatRoomInactive(
 
 		await ChatRepository.updateRoomsExpiresAt(
 			await matchChatRoomIds(completedMatchIds.filter(hasScheduling), trx),
-			daysAgo(-CHAT_ROOM_LIFESPAN_DAYS),
+			Temporal.Now.instant().add({ hours: 24 * CHAT_ROOM_LIFESPAN_DAYS }),
 			trx,
 		);
 		await ChatRepository.updateRoomsExpiresAt(
 			await matchChatRoomIds(reopenedMatchIds.filter(hasScheduling), trx),
-			daysAgo(-LEAGUE_CHAT_ROOM_LIFESPAN_DAYS),
+			Temporal.Now.instant().add({
+				hours: 24 * LEAGUE_CHAT_ROOM_LIFESPAN_DAYS,
+			}),
 			trx,
 		);
 	}
@@ -723,11 +724,13 @@ function insertMatchChatRooms(
 	return ChatRepository.insertRooms(
 		{
 			type: "TOURNAMENT_MATCH",
-			expiresAt: daysAgo(
-				args.hasScheduling
-					? -LEAGUE_CHAT_ROOM_LIFESPAN_DAYS
-					: -CHAT_ROOM_LIFESPAN_DAYS,
-			),
+			expiresAt: Temporal.Now.instant().add({
+				hours:
+					24 *
+					(args.hasScheduling
+						? LEAGUE_CHAT_ROOM_LIFESPAN_DAYS
+						: CHAT_ROOM_LIFESPAN_DAYS),
+			}),
 			count: args.count,
 		},
 		trx,

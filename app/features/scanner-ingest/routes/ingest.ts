@@ -11,7 +11,6 @@ import {
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import { tournamentMatchChannel } from "~/features/tournament-match/tournament-match-utils";
 import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
-import { databaseTimestampToInstant, daysAgo } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import * as Matches from "../core/Matches";
 import * as Scoreboards from "../core/Scoreboards";
@@ -356,7 +355,9 @@ async function resolveIngestContext({
 	}
 
 	if (povUserId && hasPovMatches && countAttachableMatches(matches) >= 2) {
-		const since = daysAgo(CONTENT_RESOLUTION_WINDOW_DAYS);
+		const since = Temporal.Now.instant().subtract({
+			hours: 24 * CONTENT_RESOLUTION_WINDOW_DAYS,
+		});
 		const games = [
 			...(await ScannerIngestRepository.gamesPlayedByUserSince({
 				userId: povUserId,
@@ -413,11 +414,11 @@ async function consoleClockOffsetOf({
 	const capturedMatches =
 		await ScannerIngestRepository.findMatchesCreatedBetween({
 			povUserId,
-			createdFrom: databaseTimestampToInstant(
-				Math.min(...shownAts) - SAME_CAPTURE_WINDOW_SECONDS,
+			createdFrom: Temporal.Instant.fromEpochMilliseconds(
+				(Math.min(...shownAts) - SAME_CAPTURE_WINDOW_SECONDS) * 1000,
 			),
-			createdTo: databaseTimestampToInstant(
-				Math.max(...shownAts) + SAME_CAPTURE_WINDOW_SECONDS,
+			createdTo: Temporal.Instant.fromEpochMilliseconds(
+				(Math.max(...shownAts) + SAME_CAPTURE_WINDOW_SECONDS) * 1000,
 			),
 		});
 	const candidates = [

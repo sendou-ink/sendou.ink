@@ -37,7 +37,6 @@ import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { TEAM } from "~/features/team/team-constants";
 import * as XRankPlacementRepository from "~/features/top-search/XRankPlacementRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { daysAgo } from "~/utils/dates";
 import * as PlayerStatRepository from "../sendouq-match/PlayerStatRepository.server";
 import * as AdminRepository from "./AdminRepository.server";
 
@@ -684,7 +683,7 @@ describe("findAllBannedUsers", () => {
 	});
 
 	test("includes both permanently and temporarily banned users", async () => {
-		const inAWeek = daysAgo(-7);
+		const inAWeek = Temporal.Now.instant().add({ hours: 24 * 7 });
 
 		const permanent = await createBannedUser("Permanent ban");
 		const temporary = await createBannedUser("Temporary ban", inAWeek);
@@ -747,7 +746,7 @@ describe("banUser", () => {
 	});
 
 	test("temporarily bans user", async () => {
-		const inAWeek = daysAgo(-7);
+		const inAWeek = Temporal.Now.instant().add({ hours: 24 * 7 });
 
 		await AdminRepository.banUser({
 			userId: users.id(1),
@@ -892,13 +891,13 @@ describe("revokeHelpdeskAccess", () => {
 		await ban();
 		await AdminRepository.revokeHelpdeskAccess(bannedId());
 
-		await ban(daysAgo(-1));
+		await ban(Temporal.Now.instant().add({ hours: 24 }));
 
 		expect(await isRevoked()).toBe(1);
 	});
 
 	test("a new ban after the earlier one lifted gives the access back", async () => {
-		await ban(daysAgo(1));
+		await ban(Temporal.Now.instant().subtract({ hours: 24 }));
 		await AdminRepository.revokeHelpdeskAccess(bannedId());
 
 		await ban();
@@ -1050,7 +1049,7 @@ describe("unbanUser", () => {
 	});
 
 	test("can unban temporarily banned user", async () => {
-		const inAWeek = daysAgo(-7);
+		const inAWeek = Temporal.Now.instant().add({ hours: 24 * 7 });
 
 		const banned = await createBannedUser("Temporary ban", inAWeek);
 

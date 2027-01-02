@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { daysAgo, monthsAgo } from "~/utils/dates";
 import * as SendouQMatch from "./SendouQMatch";
 
 const ALPHA_ID = 1;
@@ -75,8 +74,10 @@ describe("SendouQMatch.currentGameNumber()", () => {
 });
 
 describe("SendouQMatch.canSeeFriendCodes()", () => {
-	const recent = daysAgo(7);
-	const old = monthsAgo(2);
+	const recent = Temporal.Now.instant().subtract({ hours: 24 * 7 });
+	const old = Temporal.Now.zonedDateTimeISO("UTC")
+		.subtract({ months: 2 })
+		.toInstant();
 
 	test.each([
 		{

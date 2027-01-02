@@ -1,4 +1,3 @@
-import { monthsAgo } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import { db } from "../db/sql";
 import { notify } from "../features/notifications/core/notify.server";
@@ -12,7 +11,13 @@ export const CloseExpiredCommissionsRoutine = new Routine({
 			.select("id")
 			.where("commissionsOpen", "=", 1)
 			.where("commissionsOpenedAt", "is not", null)
-			.where("commissionsOpenedAt", "<=", monthsAgo(1))
+			.where(
+				"commissionsOpenedAt",
+				"<=",
+				Temporal.Now.zonedDateTimeISO("UTC")
+					.subtract({ months: 1 })
+					.toInstant(),
+			)
 			.execute();
 
 		if (usersWithExpiredCommissions.length === 0) {

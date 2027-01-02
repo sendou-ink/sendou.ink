@@ -4,7 +4,6 @@
  * deleting) from its current state. Pure, applied by `LobbyProgression`.
  */
 import * as R from "remeda";
-import { isAfter, isBefore } from "~/utils/dates";
 import {
 	type LobbyParticipantStatus,
 	PLAYERS_PER_SET,
@@ -75,7 +74,7 @@ export function next(
 	if (state.lobby.endedAt !== null) return null;
 
 	const { lobby, participants, latestSet } = state;
-	const hasStarted = !isBefore(now, lobby.startsAt);
+	const hasStarted = Temporal.Instant.compare(now, lobby.startsAt) >= 0;
 	const isPlaying = latestSet !== null && !LobbySet.isFinished(latestSet);
 
 	if (participants.length === 0) {
@@ -182,7 +181,7 @@ export function slotWinners({
 }): number[] {
 	if (slotCount <= 0) return [];
 
-	if (isBefore(now, priorityEndsAt)) {
+	if (Temporal.Instant.compare(now, priorityEndsAt) < 0) {
 		// everyone above could still confirm, so only the top slots are certain
 		return queue
 			.slice(0, slotCount)
@@ -196,7 +195,10 @@ export function slotWinners({
 		confirmers,
 		[
 			(userId) =>
-				isAfter(confirmedAtByUserId.get(userId)!, priorityEndsAt)
+				Temporal.Instant.compare(
+					confirmedAtByUserId.get(userId)!,
+					priorityEndsAt,
+				) > 0
 					? Number.MAX_SAFE_INTEGER
 					: queuePosition(userId),
 			"asc",
@@ -267,7 +269,11 @@ function placementTransition(
 ): Transition | null {
 	const slotCount = state.lobby.roomSize - memberIds.length;
 	if (slotCount <= 0) return null;
-	if (state.readyChecks.some((check) => isBefore(now, check.expiresAt)))
+	if (
+		state.readyChecks.some(
+			(check) => Temporal.Instant.compare(now, check.expiresAt) < 0,
+		)
+	)
 		return null;
 
 	const userIds = state.participants

@@ -8,7 +8,6 @@ import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { isPast } from "~/utils/dates";
 import { smallImageUrl } from "~/utils/urls";
 import styles from "./TournamentSummaryRow.module.css";
 
@@ -35,7 +34,13 @@ export function TournamentSummaryRow(props: {
 	});
 
 	const isUpcoming = () =>
-		Boolean(props.tournament.startTime && !isPast(props.tournament.startTime));
+		Boolean(
+			props.tournament.startTime &&
+				Temporal.Instant.compare(
+					props.tournament.startTime,
+					Temporal.Now.instant(),
+				) >= 0,
+		);
 
 	return (
 		<a

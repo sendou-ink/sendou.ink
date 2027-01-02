@@ -9,7 +9,6 @@ import * as associationQueries from "~/features/associations/api/association-que
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { notify } from "~/features/notifications/core/notify.server";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
-import { daysAgo } from "~/utils/dates";
 import {
 	assertResponseErrored,
 	callMutation,
@@ -762,7 +761,7 @@ describe("lobby mutations", () => {
 		const stagedAt = Temporal.Now.instant().subtract({ hours: 48 });
 		const lobby = await LobbyFactory.create({
 			hostUserId: hostId(),
-			startsAt: daysAgo(-7),
+			startsAt: Temporal.Now.instant().add({ hours: 24 * 7 }),
 			visibility: {
 				forAssociation: association.id,
 				notFoundInstructions: [{ at: stagedAt, forAssociation: null }],

@@ -41,7 +41,6 @@ import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { hasPermission } from "~/modules/permissions/utils";
-import { daysAgo, isAfter, isPast } from "~/utils/dates";
 import { redirect } from "~/utils/http";
 import {
 	forbidden,
@@ -105,7 +104,12 @@ export const tournamentLayout = query(async (tournamentId: string) => {
 
 	const showVods =
 		tournament.ctx.isFinalized &&
-		isAfter(tournament.ctx.startsAt, daysAgo(TOURNAMENT.VOD_VISIBILITY_DAYS));
+		Temporal.Instant.compare(
+			tournament.ctx.startsAt,
+			Temporal.Now.instant().subtract({
+				hours: 24 * TOURNAMENT.VOD_VISIBILITY_DAYS,
+			}),
+		) > 0;
 
 	const layoutTournament: TournamentLayoutData = {
 		// queued pairs (e.g. the next swiss round's, before it is published) and flagged entries are for the staff
@@ -710,7 +714,11 @@ function parseTeamParams(tournamentId: string, tournamentTeamId: string) {
 
 function estimatedEnd(tournament: Tournament) {
 	if (tournament.isLeague) return null;
-	if (isPast(tournament.ctx.startsAt)) return null;
+	if (
+		Temporal.Instant.compare(tournament.ctx.startsAt, Temporal.Now.instant()) <
+		0
+	)
+		return null;
 	const isMultiSession = tournament.ctx.settings.bracketProgression.some(
 		(bracket) => bracket.startTime,
 	);
@@ -739,7 +747,11 @@ function rosterAvailability({
 }) {
 	if (tournament.isLeague) return null;
 
-	if (isPast(tournament.ctx.startsAt)) return null;
+	if (
+		Temporal.Instant.compare(tournament.ctx.startsAt, Temporal.Now.instant()) <
+		0
+	)
+		return null;
 
 	return ScheduleViews.registrationAvailability({
 		tournament: {

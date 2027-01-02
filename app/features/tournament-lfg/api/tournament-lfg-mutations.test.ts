@@ -10,7 +10,6 @@ import {
 	tournamentSharedCached,
 	tournamentTeamsFullCached,
 } from "~/features/tournament-bracket/core/Tournament.server";
-import { daysAgo } from "~/utils/dates";
 import {
 	assertResponseErrored,
 	callMutation,
@@ -21,7 +20,7 @@ import * as mutations from "./tournament-lfg-mutations";
 
 const users = UserFactory.pool();
 
-const inAWeek = () => daysAgo(-7);
+const inAWeek = () => Temporal.Now.instant().add({ hours: 24 * 7 });
 
 const createOpenTournament = (
 	args: Partial<Parameters<typeof TournamentFactory.create>[0]> = {},
@@ -165,7 +164,7 @@ describe("acceptGroup", () => {
 
 	test("errors after registration has closed", async () => {
 		const tournament = await createOpenTournament({
-			regClosesAt: daysAgo(1),
+			regClosesAt: Temporal.Now.instant().subtract({ hours: 24 }),
 		});
 		const { liker } = await createLikedPair({
 			tournamentId: tournament.id,
@@ -489,7 +488,7 @@ describe("sub post of a registered team of one", () => {
 		const tournament = await TournamentFactory.create({
 			authorId: users.id(1),
 			startTimes: [inAWeek()],
-			regClosesAt: daysAgo(1),
+			regClosesAt: Temporal.Now.instant().subtract({ hours: 24 }),
 		});
 		await TournamentTeamFactory.create(
 			{ tournamentId: tournament.id, memberUserIds: [captainId()] },
@@ -554,7 +553,7 @@ describe("addSubForUser", () => {
 	test("adds a sub post once registration closed ahead of the start, when the player can't themselves", async () => {
 		const tournament = await createOpenTournament({
 			authorId: organizerId(),
-			regClosesAt: daysAgo(1),
+			regClosesAt: Temporal.Now.instant().subtract({ hours: 24 }),
 		});
 
 		assertResponseErrored(

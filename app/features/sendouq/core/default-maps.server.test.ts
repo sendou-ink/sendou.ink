@@ -5,7 +5,6 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import type { UserMapModePreferences } from "~/db/tables-json";
 import type { StageId } from "~/modules/in-game-lists/types";
-import { daysAgo } from "~/utils/dates";
 import { SENDOUQ_BEST_OF } from "../q-constants";
 import {
 	clearDefaultMapWeightsCache,
@@ -44,7 +43,7 @@ describe("getDefaultMapWeights()", () => {
 	});
 
 	test("uses previous season when current season is less than 7 days old", async () => {
-		const yesterday = daysAgo(1);
+		const yesterday = Temporal.Now.instant().subtract({ hours: 24 });
 
 		mockSeasonCurrent.mockReturnValue({
 			nth: 2,
@@ -73,7 +72,7 @@ describe("getDefaultMapWeights()", () => {
 	});
 
 	test("uses current season when it is 7 or more days old", async () => {
-		const eightDaysAgo = daysAgo(8);
+		const eightDaysAgo = Temporal.Now.instant().subtract({ hours: 24 * 8 });
 
 		mockSeasonCurrent.mockReturnValue({
 			nth: 2,
@@ -325,7 +324,7 @@ describe("getDefaultMapWeights()", () => {
 	});
 
 	test("recalculates weights when the resolved season changes (day 7 switch from previous to current season)", async () => {
-		const yesterday = daysAgo(1);
+		const yesterday = Temporal.Now.instant().subtract({ hours: 24 });
 
 		mockSeasonCurrent.mockReturnValue({
 			nth: 2,
@@ -361,7 +360,7 @@ describe("getDefaultMapWeights()", () => {
 		expect(weightsBeforeDaySeven.has("SZ-0")).toBe(true);
 		expect(weightsBeforeDaySeven.has("SZ-1")).toBe(false);
 
-		const eightDaysAgo = daysAgo(8);
+		const eightDaysAgo = Temporal.Now.instant().subtract({ hours: 24 * 8 });
 		mockSeasonCurrent.mockReturnValue({
 			nth: 2,
 			starts: eightDaysAgo,

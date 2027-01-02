@@ -5,7 +5,6 @@ import type { TournamentRoundMaps } from "~/db/tables-json";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { leagueRoundPlayableAt } from "~/features/tournament/tournament-utils";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
-import { instantToDate } from "~/utils/dates";
 import type { Unpacked } from "~/utils/types";
 import * as Deadline from "../../core/Deadline";
 import type { TournamentData } from "../../core/Tournament.server";
@@ -91,11 +90,11 @@ function RoundTimer(props: {
 	matches: Array<Unpacked<TournamentData["data"]["match"]>>;
 }) {
 	const now = useAutoRerender("minute", () => ({
-		alignTo: instantToDate(props.startedAt),
+		alignTo: new Date(props.startedAt.epochMilliseconds),
 	}));
 
 	const elapsedMinutes = () =>
-		differenceInMinutes(now(), instantToDate(props.startedAt));
+		differenceInMinutes(now(), new Date(props.startedAt.epochMilliseconds));
 
 	const worstStatus = () => {
 		const matchStatuses = props.matches
@@ -103,7 +102,7 @@ function RoundTimer(props: {
 			.map((match) => {
 				const matchElapsedMinutes = differenceInMinutes(
 					now(),
-					instantToDate(match.startedAt!),
+					new Date(match.startedAt!.epochMilliseconds),
 				);
 				const gamesCompleted =
 					(match.opponent1?.score ?? 0) + (match.opponent2?.score ?? 0);

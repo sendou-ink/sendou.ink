@@ -76,7 +76,6 @@ import {
 	weaponCategories,
 	weaponIdToCategory,
 } from "~/modules/in-game-lists/weapon-ids";
-import { dateToYYYYMMDD, daysAgo, instantToDate } from "~/utils/dates";
 import type { Fixtures } from "./fixtures";
 
 const SEARCH_QUERY = { query: "s", limit: 25 };
@@ -129,7 +128,7 @@ export function buildCases(fx: Fixtures): {
 	);
 
 	const modActionLogLast30Days = {
-		start: daysAgo(30),
+		start: Temporal.Now.instant().subtract({ hours: 24 * 30 }),
 		end: null,
 	};
 	addStatic("ModActionLogRepository.findByPeriod", () =>
@@ -871,13 +870,13 @@ export function buildCases(fx: Fixtures): {
 	add("LobbyRepository.findAllUpcomingByUserId", fx.heavyUser, (user) =>
 		LobbyRepository.findAllUpcomingByUserId({
 			userId: user.id,
-			startsBefore: daysAgo(-3650),
+			startsBefore: Temporal.Now.instant().add({ hours: 24 * 3650 }),
 		}),
 	);
 	add("LobbyRepository.findAllJoinableStartingBefore", fx.heavyUser, (user) =>
 		LobbyRepository.findAllJoinableStartingBefore({
 			userId: user.id,
-			startsBefore: daysAgo(-3650),
+			startsBefore: Temporal.Now.instant().add({ hours: 24 * 3650 }),
 			limit: 3,
 		}),
 	);
@@ -1243,7 +1242,7 @@ export function buildCases(fx: Fixtures): {
 	add("ScrimPostRepository.findAllOpenStartingBefore", fx.heavyUser, (user) =>
 		ScrimPostRepository.findAllOpenStartingBefore({
 			userId: user.id,
-			startsBefore: daysAgo(-3650),
+			startsBefore: Temporal.Now.instant().add({ hours: 24 * 3650 }),
 			limit: 3,
 		}),
 	);
@@ -1379,9 +1378,11 @@ export function buildCases(fx: Fixtures): {
 			...sq,
 			// every day of the season, the worst case of a page spanning it all
 			dates: eachDayOfInterval({
-				start: instantToDate(Seasons.nthToDateRange(sq.season).starts),
-				end: instantToDate(Seasons.nthToDateRange(sq.season).ends),
-			}).map(dateToYYYYMMDD),
+				start: new Date(
+					Seasons.nthToDateRange(sq.season).starts.epochMilliseconds,
+				),
+				end: new Date(Seasons.nthToDateRange(sq.season).ends.epochMilliseconds),
+			}).map((date) => date.toISOString().slice(0, 10)),
 		}),
 	);
 	add("SQMatchRepository.findSeasonCanceledMatchesByUserId", fx.sq, (sq) =>
@@ -1406,7 +1407,7 @@ export function buildCases(fx: Fixtures): {
 	);
 	addStatic("SQMatchRepository.findRecentFinalizedCancels (last 24h)", () =>
 		SQMatchRepository.findRecentFinalizedCancels({
-			since: daysAgo(1),
+			since: Temporal.Now.instant().subtract({ hours: 24 }),
 		}),
 	);
 
@@ -1602,7 +1603,7 @@ export function buildCases(fx: Fixtures): {
 			TournamentLFGRepository.findAllOpenLfgStartingBetween({
 				userId: user.id,
 				startsAfter: Temporal.Instant.fromEpochMilliseconds(0),
-				startsBefore: daysAgo(-3650),
+				startsBefore: Temporal.Now.instant().add({ hours: 24 * 3650 }),
 				limit: 3,
 			}),
 	);
@@ -1812,7 +1813,7 @@ export function buildCases(fx: Fixtures): {
 		"TournamentOrganizationRepository.findAllOrganizedTournamentTeamCounts",
 		() =>
 			TournamentOrganizationRepository.findAllOrganizedTournamentTeamCounts({
-				startedAfter: daysAgo(90),
+				startedAfter: Temporal.Now.instant().subtract({ hours: 24 * 90 }),
 			}),
 	);
 
@@ -2108,7 +2109,9 @@ export function buildCases(fx: Fixtures): {
 		UserReportRepository.findRecent(ADMIN_MODERATION_RECENT_LIMIT),
 	);
 	addStatic("UserReportRepository.countSince", () =>
-		UserReportRepository.countSince(daysAgo(1)),
+		UserReportRepository.countSince(
+			Temporal.Now.instant().subtract({ hours: 24 }),
+		),
 	);
 
 	add("UserCardRepository.findAllByUserIds", fx.manyUserIds, (userIds) =>

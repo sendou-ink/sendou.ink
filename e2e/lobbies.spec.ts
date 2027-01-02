@@ -9,7 +9,6 @@ import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { ModeWithStage } from "~/modules/in-game-lists/types";
-import { daysAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	CHAT_ROOMS_DATA_ROUTE,
@@ -1676,7 +1675,7 @@ test.describe("Lobbies", () => {
 			const tournament = await factories.TournamentFactory.create({
 				authorId: ADMIN_ID,
 				name: MAPS_TOURNAMENT_NAME,
-				startTimes: [daysAgo(-1)],
+				startTimes: [Temporal.Now.instant().add({ hours: 24 })],
 				mapPoolMaps: LOBBY_MAP_POOL.stageModePairs,
 			});
 			await impersonate(page, ADMIN_ID);

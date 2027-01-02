@@ -17,12 +17,6 @@ import {
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import type { TournamentSummary } from "~/features/tournament-bracket/core/summarizer.server";
-import {
-	databaseTimestampToInstant,
-	dateToDatabaseTimestamp,
-	dateToYYYYMMDD,
-	daysAgo,
-} from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { withUserId } from "~/utils/Test";
 import * as GroupMatchContinueVoteRepository from "./GroupMatchContinueVoteRepository.server";
@@ -219,7 +213,10 @@ describe("lockMatchWithoutSkillChange", () => {
 
 			const skills = await fetchSkills(match.id);
 			expect(skills[0].createdAt).toEqual(
-				databaseTimestampToInstant(dateToDatabaseTimestamp(new Date())),
+				Temporal.Now.instant().round({
+					smallestUnit: "second",
+					roundingMode: "floor",
+				}),
 			);
 		} finally {
 			vi.useRealTimers();
@@ -1015,7 +1012,7 @@ describe("findRecentFinalizedCancels", () => {
 		await cancelMatchViaBothTeams(recent, { nominatedUserIds: [] });
 
 		const cancels = await SQMatchRepository.findRecentFinalizedCancels({
-			since: daysAgo(1),
+			since: Temporal.Now.instant().subtract({ hours: 24 }),
 		});
 
 		expect(cancels.map((cancel) => cancel.id)).toEqual([recent.match.id]);
@@ -1032,7 +1029,7 @@ describe("findRecentFinalizedCancels", () => {
 		});
 
 		const cancels = await SQMatchRepository.findRecentFinalizedCancels({
-			since: daysAgo(1),
+			since: Temporal.Now.instant().subtract({ hours: 24 }),
 		});
 
 		expect(cancels.map((cancel) => cancel.id)).toEqual([setup.match.id]);
@@ -1344,7 +1341,7 @@ describe("findSeasonResultsByUserId", () => {
 describe("findSeasonDaySummariesByUserId", () => {
 	const dateOf = (day: number) =>
 		add(new Date("2026-01-01T12:00:00Z"), { days: day });
-	const dayOf = (day: number) => dateToYYYYMMDD(dateOf(day));
+	const dayOf = (day: number) => dateOf(day).toISOString().slice(0, 10);
 
 	beforeEach(async () => {
 		await seasonUsers.create(5);

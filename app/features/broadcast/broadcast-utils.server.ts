@@ -1,7 +1,7 @@
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
-import { isBefore, latest } from "~/utils/dates";
+import { latest } from "~/utils/dates";
 import { notFound } from "~/utils/http-errors.server";
 import * as BroadcastRepository from "./BroadcastRepository.server";
 import {
@@ -130,10 +130,14 @@ export function isBroadcastOngoing(
 	const { startsAt } = tournament.ctx;
 
 	return (
-		!isBefore(
+		Temporal.Instant.compare(
 			now,
 			startsAt.subtract({ hours: 24 * BROADCAST_ONGOING_LEAD_DAYS }),
-		) && isBefore(now, startsAt.add({ hours: 24 * lifespanDays(tournament) }))
+		) >= 0 &&
+		Temporal.Instant.compare(
+			now,
+			startsAt.add({ hours: 24 * lifespanDays(tournament) }),
+		) < 0
 	);
 }
 

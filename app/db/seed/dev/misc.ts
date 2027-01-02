@@ -4,7 +4,6 @@ import type { Tables } from "~/db/tables";
 import type { ModActionLogEntry } from "~/features/admin/admin-constants";
 import type { Notification } from "~/features/notifications/notifications-types";
 import type { MainWeaponId, ModeShort } from "~/modules/in-game-lists/types";
-import { daysAgo } from "~/utils/dates";
 import { toDBBoolean } from "~/utils/sql";
 import {
 	getArtFilename,
@@ -328,7 +327,7 @@ async function seedModActionLog(users: SeededUsers) {
 			targetUserId,
 			metadata: {
 				reason: faker.lorem.sentence(),
-				expiresAt: daysAgo(-7),
+				expiresAt: Temporal.Now.instant().add({ hours: 24 * 7 }),
 			},
 		}),
 		(targetUserId) => ({
@@ -368,7 +367,7 @@ async function seedModActionLog(users: SeededUsers) {
 			targetUserId,
 			metadata: {
 				patronTier: 2,
-				expiresAt: daysAgo(-30),
+				expiresAt: Temporal.Now.instant().add({ hours: 24 * 30 }),
 			},
 		}),
 		(targetUserId) => ({

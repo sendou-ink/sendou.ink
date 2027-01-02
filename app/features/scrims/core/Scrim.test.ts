@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { databaseTimestampToInstant, localTimeZone } from "~/utils/dates";
+import { localTimeZone } from "~/utils/dates";
 import { SCRIM_TRACKING_AUTO_LOCK_HOURS } from "../scrims-constants";
 import type { ScrimFilters, ScrimPost } from "../scrims-types";
 import {
@@ -1136,8 +1136,14 @@ describe("Scrim.nextMapIndex", () => {
 describe("Scrim.lastReportedMap", () => {
 	test("returns the reported map with the highest index", () => {
 		const maps = [
-			{ index: 1, reportedAt: databaseTimestampToInstant(200) },
-			{ index: 0, reportedAt: databaseTimestampToInstant(300) },
+			{
+				index: 1,
+				reportedAt: Temporal.Instant.fromEpochMilliseconds(200 * 1000),
+			},
+			{
+				index: 0,
+				reportedAt: Temporal.Instant.fromEpochMilliseconds(300 * 1000),
+			},
 			{ index: 2, reportedAt: null },
 		];
 

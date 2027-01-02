@@ -1,5 +1,4 @@
 import type { Tables } from "~/db/tables";
-import { isPast } from "~/utils/dates";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import type { GroupExpiryStatus } from "../q-types";
 
@@ -47,11 +46,16 @@ export function groupExpiryStatus(
 ): GroupExpiryStatus | null {
 	const expiresAt = groupExpiresAt(latestActionAt);
 
-	if (isPast(expiresAt)) {
+	if (Temporal.Instant.compare(expiresAt, Temporal.Now.instant()) < 0) {
 		return "EXPIRED";
 	}
 
-	if (isPast(expiresAt.subtract({ minutes: GROUP_EXPIRING_SOON_MINUTES }))) {
+	if (
+		Temporal.Instant.compare(
+			expiresAt.subtract({ minutes: GROUP_EXPIRING_SOON_MINUTES }),
+			Temporal.Now.instant(),
+		) < 0
+	) {
 		return "EXPIRING_SOON";
 	}
 

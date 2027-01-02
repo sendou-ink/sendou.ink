@@ -4,7 +4,6 @@ import type {
 	GeneratedRound,
 	MatchData,
 } from "~/features/tournament-bracket/core/engine/types";
-import { databaseTimestampToInstant } from "~/utils/dates";
 import { unwrap } from "~/utils/result";
 import { toDBBoolean } from "~/utils/sql";
 import * as Engine from "./engine";
@@ -639,7 +638,7 @@ describe("Resolving the team a user is a member of", () => {
 
 	test("resolves the only team the user is a member of", () => {
 		const tournament = tournamentWithTeams([
-			{ id: 1, createdAt: databaseTimestampToInstant(1) },
+			{ id: 1, createdAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000) },
 		]);
 
 		expect(tournament.teamMemberOfByUser({ id: USER_ID })?.id).toBe(1);
@@ -650,8 +649,11 @@ describe("Resolving the team a user is a member of", () => {
 		// older team afterwards
 		const tournament = tournamentWithTeams(
 			[
-				{ id: 1, createdAt: databaseTimestampToInstant(1) },
-				{ id: 2, createdAt: databaseTimestampToInstant(100) },
+				{ id: 1, createdAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000) },
+				{
+					id: 2,
+					createdAt: Temporal.Instant.fromEpochMilliseconds(100 * 1000),
+				},
 			],
 			{ [USER_ID]: 1 },
 		);
@@ -662,8 +664,8 @@ describe("Resolving the team a user is a member of", () => {
 	test("falls back to the first team when the most recently joined one is not visible", () => {
 		const tournament = tournamentWithTeams(
 			[
-				{ id: 1, createdAt: databaseTimestampToInstant(1) },
-				{ id: 2, createdAt: databaseTimestampToInstant(2) },
+				{ id: 1, createdAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000) },
+				{ id: 2, createdAt: Temporal.Instant.fromEpochMilliseconds(2 * 1000) },
 			],
 			{ [USER_ID]: 3 },
 		);
@@ -673,7 +675,7 @@ describe("Resolving the team a user is a member of", () => {
 
 	test("returns null if the user is not a member of any team", () => {
 		const tournament = tournamentWithTeams([
-			{ id: 1, createdAt: databaseTimestampToInstant(1) },
+			{ id: 1, createdAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000) },
 		]);
 
 		expect(tournament.teamMemberOfByUser({ id: USER_ID + 1 })).toBeNull();
@@ -873,7 +875,9 @@ describe("followUpBracketStartsSameDay", () => {
 });
 
 describe("follow-up bracket check-in shared between brackets", () => {
-	const DAY_2_START = databaseTimestampToInstant(1_790_528_400);
+	const DAY_2_START = Temporal.Instant.fromEpochMilliseconds(
+		1_790_528_400 * 1000,
+	);
 
 	const progressionWithBetaStartingAt = (
 		betaStartTime: Temporal.Instant,
@@ -924,14 +928,16 @@ describe("follow-up bracket check-in shared between brackets", () => {
 					tournamentCtxTeam(teamId, {
 						checkIns: [
 							{
-								checkedInAt: databaseTimestampToInstant(1),
+								checkedInAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000),
 								bracketIdx: null,
 								isCheckOut: 0,
 							},
 							...(teamId === betaTeamId
 								? [
 										{
-											checkedInAt: databaseTimestampToInstant(2),
+											checkedInAt: Temporal.Instant.fromEpochMilliseconds(
+												2 * 1000,
+											),
 											bracketIdx: 2,
 											isCheckOut: 0 as const,
 										},
@@ -1004,14 +1010,16 @@ describe("follow-up bracket preview before its check-in opens", () => {
 					tournamentCtxTeam(teamId, {
 						checkIns: [
 							{
-								checkedInAt: databaseTimestampToInstant(1),
+								checkedInAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000),
 								bracketIdx: null,
 								isCheckOut: 0,
 							},
 							...(teamId === 1
 								? [
 										{
-											checkedInAt: databaseTimestampToInstant(2),
+											checkedInAt: Temporal.Instant.fromEpochMilliseconds(
+												2 * 1000,
+											),
 											bracketIdx: 1,
 											isCheckOut: 0 as const,
 										},
@@ -1157,7 +1165,7 @@ describe("teamById division seeds", () => {
 					tournamentCtxTeam(5, {
 						seed: null,
 						startingBracketIdx: null,
-						createdAt: databaseTimestampToInstant(5),
+						createdAt: Temporal.Instant.fromEpochMilliseconds(5 * 1000),
 					}),
 					tournamentCtxTeam(1, { seed: 1, startingBracketIdx: 0 }),
 					tournamentCtxTeam(2, { seed: 2, startingBracketIdx: 0 }),

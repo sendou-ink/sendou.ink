@@ -7,7 +7,6 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { daysAgo } from "~/utils/dates";
 import { readQuery, type TestUser } from "~/utils/Test";
 import * as queries from "./chat-queries";
 
@@ -241,20 +240,20 @@ describe("linkEmbed, pages with their own rules", () => {
 			authorId: organizerId(),
 			organizationId: organization.id,
 			name: "Past Cup",
-			startTimes: [daysAgo(1)],
+			startTimes: [Temporal.Now.instant().subtract({ hours: 24 })],
 		});
 		await TournamentFactory.create({
 			authorId: organizerId(),
 			organizationId: organization.id,
 			name: "Draft Cup",
 			isDraft: true,
-			startTimes: [daysAgo(-1)],
+			startTimes: [Temporal.Now.instant().add({ hours: 24 })],
 		});
 		await TournamentFactory.create({
 			authorId: organizerId(),
 			organizationId: organization.id,
 			name: "Next Cup",
-			startTimes: [daysAgo(-2)],
+			startTimes: [Temporal.Now.instant().add({ hours: 24 * 2 })],
 		});
 
 		const embed = await embedOf(`/org/${organization.slug}`);

@@ -5,7 +5,7 @@
  * it starts on.
  */
 import * as R from "remeda";
-import { earliest, isAfter, isBefore } from "~/utils/dates";
+import { earliest } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { AVAILABILITY } from "../availability-constants";
 import type { DayTimeRange, TimeRange } from "../availability-types";
@@ -64,14 +64,14 @@ export function splitByDayTracks(
 		const tracks: Array<TimeRange> = [];
 
 		let startsAt = range.startsAt;
-		while (isBefore(startsAt, range.endsAt)) {
+		while (Temporal.Instant.compare(startsAt, range.endsAt) < 0) {
 			const trackEndsAt = dayMinutesToInstant({
 				date: Availability.dateInTimezone(startsAt, timezone),
 				minutes: AVAILABILITY.TRACK_LATER_END_MINUTES,
 				timezone,
 			});
 			const endsAt = earliest(range.endsAt, trackEndsAt);
-			if (!isAfter(endsAt, startsAt)) break;
+			if (Temporal.Instant.compare(endsAt, startsAt) <= 0) break;
 
 			tracks.push({ startsAt, endsAt });
 			startsAt = endsAt;

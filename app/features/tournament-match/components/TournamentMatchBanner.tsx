@@ -45,7 +45,6 @@ import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import type { TournamentMaplistSource } from "~/modules/tournament-map-list-generator/types";
-import { instantToDate } from "~/utils/dates";
 import * as LeagueScheduling from "../core/LeagueScheduling";
 import * as MatchMapPreview from "../core/MatchMapPreview";
 import { type TournamentMatchData, useMatch } from "../match-page-context";
@@ -428,13 +427,15 @@ function TournamentMatchBannerTopRow(props: { data: TournamentMatchData }) {
 
 	const startedAt = () =>
 		props.data.match.startedAt
-			? instantToDate(props.data.match.startedAt)
+			? new Date(props.data.match.startedAt.epochMilliseconds)
 			: null;
 
 	const endedAt = () => {
 		const lastResultCreatedAt = props.data.results.at(-1)?.createdAt;
 
-		return lastResultCreatedAt ? instantToDate(lastResultCreatedAt) : null;
+		return lastResultCreatedAt
+			? new Date(lastResultCreatedAt.epochMilliseconds)
+			: null;
 	};
 
 	return (
@@ -599,7 +600,7 @@ function resolveCurrentMinutes({
 
 	return Math.max(
 		0,
-		differenceInMinutes(currentTime, instantToDate(sessionStart)),
+		differenceInMinutes(currentTime, new Date(sessionStart.epochMilliseconds)),
 	);
 }
 

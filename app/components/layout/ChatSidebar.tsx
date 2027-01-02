@@ -36,7 +36,6 @@ import type { ChatRoomListItem } from "~/features/chat/chat-types";
 import * as LogLayout from "~/features/chat/core/LogLayout";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToDate, isPast } from "~/utils/dates";
 import { APP_ICON_URL, navIconUrl } from "~/utils/urls";
 import {
 	ListItemButton,
@@ -142,7 +141,9 @@ function useRoomDisplay() {
 			case "SCRIM": {
 				return {
 					title: dateFormatter().format(
-						databaseTimestampToDate(Number(room.titleParams.startsAt)),
+						Temporal.Instant.fromEpochMilliseconds(
+							Number(room.titleParams.startsAt) * 1000,
+						),
 					),
 					subtitle: t("common:chat.room.scrim"),
 					imageUrl: `${navIconUrl("scrims")}.avif`,
@@ -200,7 +201,10 @@ function roomShortLabel(room: ChatRoomListItem, t: TFunction<["common"]>) {
 }
 
 function roomIsInactive(room: ChatRoomListItem) {
-	return room.inactive || isPast(room.expiresAt);
+	return (
+		room.inactive ||
+		Temporal.Instant.compare(room.expiresAt, Temporal.Now.instant()) < 0
+	);
 }
 
 function SidebarHeader(props: { onClose?: () => void }) {
@@ -703,7 +707,8 @@ function RoomChat(props: { room: ChatRoomListItem }) {
 	const chatContext = useChatContext()!;
 	const user = useUser();
 
-	const expired = () => isPast(props.room.expiresAt);
+	const expired = () =>
+		Temporal.Instant.compare(props.room.expiresAt, Temporal.Now.instant()) < 0;
 	const messages = () => chatContext.messagesForRoom(props.room.id);
 	const firstUnreadMessageId = createMemo(() =>
 		LogLayout.firstUnreadMessageId({

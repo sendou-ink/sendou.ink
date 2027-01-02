@@ -8,7 +8,6 @@ import { useUser } from "~/features/auth/core/user";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { instantToDate } from "~/utils/dates";
 import { formatMinutesSeconds } from "~/utils/duration";
 import * as mutations from "../api/lobby-mutations";
 import type { LobbyData } from "../api/lobby-queries";
@@ -237,7 +236,10 @@ function PriorityCountdown(props: { endsAt: Temporal.Instant }) {
 	const now = useAutoRerender("second");
 
 	const secondsLeft = () =>
-		Math.max(0, differenceInSeconds(instantToDate(props.endsAt), now()));
+		Math.max(
+			0,
+			differenceInSeconds(new Date(props.endsAt.epochMilliseconds), now()),
+		);
 
 	return (
 		<div

@@ -5,7 +5,6 @@ import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOr
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
-import { databaseTimestampToInstant, daysAgo } from "~/utils/dates";
 import * as UserEvents from "./UserEvents.server";
 
 type ByCategory = Awaited<ReturnType<typeof UserEvents.byCategory>>;
@@ -19,7 +18,9 @@ describe("UserEvents.byCategory", () => {
 		await users.create(2);
 	});
 
-	const inDays = (days: number) => [daysAgo(-days)];
+	const inDays = (days: number) => [
+		Temporal.Now.instant().add({ hours: 24 * days }),
+	];
 
 	const byCategoryOfViewer = () => {
 		// the showcase tournaments are cached across requests
@@ -162,16 +163,22 @@ describe("UserEvents.flatten", () => {
 		const events = UserEvents.flatten(
 			byCategory({
 				registered: [
-					makeEvent({ id: 1, startsAt: databaseTimestampToInstant(300) }),
+					makeEvent({
+						id: 1,
+						startsAt: Temporal.Instant.fromEpochMilliseconds(300 * 1000),
+					}),
 				],
 				hosting: [
-					makeEvent({ id: 2, startsAt: databaseTimestampToInstant(100) }),
+					makeEvent({
+						id: 2,
+						startsAt: Temporal.Instant.fromEpochMilliseconds(100 * 1000),
+					}),
 				],
 				team: [
 					makeEvent({
 						id: 3,
 						type: "teamEvent",
-						startsAt: databaseTimestampToInstant(200),
+						startsAt: Temporal.Instant.fromEpochMilliseconds(200 * 1000),
 					}),
 				],
 			}),
@@ -203,7 +210,7 @@ function makeEvent(
 		url: "/",
 		logoUrl: null,
 		user: null,
-		startsAt: databaseTimestampToInstant(100),
+		startsAt: Temporal.Instant.fromEpochMilliseconds(100 * 1000),
 		type: "tournament",
 		...overrides,
 	};

@@ -7,7 +7,6 @@
  */
 import { createHash } from "node:crypto";
 import { ServerConfig } from "~/config.server";
-import { dateToYYYYMMDD } from "~/utils/dates";
 import * as DailyCounterRepository from "../DailyCounterRepository.server";
 
 type PendingCount = { day: string; key: string; count: number };
@@ -18,7 +17,11 @@ let pendingVisitors = new Map<string, PendingVisitor>();
 
 /** Adds one to the counter `key` of the day `date` falls on (UTC). */
 export function increment(key: string, date = new Date()) {
-	addCount(pendingCounts, { day: dateToYYYYMMDD(date), key, count: 1 });
+	addCount(pendingCounts, {
+		day: date.toISOString().slice(0, 10),
+		key,
+		count: 1,
+	});
 }
 
 /** Counts the user towards the counter `key` of the day `date` falls on (UTC), unless they were already counted that day. */
@@ -27,7 +30,7 @@ export function incrementUnique(
 	userId: number,
 	date = new Date(),
 ) {
-	const day = dateToYYYYMMDD(date);
+	const day = date.toISOString().slice(0, 10);
 	addVisitor(pendingVisitors, {
 		day,
 		key,

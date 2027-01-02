@@ -12,7 +12,6 @@ import { resolveNotifications } from "~/features/notifications/core/resolve.serv
 import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
-import { isPast } from "~/utils/dates";
 import { notFoundIfNullish } from "~/utils/http-errors.server";
 import { id } from "~/utils/schema";
 import { errorToast, errorToastIfFalsy } from "~/utils/toasts.server";
@@ -45,7 +44,7 @@ export const cancelScrim = defineFormMutation(
 		errorToastIfFalsy(Scrim.isAccepted(post), "Scrim is not accepted");
 		errorToastIfFalsy(!post.canceled, "Scrim is already canceled");
 
-		if (isPast(post.startsAt)) {
+		if (Temporal.Instant.compare(post.startsAt, Temporal.Now.instant()) < 0) {
 			errorToast("Cannot cancel a scrim that was already scheduled to start", {
 				revalidate: [queries.scrimMatch.key],
 			});

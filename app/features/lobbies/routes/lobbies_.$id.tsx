@@ -16,7 +16,6 @@ import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
-import { instantToDate } from "~/utils/dates";
 import { ogPageImage } from "~/utils/meta-tags";
 import { lobbiesPage, navIconUrl } from "~/utils/urls";
 import type { LobbyData } from "../api/lobby-queries";
@@ -178,7 +177,7 @@ function metaDescription(lobby: LobbyData["lobby"]) {
 		hour: "numeric",
 		minute: "numeric",
 		timeZoneName: "short",
-	}).format(instantToDate(lobby.startsAt));
+	}).format(new Date(lobby.startsAt.epochMilliseconds));
 	const summary = [
 		`Hosted by ${lobby.hostUsername}`,
 		`Bo${lobby.bestOf} ${lobby.modes.join("/")}`,

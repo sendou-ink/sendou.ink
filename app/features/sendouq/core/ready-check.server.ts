@@ -9,7 +9,6 @@ import {
 } from "~/features/sendouq-match/core/match.server";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import { refreshStreamsCache } from "~/features/sendouq-streams/core/streams.server";
-import { isPast } from "~/utils/dates";
 import {
 	SENDOUQ,
 	SENDOUQ_BEST_OF,
@@ -35,7 +34,9 @@ export function expiresAt(readyCheck: { createdAt: Temporal.Instant }) {
 }
 
 export function hasExpired(readyCheck: { createdAt: Temporal.Instant }) {
-	return isPast(expiresAt(readyCheck));
+	return (
+		Temporal.Instant.compare(expiresAt(readyCheck), Temporal.Now.instant()) < 0
+	);
 }
 
 /** Starts a ready check between two matched groups; both leave the looking pool while members confirm. The starter counts as ready right away. */

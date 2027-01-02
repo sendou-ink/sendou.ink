@@ -3,7 +3,7 @@ import type {
 	BracketData,
 	MatchData,
 } from "~/features/tournament-bracket/core/engine/types";
-import { earliest, isAfter, latest } from "~/utils/dates";
+import { earliest, latest } from "~/utils/dates";
 
 export interface GameResult {
 	matchId: number;
@@ -26,7 +26,8 @@ export function bracketDataAt({
 	at: Temporal.Instant;
 }): BracketData | null {
 	const stages = data.stage.filter(
-		(stage) => stage.createdAt && !isAfter(stage.createdAt, at),
+		(stage) =>
+			stage.createdAt && Temporal.Instant.compare(stage.createdAt, at) <= 0,
 	);
 	if (stages.length === 0) return null;
 
@@ -51,7 +52,8 @@ export function bracketDataAt({
 		if (!stage) return [];
 		if (stage.type === "swiss") {
 			const generatedAt = swissRoundGeneratedAt.get(match.roundId);
-			if (!generatedAt || isAfter(generatedAt, at)) return [];
+			if (!generatedAt || Temporal.Instant.compare(generatedAt, at) > 0)
+				return [];
 		}
 
 		const isBye = !match.opponent1 || !match.opponent2;
@@ -59,15 +61,18 @@ export function bracketDataAt({
 
 		const matchGames = gamesByMatchId[match.id] ?? [];
 		const playedGames = matchGames.filter(
-			(game) => !isAfter(game.createdAt, at),
+			(game) => Temporal.Instant.compare(game.createdAt, at) <= 0,
 		);
 		const [firstGame, ...otherGames] = matchGames;
 		const endedAt = firstGame
 			? latest(firstGame.createdAt, ...otherGames.map((game) => game.createdAt))
 			: match.startedAt;
 		const isOver =
-			match.winnerSide !== null && endedAt && !isAfter(endedAt, at);
-		const isPlayable = match.startedAt && !isAfter(match.startedAt, at);
+			match.winnerSide !== null &&
+			endedAt &&
+			Temporal.Instant.compare(endedAt, at) <= 0;
+		const isPlayable =
+			match.startedAt && Temporal.Instant.compare(match.startedAt, at) <= 0;
 		const isElimination =
 			stage.type === "single_elimination" ||
 			stage.type === "double_elimination";

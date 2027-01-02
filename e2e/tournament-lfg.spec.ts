@@ -1,6 +1,5 @@
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
-import { daysAgo } from "~/utils/dates";
 import type { Factories } from "./helpers/factories";
 import {
 	expect,
@@ -593,7 +592,7 @@ test.describe("Tournament LFG", () => {
 function createOpenTournament(factories: Factories) {
 	return factories.TournamentFactory.create({
 		authorId: ADMIN_ID,
-		startTimes: [daysAgo(-1)],
+		startTimes: [Temporal.Now.instant().add({ hours: 24 })],
 	});
 }
 
@@ -601,7 +600,7 @@ function createOpenTournament(factories: Factories) {
 function createClosedTournament(factories: Factories) {
 	return factories.TournamentFactory.create({
 		authorId: ADMIN_ID,
-		startTimes: [daysAgo(1)],
+		startTimes: [Temporal.Now.instant().subtract({ hours: 24 })],
 	});
 }
 

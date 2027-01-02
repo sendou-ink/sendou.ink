@@ -2,7 +2,6 @@
  * Lobby status over time (upcoming, check-in, pending, active, ended), when check-in opens, when an idle lobby closes,
  * who takes over as host and what the viewer may do on the lobby page.
  */
-import { isAfter, isBefore } from "~/utils/dates";
 import {
 	AUTO_CLOSE_MINUTES,
 	CHECK_IN_LEAD_MINUTES,
@@ -44,7 +43,7 @@ export function status({
 	now: Temporal.Instant;
 }): LobbyStatus {
 	if (lobby.endedAt !== null) return "ENDED";
-	if (isBefore(now, lobby.startsAt))
+	if (Temporal.Instant.compare(now, lobby.startsAt) < 0)
 		return checkInOpen ? "CHECK_IN" : "UPCOMING";
 
 	return isPlaying ? "ACTIVE" : "PENDING";
@@ -69,7 +68,7 @@ export function isCheckInOpen({
 	if (lobby.checkInOpenedAt !== null) return true;
 
 	return (
-		!isBefore(now, checkInOpensAt(lobby.startsAt)) &&
+		Temporal.Instant.compare(now, checkInOpensAt(lobby.startsAt)) >= 0 &&
 		signedUpCount(participants) >= PLAYERS_PER_SET
 	);
 }
@@ -144,10 +143,16 @@ export function isAutoCloseDue({
 	const closesIdleSince = now.subtract({ minutes: AUTO_CLOSE_MINUTES });
 
 	if (lobbyStatus === "ACTIVE") {
-		return lastActivityAt !== null && !isAfter(lastActivityAt, closesIdleSince);
+		return (
+			lastActivityAt !== null &&
+			Temporal.Instant.compare(lastActivityAt, closesIdleSince) <= 0
+		);
 	}
 	if (lobbyStatus === "PENDING") {
-		return pendingSince !== null && !isAfter(pendingSince, closesIdleSince);
+		return (
+			pendingSince !== null &&
+			Temporal.Instant.compare(pendingSince, closesIdleSince) <= 0
+		);
 	}
 
 	return false;
@@ -289,7 +294,7 @@ export function viewerActions({
 		};
 	}
 
-	const hasStarted = !isBefore(now, startsAt);
+	const hasStarted = Temporal.Instant.compare(now, startsAt) >= 0;
 	const canCheckIn =
 		checkInOpen &&
 		(hasStarted

@@ -4,7 +4,6 @@ import { VenueLocaleTime } from "~/components/VenueLocaleTime";
 import { useUser } from "~/features/auth/core/user";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { isPast } from "~/utils/dates";
 import { useBracketsPage } from "../brackets-page-context";
 import styles from "./BracketCheckIn.module.css";
 
@@ -37,7 +36,11 @@ export function BracketCheckIn(props: { bracketIdx: number }) {
 						>
 							{t("tournament:pre.checkIn.button")}
 						</SendouButton>
-					) : bracket().startTime && !isPast(bracket().startTime!) ? (
+					) : bracket().startTime &&
+						Temporal.Instant.compare(
+							bracket().startTime!,
+							Temporal.Now.instant(),
+						) >= 0 ? (
 						<span class="text-lighter text-xxs">
 							{t("tournament:bracket.checkIn.opens")}{" "}
 							<VenueLocaleTime
@@ -52,7 +55,11 @@ export function BracketCheckIn(props: { bracketIdx: number }) {
 								inline
 							/>
 						</span>
-					) : bracket().startTime && isPast(bracket().startTime!) ? (
+					) : bracket().startTime &&
+						Temporal.Instant.compare(
+							bracket().startTime!,
+							Temporal.Now.instant(),
+						) < 0 ? (
 						<span class="text-warning">
 							{t("tournament:bracket.checkIn.over")}
 						</span>

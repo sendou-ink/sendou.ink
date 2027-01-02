@@ -57,7 +57,6 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
-import { isBefore } from "~/utils/dates";
 import {
 	BLANK_IMAGE_URL,
 	calendarEventPage,
@@ -752,9 +751,15 @@ function EventsList(props: { showYear?: boolean; filteredByMonth?: boolean }) {
 					)
 			: page.events().events;
 	const pastEvents = () =>
-		events().filter((event) => isBefore(event.startsAt, page.events().now));
+		events().filter(
+			(event) =>
+				Temporal.Instant.compare(event.startsAt, page.events().now) < 0,
+		);
 	const upcomingEvents = () =>
-		events().filter((event) => !isBefore(event.startsAt, page.events().now));
+		events().filter(
+			(event) =>
+				Temporal.Instant.compare(event.startsAt, page.events().now) >= 0,
+		);
 
 	return (
 		<div class="w-full stack xs">

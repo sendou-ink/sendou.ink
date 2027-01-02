@@ -5,7 +5,6 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/leaderboards-constants";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { refreshUserSkills } from "~/features/mmr/tiered.server";
-import { instantToDate } from "~/utils/dates";
 import { NotifySeasonEndRoutine } from "./notifySeasonEnd";
 
 const users = UserFactory.pool();
@@ -31,7 +30,9 @@ const notifiedUserIds = () => mockNotify.mock.calls[0][0].userIds as number[];
 describe("NotifySeasonEndRoutine", () => {
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		vi.setSystemTime(instantToDate(endedSeason.ends.add({ hours: 1 })));
+		vi.setSystemTime(
+			new Date(endedSeason.ends.add({ hours: 1 }).epochMilliseconds),
+		);
 		await users.create(3);
 		mockNotify.mockClear();
 	});
@@ -92,7 +93,9 @@ describe("NotifySeasonEndRoutine", () => {
 		await createSkill(1, MATCHES_COUNT_NEEDED_FOR_LEADERBOARD);
 		await refreshUserSkills(endedSeason.nth);
 
-		vi.setSystemTime(instantToDate(endedSeason.ends.add({ hours: 192 })));
+		vi.setSystemTime(
+			new Date(endedSeason.ends.add({ hours: 192 }).epochMilliseconds),
+		);
 
 		await NotifySeasonEndRoutine.run();
 
@@ -103,7 +106,9 @@ describe("NotifySeasonEndRoutine", () => {
 		await createSkill(1, MATCHES_COUNT_NEEDED_FOR_LEADERBOARD);
 		await refreshUserSkills(endedSeason.nth);
 
-		vi.setSystemTime(instantToDate(endedSeason.ends.subtract({ hours: 1 })));
+		vi.setSystemTime(
+			new Date(endedSeason.ends.subtract({ hours: 1 }).epochMilliseconds),
+		);
 
 		await NotifySeasonEndRoutine.run();
 

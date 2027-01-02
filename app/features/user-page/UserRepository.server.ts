@@ -27,7 +27,6 @@ import type {
 } from "~/features/user-page/user-page-constants";
 import { userRoles } from "~/modules/permissions/mapper.server";
 import { isSupporter } from "~/modules/permissions/utils";
-import { dateToYYYYMMDD } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	asTimestamp,
@@ -571,7 +570,9 @@ export async function findAllPatronsForFooter() {
 			: null,
 	}));
 
-	const { seededShuffle } = seededRandom(dateToYYYYMMDD(new Date()));
+	const { seededShuffle } = seededRandom(
+		Temporal.Now.plainDateISO("UTC").toString(),
+	);
 
 	return seededShuffle(patrons);
 }

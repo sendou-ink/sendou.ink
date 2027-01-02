@@ -9,7 +9,6 @@ import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB, DBBoolean } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
-import { daysAgo, monthsAgo } from "~/utils/dates";
 import { commonUserSelect } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
 import { FRIEND } from "./friends-constants";
@@ -65,7 +64,9 @@ export async function findByUserIdWithActivity(userId: number) {
 	const params = {
 		userId,
 		now: Temporal.Now.instant(),
-		lfgShownUntil: daysAgo(-FRIEND.LFG_SHOWN_DAYS_BEFORE_START),
+		lfgShownUntil: Temporal.Now.instant().add({
+			hours: 24 * FRIEND.LFG_SHOWN_DAYS_BEFORE_START,
+		}),
 	};
 	const friendRows = await friendsWithActivityQuery.execute(params);
 	const teamMemberRows = await teamMembersWithActivityQuery.execute(params);
@@ -130,7 +131,9 @@ export function deleteOldPendingRequests() {
 		.where(
 			"FriendRequest.createdAt",
 			"<",
-			monthsAgo(FRIEND.PENDING_REQUEST_EXPIRES_IN_MONTHS),
+			Temporal.Now.zonedDateTimeISO("UTC")
+				.subtract({ months: FRIEND.PENDING_REQUEST_EXPIRES_IN_MONTHS })
+				.toInstant(),
 		)
 		.executeTakeFirst();
 }

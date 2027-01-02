@@ -1,7 +1,6 @@
 import { sql } from "kysely";
 import { db } from "~/db/sql";
 import type { Tables } from "~/db/tables";
-import { daysAgo } from "~/utils/dates";
 import {
 	commonUserSelect,
 	jsonArrayFrom,
@@ -176,7 +175,9 @@ export function saveTwitchVideoCheck({
  * finalize well after their start), or synced once 3-6 hours ago to catch VoDs published late.
  */
 export function findTournamentsNeedingVodSync() {
-	const vodVisibilityCutoff = daysAgo(TOURNAMENT.VOD_VISIBILITY_DAYS);
+	const vodVisibilityCutoff = Temporal.Now.instant().subtract({
+		hours: 24 * TOURNAMENT.VOD_VISIBILITY_DAYS,
+	});
 	const threeHoursAgo = Temporal.Now.instant().subtract({ hours: 3 });
 	const sixHoursAgo = Temporal.Now.instant().subtract({ hours: 6 });
 
@@ -218,7 +219,9 @@ export function markVodSyncCompleted(tournamentId: number) {
 }
 
 export function deleteObsolete() {
-	const cutoff = daysAgo(TOURNAMENT.VOD_VISIBILITY_DAYS);
+	const cutoff = Temporal.Now.instant().subtract({
+		hours: 24 * TOURNAMENT.VOD_VISIBILITY_DAYS,
+	});
 
 	return db
 		.deleteFrom("TournamentMatchVod")

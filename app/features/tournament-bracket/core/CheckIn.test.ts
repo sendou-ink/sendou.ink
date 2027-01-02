@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { databaseTimestampToInstant } from "~/utils/dates";
 import * as CheckIn from "./CheckIn";
 import type { ParsedBracket } from "./Progression";
 
-const DAY_2_START = databaseTimestampToInstant(1_790_528_400);
+const DAY_2_START = Temporal.Instant.fromEpochMilliseconds(
+	1_790_528_400 * 1000,
+);
 
 const bracket = (partial: Partial<ParsedBracket>): ParsedBracket => ({
 	name: "Bracket",
@@ -43,7 +44,7 @@ describe("CheckIn.isCheckedInToBrackets", () => {
 			checkIns: [
 				{
 					bracketIdx: null,
-					checkedInAt: databaseTimestampToInstant(1),
+					checkedInAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000),
 					isCheckOut: 0,
 				},
 			],
@@ -54,7 +55,7 @@ describe("CheckIn.isCheckedInToBrackets", () => {
 			checkIns: [
 				{
 					bracketIdx: 2,
-					checkedInAt: databaseTimestampToInstant(1),
+					checkedInAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000),
 					isCheckOut: 0,
 				},
 			],
@@ -65,7 +66,7 @@ describe("CheckIn.isCheckedInToBrackets", () => {
 			checkIns: [
 				{
 					bracketIdx: 3,
-					checkedInAt: databaseTimestampToInstant(1),
+					checkedInAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000),
 					isCheckOut: 0,
 				},
 			],
@@ -76,12 +77,12 @@ describe("CheckIn.isCheckedInToBrackets", () => {
 			checkIns: [
 				{
 					bracketIdx: 2,
-					checkedInAt: databaseTimestampToInstant(1),
+					checkedInAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000),
 					isCheckOut: 0,
 				},
 				{
 					bracketIdx: 1,
-					checkedInAt: databaseTimestampToInstant(2),
+					checkedInAt: Temporal.Instant.fromEpochMilliseconds(2 * 1000),
 					isCheckOut: 1,
 				},
 			],
@@ -92,12 +93,12 @@ describe("CheckIn.isCheckedInToBrackets", () => {
 			checkIns: [
 				{
 					bracketIdx: 1,
-					checkedInAt: databaseTimestampToInstant(1),
+					checkedInAt: Temporal.Instant.fromEpochMilliseconds(1 * 1000),
 					isCheckOut: 1,
 				},
 				{
 					bracketIdx: 2,
-					checkedInAt: databaseTimestampToInstant(2),
+					checkedInAt: Temporal.Instant.fromEpochMilliseconds(2 * 1000),
 					isCheckOut: 0,
 				},
 			],

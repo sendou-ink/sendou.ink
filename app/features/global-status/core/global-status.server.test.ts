@@ -27,10 +27,6 @@ import {
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import { createStartedLanTournament } from "~/features/tournament-stations/tests/fixtures";
 import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
-import {
 	lobbyPage,
 	SENDOUQ_LOOKING_PAGE,
 	SENDOUQ_PREPARING_PAGE,
@@ -696,9 +692,7 @@ describe("resolveGlobalStatus waiting for a follow-up bracket", () => {
 
 		expect(status?.state).toBe("TO_WAITING_FOR_BRACKET");
 		expect(status?.bracketStartsAt).toBe(
-			databaseTimestampToDate(
-				dateToDatabaseTimestamp(topCutStartsAt),
-			).getTime(),
+			Math.floor(topCutStartsAt.getTime() / 1000) * 1000,
 		);
 	});
 

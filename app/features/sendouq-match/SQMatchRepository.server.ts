@@ -24,7 +24,6 @@ import type { TieredSkill } from "~/features/mmr/tiered.server";
 import * as ScannerIngestRepository from "~/features/scanner-ingest/ScannerIngestRepository.server";
 import { serializeMaplistSource } from "~/modules/tournament-map-list-generator/source";
 import type { TournamentMapListMap } from "~/modules/tournament-map-list-generator/types";
-import { daysAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	avoidsScreen,
@@ -1686,7 +1685,9 @@ export function findUnfinishedMatchesCreatedBefore(cutoff: Temporal.Instant) {
 		.where(
 			"GroupMatch.createdAt",
 			">=",
-			daysAgo(UNFINISHED_MATCH_LOOKBACK_DAYS),
+			Temporal.Now.instant().subtract({
+				hours: 24 * UNFINISHED_MATCH_LOOKBACK_DAYS,
+			}),
 		)
 		.where((eb) => eb.not(isLockedSubquery(eb, eb.ref("GroupMatch.id"))))
 		.execute();

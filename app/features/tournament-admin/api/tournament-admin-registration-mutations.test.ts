@@ -10,7 +10,6 @@ import { db } from "~/db/sql";
 import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalendarEventRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import * as TournamentLFGRepository from "~/features/tournament-lfg/TournamentLFGRepository.server";
-import { daysAgo } from "~/utils/dates";
 import { callMutationAnswer } from "~/utils/Test";
 import { errorToastMessageOf } from "~/utils/toasts.server";
 import { newPlaceholderOwnerId } from "../tournament-admin-registration-schemas";
@@ -345,7 +344,7 @@ describe("upsertRegistration", () => {
 	test("adding a queued solo player to a looking team removes the solo entry and keeps the team looking", async () => {
 		const tournament = await TournamentFactory.create({
 			authorId: organizerId(),
-			startTimes: [daysAgo(-7)],
+			startTimes: [Temporal.Now.instant().add({ hours: 24 * 7 })],
 		});
 		const team = await TournamentTeamFactory.create(
 			{
@@ -403,7 +402,7 @@ describe("upsertRegistration", () => {
 	test("adding a member unsaves the tournament for them", async () => {
 		const tournament = await TournamentFactory.create({
 			authorId: organizerId(),
-			startTimes: [daysAgo(-7)],
+			startTimes: [Temporal.Now.instant().add({ hours: 24 * 7 })],
 		});
 		const team = await TournamentTeamFactory.create({
 			tournamentId: tournament.id,
@@ -441,7 +440,7 @@ describe("upsertRegistration", () => {
 	test("shows a pickup team logo the organizer uploads", async () => {
 		const tournament = await TournamentFactory.create({
 			authorId: organizerId(),
-			startTimes: [daysAgo(-7)],
+			startTimes: [Temporal.Now.instant().add({ hours: 24 * 7 })],
 		});
 		const team = await TournamentTeamFactory.create({
 			tournamentId: tournament.id,

@@ -4,10 +4,6 @@ import * as TournamentMatchScheduleFactory from "~/db/seed/factories/TournamentM
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type { TournamentSettings } from "~/db/tables-json";
-import {
-	databaseTimestampNow,
-	databaseTimestampToInstant,
-} from "~/utils/dates";
 import * as TournamentMatchRepository from "./TournamentMatchRepository.server";
 
 const TEAMS_PER_POOL = 2;
@@ -134,7 +130,9 @@ describe("scheduleMatch", () => {
 
 	test("agrees the time and clears both teams' candidates", async () => {
 		const { match, teams } = await leagueSet();
-		const at = databaseTimestampToInstant(databaseTimestampNow() + HOUR);
+		const at = Temporal.Now.instant()
+			.add({ seconds: HOUR })
+			.round({ smallestUnit: "second", roundingMode: "floor" });
 		for (const [index, team] of teams.entries()) {
 			await TournamentMatchScheduleFactory.propose({
 				matchId: match.id,
@@ -160,7 +158,9 @@ describe("scheduleMatch", () => {
 
 	test("the organizer's time closes the board", async () => {
 		const { match } = await leagueSet();
-		const at = databaseTimestampToInstant(databaseTimestampNow() + HOUR);
+		const at = Temporal.Now.instant()
+			.add({ seconds: HOUR })
+			.round({ smallestUnit: "second", roundingMode: "floor" });
 
 		await TournamentMatchRepository.scheduleMatch({
 			matchId: match.id,
@@ -181,7 +181,9 @@ describe("replaceScheduleProposals", () => {
 
 	test("adds missing times, keeps listed ones and takes the rest off", async () => {
 		const { match, teams } = await leagueSet();
-		const at = databaseTimestampToInstant(databaseTimestampNow() + HOUR);
+		const at = Temporal.Now.instant()
+			.add({ seconds: HOUR })
+			.round({ smallestUnit: "second", roundingMode: "floor" });
 		await TournamentMatchScheduleFactory.propose({
 			matchId: match.id,
 			tournamentTeamId: teams[0].id,
@@ -207,7 +209,9 @@ describe("replaceScheduleProposals", () => {
 
 	test("an empty list takes only that team's candidates off", async () => {
 		const { match, teams } = await leagueSet();
-		const at = databaseTimestampToInstant(databaseTimestampNow() + HOUR);
+		const at = Temporal.Now.instant()
+			.add({ seconds: HOUR })
+			.round({ smallestUnit: "second", roundingMode: "floor" });
 		for (const [index, team] of teams.entries()) {
 			await TournamentMatchScheduleFactory.propose({
 				matchId: match.id,
@@ -239,7 +243,9 @@ describe("deleteScheduleProposalsByTeam", () => {
 
 	test("declining a reschedule takes only the requesting team's candidates off", async () => {
 		const { match, teams } = await leagueSet();
-		const at = databaseTimestampToInstant(databaseTimestampNow() + HOUR);
+		const at = Temporal.Now.instant()
+			.add({ seconds: HOUR })
+			.round({ smallestUnit: "second", roundingMode: "floor" });
 		for (const [index, team] of teams.entries()) {
 			await TournamentMatchScheduleFactory.propose({
 				matchId: match.id,

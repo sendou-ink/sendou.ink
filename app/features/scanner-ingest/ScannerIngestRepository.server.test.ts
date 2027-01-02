@@ -8,7 +8,6 @@ import { db } from "~/db/sql";
 import * as LobbyProgression from "~/features/lobbies/core/LobbyProgression.server";
 import type { ScannerMatch } from "~/features/scanner/core/scanner-match";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
-import { databaseTimestampToInstant } from "~/utils/dates";
 import * as Matches from "./core/Matches";
 import type { IngestableGame } from "./core/Scoreboards";
 import * as StoredMatches from "./core/StoredMatches.server";
@@ -228,7 +227,7 @@ describe("addLinks", () => {
 		expect(reportedWeapons[0].weaponSplId).toBe(WEAPONS[0]);
 		expect(reportedWeapons[0].ingestedMatchId).toBe(effectiveMatches[0].id);
 		expect(reportedWeapons[0].createdAt).toEqual(
-			databaseTimestampToInstant(PLAYED_AT / 1000),
+			Temporal.Instant.fromEpochMilliseconds(PLAYED_AT),
 		);
 	});
 

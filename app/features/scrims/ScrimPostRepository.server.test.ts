@@ -6,10 +6,6 @@ import * as ScrimPostFactory from "~/db/seed/factories/ScrimPostFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
-import {
-	databaseTimestampToInstant,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
 import { DuplicateEntryError } from "~/utils/errors";
 import { withNoUser, withUserId } from "~/utils/Test";
 import type { AssociationVisibility } from "../associations/associations-types";
@@ -22,7 +18,9 @@ const BOOKED_AT = add(new Date(), { hours: 10 });
 
 /** In whole seconds, as the database returns it. */
 const instant = (date: Date) =>
-	databaseTimestampToInstant(dateToDatabaseTimestamp(date));
+	date
+		.toTemporalInstant()
+		.round({ smallestUnit: "second", roundingMode: "floor" });
 
 const WINDOW = {
 	startTime: instant(sub(BOOKED_AT, { hours: 1 })),

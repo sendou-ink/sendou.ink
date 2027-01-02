@@ -7,7 +7,6 @@ import { db } from "~/db/sql";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as NotificationRepository from "~/features/notifications/NotificationRepository.server";
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
-import { daysAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	FULL_GROUP_SIZE,
@@ -365,7 +364,10 @@ describe("SendouQ ready check", () => {
 			),
 		).toHaveLength(1);
 		expect(
-			ReadyCheck.hasExpired({ ...readyCheck, createdAt: daysAgo(1) }),
+			ReadyCheck.hasExpired({
+				...readyCheck,
+				createdAt: Temporal.Now.instant().subtract({ hours: 24 }),
+			}),
 		).toBe(true);
 	});
 });

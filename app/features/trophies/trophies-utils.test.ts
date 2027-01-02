@@ -1,7 +1,6 @@
 import { addWeeks } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { decompressFromBase64 } from "~/utils/compression";
-import { daysAgo } from "~/utils/dates";
 import {
 	decompressTrophyModel,
 	hasUpcomingTournamentSoon,
@@ -73,7 +72,9 @@ describe("hasUpcomingTournamentSoon", () => {
 	});
 
 	test("false for a start time in the past", () => {
-		expect(hasUpcomingTournamentSoon(daysAgo(1))).toBe(false);
+		expect(
+			hasUpcomingTournamentSoon(Temporal.Now.instant().subtract({ hours: 24 })),
+		).toBe(false);
 	});
 
 	test("false for a start time beyond the window", () => {

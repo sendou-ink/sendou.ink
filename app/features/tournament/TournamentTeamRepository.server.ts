@@ -8,7 +8,6 @@ import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import type { MapPool } from "~/features/map-list-generator/core/map-pool";
 import type { ModeWithStage } from "~/modules/in-game-lists/types";
 import { RECENTLY_PLAYED_MAPS_WINDOW } from "~/modules/tournament-map-list-generator/constants";
-import { isAfter } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
 import { invariant } from "~/utils/invariant";
 import {
@@ -675,7 +674,7 @@ async function registrationClosedNow(
 		.where("Tournament.id", "=", tournamentId)
 		.executeTakeFirstOrThrow();
 
-	return !isAfter(regClosesAt, Temporal.Now.instant());
+	return Temporal.Instant.compare(regClosesAt, Temporal.Now.instant()) <= 0;
 }
 
 /** Re-checked inside the writing transaction, the caller's check can be stale by the time it writes. LFG placeholder teams don't count. */

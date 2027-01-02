@@ -10,7 +10,6 @@ import type {
 	RoundSection,
 	StageData,
 } from "~/features/tournament-bracket/core/engine/types";
-import { databaseTimestampToInstant } from "~/utils/dates";
 import type * as Progression from "../Progression";
 import { Tournament } from "../Tournament";
 import type { TournamentData } from "../Tournament.server";
@@ -21,7 +20,7 @@ export const tournamentCtxTeam = (
 ): TournamentData["ctx"]["teams"][0] => {
 	return {
 		checkIns: checkedInTo(),
-		createdAt: databaseTimestampToInstant(0),
+		createdAt: Temporal.Instant.fromEpochMilliseconds(0),
 		id: teamId,
 		avgSeedingSkillOrdinal: null,
 		startingBracketIdx: null,
@@ -42,7 +41,7 @@ export const tournamentCtxTeam = (
 /** Check-ins to the tournament and to each given bracket. */
 export function checkedInTo(...bracketIdxs: number[]) {
 	return [null, ...bracketIdxs].map((bracketIdx) => ({
-		checkedInAt: databaseTimestampToInstant(1705858841),
+		checkedInAt: Temporal.Instant.fromEpochMilliseconds(1705858841 * 1000),
 		bracketIdx,
 		isCheckOut: 0 as const,
 	}));

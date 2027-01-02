@@ -98,7 +98,6 @@ import { USER_REPORT } from "~/features/user-report/user-report-constants";
 import { VOD } from "~/features/vods/vods-constants";
 import { languagesUnified } from "~/modules/i18n/config";
 import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
-import { daysAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { withoutInfoLogs } from "~/utils/logger";
 import { mySlugify } from "~/utils/slugify";
@@ -789,7 +788,7 @@ async function seedTournaments({
 		description: longText(CALENDAR_EVENT.DESCRIPTION_MAX_LENGTH),
 		rules: longText(CALENDAR_EVENT.RULES_MAX_LENGTH),
 		tags: TOURNAMENT_TAGS,
-		startTimes: [daysAgo(3)],
+		startTimes: [Temporal.Now.instant().subtract({ hours: 24 * 3 })],
 		bracketProgression: roundRobinToSingleElimination(),
 		requireInGameNames: true,
 		maxMembersPerTeam: fullTeamSize,
@@ -806,7 +805,7 @@ async function seedTournaments({
 		description: null,
 		tags: null,
 		discordInviteCode: null,
-		startTimes: [daysAgo(-2)],
+		startTimes: [Temporal.Now.instant().add({ hours: 24 * 2 })],
 	});
 	const registrationOpenTeams = await registerTeams(
 		registrationOpen.id,
@@ -1090,7 +1089,9 @@ async function seedCalendarEvents(users: StressUsers, targets: StressTarget[]) {
 			"2",
 		),
 		startTimes: R.range(0, CALENDAR_EVENT.MAX_AMOUNT_OF_DATES).map((i) =>
-			daysAgo(-i).add({ hours: 1 }),
+			Temporal.Now.instant()
+				.add({ hours: 24 * i })
+				.add({ hours: 1 }),
 		),
 	});
 

@@ -17,7 +17,6 @@ import { useUserIntlPreference } from "~/hooks/intl/useUserIntlPreference";
 import { useVenueTimeFormat } from "~/hooks/intl/useVenueTimeFormat";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { instantToDate } from "~/utils/dates";
 import { SENDOU_INK_BASE_URL, tournamentPage } from "~/utils/urls";
 import * as mutations from "../api/tournament-mutations";
 import { tournamentNameParts } from "../tournament-utils";
@@ -86,7 +85,7 @@ function StartTime(props: {
 		weekday: "long",
 		day: "numeric",
 		month: "long",
-		year: isThisYear(instantToDate(props.date), {
+		year: isThisYear(new Date(props.date.epochMilliseconds), {
 			in: tz(timeZone()),
 		})
 			? undefined

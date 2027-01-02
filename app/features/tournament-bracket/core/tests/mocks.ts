@@ -1,4 +1,3 @@
-import { databaseTimestampToInstant } from "~/utils/dates";
 import {
 	checkedInTo,
 	expandBracketData,
@@ -509,7 +508,9 @@ export const IN_THE_ZONE_32 = ({
 						...(hasCheckedOutTeam
 							? [
 									{
-										checkedInAt: databaseTimestampToInstant(1705858841),
+										checkedInAt: Temporal.Instant.fromEpochMilliseconds(
+											1705858841 * 1000,
+										),
 										bracketIdx: 1,
 										isCheckOut: 1 as const,
 									},
@@ -692,7 +693,7 @@ const PADDLING_POOL_255_DATA = expandBracketData({
 			number: 1,
 			settings: { groupCount: 9 },
 			type: "round_robin",
-			createdAt: databaseTimestampToInstant(1708538411),
+			createdAt: Temporal.Instant.fromEpochMilliseconds(1708538411 * 1000),
 		},
 	],
 	group: [

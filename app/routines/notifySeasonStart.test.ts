@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as SkillFactory from "~/db/seed/factories/SkillFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as Seasons from "~/features/mmr/core/Seasons";
-import { instantToDate } from "~/utils/dates";
 import { NotifySeasonStartRoutine } from "./notifySeasonStart";
 
 const users = UserFactory.pool();
@@ -20,7 +19,9 @@ vi.mock("~/features/notifications/core/notify.server", () => ({
 describe("NotifySeasonStartRoutine", () => {
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		vi.setSystemTime(instantToDate(startedSeason.starts.add({ hours: 1 })));
+		vi.setSystemTime(
+			new Date(startedSeason.starts.add({ hours: 1 }).epochMilliseconds),
+		);
 		await users.create(2);
 		mockNotify.mockClear();
 	});

@@ -11,7 +11,6 @@ import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
 import { RunningTournaments } from "~/features/tournament-bracket/core/RunningTournaments.server";
 import { runningTournamentWithMatch } from "~/features/tournament-bracket/core/tests/test-utils";
-import { instantToDate } from "~/utils/dates";
 import { friendActivityResolver } from "./friends-utils.server";
 
 const users = UserFactory.pool();
@@ -94,7 +93,10 @@ describe("friendActivityResolver", () => {
 
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(
-			instantToDate(groupExpiresAt(Temporal.Now.instant()).add({ minutes: 1 })),
+			new Date(
+				groupExpiresAt(Temporal.Now.instant()).add({ minutes: 1 })
+					.epochMilliseconds,
+			),
 		);
 		try {
 			expect((await activityOfFriend()).type).toBeNull();

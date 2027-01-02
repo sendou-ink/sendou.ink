@@ -1,5 +1,4 @@
 import { Config } from "~/config";
-import { isAfter, isBefore } from "~/utils/dates";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 
 /** How long past a season's end its matches can still resolve: 24h stale match routine after a buzzer-beater creation, plus up to an hour of scheduling lag. */
@@ -120,7 +119,8 @@ export function currentOrPrevious(time?: Temporal.Instant): ListItem | null {
 export function previous(time = Temporal.Now.instant()): ListItem | null {
 	let latestPreviousSeason: ListItem | null = null;
 	for (const season of list) {
-		if (isAfter(time, season.ends)) latestPreviousSeason = season;
+		if (Temporal.Instant.compare(time, season.ends) > 0)
+			latestPreviousSeason = season;
 	}
 
 	return latestPreviousSeason;
@@ -145,8 +145,8 @@ export function current(time?: Temporal.Instant): ListItem | null {
 
 	for (const season of list) {
 		if (
-			!isBefore(resolvedTime, season.starts) &&
-			!isAfter(resolvedTime, season.ends)
+			Temporal.Instant.compare(resolvedTime, season.starts) >= 0 &&
+			Temporal.Instant.compare(resolvedTime, season.ends) <= 0
 		) {
 			return season;
 		}
@@ -157,7 +157,7 @@ export function current(time?: Temporal.Instant): ListItem | null {
 
 export function next(time = Temporal.Now.instant()): ListItem | null {
 	for (const season of list) {
-		if (isBefore(time, season.starts)) return season;
+		if (Temporal.Instant.compare(time, season.starts) < 0) return season;
 	}
 
 	return null;
@@ -201,7 +201,9 @@ export function nthToGroupMembershipDateRange(nth: number) {
 
 /** Numbers of seasons started by `time` (default now), newest first; `[0]` if none have. */
 export function allStarted(time = Temporal.Now.instant()) {
-	const startedSeasons = list.filter((s) => !isBefore(time, s.starts));
+	const startedSeasons = list.filter(
+		(s) => Temporal.Instant.compare(time, s.starts) >= 0,
+	);
 	if (startedSeasons.length > 0) {
 		return startedSeasons.map((s) => s.nth).reverse();
 	}
@@ -210,6 +212,8 @@ export function allStarted(time = Temporal.Now.instant()) {
 }
 /** Numbers of seasons finished by `time` (default now), newest first. */
 export function allFinished(time = Temporal.Now.instant()) {
-	const finishedSeasons = list.filter((s) => isAfter(time, s.ends));
+	const finishedSeasons = list.filter(
+		(s) => Temporal.Instant.compare(time, s.ends) > 0,
+	);
 	return finishedSeasons.map((s) => s.nth).reverse();
 }

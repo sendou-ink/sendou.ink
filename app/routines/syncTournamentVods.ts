@@ -17,7 +17,6 @@ import {
 } from "~/modules/twitch/vods";
 import { hasYoutubeEnvVars } from "~/modules/youtube/utils.server";
 import { findRecentLiveStreams } from "~/modules/youtube/vods";
-import { isAfter, isBefore } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import { Routine } from "./routine.server";
 
@@ -241,8 +240,8 @@ function findMatchingVod(
 ) {
 	const archivedStream = archivedStreams.find(
 		(stream) =>
-			!isBefore(matchStartedAt, stream.startsAt) &&
-			!isAfter(matchStartedAt, stream.endsAt),
+			Temporal.Instant.compare(matchStartedAt, stream.startsAt) >= 0 &&
+			Temporal.Instant.compare(matchStartedAt, stream.endsAt) <= 0,
 	);
 	if (!archivedStream) return null;
 

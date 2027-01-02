@@ -1,5 +1,4 @@
 import { addWeeks, startOfWeek } from "date-fns";
-import { instantToDate } from "~/utils/dates";
 
 interface SetParticipant {
 	otherUserId: number;
@@ -78,7 +77,7 @@ function weekStartsBetween(playedAts: Temporal.Instant[]) {
 }
 
 function weekStart(playedAt: Temporal.Instant) {
-	return startOfWeek(instantToDate(playedAt), {
+	return startOfWeek(new Date(playedAt.epochMilliseconds), {
 		weekStartsOn: 1,
 	}).getTime();
 }

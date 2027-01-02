@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import type { PresenceStatus } from "~/features/presence/presence-types";
-import { daysAgo } from "~/utils/dates";
 import type { FriendActivityType } from "../friends-constants";
 import * as FriendOrder from "./FriendOrder";
 
@@ -259,9 +258,16 @@ describe("FriendOrder.friendsPage", () => {
 
 	test("within a status ranks by activity, then shared schedule, then newest friendship", () => {
 		const ordered = FriendOrder.friendsPage([
-			item("old", { friendshipCreatedAt: daysAgo(2) }),
-			item("new", { friendshipCreatedAt: daysAgo(1) }),
-			item("scheduled", { schedule: {}, friendshipCreatedAt: daysAgo(3) }),
+			item("old", {
+				friendshipCreatedAt: Temporal.Now.instant().subtract({ hours: 24 * 2 }),
+			}),
+			item("new", {
+				friendshipCreatedAt: Temporal.Now.instant().subtract({ hours: 24 }),
+			}),
+			item("scheduled", {
+				schedule: {},
+				friendshipCreatedAt: Temporal.Now.instant().subtract({ hours: 24 * 3 }),
+			}),
 			item("match", { activityType: "SENDOUQ_MATCH" }),
 			item("queue", { activityType: "SENDOUQ" }),
 		]);

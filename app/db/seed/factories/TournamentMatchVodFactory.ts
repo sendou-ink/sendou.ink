@@ -1,5 +1,4 @@
 import * as TournamentMatchVodRepository from "~/features/tournament-bracket/TournamentMatchVodRepository.server";
-import { databaseTimestampToInstant } from "~/utils/dates";
 import { defineFactory } from "../core/defineFactory";
 
 type InsertArgs = Parameters<
@@ -15,7 +14,7 @@ export const { create, createMany } = defineFactory({
 		platformVideoId: String(seq),
 		timestampSeconds: 0,
 		viewCount: 0,
-		checkAfter: databaseTimestampToInstant(0),
+		checkAfter: Temporal.Instant.fromEpochMilliseconds(0),
 	}),
 	insert: async (args: InsertArgs) => {
 		await TournamentMatchVodRepository.insertMany([args]);

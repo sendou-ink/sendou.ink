@@ -8,7 +8,6 @@ import * as scrimPostQueries from "~/features/scrims/api/scrim-post-queries";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { getMemberRoleType, isTeamMember } from "~/features/team/team-utils";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
-import { isBefore } from "~/utils/dates";
 import { notFoundIfNullish } from "~/utils/http-errors.server";
 import * as AvailabilityRepository from "../AvailabilityRepository.server";
 import { AVAILABILITY } from "../availability-constants";
@@ -175,8 +174,8 @@ function weekView({
 		minPlayers,
 		teamEvents: teamEvents.filter(
 			(event) =>
-				!isBefore(event.startsAt, range.startsAt) &&
-				isBefore(event.startsAt, range.endsAt),
+				Temporal.Instant.compare(event.startsAt, range.startsAt) >= 0 &&
+				Temporal.Instant.compare(event.startsAt, range.endsAt) < 0,
 		),
 	};
 }

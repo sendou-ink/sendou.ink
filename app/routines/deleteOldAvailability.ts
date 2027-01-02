@@ -1,13 +1,14 @@
 import * as AvailabilityRepository from "../features/availability/AvailabilityRepository.server";
 import { AVAILABILITY } from "../features/availability/availability-constants";
-import { monthsAgo } from "../utils/dates";
 import { logger } from "../utils/logger";
 import { Routine } from "./routine.server";
 
 export const DeleteOldAvailabilityRoutine = new Routine({
 	name: "DeleteOldAvailability",
 	func: async () => {
-		const cutOff = monthsAgo(AVAILABILITY.RETENTION_MONTHS);
+		const cutOff = Temporal.Now.zonedDateTimeISO("UTC")
+			.subtract({ months: AVAILABILITY.RETENTION_MONTHS })
+			.toInstant();
 
 		// weeks are indexed by their start, so a week that ended long enough ago
 		// is one that started a week further back than that

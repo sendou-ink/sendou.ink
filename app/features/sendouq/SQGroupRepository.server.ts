@@ -11,7 +11,6 @@ import * as ModAuditLogRepository from "~/features/admin/ModAuditLogRepository.s
 import { actorId } from "~/features/auth/core/user.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import { CANCELED_MATCH_SEASON } from "~/features/mmr/mmr-constants";
-import { daysAgo } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
 import {
 	avoidsScreen,
@@ -610,7 +609,9 @@ export async function setOldGroupsAsInactive() {
 }
 export async function closeExpiredContinueVotes() {
 	const cutoff = Temporal.Now.instant().subtract({ hours: 1 });
-	const windowStart = daysAgo(CONTINUE_VOTE_CLOSING_WINDOW_DAYS);
+	const windowStart = Temporal.Now.instant().subtract({
+		hours: 24 * CONTINUE_VOTE_CLOSING_WINDOW_DAYS,
+	});
 
 	return db.transaction().execute(async (trx) => {
 		const eligibleGroups = await trx

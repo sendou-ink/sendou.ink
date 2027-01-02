@@ -43,7 +43,7 @@ Name every instant with an `*At` suffix, including future ones: `startsAt`, `end
 
 Every `createdAt` gets `default (strftime('%s', 'now'))` and is typed `Generated<number>`. The two nullable ones (`User`, `Skill`) predate the column existing and have no backfillable value — JSDoc says so on each. Other nullable `*At` columns double as markers (`deletedAt`, `validatedAt`, `leftAt`) — document that meaning in JSDoc too.
 
-Convert with `~/utils/dates`: `dateToDatabaseTimestamp`, `databaseTimestampToDate`, `databaseTimestampNow`.
+In code they are `Temporal.Instant`: the Kysely dialect converts parameters, and results through `TIMESTAMP_COLUMNS` (`app/db/timestamp-columns.ts`). Where the seconds themselves are needed, use `instantToSeconds` (`~/db/database-time`).
 
 ## IDs
 

@@ -24,7 +24,6 @@ import * as TournamentRepository from "~/features/tournament/TournamentRepositor
 import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
-import { isPast } from "~/utils/dates";
 import { notFound, notFoundIfNullish } from "~/utils/http-errors.server";
 import {
 	lobbyPage,
@@ -545,7 +544,8 @@ export function permissionsOf(args: {
 	acceptsMessages?: boolean;
 }): ResolvedRoom["permissions"] {
 	const closed = args.room.closedAt !== null;
-	const expired = isPast(args.room.expiresAt);
+	const expired =
+		Temporal.Instant.compare(args.room.expiresAt, Temporal.Now.instant()) < 0;
 	const postingClosed = closed || expired || args.acceptsMessages === false;
 	// site staff read every room for moderation
 	const OBSERVE = R.unique([...args.observerUserIds, ...SITE_STAFF_IDS]);

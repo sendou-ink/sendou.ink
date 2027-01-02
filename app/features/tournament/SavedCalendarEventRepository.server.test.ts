@@ -3,7 +3,6 @@ import * as SavedCalendarEventFactory from "~/db/seed/factories/SavedCalendarEve
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
-import { daysAgo } from "~/utils/dates";
 import * as SavedCalendarEventRepository from "./SavedCalendarEventRepository.server";
 
 const users = UserFactory.pool();
@@ -32,7 +31,7 @@ async function savedUpcomingTournament({ isDraft }: { isDraft: boolean }) {
 	const tournament = await TournamentFactory.create({
 		authorId: organizerId(),
 		isDraft,
-		startTimes: [daysAgo(-7)],
+		startTimes: [Temporal.Now.instant().add({ hours: 24 * 7 })],
 	});
 	await SavedCalendarEventFactory.create({
 		userId: saverId(),

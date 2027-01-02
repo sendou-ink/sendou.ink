@@ -22,7 +22,6 @@ import {
 	requireRole,
 } from "~/modules/permissions/guards.server";
 import { hasPermission } from "~/modules/permissions/utils";
-import { isBefore } from "~/utils/dates";
 import { notFoundIfNullish } from "~/utils/http-errors.server";
 import { errorToast, errorToastIfFalsy } from "~/utils/toasts.server";
 import { lobbiesPage } from "~/utils/urls";
@@ -736,7 +735,7 @@ async function withLobby<T>(
 		lobby,
 		sets,
 		viewer,
-		hasStarted: !isBefore(now, lobby.startsAt),
+		hasStarted: Temporal.Instant.compare(now, lobby.startsAt) >= 0,
 		viewerActions: () =>
 			LobbyState.viewerState({
 				lobby,
@@ -827,7 +826,7 @@ async function signUpUser({
 	onConflict: "REJECT" | "SIGN_UP_ABSENT";
 }) {
 	const now = Temporal.Now.instant();
-	const hasStarted = !isBefore(now, lobby.startsAt);
+	const hasStarted = Temporal.Instant.compare(now, lobby.startsAt) >= 0;
 
 	const withSpotCount = LobbyState.signedUpCount(lobby.participants);
 	const isLate =

@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { daysAgo } from "~/utils/dates";
 import * as Bans from "./Bans.server";
 
 const users = UserFactory.pool();
@@ -31,14 +30,14 @@ describe("Bans.isBanned", () => {
 	});
 
 	test("is true for a timed ban still running", async () => {
-		await ban(daysAgo(-1));
+		await ban(Temporal.Now.instant().add({ hours: 24 }));
 		await Bans.refresh();
 
 		expect(Bans.isBanned(userId())).toBe(true);
 	});
 
 	test("is false once a timed ban has lifted", async () => {
-		await ban(daysAgo(1));
+		await ban(Temporal.Now.instant().subtract({ hours: 24 }));
 		await Bans.refresh();
 
 		expect(Bans.isBanned(userId())).toBe(false);
@@ -73,7 +72,7 @@ describe("Bans.isBannedByStaff", () => {
 	});
 
 	test("is false once a timed ban staff gave has lifted", async () => {
-		await ban(daysAgo(1));
+		await ban(Temporal.Now.instant().subtract({ hours: 24 }));
 		await Bans.refresh();
 
 		expect(Bans.isBannedByStaff(userId())).toBe(false);

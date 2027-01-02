@@ -8,7 +8,7 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import * as LFGRepository from "~/features/lfg/LFGRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
-import { daysAgo, latest } from "~/utils/dates";
+import { latest } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { withUserId } from "~/utils/Test";
 import * as TeamRepository from "./TeamRepository.server";
@@ -197,7 +197,7 @@ describe("insertOwnMembership", () => {
 		const team = await TeamFactory.create({
 			memberUserIds: [ownerId(), rejoinerId()],
 		});
-		const firstJoinedAt = daysAgo(30);
+		const firstJoinedAt = Temporal.Now.instant().subtract({ hours: 24 * 30 });
 		// biome-ignore lint/plugin: a membership from a month ago only arises with the passage of time; `backdate` can't address AllTeamMember as it has no id column
 		await db
 			.updateTable("AllTeamMember")

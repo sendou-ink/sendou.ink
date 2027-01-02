@@ -2,7 +2,7 @@ import * as v from "valibot";
 import { db } from "~/db/sql";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
-import { instantToDate, weekNumberToDateRange } from "~/utils/dates";
+import { weekNumberToDateRange } from "~/utils/dates";
 import { parseParams } from "~/utils/http-errors.server";
 import { coerceNumber } from "~/utils/schema";
 import { SENDOU_INK_BASE_URL } from "~/utils/urls";
@@ -26,7 +26,7 @@ export const GET = async ({ params }: HandlerArgs) => {
 
 	const result: GetCalendarWeekResponse = events.map((event) => ({
 		name: event.name,
-		startTime: instantToDate(event.startsAt).toISOString(),
+		startTime: new Date(event.startsAt.epochMilliseconds).toISOString(),
 		tournamentId: event.tournamentId,
 		tournamentUrl: event.tournamentId
 			? `${SENDOU_INK_BASE_URL}${tournamentBracketsPage({ tournamentId: event.tournamentId })}`

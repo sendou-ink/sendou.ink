@@ -5,7 +5,6 @@ import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as VoiceSessionFactory from "~/db/seed/factories/VoiceSessionFactory";
 import { db } from "~/db/sql";
-import { daysAgo } from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import * as VoiceRepository from "./VoiceRepository.server";
 
@@ -27,7 +26,7 @@ const sessionRow = (id: number) =>
 		.executeTakeFirstOrThrow();
 
 describe("VoiceRepository.sumParticipantMinutesSince", () => {
-	const monthStart = () => daysAgo(7);
+	const monthStart = () => Temporal.Now.instant().subtract({ hours: 24 * 7 });
 
 	test("counts Daily's billed duration over the reported times", async () => {
 		await VoiceSessionFactory.create(
@@ -63,8 +62,8 @@ describe("VoiceRepository.sumParticipantMinutesSince", () => {
 			{ userId: otherPlayerId() },
 			{
 				dailySessionId: "daily-old",
-				createdAt: daysAgo(10),
-				connectedAt: daysAgo(10),
+				createdAt: Temporal.Now.instant().subtract({ hours: 24 * 10 }),
+				connectedAt: Temporal.Now.instant().subtract({ hours: 24 * 10 }),
 			},
 		);
 
@@ -90,7 +89,7 @@ describe("VoiceRepository.sumParticipantMinutesByFeatureSince", () => {
 		);
 
 		const minutes = await VoiceRepository.sumParticipantMinutesByFeatureSince(
-			daysAgo(7),
+			Temporal.Now.instant().subtract({ hours: 24 * 7 }),
 		);
 
 		expect(minutes.LFG).toBeCloseTo(30, 0);
@@ -327,7 +326,7 @@ describe("VoiceRepository.findDailyAdoptionSince", () => {
 	});
 });
 
-const weekAgo = () => daysAgo(7);
+const weekAgo = () => Temporal.Now.instant().subtract({ hours: 24 * 7 });
 
 async function createMatchWithVoiceChatSettings(
 	options: { isConcluded?: boolean } = {},

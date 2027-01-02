@@ -5,7 +5,6 @@ import * as TournamentLFGTeamFactory from "~/db/seed/factories/TournamentLFGTeam
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
-import { databaseTimestampToInstant } from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import * as TournamentLFGRepository from "./TournamentLFGRepository.server";
 
@@ -531,7 +530,7 @@ describe("mergeTeams", () => {
 		// biome-ignore lint/plugin: no production write sets the timestamp
 		await db
 			.updateTable("TournamentTeamMember")
-			.set({ createdAt: databaseTimestampToInstant(1000) })
+			.set({ createdAt: Temporal.Instant.fromEpochMilliseconds(1000 * 1000) })
 			.where("tournamentTeamId", "=", team2.id)
 			.where("userId", "=", users.id(2))
 			.execute();

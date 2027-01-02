@@ -21,7 +21,6 @@ import {
 } from "~/features/tournament-bracket/core/Tournament.server";
 import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
-import { instantToDate } from "~/utils/dates";
 import { parseParams } from "~/utils/http-errors.server";
 import {
 	concatUserSubmittedImagePrefix,
@@ -201,7 +200,7 @@ export const GET = async ({ params }: HandlerArgs) => {
 					: null,
 			placement: placementByTeamId?.get(team.id) ?? null,
 			stats: statsByTeamId ? (statsByTeamId.get(team.id) ?? ZERO_STATS) : null,
-			registeredAt: instantToDate(team.createdAt).toISOString(),
+			registeredAt: new Date(team.createdAt.epochMilliseconds).toISOString(),
 			checkedIn: Boolean(team.checkedInAt),
 			seedingPower: {
 				ranked: toSeedingPowerSP(
@@ -222,7 +221,7 @@ export const GET = async ({ params }: HandlerArgs) => {
 					inGameName: member.inGameName,
 					pronouns: member.pronouns,
 					friendCode: friendCodes?.[member.userId] ?? null,
-					joinedAt: instantToDate(member.createdAt).toISOString(),
+					joinedAt: new Date(member.createdAt.epochMilliseconds).toISOString(),
 				};
 			}),
 			logoUrl: team.team?.logoUrl ?? pickupAvatarUrl,

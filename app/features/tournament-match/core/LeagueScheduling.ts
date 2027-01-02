@@ -1,5 +1,5 @@
 import type { TimeRange } from "~/features/availability/availability-types";
-import { isAfter, isBefore, latest } from "~/utils/dates";
+import { latest } from "~/utils/dates";
 
 const HOUR_SECONDS = 60 * 60;
 const DAY_SECONDS = 24 * HOUR_SECONDS;
@@ -63,14 +63,16 @@ export function phase({
 }): Phase {
 	if (!hasScheduling || isOver || !hasBothTeams) return "CLOSED";
 
-	const isPlayable = isPlayableAt === null || !isBefore(now, isPlayableAt);
+	const isPlayable =
+		isPlayableAt === null || Temporal.Instant.compare(now, isPlayableAt) >= 0;
 
 	if (scheduledAt !== null) {
 		return isPlayable ? "SCHEDULED" : "SCHEDULED_LOCKED";
 	}
 
 	const boardOpensAt = opensAt(isPlayableAt);
-	if (boardOpensAt && isBefore(now, boardOpensAt)) return "NOT_OPEN";
+	if (boardOpensAt && Temporal.Instant.compare(now, boardOpensAt) < 0)
+		return "NOT_OPEN";
 
 	return "UNSCHEDULED";
 }
@@ -145,7 +147,8 @@ export function playableAtsAreAscending(
 
 		const section = round.section ?? null;
 		const previous = latestBySection.get(section);
-		if (previous && isBefore(round.isPlayableAt, previous)) return false;
+		if (previous && Temporal.Instant.compare(round.isPlayableAt, previous) < 0)
+			return false;
 
 		latestBySection.set(section, round.isPlayableAt);
 	}
@@ -181,10 +184,15 @@ export function validateProposals({
 		(proposedAt) =>
 			!existingProposedAts.some((existing) => existing.equals(proposedAt)),
 	);
-	if (added.some((proposedAt) => !isAfter(proposedAt, now))) return "IN_PAST";
+	if (
+		added.some((proposedAt) => Temporal.Instant.compare(proposedAt, now) <= 0)
+	)
+		return "IN_PAST";
 	if (
 		isPlayableAt !== null &&
-		added.some((proposedAt) => isBefore(proposedAt, isPlayableAt))
+		added.some(
+			(proposedAt) => Temporal.Instant.compare(proposedAt, isPlayableAt) < 0,
+		)
 	) {
 		return "BEFORE_PLAYABLE";
 	}
@@ -232,7 +240,7 @@ export function isAcceptableProposal({
 	proposedAt: Temporal.Instant;
 	now: Temporal.Instant;
 }) {
-	return isAfter(proposedAt, now);
+	return Temporal.Instant.compare(proposedAt, now) > 0;
 }
 
 /** The span around the agreed time in which the set counts as live while somebody streams it. */
@@ -258,7 +266,10 @@ export function isLive({
 
 	const { startsAt, endsAt } = liveWindow(scheduledAt);
 
-	return !isBefore(now, startsAt) && isBefore(now, endsAt);
+	return (
+		Temporal.Instant.compare(now, startsAt) >= 0 &&
+		Temporal.Instant.compare(now, endsAt) < 0
+	);
 }
 
 /** The span a scheduled set blocks on its players' schedules. */
@@ -286,7 +297,8 @@ export function availabilityWindow({
 }): TimeRange {
 	const startsAt = latest(now, isPlayableAt ?? now);
 	const endsAt =
-		nextIsPlayableAt !== null && isAfter(nextIsPlayableAt, startsAt)
+		nextIsPlayableAt !== null &&
+		Temporal.Instant.compare(nextIsPlayableAt, startsAt) > 0
 			? nextIsPlayableAt
 			: startsAt.add({ seconds: LEAGUE_SCHEDULING.DEFAULT_WINDOW_SECONDS });
 

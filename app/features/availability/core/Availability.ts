@@ -4,7 +4,7 @@
  * event's window and the windows enough members of a roster are free for together.
  */
 import * as R from "remeda";
-import { earliest, isAfter, isBefore, latest } from "~/utils/dates";
+import { earliest, latest } from "~/utils/dates";
 import { AVAILABILITY } from "../availability-constants";
 import type {
 	BusyBlock,
@@ -123,14 +123,17 @@ export function dateAcrossTimezones({
 /** Whether the two ranges share any time at all. Ranges that merely touch do not overlap. */
 export function overlaps(one: TimeRange, other: TimeRange) {
 	return (
-		isBefore(one.startsAt, other.endsAt) && isBefore(other.startsAt, one.endsAt)
+		Temporal.Instant.compare(one.startsAt, other.endsAt) < 0 &&
+		Temporal.Instant.compare(other.startsAt, one.endsAt) < 0
 	);
 }
 
 /** The ranges sorted and merged so that no two overlap or touch. Empty ranges are dropped. */
 export function normalize(ranges: Array<TimeRange>): Array<TimeRange> {
 	const sorted = R.sortBy(
-		ranges.filter((range) => isAfter(range.endsAt, range.startsAt)),
+		ranges.filter(
+			(range) => Temporal.Instant.compare(range.endsAt, range.startsAt) > 0,
+		),
 		(range) => range.startsAt.epochMilliseconds,
 	);
 
@@ -138,7 +141,10 @@ export function normalize(ranges: Array<TimeRange>): Array<TimeRange> {
 	for (const range of sorted) {
 		const previous = merged[merged.length - 1];
 
-		if (previous && !isAfter(range.startsAt, previous.endsAt)) {
+		if (
+			previous &&
+			Temporal.Instant.compare(range.startsAt, previous.endsAt) <= 0
+		) {
 			previous.endsAt = latest(previous.endsAt, range.endsAt);
 		} else {
 			merged.push({ ...range });
@@ -164,10 +170,10 @@ export function subtract(
 				continue;
 			}
 
-			if (isBefore(range.startsAt, block.startsAt)) {
+			if (Temporal.Instant.compare(range.startsAt, block.startsAt) < 0) {
 				next.push({ startsAt: range.startsAt, endsAt: block.startsAt });
 			}
-			if (isAfter(range.endsAt, block.endsAt)) {
+			if (Temporal.Instant.compare(range.endsAt, block.endsAt) > 0) {
 				next.push({ startsAt: block.endsAt, endsAt: range.endsAt });
 			}
 		}
@@ -187,7 +193,9 @@ export function clip(
 		const startsAt = latest(range.startsAt, window.startsAt);
 		const endsAt = earliest(range.endsAt, window.endsAt);
 
-		return isAfter(endsAt, startsAt) ? [{ startsAt, endsAt }] : [];
+		return Temporal.Instant.compare(endsAt, startsAt) > 0
+			? [{ startsAt, endsAt }]
+			: [];
 	});
 }
 
@@ -324,7 +332,8 @@ function maximalWindows({
 
 		const endsAt = segments[end].endsAt;
 		const previous = windows[windows.length - 1];
-		if (previous && !isBefore(previous.endsAt, endsAt)) continue;
+		if (previous && Temporal.Instant.compare(previous.endsAt, endsAt) >= 0)
+			continue;
 
 		windows.push({ startsAt: segment.startsAt, endsAt, userIds });
 	}
@@ -342,7 +351,7 @@ export function durationMinutes(range: TimeRange) {
 /** Whether `inner` is fully inside `outer`, sharing an edge included. */
 export function contains(outer: TimeRange, inner: TimeRange) {
 	return (
-		!isAfter(outer.startsAt, inner.startsAt) &&
-		!isBefore(outer.endsAt, inner.endsAt)
+		Temporal.Instant.compare(outer.startsAt, inner.startsAt) <= 0 &&
+		Temporal.Instant.compare(outer.endsAt, inner.endsAt) >= 0
 	);
 }

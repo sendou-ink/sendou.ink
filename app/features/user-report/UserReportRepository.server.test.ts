@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, test } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as UserReportFactory from "~/db/seed/factories/UserReportFactory";
 import * as Seasons from "~/features/mmr/core/Seasons";
-import { daysAgo } from "~/utils/dates";
 import * as UserReportRepository from "./UserReportRepository.server";
 
 const users = UserFactory.pool();
@@ -130,6 +129,10 @@ describe("UserReportRepository.countSince", () => {
 			{ createdAt: sub(new Date(), { hours: 2 }) },
 		);
 
-		expect(await UserReportRepository.countSince(daysAgo(1))).toBe(1);
+		expect(
+			await UserReportRepository.countSince(
+				Temporal.Now.instant().subtract({ hours: 24 }),
+			),
+		).toBe(1);
 	});
 });

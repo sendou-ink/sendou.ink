@@ -35,7 +35,6 @@ import {
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
-import { isPast } from "~/utils/dates";
 import { ogPageImage } from "~/utils/meta-tags";
 import { CALENDAR_PAGE, LAN_MAP_PAGE, navIconUrl } from "~/utils/urls";
 import { whenAttached } from "~/utils/when-attached";
@@ -320,7 +319,11 @@ function ClockHeader(props: {
 	hiddenShown: boolean;
 	class?: string;
 }) {
-	const isInThePast = () => isPast(props.toDate ?? props.date);
+	const isInThePast = () =>
+		Temporal.Instant.compare(
+			props.toDate ?? props.date,
+			Temporal.Now.instant(),
+		) < 0;
 	const timeOptions: Intl.DateTimeFormatOptions = {
 		hour: "numeric",
 		minute: "numeric",

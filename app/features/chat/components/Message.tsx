@@ -11,7 +11,6 @@ import {
 } from "~/features/user-card/components/UserCard";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import { daysAgo, isBefore } from "~/utils/dates";
 import { chatStickerUrl, customChatImageUrl } from "~/utils/urls";
 import { Avatar } from "../../../components/Avatar";
 import { SendouButton } from "../../../components/elements/Button";
@@ -697,7 +696,11 @@ function MessageTimestamp(props: { createdAt: Temporal.Instant }) {
 		minute: "numeric",
 	});
 	const text = () => {
-		const moreThanDayAgo = isBefore(props.createdAt, daysAgo(1));
+		const moreThanDayAgo =
+			Temporal.Instant.compare(
+				props.createdAt,
+				Temporal.Now.instant().subtract({ hours: 24 }),
+			) < 0;
 
 		return moreThanDayAgo
 			? dateTimeFormatter().format(props.createdAt)

@@ -15,7 +15,6 @@ import { matchEndedEarly } from "~/features/tournament-bracket/core/engine";
 import { useMatchStation } from "~/features/tournament-stations/match-stations-context";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { instantToDate } from "~/utils/dates";
 import type { Unpacked } from "~/utils/types";
 import {
 	tournamentMatchPage,
@@ -630,7 +629,7 @@ interface MatchTimerInnerProps {
 }
 
 function MatchTimerInner(props: MatchTimerInnerProps) {
-	const startedAtDate = () => instantToDate(props.startedAt);
+	const startedAtDate = () => new Date(props.startedAt.epochMilliseconds);
 	const now = useAutoRerender("minute", () => ({ alignTo: startedAtDate() }));
 
 	const elapsedMinutes = () =>

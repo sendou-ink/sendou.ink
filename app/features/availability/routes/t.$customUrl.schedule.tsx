@@ -35,7 +35,6 @@ import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
-import { isAfter } from "~/utils/dates";
 import { EVENTS_PAGE } from "~/utils/urls";
 import * as mutations from "../api/schedule-mutations";
 import type { TeamScheduleData } from "../api/schedule-queries";
@@ -321,7 +320,8 @@ function TeamEvents(props: { week: WeekData }) {
 
 	// an event that already started can no longer pass the form's start time validation
 	const canEditEvent = (event: TeamEventData) =>
-		canEdit() && isAfter(event.startsAt, Temporal.Now.instant());
+		canEdit() &&
+		Temporal.Instant.compare(event.startsAt, Temporal.Now.instant()) > 0;
 
 	return (
 		<Show when={props.week.teamEvents.length > 0 || canEdit()}>

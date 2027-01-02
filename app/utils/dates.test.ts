@@ -11,37 +11,13 @@ import {
 import { instantToSeconds } from "~/db/database-time";
 import {
 	calendarDaysFrom,
-	dateToYYYYMMDDInTimeZone,
 	formatDistanceToNow,
 	localTimeZone,
 	nextFullHour,
 	utcOffsetPeriods,
-	weekNumberToDate,
 	weekNumberToDateRange,
 	zonesReadSameClock,
 } from "./dates";
-
-describe("weekNumberToDate", () => {
-	// the bug only manifests west of UTC
-	const originalTimezone = process.env.TZ;
-	beforeAll(() => {
-		process.env.TZ = "America/Los_Angeles";
-	});
-	afterAll(() => {
-		if (originalTimezone === undefined) {
-			delete process.env.TZ;
-		} else {
-			process.env.TZ = originalTimezone;
-		}
-	});
-
-	test("returns the Monday of the ISO week regardless of server timezone", () => {
-		// ISO week 1 of 2024 starts on Monday 2024-01-01
-		const start = weekNumberToDate({ week: 1, year: 2024 });
-
-		expect(start.toISOString().slice(0, 10)).toBe("2024-01-01");
-	});
-});
 
 describe("weekNumberToDateRange", () => {
 	// a timezone west of UTC observing DST
@@ -58,6 +34,13 @@ describe("weekNumberToDateRange", () => {
 	});
 
 	const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+	test("starts on the Monday of the ISO week regardless of server timezone", () => {
+		// ISO week 1 of 2024 starts on Monday 2024-01-01
+		const { startTime } = weekNumberToDateRange({ week: 1, year: 2024 });
+
+		expect(startTime.toISOString().slice(0, 10)).toBe("2024-01-01");
+	});
 
 	test("spans exactly seven days even when the week contains a DST transition", () => {
 		// US spring-forward Sunday 2025-03-09 falls inside ISO week 10 (Mon 03-03 .. Mon 03-10)
@@ -195,20 +178,6 @@ describe("zonesReadSameClock", () => {
 		},
 	])("$why: $expected", ({ a, b, expected }) => {
 		expect(zonesReadSameClock(a, b, FROM)).toBe(expected);
-	});
-});
-
-describe("dateToYYYYMMDDInTimeZone", () => {
-	const SUNDAY_EVENING_IN_LOS_ANGELES = new Date("2026-11-02T05:21:00.000Z");
-
-	test.each([
-		{ timeZone: "UTC", expected: "2026-11-02" },
-		{ timeZone: "America/Los_Angeles", expected: "2026-11-01" },
-		{ timeZone: "Asia/Tokyo", expected: "2026-11-02" },
-	])("$timeZone", ({ timeZone, expected }) => {
-		expect(
-			dateToYYYYMMDDInTimeZone(SUNDAY_EVENING_IN_LOS_ANGELES, timeZone),
-		).toBe(expected);
 	});
 });
 

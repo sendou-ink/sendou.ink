@@ -2,7 +2,6 @@ import * as R from "remeda";
 import type { TeamPickSettings } from "~/db/tables-json";
 import { modesShort, rankedModesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort } from "~/modules/in-game-lists/types";
-import { isAfter } from "~/utils/dates";
 import { SHORT_NANOID_LENGTH } from "~/utils/id";
 import type { Tables } from "../../db/tables";
 import * as Seasons from "../mmr/core/Seasons";
@@ -77,7 +76,7 @@ export function tournamentInWeaponReportingWindow({
 		? previousSeason.ends
 		: previousSeason.starts;
 
-	return isAfter(tournamentStartTime, windowStart);
+	return Temporal.Instant.compare(tournamentStartTime, windowStart) > 0;
 }
 
 /** Day the league round's sets are playable from, or null when the round has no such time (or the tournament is no league). */

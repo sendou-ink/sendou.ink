@@ -2,7 +2,6 @@ import type { StartRequestEvent } from "@solidjs/vite-plugin";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { daysAgo } from "~/utils/dates";
 import { withNoUser } from "~/utils/Test";
 import { tournamentLandingMiddleware } from "./tournament-landing-middleware.server";
 
@@ -29,7 +28,7 @@ describe("tournamentLandingMiddleware", () => {
 	test("redirects to the page the tournament opens on", async () => {
 		const { id } = await TournamentFactory.create({
 			authorId: organizerId(),
-			startTimes: [daysAgo(-1)],
+			startTimes: [Temporal.Now.instant().add({ hours: 24 })],
 		});
 
 		expect(await locationOf(String(id))).toBe(`/to/${id}/info`);

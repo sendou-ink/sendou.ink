@@ -11,7 +11,6 @@ import { ADMIN_ID } from "~/features/admin/admin-constants";
 import * as Availability from "~/features/availability/core/Availability";
 import { serializeLutiDiv } from "~/features/scrims/scrims-utils";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
-import { daysAgo } from "~/utils/dates";
 import { toDBBoolean } from "~/utils/sql";
 import { scrimPage } from "~/utils/urls";
 import type { Factories } from "./helpers/factories";
@@ -688,7 +687,7 @@ function createTournament(factories: Factories) {
 	return factories.TournamentFactory.create({
 		authorId: ADMIN_ID,
 		name: TOURNAMENT_NAME,
-		startTimes: [daysAgo(-1)],
+		startTimes: [Temporal.Now.instant().add({ hours: 24 })],
 		mapPoolMaps: TOURNAMENT_MAP_POOL,
 	});
 }

@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import * as Progression from "~/features/tournament-bracket/core/Progression";
-import { databaseTimestampToInstant } from "~/utils/dates";
 import type { ValidationCtx } from "~/utils/schema";
 import {
 	defaultBracketsFormValues,
@@ -238,7 +237,7 @@ describe("progressionToFormValues + formValuesToInputBrackets", () => {
 			RR_TO_SE_WITH_UNDERGROUND[0],
 			{
 				...RR_TO_SE_WITH_UNDERGROUND[1],
-				startTime: databaseTimestampToInstant(1735689600),
+				startTime: Temporal.Instant.fromEpochMilliseconds(1735689600 * 1000),
 			},
 			RR_TO_SE_WITH_UNDERGROUND[2],
 		];
@@ -444,7 +443,7 @@ describe("shiftBracketStartTimes", () => {
 			RR_TO_SE_WITH_UNDERGROUND[0],
 			{
 				...RR_TO_SE_WITH_UNDERGROUND[1],
-				startTime: databaseTimestampToInstant(1735689600),
+				startTime: Temporal.Instant.fromEpochMilliseconds(1735689600 * 1000),
 			},
 			RR_TO_SE_WITH_UNDERGROUND[2],
 		]);

@@ -1,6 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
 import type { ServerEvent } from "~/features/events/events-types";
-import { databaseTimestampToInstant } from "~/utils/dates";
 import {
 	type ChatClient,
 	createChatClient,
@@ -13,7 +12,7 @@ import type {
 	RouteChatRoom,
 } from "./chat-types";
 
-const LONG_AGO = databaseTimestampToInstant(1);
+const LONG_AGO = Temporal.Instant.fromEpochMilliseconds(1 * 1000);
 
 const READ_DEBOUNCE_MS = 20;
 
@@ -37,7 +36,7 @@ function room(overrides: Partial<ChatRoomListItem> = {}): ChatRoomListItem {
 		participants: [],
 		noteSentimentByUserId: {},
 		labelByUserId: {},
-		expiresAt: databaseTimestampToInstant(2_000_000_000),
+		expiresAt: Temporal.Instant.fromEpochMilliseconds(2_000_000_000 * 1000),
 		inactive: false,
 		canPost: true,
 		unreadCount: 0,
@@ -59,7 +58,7 @@ function message(
 		type: null,
 		contents: "hello",
 		publicId: `public-${overrides.id ?? 1}`,
-		createdAt: databaseTimestampToInstant(1_700_000_000),
+		createdAt: Temporal.Instant.fromEpochMilliseconds(1_700_000_000 * 1000),
 		author: authorUserId === null ? null : author(authorUserId),
 		...overrides,
 	};

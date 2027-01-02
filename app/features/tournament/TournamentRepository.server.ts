@@ -29,7 +29,6 @@ import type * as StreamQueue from "~/features/tournament-stream-queue/core/Strea
 import * as TournamentStreamQueueRepository from "~/features/tournament-stream-queue/TournamentStreamQueueRepository.server";
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import { isSupporter } from "~/modules/permissions/utils";
-import { databaseTimestampNow, daysAgo, isAfter } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	calendarEventStartTime,
@@ -393,7 +392,10 @@ function latestTeamIdByDuplicatedUserId(
 			if (existing) {
 				duplicatedUserIds.add(member.userId);
 			}
-			if (!existing || isAfter(member.createdAt, existing.joinedAt)) {
+			if (
+				!existing ||
+				Temporal.Instant.compare(member.createdAt, existing.joinedAt) > 0
+			) {
 				latestByUserId.set(member.userId, {
 					teamId: team.id,
 					joinedAt: member.createdAt,
@@ -906,7 +908,11 @@ export function findAllForShowcase() {
 				.select(({ fn }) => [fn.countAll<number>().as("count")])
 				.as("vodCount"),
 		])
-		.where("CalendarEventDate.startsAt", ">", daysAgo(7))
+		.where(
+			"CalendarEventDate.startsAt",
+			">",
+			Temporal.Now.instant().subtract({ hours: 24 * 7 }),
+		)
 		.orderBy("CalendarEventDate.startsAt", "asc")
 		.$narrowType<{ teamsCount: NotNull; membersCount: NotNull }>()
 		.execute();
@@ -1604,7 +1610,7 @@ export async function searchByName({
 	minStartTime?: Temporal.Instant;
 	maxStartTime?: Temporal.Instant;
 }) {
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
 	const distanceFromNow = sql<number>`abs("CalendarEventDate"."startsAt" - ${now})`;
 	// window function: next up is the next of all matches, not only of those within the limit
 	const nextUpStartsAt = sql<number>`min(case when "CalendarEventDate"."startsAt" - ${now} >= ${TOURNAMENT_ONGOING_WINDOW_IN_SECONDS} then "CalendarEventDate"."startsAt" end) over ()`;
@@ -1748,7 +1754,11 @@ export async function findRunningTournamentIds() {
 		.select("Tournament.id")
 		.where("Tournament.isFinalized", "=", 0)
 		.where("CalendarEventDate.startsAt", "<", Temporal.Now.instant())
-		.where("CalendarEventDate.startsAt", ">", daysAgo(2))
+		.where(
+			"CalendarEventDate.startsAt",
+			">",
+			Temporal.Now.instant().subtract({ hours: 24 * 2 }),
+		)
 		.where(tournamentHasStarted)
 		.where(settingsFlag("isTest"), "is not", 1)
 		.execute();

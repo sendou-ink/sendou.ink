@@ -1,6 +1,5 @@
 import type { Locator } from "@playwright/test";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
-import { daysAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import type { Factories } from "./factories";
 import { expect } from "./playwright";
@@ -16,7 +15,7 @@ export function inHours(hours: number) {
 }
 
 export function inDays(days: number) {
-	return daysAgo(-days);
+	return Temporal.Now.instant().add({ hours: 24 * days });
 }
 
 /** The Twitch account `LiveStreamFactory` gives a user's stream. */

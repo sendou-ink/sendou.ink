@@ -10,7 +10,6 @@ import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { shortStageName } from "~/modules/in-game-lists/stage-ids";
 import type { StageId } from "~/modules/in-game-lists/types";
-import { instantToDate, isAfter } from "~/utils/dates";
 import { SPLATOON_3_INK } from "~/utils/urls";
 import type { SplatoonRotationsData } from "../api/front-page-queries";
 import * as queries from "../api/front-page-queries";
@@ -41,7 +40,9 @@ export function SplatoonRotations() {
 
 	const isShown = () =>
 		data().rotations.length > 0 &&
-		!data().rotations.every((rotation) => !isAfter(rotation.endsAt, now()));
+		!data().rotations.every(
+			(rotation) => Temporal.Instant.compare(rotation.endsAt, now()) <= 0,
+		);
 
 	const sortedEntries = createMemo(() => {
 		const rotationsByType = new Map<
@@ -59,8 +60,9 @@ export function SplatoonRotations() {
 			}
 
 			const isCurrent =
-				!isAfter(rotation.startsAt, now()) && isAfter(rotation.endsAt, now());
-			const isNext = isAfter(rotation.startsAt, now());
+				Temporal.Instant.compare(rotation.startsAt, now()) <= 0 &&
+				Temporal.Instant.compare(rotation.endsAt, now()) > 0;
+			const isNext = Temporal.Instant.compare(rotation.startsAt, now()) > 0;
 
 			if (!isCurrent && !isNext) continue;
 
@@ -131,7 +133,7 @@ export function SplatoonRotations() {
 
 function useNow(initialNow: () => Temporal.Instant) {
 	const now = useAutoRerender("minute", () => ({
-		alignTo: instantToDate(initialNow()),
+		alignTo: new Date(initialNow().epochMilliseconds),
 	}));
 	// the first tick renders the query's time, the same on the server and in the hydration render
 	let firstNowMs: number | undefined;
@@ -150,7 +152,7 @@ function rotationProgress(
 	now: Temporal.Instant,
 	{ startsAt, endsAt }: RotationFromLoader,
 ) {
-	if (!isAfter(endsAt, now)) return null;
+	if (Temporal.Instant.compare(endsAt, now) <= 0) return null;
 
 	const totalSeconds = startsAt.until(endsAt).total("seconds");
 	const elapsedSeconds = startsAt.until(now).total("seconds");

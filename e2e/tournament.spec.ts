@@ -1,7 +1,6 @@
 import { instantToSeconds } from "~/db/database-time";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import * as Availability from "~/features/availability/core/Availability";
-import { databaseTimestampToDate } from "~/utils/dates";
 import {
 	expect,
 	impersonate,
@@ -100,8 +99,8 @@ test.describe("Tournament", () => {
 		// a lone single elimination bracket is the estimator's two hour case
 		await expect(tournamentPage.locators.estimatedEnd).toHaveAttribute(
 			"datetime",
-			databaseTimestampToDate(
-				instantToSeconds(startsAt.add({ hours: 2 })),
+			new Date(
+				instantToSeconds(startsAt.add({ hours: 2 })) * 1000,
 			).toISOString(),
 		);
 	});

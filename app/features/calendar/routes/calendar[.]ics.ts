@@ -1,7 +1,6 @@
 import * as R from "remeda";
 import * as v from "valibot";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
-import { daysAgo } from "~/utils/dates";
 import { safeJSONParse } from "~/utils/schema";
 import * as CalendarRepository from "../CalendarRepository.server";
 import { calendarFiltersSearchParamsSchema } from "../calendar-schemas";
@@ -18,8 +17,10 @@ export const GET = async ({ request }: HandlerArgs) => {
 	const filters = resolveFilters(request);
 
 	const events = await CalendarRepository.findAllBetweenTwoTimestamps({
-		startTime: daysAgo(SLACK_DAYS),
-		endTime: daysAgo(-(FEED_DAYS + SLACK_DAYS)),
+		startTime: Temporal.Now.instant().subtract({ hours: 24 * SLACK_DAYS }),
+		endTime: Temporal.Now.instant().add({
+			hours: 24 * (FEED_DAYS + SLACK_DAYS),
+		}),
 	});
 
 	const filtered = CalendarEvent.applyFilters(events, filters);

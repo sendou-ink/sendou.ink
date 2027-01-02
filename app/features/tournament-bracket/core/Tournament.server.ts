@@ -16,14 +16,7 @@ import { getTentativeTier } from "~/features/tournament-organization/core/tentat
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import { LRUCache } from "~/modules/cache";
 import { hasPermission } from "~/modules/permissions/utils";
-import {
-	daysAgo,
-	epochMilliseconds,
-	isAfter,
-	isBefore,
-	isPast,
-	type PointInTime,
-} from "~/utils/dates";
+import { epochMilliseconds, type PointInTime } from "~/utils/dates";
 import { type Params, redirect } from "~/utils/http";
 import {
 	notFound,
@@ -251,7 +244,8 @@ export function canSeeTournamentFriendCodes({
 	const friendCodeVisibilityDays = ctx.settings.isLeague ? 120 : 30;
 	const tournamentStartedRecently =
 		epochMilliseconds(ctx.startsAt) >
-		daysAgo(friendCodeVisibilityDays).epochMilliseconds;
+		Temporal.Now.instant().subtract({ hours: 24 * friendCodeVisibilityDays })
+			.epochMilliseconds;
 
 	return tournamentStartedRecently && hasPermission(ctx, "ORGANIZE", user);
 }
@@ -699,8 +693,10 @@ function mostRecentStartTime(tournament: Tournament) {
 		...actualBracketStartTimes,
 	];
 
+	const now = Temporal.Now.instant();
+
 	return allStartTimes
-		.filter(isPast)
+		.filter((startTime) => Temporal.Instant.compare(startTime, now) < 0)
 		.sort((a, b) => Temporal.Instant.compare(b, a))[0];
 }
 
@@ -713,7 +709,9 @@ function hasImminentBracket(tournament: Tournament) {
 
 	return tournament.ctx.settings.bracketProgression.some(
 		({ startTime }) =>
-			startTime && isAfter(startTime, now) && !isAfter(startTime, opensAt),
+			startTime &&
+			Temporal.Instant.compare(startTime, now) > 0 &&
+			Temporal.Instant.compare(startTime, opensAt) <= 0,
 	);
 }
 
@@ -727,7 +725,9 @@ function isTournamentLive(tournament: Tournament) {
 	});
 	const latestStartTime = mostRecentStartTime(tournament);
 
-	return Boolean(latestStartTime && !isBefore(latestStartTime, cutoff));
+	return Boolean(
+		latestStartTime && Temporal.Instant.compare(latestStartTime, cutoff) >= 0,
+	);
 }
 
 /** Evicts no longer live tournaments (e.g. abandoned ones whose latest day started over 6 hours ago). */

@@ -5,7 +5,6 @@ import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.s
 import * as UserReportRepository from "~/features/user-report/UserReportRepository.server";
 import { sendHelpdeskDiscordWebhook } from "~/modules/discord-webhook.server";
 import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
-import { daysAgo } from "~/utils/dates";
 import { Routine } from "./routine.server";
 
 /** Posts the site staff's daily recap (helpdesk, image queue, user reports, SendouQ cancels) to Discord, also when nothing is waiting. */
@@ -13,7 +12,7 @@ export const HelpdeskRecapRoutine = new Routine({
 	name: "HelpdeskRecap",
 	func: async () => {
 		const t = await getFixedTForLanguage("en-US", ["helpdesk"]);
-		const dayAgo = daysAgo(1);
+		const dayAgo = Temporal.Now.instant().subtract({ hours: 24 });
 
 		sendHelpdeskDiscordWebhook(
 			HelpdeskRecap.build({

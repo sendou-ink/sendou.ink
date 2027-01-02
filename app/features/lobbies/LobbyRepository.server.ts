@@ -7,7 +7,6 @@ import type { AssociationVisibility } from "~/features/associations/associations
 import * as Visibility from "~/features/associations/core/Visibility";
 import { actorIdOrNull } from "~/features/auth/core/user.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
-import { isAfter } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
 import {
 	commonUserSelect,
@@ -568,7 +567,7 @@ export async function findAllForIndex() {
 	const ownIds = new Set(own.map((row) => row.id));
 	const notOwn = (row: { id: number }) => !ownIds.has(row.id);
 	const hasStarted = (row: { startsAt: Temporal.Instant }) =>
-		!isAfter(row.startsAt, now);
+		Temporal.Instant.compare(row.startsAt, now) <= 0;
 
 	return {
 		running: [...own.filter(hasStarted), ...running.filter(notOwn)].map(mapRow),

@@ -36,7 +36,6 @@ import * as Series from "~/features/tournament-organization/core/Series";
 import { getTentativeTier } from "~/features/tournament-organization/core/tentativeTiers.server";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
-import { daysAgo, isBefore, isPast, monthsAgo } from "~/utils/dates";
 import { isDeepEqual } from "~/utils/deep-equal";
 import { invariant } from "~/utils/invariant";
 import {
@@ -252,7 +251,11 @@ function findAllBetweenTwoTimestampsMapped(
 		rows.map((row) => {
 			const tags = calendarEventTags(row);
 
-			const isPastEvent = isBefore(row.startsAt, daysAgo(1));
+			const isPastEvent =
+				Temporal.Instant.compare(
+					row.startsAt,
+					Temporal.Now.instant().subtract({ hours: 24 }),
+				) < 0;
 			const tentativeTier =
 				row.tier === null &&
 				row.organizationId !== null &&
@@ -374,7 +377,9 @@ export async function findAllUpcomingWithVenue() {
 					eb(
 						eb.fn.max("CalendarEventDate.startsAt"),
 						">=",
-						daysAgo(LAN_MAP_EVENT_SHOWN_FOR_DAYS),
+						Temporal.Now.instant().subtract({
+							hours: 24 * LAN_MAP_EVENT_SHOWN_FOR_DAYS,
+						}),
 					),
 				]),
 				eb.and([
@@ -382,7 +387,9 @@ export async function findAllUpcomingWithVenue() {
 					eb(
 						sql<Temporal.Instant>`max(${eb.fn.max("CalendarEventDate.startsAt")}, coalesce(${latestBracketStartTime()}, 0))`,
 						">=",
-						daysAgo(LAN_MAP_TOURNAMENT_SHOWN_FOR_DAYS),
+						Temporal.Now.instant().subtract({
+							hours: 24 * LAN_MAP_TOURNAMENT_SHOWN_FOR_DAYS,
+						}),
 					),
 				]),
 			]),
@@ -470,6 +477,7 @@ export async function findById(
 	if (!firstRow) return null;
 
 	const startTimes = [firstRow, ...rest].map((row) => row.startsAt);
+	const now = Temporal.Now.instant();
 
 	return {
 		...firstRow,
@@ -478,8 +486,15 @@ export async function findById(
 		startsAt: undefined,
 		permissions: {
 			EDIT: [firstRow.authorId],
-			DELETE: isPast(startTimes[0]) ? [] : [firstRow.authorId],
-			REPORT_WINNERS: startTimes.every(isPast) ? [firstRow.authorId] : [],
+			DELETE:
+				Temporal.Instant.compare(startTimes[0], now) < 0
+					? []
+					: [firstRow.authorId],
+			REPORT_WINNERS: startTimes.every(
+				(startTime) => Temporal.Instant.compare(startTime, now) < 0,
+			)
+				? [firstRow.authorId]
+				: [],
 		},
 	};
 }
@@ -562,7 +577,11 @@ export async function findRecentTournamentsByOrganizerUserId(userId: number) {
 				),
 			]),
 		)
-		.where("CalendarEventDate.startsAt", ">=", monthsAgo(12))
+		.where(
+			"CalendarEventDate.startsAt",
+			">=",
+			Temporal.Now.zonedDateTimeISO("UTC").subtract({ months: 12 }).toInstant(),
+		)
 		.groupBy("CalendarEvent.id")
 		.orderBy("startsAt", "desc")
 		.execute();

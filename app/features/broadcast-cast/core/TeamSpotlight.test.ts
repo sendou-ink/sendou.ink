@@ -2,7 +2,6 @@ import * as R from "remeda";
 import { describe, expect, test } from "vitest";
 import * as Engine from "~/features/tournament-bracket/core/engine";
 import type { BracketData } from "~/features/tournament-bracket/core/engine/types";
-import { databaseTimestampToInstant } from "~/utils/dates";
 import * as TeamSpotlight from "./TeamSpotlight";
 
 describe("TeamSpotlight.build", () => {
@@ -330,7 +329,9 @@ function game(
 		winnerTeamId,
 		mode,
 		stageId: 1 as const,
-		createdAt: databaseTimestampToInstant(reportedAfterSeconds),
+		createdAt: Temporal.Instant.fromEpochMilliseconds(
+			reportedAfterSeconds * 1000,
+		),
 	};
 }
 

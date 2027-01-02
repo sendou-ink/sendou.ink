@@ -8,7 +8,6 @@ import * as Bans from "~/features/ban/core/Bans.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
-import { daysAgo } from "~/utils/dates";
 import { LimitReachedError } from "~/utils/errors";
 import {
 	commonUserJsonObject,
@@ -366,7 +365,11 @@ export async function countRecentByAuthorId(
 		.selectFrom("HelpdeskPost")
 		.select((eb) => eb.fn.countAll<number>().as("count"))
 		.where("HelpdeskPost.authorId", "=", authorId)
-		.where("HelpdeskPost.createdAt", ">", daysAgo(1))
+		.where(
+			"HelpdeskPost.createdAt",
+			">",
+			Temporal.Now.instant().subtract({ hours: 24 }),
+		)
 		.executeTakeFirstOrThrow();
 
 	return row.count;

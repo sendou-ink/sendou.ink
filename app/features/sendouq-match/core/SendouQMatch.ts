@@ -1,7 +1,6 @@
 import type { DBBoolean } from "~/db/tables";
 import type { TierName } from "~/features/mmr/mmr-constants";
 import { SENDOUQ_BEST_OF } from "~/features/sendouq/q-constants";
-import { isAfter, monthsAgo } from "~/utils/dates";
 
 export function score(match: {
 	mapList: Array<{ winnerGroupId: number | null }>;
@@ -81,7 +80,12 @@ export function canSeeFriendCodes(args: {
 	if (args.isStaff) return true;
 	if (!args.isParticipant) return false;
 
-	return isAfter(args.matchCreatedAt, monthsAgo(1));
+	return (
+		Temporal.Instant.compare(
+			args.matchCreatedAt,
+			Temporal.Now.zonedDateTimeISO("UTC").subtract({ months: 1 }).toInstant(),
+		) > 0
+	);
 }
 
 /** Tier a group held when its match started, from the snapshot taken then (thresholds shift with the season's distribution). `undefined` for matches predating the snapshot. */

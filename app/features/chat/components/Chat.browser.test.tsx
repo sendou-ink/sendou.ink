@@ -9,7 +9,6 @@ import type { LoggedInUser } from "~/features/auth/core/user";
 import type { EventsReadyState } from "~/features/events/events-client";
 import type { UserCardData } from "~/features/user-card/user-card-types";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
-import { databaseTimestampToInstant } from "~/utils/dates";
 import { render } from "~/utils/test-render";
 import { cooldownsPersisted } from "../chat-persisted";
 import type {
@@ -147,7 +146,7 @@ function createMessage(
 		type: null,
 		contents: "Hello world",
 		publicId: "publicid-1",
-		createdAt: databaseTimestampToInstant(1700000000),
+		createdAt: Temporal.Instant.fromEpochMilliseconds(1700000000 * 1000),
 		author: ALICE,
 		...overrides,
 	};
@@ -1996,7 +1995,9 @@ describe("Chat", () => {
 					type: "tournament",
 					name: "Squid Sprint 19",
 					logoUrl: "/static-assets/img/logo.png",
-					startsAt: databaseTimestampToInstant(1_900_000_000),
+					startsAt: Temporal.Instant.fromEpochMilliseconds(
+						1_900_000_000 * 1000,
+					),
 					teamsCount: 12,
 					status: "UPCOMING",
 				});
@@ -2441,7 +2442,7 @@ describe("Chat", () => {
 					id: 2,
 					publicId: "p2",
 					contents: "unread",
-					createdAt: databaseTimestampToInstant(1700000060),
+					createdAt: Temporal.Instant.fromEpochMilliseconds(1700000060 * 1000),
 				}),
 			],
 			{ firstUnreadMessageId: 2 },
@@ -2461,13 +2462,13 @@ describe("Chat", () => {
 				id: 2,
 				publicId: "p2",
 				contents: "second",
-				createdAt: databaseTimestampToInstant(1700000060),
+				createdAt: Temporal.Instant.fromEpochMilliseconds(1700000060 * 1000),
 			}),
 			createMessage({
 				id: 3,
 				publicId: "p3",
 				contents: "after a pause",
-				createdAt: databaseTimestampToInstant(1700000400),
+				createdAt: Temporal.Instant.fromEpochMilliseconds(1700000400 * 1000),
 			}),
 			createMessage({
 				id: 4,
@@ -2475,7 +2476,7 @@ describe("Chat", () => {
 				authorUserId: 2,
 				author: bob,
 				contents: "someone else",
-				createdAt: databaseTimestampToInstant(1700000420),
+				createdAt: Temporal.Instant.fromEpochMilliseconds(1700000420 * 1000),
 			}),
 		]);
 

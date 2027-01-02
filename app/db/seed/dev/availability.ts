@@ -1,7 +1,6 @@
 import { addDays, addWeeks, subMonths } from "date-fns";
 import type { TimeRange } from "~/features/availability/availability-types";
 import * as Availability from "~/features/availability/core/Availability";
-import { dateToYYYYMMDD, isBefore } from "~/utils/dates";
 import * as AvailabilityWeekFactory from "../factories/AvailabilityWeekFactory";
 import * as TeamEventFactory from "../factories/TeamEventFactory";
 import type { SeededMisc } from "./misc";
@@ -305,8 +304,8 @@ async function seedWeek({
 	const commitmentSlots = commitments.filter(
 		(commitment) =>
 			commitment.userId === schedule.userId &&
-			!isBefore(commitment.startsAt, weekStartsAt) &&
-			isBefore(commitment.startsAt, weekEndsAt),
+			Temporal.Instant.compare(commitment.startsAt, weekStartsAt) >= 0 &&
+			Temporal.Instant.compare(commitment.startsAt, weekEndsAt) < 0,
 	);
 
 	await AvailabilityWeekFactory.create({
@@ -381,6 +380,6 @@ function datesOfWeek(weekStartsAt: Temporal.Instant, timezone: string) {
 	);
 
 	return Array.from({ length: 8 }, (_, index) =>
-		dateToYYYYMMDD(addDays(monday, index)),
+		addDays(monday, index).toISOString().slice(0, 10),
 	);
 }

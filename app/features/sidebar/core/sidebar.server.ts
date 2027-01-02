@@ -36,7 +36,6 @@ import {
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
 import { cache, ttl } from "~/utils/cache.server";
-import { daysAgo, isAfter, isBefore } from "~/utils/dates";
 import type { CommonUser } from "~/utils/kysely.server";
 import { avatarUrl, BLANK_IMAGE_URL, teamPage, userPage } from "~/utils/urls";
 import * as StreamRanking from "./StreamRanking";
@@ -277,12 +276,14 @@ async function combinedStreams(): Promise<SidebarStream[]> {
 	}
 
 	const now = Temporal.Now.instant();
-	const windowEndsAt = daysAgo(-UPCOMING_TOURNAMENT_WINDOW_DAYS);
+	const windowEndsAt = Temporal.Now.instant().add({
+		hours: 24 * UPCOMING_TOURNAMENT_WINDOW_DAYS,
+	});
 	for (const event of upcomingTournaments) {
 		const effectiveTier = event.tier ?? event.tentativeTier;
 		if (effectiveTier === null) continue;
-		if (isBefore(event.startsAt, now)) continue;
-		if (isAfter(event.startsAt, windowEndsAt)) continue;
+		if (Temporal.Instant.compare(event.startsAt, now) < 0) continue;
+		if (Temporal.Instant.compare(event.startsAt, windowEndsAt) > 0) continue;
 		if (event.hidden) continue;
 
 		const membersPerTeam = event.minMembersPerTeam ?? 4;

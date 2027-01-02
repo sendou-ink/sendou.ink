@@ -6,7 +6,6 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import type { TournamentSettings } from "~/db/tables-json";
 import type { StreamPlatform } from "~/features/live-streams/live-streams-constants";
-import { databaseTimestampToInstant } from "~/utils/dates";
 
 const { mockGetUsersByLogin, mockGetArchiveVideos, mockFindRecentLiveStreams } =
 	vi.hoisted(() => ({
@@ -107,8 +106,8 @@ describe("syncTournamentVods", () => {
 
 			const [vod] = await findAllVods();
 			expect(vod.checkAfter).toEqual(
-				databaseTimestampToInstant(
-					MATCH_START_SECONDS - 600 + retentionDays * 24 * 60 * 60,
+				Temporal.Instant.fromEpochMilliseconds(
+					(MATCH_START_SECONDS - 600 + retentionDays * 24 * 60 * 60) * 1000,
 				),
 			);
 		},

@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import type { MatchStatus } from "~/features/tournament-bracket/core/engine/status";
-import { databaseTimestampToInstant } from "~/utils/dates";
 import * as StreamQueue from "./StreamQueue";
 
 const channel = { platform: "TWITCH" as const, account: "sendouink" };
@@ -299,11 +298,15 @@ describe("StreamQueue.historyWith", () => {
 			StreamQueue.historyWith(null, {
 				matchId: 1,
 				channel,
-				timestamp: databaseTimestampToInstant(100),
+				timestamp: Temporal.Instant.fromEpochMilliseconds(100 * 1000),
 			}),
 		).toEqual({
 			castedMatchHistory: [
-				{ ...channel, matchId: 1, timestamp: databaseTimestampToInstant(100) },
+				{
+					...channel,
+					matchId: 1,
+					timestamp: Temporal.Instant.fromEpochMilliseconds(100 * 1000),
+				},
 			],
 		});
 	});
@@ -315,9 +318,13 @@ describe("StreamQueue.historyWith", () => {
 					platform: "TWITCH" as const,
 					account: "other",
 					matchId: 1,
-					timestamp: databaseTimestampToInstant(50),
+					timestamp: Temporal.Instant.fromEpochMilliseconds(50 * 1000),
 				},
-				{ ...channel, matchId: 2, timestamp: databaseTimestampToInstant(60) },
+				{
+					...channel,
+					matchId: 2,
+					timestamp: Temporal.Instant.fromEpochMilliseconds(60 * 1000),
+				},
 			],
 		};
 
@@ -325,12 +332,20 @@ describe("StreamQueue.historyWith", () => {
 			StreamQueue.historyWith(current, {
 				matchId: 1,
 				channel,
-				timestamp: databaseTimestampToInstant(100),
+				timestamp: Temporal.Instant.fromEpochMilliseconds(100 * 1000),
 			}),
 		).toEqual({
 			castedMatchHistory: [
-				{ ...channel, matchId: 2, timestamp: databaseTimestampToInstant(60) },
-				{ ...channel, matchId: 1, timestamp: databaseTimestampToInstant(100) },
+				{
+					...channel,
+					matchId: 2,
+					timestamp: Temporal.Instant.fromEpochMilliseconds(60 * 1000),
+				},
+				{
+					...channel,
+					matchId: 1,
+					timestamp: Temporal.Instant.fromEpochMilliseconds(100 * 1000),
+				},
 			],
 		});
 	});

@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { databaseTimestampToInstant } from "~/utils/dates";
 import { render } from "~/utils/test-render";
 import { MatchTimeline, type TimelineMap } from "./MatchTimeline";
 
@@ -45,7 +44,7 @@ function renderTimeline(scoreboard: Partial<Scoreboard>) {
 				{
 					stageId: 1,
 					mode: "SZ",
-					timestamp: databaseTimestampToInstant(0),
+					timestamp: Temporal.Instant.fromEpochMilliseconds(0),
 					winner: "ALPHA",
 					rosters: { alpha: [], bravo: [] },
 					scoreboard: {

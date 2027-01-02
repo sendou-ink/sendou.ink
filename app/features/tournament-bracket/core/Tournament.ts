@@ -23,7 +23,7 @@ import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueu
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import { hasPermission } from "~/modules/permissions/utils";
-import { isPast, latest } from "~/utils/dates";
+import { latest } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
 import { assertUnreachable } from "~/utils/types";
@@ -1171,17 +1171,31 @@ export class Tournament {
 	/** Regular check-in = check-in for the whole tournament. */
 	get regularCheckInIsOpen() {
 		return (
-			isPast(this.regularCheckInStartsAt) && !isPast(this.regularCheckInEndsAt)
+			Temporal.Instant.compare(
+				this.regularCheckInStartsAt,
+				Temporal.Now.instant(),
+			) < 0 &&
+			Temporal.Instant.compare(
+				this.regularCheckInEndsAt,
+				Temporal.Now.instant(),
+			) >= 0
 		);
 	}
 
 	get regularCheckInHasEnded() {
-		return isPast(this.ctx.startsAt);
+		return (
+			Temporal.Instant.compare(this.ctx.startsAt, Temporal.Now.instant()) < 0
+		);
 	}
 
 	/** Also true once check-in has ended. */
 	get regularCheckInStartInThePast() {
-		return isPast(this.regularCheckInStartsAt);
+		return (
+			Temporal.Instant.compare(
+				this.regularCheckInStartsAt,
+				Temporal.Now.instant(),
+			) < 0
+		);
 	}
 
 	get regularCheckInStartsAt() {
@@ -1203,7 +1217,12 @@ export class Tournament {
 	get registrationOpen() {
 		if (this.isInvitational) return false;
 
-		return !isPast(this.registrationClosesAt);
+		return (
+			Temporal.Instant.compare(
+				this.registrationClosesAt,
+				Temporal.Now.instant(),
+			) >= 0
+		);
 	}
 
 	/** Always open while running; once finalized only while the start time is inside the current season plus adjacent off-season. */
@@ -1278,7 +1297,10 @@ export class Tournament {
 
 		const checkInStartsAt = this.bracketCheckInStartsAt(bracketIdx);
 
-		return Boolean(checkInStartsAt && !isPast(checkInStartsAt));
+		return Boolean(
+			checkInStartsAt &&
+				Temporal.Instant.compare(checkInStartsAt, Temporal.Now.instant()) >= 0,
+		);
 	}
 
 	/**
@@ -1311,8 +1333,12 @@ export class Tournament {
 
 		if (bracket.startTime) {
 			const checkInOpen =
-				isPast(this.bracketCheckInStartsAt(bracketIdx)!) &&
-				!isPast(bracket.startTime);
+				Temporal.Instant.compare(
+					this.bracketCheckInStartsAt(bracketIdx)!,
+					Temporal.Now.instant(),
+				) < 0 &&
+				Temporal.Instant.compare(bracket.startTime, Temporal.Now.instant()) >=
+					0;
 
 			if (!checkInOpen) return false;
 		}

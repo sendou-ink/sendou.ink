@@ -1,4 +1,3 @@
-import { monthsAgo } from "~/utils/dates";
 import * as ChatRepository from "../features/chat/ChatRepository.server";
 import { logger } from "../utils/logger";
 import { Routine } from "./routine.server";
@@ -11,7 +10,9 @@ export const CloseExpiredChatRoomsRoutine = new Routine({
 		const deletedCount = await ChatRepository.deleteOrphanedRooms();
 
 		const closedCount = await ChatRepository.closeExpiredRooms(
-			monthsAgo(CLOSE_AFTER_EXPIRY_MONTHS),
+			Temporal.Now.zonedDateTimeISO("UTC")
+				.subtract({ months: CLOSE_AFTER_EXPIRY_MONTHS })
+				.toInstant(),
 		);
 
 		logger.info(

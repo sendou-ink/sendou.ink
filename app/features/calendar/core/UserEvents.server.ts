@@ -13,7 +13,6 @@ import { scrimsSearchParams } from "~/features/scrims/scrims-search-params";
 import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalendarEventRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
-import { daysAgo } from "~/utils/dates";
 import type { CommonUser } from "~/utils/kysely.server";
 import {
 	LOBBIES_ICON_URL,
@@ -137,7 +136,7 @@ function findUpcomingTeamEvents(userId: number) {
 	return AvailabilityRepository.findAllUpcomingTeamEventsByUserId({
 		userId,
 		startsAt: Temporal.Now.instant(),
-		endsAt: daysAgo(-TEAM_EVENT_WINDOW_DAYS),
+		endsAt: Temporal.Now.instant().add({ hours: 24 * TEAM_EVENT_WINDOW_DAYS }),
 	});
 }
 
@@ -148,7 +147,7 @@ function findUpcomingLeagueMatches(userId: number) {
 		startsAt: Temporal.Now.instant().subtract({
 			hours: LEAGUE_MATCH_STARTED_GRACE_HOURS,
 		}),
-		endsAt: daysAgo(-TEAM_EVENT_WINDOW_DAYS),
+		endsAt: Temporal.Now.instant().add({ hours: 24 * TEAM_EVENT_WINDOW_DAYS }),
 	});
 }
 
@@ -156,7 +155,9 @@ function findUpcomingLeagueMatches(userId: number) {
 function findUpcomingLobbies(userId: number) {
 	return LobbyRepository.findAllUpcomingByUserId({
 		userId,
-		startsBefore: daysAgo(-UPCOMING_LOBBY_WINDOW_DAYS),
+		startsBefore: Temporal.Now.instant().add({
+			hours: 24 * UPCOMING_LOBBY_WINDOW_DAYS,
+		}),
 	});
 }
 

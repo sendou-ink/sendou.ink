@@ -19,7 +19,6 @@ import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
-import { instantToDate } from "~/utils/dates";
 import { formatMinutesSeconds } from "~/utils/duration";
 import { ogPageImage } from "~/utils/meta-tags";
 import { inGameNameWithoutDiscriminator } from "~/utils/strings";
@@ -109,7 +108,10 @@ function Countdown(props: { expiresAt: Temporal.Instant }) {
 	const now = useAutoRerender("second");
 
 	const secondsLeft = () =>
-		Math.max(0, differenceInSeconds(instantToDate(props.expiresAt), now()));
+		Math.max(
+			0,
+			differenceInSeconds(new Date(props.expiresAt.epochMilliseconds), now()),
+		);
 
 	let lastRevalidatedAt: number | null = null;
 	let isRevalidating = false;

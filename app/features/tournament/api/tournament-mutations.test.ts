@@ -21,7 +21,6 @@ import {
 } from "~/features/tournament-bracket/tournament-bracket-utils";
 import * as TournamentLFGRepository from "~/features/tournament-lfg/TournamentLFGRepository.server";
 import { tournamentLFGChannel } from "~/features/tournament-lfg/tournament-lfg-utils";
-import { daysAgo } from "~/utils/dates";
 import { callMutation, callMutationAnswer } from "~/utils/Test";
 import { errorToastMessageOf } from "~/utils/toasts.server";
 import * as SavedCalendarEventRepository from "../SavedCalendarEventRepository.server";
@@ -145,7 +144,7 @@ describe("joinTeam", () => {
 	test("joining a team unsaves the tournament", async () => {
 		const tournament = await TournamentFactory.create({
 			authorId: users.id(1),
-			startTimes: [daysAgo(-7)],
+			startTimes: [Temporal.Now.instant().add({ hours: 24 * 7 })],
 		});
 		const team = await TournamentTeamFactory.create({
 			tournamentId: tournament.id,
@@ -257,7 +256,7 @@ describe("joinTeam", () => {
 		async ({ memberCount, isLooking }) => {
 			const tournament = await TournamentFactory.create({
 				authorId: users.id(1),
-				startTimes: [daysAgo(-7)],
+				startTimes: [Temporal.Now.instant().add({ hours: 24 * 7 })],
 			});
 			const team = await TournamentTeamFactory.create(
 				{ tournamentId: tournament.id, memberUserIds: users.ids(memberCount) },
@@ -317,7 +316,7 @@ const scenario = async ({
 
 	const tournament = await TournamentFactory.create({
 		authorId: captain.id,
-		startTimes: [daysAgo(-7)],
+		startTimes: [Temporal.Now.instant().add({ hours: 24 * 7 })],
 		requireInGameNames,
 	});
 
@@ -469,7 +468,7 @@ describe("leaveTeam", () => {
 		const [captain, ...teammates] = await UserFactory.createMany(3);
 		const tournament = await TournamentFactory.create({
 			authorId: captain.id,
-			startTimes: [daysAgo(-7)],
+			startTimes: [Temporal.Now.instant().add({ hours: 24 * 7 })],
 			isTest,
 		});
 		await TournamentTeamFactory.create({
@@ -572,7 +571,7 @@ describe("upsertTeam", () => {
 		const [owner] = await UserFactory.createMany(1);
 		const tournament = await TournamentFactory.create({
 			authorId: owner.id,
-			startTimes: [daysAgo(-7)],
+			startTimes: [Temporal.Now.instant().add({ hours: 24 * 7 })],
 		});
 		await TournamentTeamFactory.create({
 			tournamentId: tournament.id,

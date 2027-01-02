@@ -6,7 +6,7 @@
 import * as R from "remeda";
 import type { Tables } from "~/db/tables";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
-import { daysAgo, earliest, isBefore, latest } from "~/utils/dates";
+import { earliest, latest } from "~/utils/dates";
 import type { SerializeFrom } from "~/utils/types";
 import * as AvailabilityRepository from "../AvailabilityRepository.server";
 import { AVAILABILITY } from "../availability-constants";
@@ -182,7 +182,7 @@ export async function registrationAvailability({
 		timezone,
 		AVAILABILITY.WEEK_HORIZON - 1,
 	);
-	if (!isBefore(tournament.startsAt, horizon.endsAt)) {
+	if (Temporal.Instant.compare(tournament.startsAt, horizon.endsAt) >= 0) {
 		return {
 			beyondHorizon: {
 				opensAt: Availability.weekStartsAt(tournament.startsAt, timezone, -1),
@@ -333,9 +333,11 @@ export async function windowSchedules({
 	viewerId: number | null;
 }) {
 	// the horizon's last week starts at the current week's start at the latest, so nothing inside it reaches this far
-	const horizonEndsAt = daysAgo(-7 * AVAILABILITY.WEEK_HORIZON);
-	const withinHorizon = windows.filter((window) =>
-		isBefore(window.startsAt, horizonEndsAt),
+	const horizonEndsAt = Temporal.Now.instant().add({
+		hours: 24 * 7 * AVAILABILITY.WEEK_HORIZON,
+	});
+	const withinHorizon = windows.filter(
+		(window) => Temporal.Instant.compare(window.startsAt, horizonEndsAt) < 0,
 	);
 
 	if (

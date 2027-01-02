@@ -14,7 +14,6 @@ import {
 	isLinkableLobby,
 	SCANNER_LOBBIES,
 } from "~/features/scanner/scanner-types";
-import { daysAgo } from "~/utils/dates";
 import {
 	isMemberOfMatch,
 	isOpponentOfMatch,
@@ -881,7 +880,9 @@ async function findMergeCandidate(
 		storedDataById: Map<number, ScannerMatch>;
 	},
 ) {
-	const createdAfter = daysAgo(MERGE_CANDIDATE_CREATED_AT_WINDOW_DAYS);
+	const createdAfter = Temporal.Now.instant().subtract({
+		hours: 24 * MERGE_CANDIDATE_CREATED_AT_WINDOW_DAYS,
+	});
 
 	const playedAtWindow = { hours: 24 * MERGE_CANDIDATE_PLAYED_AT_WINDOW_DAYS };
 

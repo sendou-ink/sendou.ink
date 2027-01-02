@@ -5,7 +5,6 @@ import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOr
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { CAST_PRODUCER_RULES } from "~/features/broadcast-cast/broadcast-cast-constants";
 import type { CastBroadcastSettings } from "~/features/broadcast-cast/broadcast-cast-types";
-import { daysAgo } from "~/utils/dates";
 import * as BroadcastRepository from "./BroadcastRepository.server";
 import { DEFAULT_BROADCAST_SETTINGS } from "./broadcast-constants";
 import * as Producer from "./core/Producer";
@@ -145,7 +144,7 @@ describe("BroadcastRepository new broadcast settings", () => {
 		const next = await createBroadcastKey({ organizationId });
 		await BroadcastRepository.insertChatRoomIfMissing({
 			...next,
-			expiresAt: daysAgo(-7),
+			expiresAt: Temporal.Now.instant().add({ hours: 24 * 7 }),
 		});
 
 		expect((await BroadcastRepository.findByChannel(next))?.settings).toEqual({
@@ -189,7 +188,7 @@ describe("BroadcastRepository new broadcast settings", () => {
 		const key = await createBroadcastKey({ organizationId });
 		await BroadcastRepository.insertChatRoomIfMissing({
 			...key,
-			expiresAt: daysAgo(-7),
+			expiresAt: Temporal.Now.instant().add({ hours: 24 * 7 }),
 		});
 
 		expect((await BroadcastRepository.findByChannel(key))?.settings).toEqual(

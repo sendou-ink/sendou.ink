@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { databaseTimestampToInstant } from "~/utils/dates";
 import * as Seasons from "../mmr/core/Seasons";
 import type { ParsedBracket } from "../tournament-bracket/core/Progression";
 import { testTournament } from "../tournament-bracket/core/tests/test-utils";
@@ -32,7 +31,8 @@ const teamForOrdering = (
 		options.avgSeedingSkillOrdinal === undefined
 			? 100
 			: options.avgSeedingSkillOrdinal,
-	createdAt: options.createdAt ?? databaseTimestampToInstant(id),
+	createdAt:
+		options.createdAt ?? Temporal.Instant.fromEpochMilliseconds(id * 1000),
 	startingBracketIdx: options.startingBracketIdx ?? null,
 });
 
@@ -134,11 +134,11 @@ const ORDERING_RULES: {
 		teams: [
 			teamForOrdering(2, {
 				avgSeedingSkillOrdinal: null,
-				createdAt: databaseTimestampToInstant(100),
+				createdAt: Temporal.Instant.fromEpochMilliseconds(100 * 1000),
 			}),
 			teamForOrdering(1, {
 				avgSeedingSkillOrdinal: 100,
-				createdAt: databaseTimestampToInstant(200),
+				createdAt: Temporal.Instant.fromEpochMilliseconds(200 * 1000),
 			}),
 		],
 		expectedIds: [1, 2],
@@ -146,8 +146,12 @@ const ORDERING_RULES: {
 	{
 		rule: "registration time breaks a tie",
 		teams: [
-			teamForOrdering(1, { createdAt: databaseTimestampToInstant(100) }),
-			teamForOrdering(2, { createdAt: databaseTimestampToInstant(200) }),
+			teamForOrdering(1, {
+				createdAt: Temporal.Instant.fromEpochMilliseconds(100 * 1000),
+			}),
+			teamForOrdering(2, {
+				createdAt: Temporal.Instant.fromEpochMilliseconds(200 * 1000),
+			}),
 		],
 		expectedIds: [1, 2],
 	},

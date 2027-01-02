@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { userAsyncLocalStorage } from "~/features/auth/core/user-context.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { dateToYYYYMMDD } from "~/utils/dates";
 import { PAGE_VIEW_HEADER } from "./analytics-constants";
 import * as DailyCounters from "./core/DailyCounters.server";
 import * as DailyCounterRepository from "./DailyCounterRepository.server";
@@ -70,7 +69,7 @@ describe("pageViewMiddleware", () => {
 			expect(next).not.toHaveBeenCalled();
 			expect(
 				await DailyCounterRepository.findCountsByDay(
-					dateToYYYYMMDD(new Date()),
+					Temporal.Now.plainDateISO("UTC").toString(),
 				),
 			).toEqual(expected);
 		},
@@ -99,7 +98,9 @@ describe("pageViewMiddleware", () => {
 		expect(await response.text()).toBe("page");
 		expect(next).toHaveBeenCalledOnce();
 		expect(
-			await DailyCounterRepository.findCountsByDay(dateToYYYYMMDD(new Date())),
+			await DailyCounterRepository.findCountsByDay(
+				Temporal.Now.plainDateISO("UTC").toString(),
+			),
 		).toEqual({});
 	});
 });

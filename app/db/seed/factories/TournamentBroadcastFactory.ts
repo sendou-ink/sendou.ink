@@ -10,7 +10,6 @@ import type {
 	CastBroadcastSettings,
 	CastProducerState,
 } from "~/features/broadcast-cast/broadcast-cast-types";
-import { daysAgo } from "~/utils/dates";
 import { defineFactory } from "../core/defineFactory";
 
 type InsertArgs = Parameters<
@@ -27,7 +26,7 @@ export const { create } = defineFactory({
 	defaults: ({ seq }) => ({
 		channel: { platform: "TWITCH" as const, account: `broadcast_${seq}` },
 		rules: CAST_PRODUCER_RULES,
-		expiresAt: daysAgo(-7),
+		expiresAt: Temporal.Now.instant().add({ hours: 24 * 7 }),
 	}),
 	insert: (args: InsertArgs) =>
 		BroadcastRepository.insertChatRoomIfMissing(args),

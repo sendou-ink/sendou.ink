@@ -6,7 +6,6 @@ import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalend
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { refreshTentativeTiersCache } from "~/features/tournament-organization/core/tentativeTiers.server";
-import { daysAgo, isAfter } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
 import type {
@@ -134,7 +133,13 @@ function resolveFinalizationSeason(tournament: Tournament) {
 	if (!season) return undefined;
 
 	// seasons closed for a long while can't be changed even by a sluggishly finalized tournament
-	if (!isAfter(season.ends, daysAgo(1))) return undefined;
+	if (
+		Temporal.Instant.compare(
+			season.ends,
+			Temporal.Now.instant().subtract({ hours: 24 }),
+		) <= 0
+	)
+		return undefined;
 
 	return season.nth;
 }

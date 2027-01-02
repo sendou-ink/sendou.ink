@@ -5,7 +5,6 @@ import {
 	getVideosByIds,
 	MAX_VIDEO_IDS_PER_REQUEST,
 } from "~/modules/twitch/vods";
-import { daysAgo } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import { Routine } from "./routine.server";
 
@@ -56,7 +55,9 @@ async function refreshTournamentVods() {
 		await TournamentMatchVodRepository.saveTwitchVideoCheck({
 			removedVideoIds,
 			foundVideos,
-			nextCheckAfter: daysAgo(-RECHECK_INTERVAL_DAYS),
+			nextCheckAfter: Temporal.Now.instant().add({
+				hours: 24 * RECHECK_INTERVAL_DAYS,
+			}),
 		});
 
 		removedCount += removedVideoIds.length;

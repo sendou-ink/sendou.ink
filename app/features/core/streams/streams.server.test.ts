@@ -12,10 +12,6 @@ import {
 	tournamentFromDB,
 } from "~/features/tournament-bracket/core/Tournament.server";
 import {
-	databaseTimestampNow,
-	databaseTimestampToInstant,
-} from "~/utils/dates";
-import {
 	fetchRunningTournamentStreams,
 	getLiveTournamentStreamAccounts,
 	getLiveTournamentStreams,
@@ -107,9 +103,9 @@ describe("getLiveTournamentStreams", () => {
 	});
 
 	test("a league set inside its live window with a member streaming is one entry", async () => {
-		const scheduledAt = databaseTimestampToInstant(
-			databaseTimestampNow() + 10 * 60,
-		);
+		const scheduledAt = Temporal.Now.instant()
+			.add({ minutes: 10 })
+			.round({ smallestUnit: "second", roundingMode: "floor" });
 		const { league, match } = await runningLeagueSet({ scheduledAt });
 
 		const streams = getLiveTournamentStreams(
@@ -184,9 +180,9 @@ describe("getUpcomingLeagueCastStreams", () => {
 	});
 
 	test("a set marked for cast shows as upcoming at its agreed time", async () => {
-		const scheduledAt = databaseTimestampToInstant(
-			databaseTimestampNow() + DAY,
-		);
+		const scheduledAt = Temporal.Now.instant()
+			.add({ seconds: DAY })
+			.round({ smallestUnit: "second", roundingMode: "floor" });
 		const { match } = await runningLeagueSet({
 			scheduledAt,
 			castAccount: "league_cast",

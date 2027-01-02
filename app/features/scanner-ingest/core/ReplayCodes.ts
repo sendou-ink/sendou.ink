@@ -4,7 +4,6 @@
  * worth showing only while it still opens.
  */
 import * as Patches from "~/features/builds/core/Patches";
-import { isAfter } from "~/utils/dates";
 
 const REPLAY_VIEWABLE_DAYS = 30;
 
@@ -29,7 +28,8 @@ export function isViewable({
 	uploadedAt: Temporal.Instant;
 	now: Temporal.Instant;
 }): boolean {
-	if (!isAfter(uploadedAt, viewableUploadedAfter(now))) return false;
+	if (Temporal.Instant.compare(uploadedAt, viewableUploadedAfter(now)) <= 0)
+		return false;
 
 	return Patches.currentAt(uploadedAt) === Patches.currentAt(now);
 }

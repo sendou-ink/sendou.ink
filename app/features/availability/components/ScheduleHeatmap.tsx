@@ -5,7 +5,6 @@ import type { TeamData } from "~/features/team/api/team-queries";
 import { getMemberRoleType } from "~/features/team/team-utils";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { isAfter } from "~/utils/dates";
 import type { TeamScheduleData } from "../api/schedule-queries";
 import { AVAILABILITY } from "../availability-constants";
 import type { DayTimeRange, TimeRange } from "../availability-types";
@@ -450,5 +449,8 @@ function dayIndexOf(
 	time: Temporal.Instant,
 	days: Array<{ startsAt: Temporal.Instant }>,
 ) {
-	return R.findLastIndex(days, (day) => !isAfter(day.startsAt, time));
+	return R.findLastIndex(
+		days,
+		(day) => Temporal.Instant.compare(day.startsAt, time) <= 0,
+	);
 }

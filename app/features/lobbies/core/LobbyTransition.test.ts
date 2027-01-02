@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { databaseTimestampToInstant } from "~/utils/dates";
 import type { LobbyParticipantStatus } from "../lobbies-constants";
 import * as LobbyTransition from "./LobbyTransition";
 import { setOf } from "./tests/fixtures";
@@ -16,7 +15,7 @@ function participants(
 	return Array.from({ length: count }, (_, i) => ({
 		userId: firstId + i,
 		status: "CHECKED_IN" as LobbyParticipantStatus,
-		joinedAt: databaseTimestampToInstant(firstId + i),
+		joinedAt: Temporal.Instant.fromEpochMilliseconds((firstId + i) * 1000),
 		isDroppingAfterSet: false,
 		isSittingOut: false,
 		...overrides,
@@ -516,28 +515,28 @@ describe("LobbyTransition.waitlist", () => {
 });
 
 describe("LobbyTransition.slotWinners", () => {
-	const PRIORITY_ENDS_AT = databaseTimestampToInstant(1000);
+	const PRIORITY_ENDS_AT = Temporal.Instant.fromEpochMilliseconds(1000 * 1000);
 	const queue = [1, 2, 3];
 
 	test.each([
 		{
 			why: "head confirms, decided early",
 			confirmed: [[1, 10]],
-			now: databaseTimestampToInstant(50),
+			now: Temporal.Instant.fromEpochMilliseconds(50 * 1000),
 			slots: 1,
 			expected: [1],
 		},
 		{
 			why: "only the third confirms, waits for the window",
 			confirmed: [[3, 10]],
-			now: databaseTimestampToInstant(50),
+			now: Temporal.Instant.fromEpochMilliseconds(50 * 1000),
 			slots: 1,
 			expected: [],
 		},
 		{
 			why: "third gets it when the window ends",
 			confirmed: [[3, 10]],
-			now: databaseTimestampToInstant(1000),
+			now: Temporal.Instant.fromEpochMilliseconds(1000 * 1000),
 			slots: 1,
 			expected: [3],
 		},
@@ -547,14 +546,14 @@ describe("LobbyTransition.slotWinners", () => {
 				[3, 10],
 				[2, 20],
 			],
-			now: databaseTimestampToInstant(1000),
+			now: Temporal.Instant.fromEpochMilliseconds(1000 * 1000),
 			slots: 1,
 			expected: [2],
 		},
 		{
 			why: "two slots: second confirming is certain",
 			confirmed: [[2, 10]],
-			now: databaseTimestampToInstant(50),
+			now: Temporal.Instant.fromEpochMilliseconds(50 * 1000),
 			slots: 2,
 			expected: [2],
 		},
@@ -564,7 +563,7 @@ describe("LobbyTransition.slotWinners", () => {
 				[3, 1100],
 				[2, 1200],
 			],
-			now: databaseTimestampToInstant(1300),
+			now: Temporal.Instant.fromEpochMilliseconds(1300 * 1000),
 			slots: 1,
 			expected: [3],
 		},
@@ -574,7 +573,7 @@ describe("LobbyTransition.slotWinners", () => {
 				[1, 1100],
 				[3, 900],
 			],
-			now: databaseTimestampToInstant(1300),
+			now: Temporal.Instant.fromEpochMilliseconds(1300 * 1000),
 			slots: 1,
 			expected: [3],
 		},
@@ -586,7 +585,7 @@ describe("LobbyTransition.slotWinners", () => {
 				confirmedAtByUserId: new Map(
 					confirmed.map(([userId, seconds]) => [
 						userId,
-						databaseTimestampToInstant(seconds),
+						Temporal.Instant.fromEpochMilliseconds(seconds * 1000),
 					]),
 				),
 				priorityEndsAt: PRIORITY_ENDS_AT,

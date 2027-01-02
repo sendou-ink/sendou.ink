@@ -7,7 +7,6 @@ import type {
 	BracketData,
 	MatchData,
 } from "~/features/tournament-bracket/core/engine/types";
-import { isPast } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
 import { showsOneGroupAtATime } from "../../tournament-bracket-utils";
@@ -150,7 +149,11 @@ export abstract class Bracket {
 	/** Evaluated on access as it depends on the current time and a bracket can be built (and cached) long before its start time. */
 	get canBeStarted() {
 		if (!this.participantsReady) return false;
-		if (this.startTime && !isPast(this.startTime)) return false;
+		if (
+			this.startTime &&
+			Temporal.Instant.compare(this.startTime, Temporal.Now.instant()) >= 0
+		)
+			return false;
 		if (this.sources) return true;
 
 		return this.tournament.regularCheckInHasEnded;

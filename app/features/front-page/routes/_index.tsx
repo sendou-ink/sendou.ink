@@ -18,7 +18,6 @@ import { leaderboardsPage } from "~/features/leaderboards/leaderboards-urls";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "~/styles/front.module.css";
-import { isAfter, monthsAgo } from "~/utils/dates";
 import {
 	CALENDAR_PAGE,
 	LUTI_PAGE,
@@ -56,7 +55,8 @@ function useSeasonData() {
 	const season = Seasons.next() ?? Seasons.currentOrPrevious()!;
 	const previousSeason = Seasons.previous();
 
-	const isInFuture = isAfter(season.starts, Temporal.Now.instant());
+	const isInFuture =
+		Temporal.Instant.compare(season.starts, Temporal.Now.instant()) > 0;
 	const isShowingPreviousSeason = previousSeason?.nth === season.nth;
 
 	return { season, isInFuture, isShowingPreviousSeason };
@@ -145,7 +145,13 @@ function WelcomeBanner() {
 	const isShown = () => {
 		const createdAt = user()?.createdAt;
 		const isNewUser =
-			createdAt && Temporal.Instant.compare(createdAt, monthsAgo(6)) > 0;
+			createdAt &&
+			Temporal.Instant.compare(
+				createdAt,
+				Temporal.Now.zonedDateTimeISO("UTC")
+					.subtract({ months: 6 })
+					.toInstant(),
+			) > 0;
 
 		return !user() || isNewUser;
 	};

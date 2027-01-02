@@ -2,7 +2,6 @@ import * as R from "remeda";
 import { AVAILABILITY } from "~/features/availability/availability-constants";
 import type { TimeRange } from "~/features/availability/availability-types";
 import * as Availability from "~/features/availability/core/Availability";
-import { isAfter, isBefore } from "~/utils/dates";
 import * as Scrim from "./core/Scrim";
 import { LUTI_DIVS, SCRIM } from "./scrims-constants";
 import type { LutiDiv, ScrimPost } from "./scrims-types";
@@ -95,11 +94,15 @@ export function requestStarts({
 	now: Temporal.Instant;
 }): Array<Temporal.Instant> {
 	if (!post.rangeEndsAt) {
-		return isBefore(post.startsAt, now) ? [now] : [post.startsAt];
+		return Temporal.Instant.compare(post.startsAt, now) < 0
+			? [now]
+			: [post.startsAt];
 	}
 
 	const starts = generateTimeOptions(post.startsAt, post.rangeEndsAt);
-	const upcoming = starts.filter((startsAt) => !isBefore(startsAt, now));
+	const upcoming = starts.filter(
+		(startsAt) => Temporal.Instant.compare(startsAt, now) >= 0,
+	);
 
 	return upcoming.length > 0 ? upcoming : starts;
 }
@@ -112,21 +115,22 @@ export function relistedTimes({
 	post: Pick<ScrimPost, "startsAt" | "rangeEndsAt">;
 	now: Temporal.Instant;
 }): Pick<ScrimPost, "startsAt" | "rangeEndsAt"> | null {
-	if (!isBefore(post.startsAt, now)) {
+	if (Temporal.Instant.compare(post.startsAt, now) >= 0) {
 		return { startsAt: post.startsAt, rangeEndsAt: post.rangeEndsAt };
 	}
 	if (!post.rangeEndsAt) return null;
 
 	const firstUpcoming = requestStarts({ post, now }).find(
-		(startsAt) => !isBefore(startsAt, now),
+		(startsAt) => Temporal.Instant.compare(startsAt, now) >= 0,
 	);
 	if (firstUpcoming === undefined) return null;
 
 	return {
 		startsAt: firstUpcoming,
-		rangeEndsAt: isBefore(firstUpcoming, post.rangeEndsAt)
-			? post.rangeEndsAt
-			: null,
+		rangeEndsAt:
+			Temporal.Instant.compare(firstUpcoming, post.rangeEndsAt) < 0
+				? post.rangeEndsAt
+				: null,
 	};
 }
 
@@ -162,7 +166,7 @@ export function generateTimeOptions(
 		roundingIncrement: 30,
 		roundingMode: "ceil",
 	});
-	while (!isAfter(halfHour, to)) {
+	while (Temporal.Instant.compare(halfHour, to) <= 0) {
 		halfHours.push(halfHour);
 		halfHour = halfHour.add({ minutes: 30 });
 	}

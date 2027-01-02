@@ -11,7 +11,6 @@ import type { DB, DBBoolean, Tables, TablesInsertable } from "~/db/tables";
 import { actorId, actorIdOrNull } from "~/features/auth/core/user.server";
 import { AVAILABILITY } from "~/features/availability/availability-constants";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
-import { isAfter, isBefore } from "~/utils/dates";
 import {
 	ConcurrentModificationError,
 	DuplicateEntryError,
@@ -804,8 +803,9 @@ export async function findPendingOverlapsForUsers({
 
 		const postInvolvesUser = post.users.some((u) => userIdSet.has(u.id));
 		const postIntervalOverlaps =
-			!isAfter(post.startsAt, endTime) &&
-			!isBefore(post.rangeEndsAt ?? post.startsAt, startTime);
+			Temporal.Instant.compare(post.startsAt, endTime) <= 0 &&
+			Temporal.Instant.compare(post.rangeEndsAt ?? post.startsAt, startTime) >=
+				0;
 		if (postInvolvesUser && postIntervalOverlaps) {
 			posts.push({
 				id: post.id,
@@ -821,8 +821,8 @@ export async function findPendingOverlapsForUsers({
 			);
 			if (
 				requestInvolvesUser &&
-				!isBefore(effectiveAt, startTime) &&
-				!isAfter(effectiveAt, endTime)
+				Temporal.Instant.compare(effectiveAt, startTime) >= 0 &&
+				Temporal.Instant.compare(effectiveAt, endTime) <= 0
 			) {
 				requestIds.push(request.id);
 			}
@@ -895,9 +895,9 @@ export async function findUserScrims(userId: number): Promise<SidebarScrim[]> {
 		.filter((post) =>
 			Scrim.isAccepted(post)
 				? Scrim.isParticipating(post, userId) &&
-					!isBefore(post.startsAt, startsAfter)
+					Temporal.Instant.compare(post.startsAt, startsAfter) >= 0
 				: !post.isScheduledForFuture ||
-					!isBefore(post.rangeEndsAt ?? post.startsAt, now),
+					Temporal.Instant.compare(post.rangeEndsAt ?? post.startsAt, now) >= 0,
 		)
 		.map((post) => {
 			const isAccepted = Scrim.isAccepted(post);

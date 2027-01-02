@@ -11,7 +11,6 @@ import {
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import * as Availability from "~/features/availability/core/Availability";
-import { daysAgo, instantToDate } from "~/utils/dates";
 import { calendarEventPage } from "~/utils/urls";
 import { localDay } from "./helpers/calendar-slot";
 import type { Factories } from "./helpers/factories";
@@ -384,7 +383,7 @@ test.describe("Calendar events", () => {
 	}) => {
 		const event = await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
-			startTimes: [daysAgo(1)],
+			startTimes: [Temporal.Now.instant().subtract({ hours: 24 })],
 		});
 		await impersonate(page);
 
@@ -401,7 +400,7 @@ test.describe("Calendar events", () => {
 	}) => {
 		const event = await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
-			startTimes: [daysAgo(-1)],
+			startTimes: [Temporal.Now.instant().add({ hours: 24 })],
 		});
 		await impersonate(page, NZAP_TEST_ID);
 
@@ -425,7 +424,7 @@ test.describe("Reporting winners", () => {
 	}) => {
 		const event = await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
-			startTimes: [daysAgo(1)],
+			startTimes: [Temporal.Now.instant().subtract({ hours: 24 })],
 		});
 		const reportWinners = new ReportWinnersPage(page);
 		const calendarEvent = new CalendarEventPage(page);
@@ -471,7 +470,7 @@ test.describe("Reporting winners", () => {
 	}) => {
 		const event = await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
-			startTimes: [daysAgo(1)],
+			startTimes: [Temporal.Now.instant().subtract({ hours: 24 })],
 		});
 		await impersonate(page);
 		const reportWinners = new ReportWinnersPage(page);
@@ -491,7 +490,7 @@ test.describe("Reporting winners", () => {
 	}) => {
 		const event = await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
-			startTimes: [daysAgo(-1)],
+			startTimes: [Temporal.Now.instant().add({ hours: 24 })],
 		});
 		await impersonate(page);
 
@@ -830,12 +829,12 @@ test.describe("LAN map", () => {
 			await expect(page).toHaveURL(/\/calendar\/\d+/);
 			const eventId = Number(page.url().match(/\/calendar\/(\d+)/)?.[1]);
 
-			const startsAt = instantToDate(
+			const startsAt = new Date(
 				Availability.localToInstant({
 					date: format(enteredDate, "yyyy-MM-dd"),
 					time: "10:00",
 					timezone: VENUE_TIMEZONE,
-				}),
+				}).epochMilliseconds,
 			);
 			const calendarEvent = new CalendarEventPage(page);
 			await expect(calendarEvent.startTime(startsAt).first()).toContainText(
@@ -858,7 +857,7 @@ test.describe("LAN map", () => {
 		page,
 		factories,
 	}) => {
-		const startTimes = [daysAgo(-3)];
+		const startTimes = [Temporal.Now.instant().add({ hours: 24 * 3 })];
 		const helsinki = await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
 			name: "Helsinki LAN",
@@ -930,7 +929,7 @@ test.describe("LAN map", () => {
 			const event = await factories.CalendarEventFactory.create({
 				authorId: ADMIN_ID,
 				name,
-				startTimes: [daysAgo(-inDays)],
+				startTimes: [Temporal.Now.instant().add({ hours: 24 * inDays })],
 			});
 			await factories.CalendarEventVenueFactory.create({
 				eventId: event.id,

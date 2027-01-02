@@ -12,7 +12,6 @@ import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactor
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { daysAgo, isBefore } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { calendarEventPage, tournamentInfoPage } from "~/utils/urls";
 import * as CalendarRepository from "./CalendarRepository.server";
@@ -54,7 +53,9 @@ describe("findRecentTournamentsByOrganizerUserId", () => {
 			authorId: organizerId(),
 			organizationId,
 			name,
-			startTimes: [daysAgo(startedDaysAgo)],
+			startTimes: [
+				Temporal.Now.instant().subtract({ hours: 24 * startedDaysAgo }),
+			],
 		});
 
 	/** Events of no series, newest first, starting from the given day. */
@@ -472,7 +473,7 @@ describe("findAllUpcomingWithVenue", () => {
 	test("links a tournament's venue to the tournament's info page before the start", async () => {
 		const tournament = await TournamentFactory.create({
 			authorId: authorId(),
-			startTimes: [daysAgo(-2)],
+			startTimes: [Temporal.Now.instant().add({ hours: 24 * 2 })],
 		});
 		await CalendarEventVenueFactory.create({ eventId: tournament.eventId });
 
@@ -792,7 +793,9 @@ describe("findById", () => {
 		invariant(found, "expected the event");
 
 		expect(found.startTimes).toHaveLength(2);
-		expect(isBefore(found.startTimes[0], found.startTimes[1])).toBe(true);
+		expect(
+			Temporal.Instant.compare(found.startTimes[0], found.startTimes[1]) < 0,
+		).toBe(true);
 	});
 
 	test.each([
@@ -921,7 +924,7 @@ describe("insert", () => {
 		bracketUrl: "https://sendou.ink",
 		organizationId: null,
 		rules: null,
-		startTimes: [daysAgo(-1)],
+		startTimes: [Temporal.Now.instant().add({ hours: 24 })],
 		badges: [],
 		mapPickingStyle: "AUTO" as const,
 		bracketProgression: null,
@@ -1006,7 +1009,7 @@ describe("insert", () => {
 
 		const listed = await CalendarRepository.findAllBetweenTwoTimestamps({
 			startTime: Temporal.Now.instant(),
-			endTime: daysAgo(-2),
+			endTime: Temporal.Now.instant().add({ hours: 24 * 2 }),
 		});
 		const listedIds = listed
 			.flatMap((time) => time.events)

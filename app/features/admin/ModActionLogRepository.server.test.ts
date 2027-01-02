@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import * as ModActionLogFactory from "~/db/seed/factories/ModActionLogFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { daysAgo } from "~/utils/dates";
 import * as ModActionLogRepository from "./ModActionLogRepository.server";
 
 const users = UserFactory.pool();
@@ -27,12 +26,15 @@ describe("ModActionLogRepository.findByPeriod", () => {
 	});
 
 	test("returns the period's entries newest first with moderator and target", async () => {
-		await logBan(daysAgo(2));
-		await logBan(daysAgo(1));
-		await logBan(daysAgo(40));
+		await logBan(Temporal.Now.instant().subtract({ hours: 24 * 2 }));
+		await logBan(Temporal.Now.instant().subtract({ hours: 24 }));
+		await logBan(Temporal.Now.instant().subtract({ hours: 24 * 40 }));
 
 		const entries = await ModActionLogRepository.findByPeriod({
-			period: { start: daysAgo(30), end: null },
+			period: {
+				start: Temporal.Now.instant().subtract({ hours: 24 * 30 }),
+				end: null,
+			},
 			limit: 10,
 			offset: 0,
 		});
@@ -50,13 +52,13 @@ describe("ModActionLogRepository.findByPeriod", () => {
 	});
 
 	test("leaves out entries at or after the period's end", async () => {
-		const end = daysAgo(5);
-		await logBan(daysAgo(6));
+		const end = Temporal.Now.instant().subtract({ hours: 24 * 5 });
+		await logBan(Temporal.Now.instant().subtract({ hours: 24 * 6 }));
 		await logBan(end);
 
 		expect(
 			await ModActionLogRepository.countByPeriod({
-				start: daysAgo(30),
+				start: Temporal.Now.instant().subtract({ hours: 24 * 30 }),
 				end,
 			}),
 		).toBe(1);
@@ -64,11 +66,14 @@ describe("ModActionLogRepository.findByPeriod", () => {
 
 	test("pages with limit and offset", async () => {
 		for (let day = 1; day <= 3; day++) {
-			await logBan(daysAgo(day));
+			await logBan(Temporal.Now.instant().subtract({ hours: 24 * day }));
 		}
 
 		const secondPage = await ModActionLogRepository.findByPeriod({
-			period: { start: daysAgo(30), end: null },
+			period: {
+				start: Temporal.Now.instant().subtract({ hours: 24 * 30 }),
+				end: null,
+			},
 			limit: 2,
 			offset: 2,
 		});
@@ -88,7 +93,7 @@ describe("ModActionLogRepository.findEarliestCreatedAt", () => {
 
 	test("returns when the oldest entry was logged", async () => {
 		const oldest = Temporal.Instant.from("2025-01-01T00:00:00Z");
-		await logBan(daysAgo(1));
+		await logBan(Temporal.Now.instant().subtract({ hours: 24 }));
 		await logBan(oldest);
 
 		expect(await ModActionLogRepository.findEarliestCreatedAt()).toEqual(

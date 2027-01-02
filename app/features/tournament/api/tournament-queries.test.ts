@@ -12,7 +12,6 @@ import {
 	CAST_ACCOUNT,
 	createUnstartedTournament,
 } from "~/features/tournament-stream-queue/tests/fixtures";
-import { daysAgo } from "~/utils/dates";
 import { readQuery } from "~/utils/Test";
 import * as queries from "./tournament-queries";
 
@@ -356,7 +355,9 @@ describe("tournamentTeamPage subInviteCode", () => {
 	);
 
 	test("is left out before the start, even while registration is open", async () => {
-		const teams = await createTournamentWithTeams([daysAgo(-7)]);
+		const teams = await createTournamentWithTeams([
+			Temporal.Now.instant().add({ hours: 24 * 7 }),
+		]);
 
 		expect(await subInviteCodeOf(teams, playerId())).toBeNull();
 	});

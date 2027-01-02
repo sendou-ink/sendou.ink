@@ -2,12 +2,14 @@ import { beforeEach, describe, expect, test } from "vitest";
 import * as LFGPostFactory from "~/db/seed/factories/LFGPostFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { daysAgo } from "~/utils/dates";
 import { withNoUser, withUserId } from "~/utils/Test";
 import * as LFGRepository from "./LFGRepository.server";
 import { LFG } from "./lfg-constants";
 
-const expired = () => daysAgo(LFG.POST_FRESHNESS_DAYS + 1);
+const expired = () =>
+	Temporal.Now.instant().subtract({
+		hours: 24 * (LFG.POST_FRESHNESS_DAYS + 1),
+	});
 const isFromLastMinute = (time: Temporal.Instant) =>
 	time.until(Temporal.Now.instant()).total("minutes") < 1;
 
@@ -109,7 +111,7 @@ describe("LFGRepository.findBoardPage", () => {
 			const viewer = await UserFactory.create();
 			const { id: ownPostId } = await LFGPostFactory.create(
 				{ type: "PLAYER_FOR_TEAM", authorId: viewer.id },
-				{ updatedAt: daysAgo(1) },
+				{ updatedAt: Temporal.Now.instant().subtract({ hours: 24 }) },
 			);
 			const { id: otherPostId } = await LFGPostFactory.create({
 				type: "PLAYER_FOR_TEAM",

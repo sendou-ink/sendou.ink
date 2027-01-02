@@ -1,5 +1,4 @@
 import { TZDate, tzOffset } from "@date-fns/tz";
-import { format } from "date-fns";
 import type { LanguageCode } from "~/modules/i18n/config";
 
 const MINUTE_MS = 60 * 1000;
@@ -16,7 +15,7 @@ export type PointInTime = Date | number | Temporal.Instant;
 
 export function epochMilliseconds(time: PointInTime) {
 	if (typeof time === "number") {
-		return databaseTimestampToJavascriptTimestamp(time);
+		return time * 1000;
 	}
 
 	return time instanceof Date ? time.getTime() : time.epochMilliseconds;
@@ -81,40 +80,12 @@ function distanceInUnit(ms: number): {
 	return { amount: Math.round(days / AVERAGE_YEAR_DAYS), unit: "year" };
 }
 
-export function databaseTimestampToInstant(timestamp: number) {
-	return Temporal.Instant.fromEpochMilliseconds(
-		databaseTimestampToJavascriptTimestamp(timestamp),
-	);
-}
-
-export function isBefore(time: Temporal.Instant, other: Temporal.Instant) {
-	return Temporal.Instant.compare(time, other) < 0;
-}
-
-export function isAfter(time: Temporal.Instant, other: Temporal.Instant) {
-	return Temporal.Instant.compare(time, other) > 0;
-}
-
-export function isPast(time: Temporal.Instant) {
-	return isBefore(time, Temporal.Now.instant());
-}
-
 export function earliest(...times: [Temporal.Instant, ...Temporal.Instant[]]) {
-	return times.reduce((a, b) => (isBefore(b, a) ? b : a));
+	return times.reduce((a, b) => (Temporal.Instant.compare(b, a) < 0 ? b : a));
 }
 
 export function latest(...times: [Temporal.Instant, ...Temporal.Instant[]]) {
-	return times.reduce((a, b) => (isAfter(b, a) ? b : a));
-}
-
-/** Counted in 24-hour steps. */
-export function daysAgo(days: number) {
-	return Temporal.Now.instant().subtract({ hours: 24 * days });
-}
-
-/** The same day of an earlier month (UTC), or that month's last day. */
-export function monthsAgo(months: number) {
-	return Temporal.Now.zonedDateTimeISO("UTC").subtract({ months }).toInstant();
+	return times.reduce((a, b) => (Temporal.Instant.compare(b, a) > 0 ? b : a));
 }
 
 /** Now rounded up to the full hour on the browser's (or server's) clock. */
@@ -122,27 +93,6 @@ export function nextFullHour() {
 	return Temporal.Now.zonedDateTimeISO()
 		.round({ smallestUnit: "hour", roundingMode: "ceil" })
 		.toInstant();
-}
-
-/** For code that still takes a `Date`. */
-export function instantToDate(time: Temporal.Instant) {
-	return new Date(time.epochMilliseconds);
-}
-
-export function databaseTimestampToDate(timestamp: number) {
-	return new Date(databaseTimestampToJavascriptTimestamp(timestamp));
-}
-
-function databaseTimestampToJavascriptTimestamp(timestamp: number) {
-	return timestamp * 1000;
-}
-
-export function dateToDatabaseTimestamp(date: Date) {
-	return Math.floor(date.getTime() / 1000);
-}
-
-export function databaseTimestampNow() {
-	return dateToDatabaseTimestamp(new Date());
 }
 
 /**
@@ -211,14 +161,7 @@ function calendarDayNumber(date: Date, timeZone: string) {
 }
 
 // https://stackoverflow.com/a/71336659
-/** @internal */
-export function weekNumberToDate({
-	week,
-	year,
-}: {
-	week: number;
-	year: number;
-}) {
+function weekNumberToDate({ week, year }: { week: number; year: number }) {
 	const result = new Date(Date.UTC(year, 0, 4));
 
 	result.setUTCDate(
@@ -244,14 +187,6 @@ export function weekNumberToDateRange({
 	endTime.setUTCDate(endTime.getUTCDate() + 7);
 
 	return { startTime, endTime };
-}
-
-export function dateToYYYYMMDD(date: Date) {
-	return date.toISOString().split("T")[0];
-}
-
-export function dateToYYYYMMDDInTimeZone(date: Date, timeZone: string) {
-	return format(new TZDate(date.getTime(), timeZone), "yyyy-MM-dd");
 }
 
 export interface UtcOffsetPeriod {

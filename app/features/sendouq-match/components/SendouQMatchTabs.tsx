@@ -8,7 +8,6 @@ import { useUser } from "~/features/auth/core/user";
 import { ACTION_TAB_AFTER_MATCH_MADE_HOURS } from "~/features/sendouq/q-constants";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import { isPast } from "~/utils/dates";
 import { teamPage } from "~/utils/urls";
 import type { SendouQMatchData } from "../api/q-match-queries";
 import * as queries from "../api/q-match-queries";
@@ -57,9 +56,10 @@ export function SendouQMatchTabs() {
 	const isParticipant = () => Boolean(userSide());
 
 	const lockedActionTabVisible = () =>
-		!isPast(
+		Temporal.Instant.compare(
 			match().createdAt.add({ hours: ACTION_TAB_AFTER_MATCH_MADE_HOURS }),
-		);
+			Temporal.Now.instant(),
+		) >= 0;
 
 	const matchInProgress = () =>
 		!isLocked() && !awaitingConfirmation() && Boolean(currentMap());

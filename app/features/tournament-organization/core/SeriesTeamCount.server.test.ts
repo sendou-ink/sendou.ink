@@ -5,7 +5,6 @@ import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOr
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { cache } from "~/utils/cache.server";
-import { daysAgo } from "~/utils/dates";
 import * as SeriesTeamCount from "./SeriesTeamCount.server";
 
 const users = UserFactory.pool();
@@ -165,7 +164,9 @@ async function createEdition({
 		authorId: authorId(),
 		name,
 		organizationId,
-		startTimes: [daysAgo(startedDaysAgo)],
+		startTimes: [
+			Temporal.Now.instant().subtract({ hours: 24 * startedDaysAgo }),
+		],
 	});
 
 	for (const idx of R.range(0, teamCount)) {

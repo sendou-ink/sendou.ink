@@ -3,7 +3,6 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentMatchScheduleFactory from "~/db/seed/factories/TournamentMatchScheduleFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { daysAgo } from "~/utils/dates";
 import { callHandler } from "~/utils/Test";
 import type { GetTournamentBracketResponse } from "../schema";
 import { GET } from "./api.tournament.$id.brackets.$bidx";
@@ -36,7 +35,7 @@ const tournamentBeforeDay2CheckIn = async () => {
 				type: "single_elimination",
 				name: "Day 2",
 				requiresCheckIn: true,
-				startTime: daysAgo(-1),
+				startTime: Temporal.Now.instant().add({ hours: 24 }),
 				settings: {},
 				sources: [{ bracketIdx: 0, placements: [1, 2, 3, 4] }],
 			},

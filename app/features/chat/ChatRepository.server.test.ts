@@ -4,7 +4,6 @@ import * as ChatRoomFactory from "~/db/seed/factories/ChatRoomFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
-import { daysAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import * as ChatRepository from "./ChatRepository.server";
 
@@ -300,13 +299,15 @@ describe("ChatRepository.updateRoomsInactive", () => {
 describe("ChatRepository.closeExpiredRooms", () => {
 	test("closes only rooms expired before the cutoff", async () => {
 		const expiredRoom = await ChatRoomFactory.create({
-			expiresAt: daysAgo(60),
+			expiresAt: Temporal.Now.instant().subtract({ hours: 24 * 60 }),
 		});
 		const openRoom = await ChatRoomFactory.create({
-			expiresAt: daysAgo(-1),
+			expiresAt: Temporal.Now.instant().add({ hours: 24 }),
 		});
 
-		const closedCount = await ChatRepository.closeExpiredRooms(daysAgo(30));
+		const closedCount = await ChatRepository.closeExpiredRooms(
+			Temporal.Now.instant().subtract({ hours: 24 * 30 }),
+		);
 
 		expect(closedCount).toBe(1);
 		expect((await roomById(expiredRoom.id)).closedAt).not.toBeNull();
@@ -314,11 +315,15 @@ describe("ChatRepository.closeExpiredRooms", () => {
 	});
 
 	test("leaves already-closed rooms untouched", async () => {
-		await ChatRoomFactory.create({ expiresAt: daysAgo(60) });
-		await ChatRepository.closeExpiredRooms(daysAgo(30));
+		await ChatRoomFactory.create({
+			expiresAt: Temporal.Now.instant().subtract({ hours: 24 * 60 }),
+		});
+		await ChatRepository.closeExpiredRooms(
+			Temporal.Now.instant().subtract({ hours: 24 * 30 }),
+		);
 
 		const closedAgainCount = await ChatRepository.closeExpiredRooms(
-			daysAgo(30),
+			Temporal.Now.instant().subtract({ hours: 24 * 30 }),
 		);
 
 		expect(closedAgainCount).toBe(0);

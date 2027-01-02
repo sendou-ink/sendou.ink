@@ -12,7 +12,6 @@ import {
 import { POST as postRoomRead } from "~/features/chat/routes/api.chat.rooms.$id.read";
 import { clearSentNotificationsForTesting } from "~/features/notifications/core/notify.server";
 import * as NotificationRepository from "~/features/notifications/NotificationRepository.server";
-import { daysAgo } from "~/utils/dates";
 import {
 	assertResponseErrored,
 	callHandler,
@@ -924,7 +923,10 @@ describe("a banned requester on the helpdesk", () => {
 		);
 		expect(Bans.isHelpdeskRevoked(requesterId())).toBe(true);
 		const [logged] = await ModActionLogRepository.findByPeriod({
-			period: { start: daysAgo(1), end: null },
+			period: {
+				start: Temporal.Now.instant().subtract({ hours: 24 }),
+				end: null,
+			},
 			limit: 1,
 			offset: 0,
 		});
