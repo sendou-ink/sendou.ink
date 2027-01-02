@@ -28,7 +28,7 @@ const setupMatch = async ({
 	isMatchmade,
 	...options
 }: {
-	createdAt?: Temporal.Instant | Temporal.Instant;
+	createdAt?: Temporal.Instant;
 	isMatchmade?: boolean;
 	isReported?: boolean;
 } = {}) => {

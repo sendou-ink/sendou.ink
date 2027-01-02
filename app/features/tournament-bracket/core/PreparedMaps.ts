@@ -1,7 +1,7 @@
 import * as R from "remeda";
 import type { PreparedMaps } from "~/db/tables-json";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
-import { hoursToMilliseconds } from "~/utils/dates";
+import { timeFromNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { isEliminationType } from "../tournament-bracket-utils";
 import { type Bracket, createBracket } from "./Bracket";
@@ -121,7 +121,7 @@ export function isValidMaxEliminationTeamCount(count: number) {
 }
 
 /** Registration closing within this window means the teams registered are a good enough basis for an estimate. */
-const REGISTRATION_CLOSING_SOON_MS = hoursToMilliseconds(1);
+const REGISTRATION_CLOSING_SOON = { hours: 1 };
 
 /** How big a share of a team count range must be unfilled for an estimated count not to be rounded up to the next range. */
 const ESTIMATE_SLACK_RATIO = 0.1;
@@ -383,10 +383,14 @@ function registeredTeamCount({
 		return { count: fullTeams.length, isExact: true };
 	}
 
-	const closesIn =
-		tournament.registrationClosesAt.epochMilliseconds -
-		Temporal.Now.instant().epochMilliseconds;
-	if (closesIn > REGISTRATION_CLOSING_SOON_MS) return null;
+	if (
+		Temporal.Instant.compare(
+			tournament.registrationClosesAt,
+			timeFromNow(REGISTRATION_CLOSING_SOON),
+		) > 0
+	) {
+		return null;
+	}
 
 	return { count: teams.length, isExact: false };
 }

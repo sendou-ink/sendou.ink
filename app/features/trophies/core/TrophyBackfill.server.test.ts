@@ -6,6 +6,7 @@ import * as TrophyFactory from "~/db/seed/factories/TrophyFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type * as Progression from "~/features/tournament-bracket/core/Progression";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
+import { timeAgo } from "~/utils/dates";
 import * as TrophyBackfill from "./TrophyBackfill.server";
 
 const SINGLE_BRACKET: Progression.ParsedBracket[] = [
@@ -224,11 +225,11 @@ describe("TrophyBackfill.backfillableTournaments", () => {
 	test("lists newest tournaments first", async () => {
 		const older = await createFinalized({
 			name: "Weekly Cup #1",
-			startTimes: [Temporal.Now.instant().subtract({ hours: 24 * 14 })],
+			startTimes: [timeAgo({ days: 14 })],
 		});
 		const newer = await createFinalized({
 			name: "Weekly Cup #2",
-			startTimes: [Temporal.Now.instant().subtract({ hours: 24 * 7 })],
+			startTimes: [timeAgo({ days: 7 })],
 		});
 
 		expect(

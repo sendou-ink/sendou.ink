@@ -171,9 +171,7 @@ async function backdateGroups(groupIds: number[], createdAt: Temporal.Instant) {
 
 	await db
 		.updateTable("GroupMember")
-		.set({
-			createdAt,
-		})
+		.set({ createdAt })
 		.where("groupId", "in", groupIds)
 		.execute();
 }

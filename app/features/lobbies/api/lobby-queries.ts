@@ -272,7 +272,7 @@ export const lobbyForm = query(async (lobbyId: number | null) => {
 			weaponRandomizer: lobby.weaponRandomizer,
 			isApplicationRequired: lobby.isApplicationRequired,
 			hasStarted:
-				Temporal.Instant.compare(lobby.startsAt, Temporal.Now.instant()) < 0,
+				Temporal.Instant.compare(lobby.startsAt, Temporal.Now.instant()) <= 0,
 			visibility: lobby.isLinkOnly
 				? {
 						baseVisibility: "LINK_ONLY" as const,

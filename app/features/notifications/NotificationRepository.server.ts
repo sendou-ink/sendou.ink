@@ -4,6 +4,7 @@ import { db } from "~/db/sql";
 import type { DB, TablesInsertable } from "~/db/tables";
 import type { NotificationSubscription } from "~/db/tables-json";
 import { actorId } from "~/features/auth/core/user.server";
+import { timeAgo } from "~/utils/dates";
 import { NOTIFICATIONS } from "./notifications-constants";
 import type { Notification } from "./notifications-types";
 import { notificationMeta } from "./notifications-utils";
@@ -157,11 +158,7 @@ export async function markOwnAsSeen(notificationIds: number[]) {
 export function deleteOld() {
 	return db
 		.deleteFrom("Notification")
-		.where(
-			"createdAt",
-			"<",
-			Temporal.Now.instant().subtract({ hours: 24 * 14 }),
-		)
+		.where("createdAt", "<", timeAgo({ days: 14 }))
 		.executeTakeFirst();
 }
 

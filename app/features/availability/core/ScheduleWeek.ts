@@ -89,11 +89,11 @@ export function memberRow({
 	range: TimeRange;
 	busy: Array<BusyBlock>;
 }): MemberWeek {
-	const busyOfDay = (day: ScheduleWeekDay) =>
-		busy.filter(
-			(block) =>
-				Availability.dateInTimezone(block.startsAt, timezone) === day.date,
+	const groupByDate = <T extends TimeRange>(ranges: Array<T>) =>
+		R.groupBy(ranges, ({ startsAt }) =>
+			Availability.dateInTimezone(startsAt, timezone),
 		);
+	const busyByDate = groupByDate(busy);
 
 	const memberWeeks = reportedWeeks.filter((week) => week.userId === userId);
 	const matchingWeek = memberWeeks.find((week) =>
@@ -107,7 +107,7 @@ export function memberRow({
 			days: weekDays.map((day) => ({
 				ranges: [] as Array<TimeRange>,
 				reportedRanges: [] as Array<TimeRange>,
-				busy: busyOfDay(day),
+				busy: busyByDate[day.date] ?? [],
 			})),
 			notes: [],
 		};
@@ -117,24 +117,23 @@ export function memberRow({
 	const reportedSlots = Availability.normalize(
 		memberWeeks.flatMap((week) => week.slots),
 	);
-	const freeTracks = DayTrack.splitByDayTracks(
-		Availability.subtract(reportedSlots, busy),
-		timezone,
+	const freeTracksByDate = groupByDate(
+		DayTrack.splitByDayTracks(
+			Availability.subtract(reportedSlots, busy),
+			timezone,
+		),
 	);
-	const reportedTracks = DayTrack.splitByDayTracks(reportedSlots, timezone);
-	const tracksOfDay = (tracks: Array<TimeRange>, day: ScheduleWeekDay) =>
-		tracks.filter(
-			(track) =>
-				Availability.dateInTimezone(track.startsAt, timezone) === day.date,
-		);
+	const reportedTracksByDate = groupByDate(
+		DayTrack.splitByDayTracks(reportedSlots, timezone),
+	);
 
 	return {
 		userId,
 		reported: true,
 		days: weekDays.map((day) => ({
-			ranges: tracksOfDay(freeTracks, day),
-			reportedRanges: tracksOfDay(reportedTracks, day),
-			busy: busyOfDay(day),
+			ranges: freeTracksByDate[day.date] ?? [],
+			reportedRanges: reportedTracksByDate[day.date] ?? [],
+			busy: busyByDate[day.date] ?? [],
 		})),
 		notes: memberWeeks.flatMap((week) =>
 			week.dayNotes.flatMap((note) => {

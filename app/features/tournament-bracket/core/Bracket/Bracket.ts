@@ -151,7 +151,7 @@ export abstract class Bracket {
 		if (!this.participantsReady) return false;
 		if (
 			this.startTime &&
-			Temporal.Instant.compare(this.startTime, Temporal.Now.instant()) >= 0
+			Temporal.Instant.compare(this.startTime, Temporal.Now.instant()) > 0
 		)
 			return false;
 		if (this.sources) return true;

@@ -177,7 +177,7 @@ function timezoneOffsetLabel(timezone: string) {
 		timeZone: timezone,
 		timeZoneName: "shortOffset",
 	})
-		.formatToParts(Temporal.Now.instant().epochMilliseconds)
+		.formatToParts()
 		.find((part) => part.type === "timeZoneName");
 
 	return offsetPart?.value ?? timezone;

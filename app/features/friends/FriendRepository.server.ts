@@ -9,7 +9,7 @@ import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB, DBBoolean } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
-import { timeAgo } from "~/utils/dates";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import { commonUserSelect } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
 import { FRIEND } from "./friends-constants";
@@ -65,9 +65,7 @@ export async function findByUserIdWithActivity(userId: number) {
 	const params = {
 		userId,
 		now: Temporal.Now.instant(),
-		lfgShownUntil: Temporal.Now.instant().add({
-			hours: 24 * FRIEND.LFG_SHOWN_DAYS_BEFORE_START,
-		}),
+		lfgShownUntil: timeFromNow({ days: FRIEND.LFG_SHOWN_DAYS_BEFORE_START }),
 	};
 	const friendRows = await friendsWithActivityQuery.execute(params);
 	const teamMemberRows = await teamMembersWithActivityQuery.execute(params);

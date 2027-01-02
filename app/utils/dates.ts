@@ -1,4 +1,5 @@
 import type { LanguageCode } from "~/modules/i18n/config";
+import { isDeepEqual } from "./deep-equal";
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -90,26 +91,6 @@ export function latest(...times: [Temporal.Instant, ...Temporal.Instant[]]) {
 	return times.reduce((a, b) => (Temporal.Instant.compare(b, a) > 0 ? b : a));
 }
 
-export function minutesToMilliseconds(minutes: number) {
-	return Math.trunc(minutes * MINUTE_MS);
-}
-
-export function hoursToMilliseconds(hours: number) {
-	return Math.trunc(hours * HOUR_MS);
-}
-
-/** Whole minutes from `from` to `to`, rounded towards zero. Negative when `to` comes first. */
-export function minutesBetween(from: Temporal.Instant, to: Temporal.Instant) {
-	return from.until(to, { largestUnit: "minute", smallestUnit: "minute" })
-		.minutes;
-}
-
-/** Whole seconds from `from` to `to`, rounded towards zero. Negative when `to` comes first. */
-export function secondsBetween(from: Temporal.Instant, to: Temporal.Instant) {
-	return from.until(to, { largestUnit: "second", smallestUnit: "second" })
-		.seconds;
-}
-
 /** Now rounded up to the full hour on the browser's (or server's) clock. */
 export function nextFullHour() {
 	return Temporal.Now.zonedDateTimeISO()
@@ -119,7 +100,7 @@ export function nextFullHour() {
 
 /**
  * Whether two zones read the same clock all through the year from `from`, e.g. aliases ("Asia/Calcutta" and
- * "Asia/Kolkata") or neighbours ("Europe/Berlin" and "Europe/Stockholm"). Compared twice a month.
+ * "Asia/Kolkata") or neighbours ("Europe/Berlin" and "Europe/Stockholm").
  */
 export function zonesReadSameClock(
 	a: string,
@@ -128,17 +109,9 @@ export function zonesReadSameClock(
 ) {
 	if (a === b) return true;
 
-	for (let idx = 0; idx <= 24; idx++) {
-		const instant = from.add({ hours: idx * 15 * 24 });
-		if (
-			instant.toZonedDateTimeISO(a).offsetNanoseconds !==
-			instant.toZonedDateTimeISO(b).offsetNanoseconds
-		) {
-			return false;
-		}
-	}
+	const year = { starts: from, ends: from.add({ hours: 365 * 24 }) };
 
-	return true;
+	return isDeepEqual(utcOffsetPeriods(a, year), utcOffsetPeriods(b, year));
 }
 
 /** The browser's zone (on the server its own). UTC when that is unknown: Chrome then reports `Etc/Unknown`, which throws when used. */
@@ -160,18 +133,6 @@ function isUsableTimeZone(timeZone: string) {
 	} catch {
 		return false;
 	}
-}
-
-/** How many calendar days of the zone `time` is after `from`: 0 on the same day, 1 on the next. */
-export function calendarDaysFrom(
-	from: Temporal.Instant,
-	time: Temporal.Instant,
-	timeZone: string,
-) {
-	const dayOf = (instant: Temporal.Instant) =>
-		instant.toZonedDateTimeISO(timeZone).toPlainDate();
-
-	return dayOf(from).until(dayOf(time)).days;
 }
 
 /**
@@ -201,7 +162,7 @@ export function weekNumberToDateRange({
 	};
 }
 
-export interface UtcOffsetPeriod {
+interface UtcOffsetPeriod {
 	/** When the offset takes effect */
 	startsAt: Temporal.Instant;
 	offsetSeconds: number;
@@ -218,7 +179,7 @@ export function utcOffsetPeriods(
 		starts.toZonedDateTimeISO(timeZone);
 	while (
 		periodStart &&
-		periodStart.epochMilliseconds <= ends.epochMilliseconds
+		Temporal.Instant.compare(periodStart.toInstant(), ends) <= 0
 	) {
 		periods.push({
 			startsAt: periodStart.toInstant(),

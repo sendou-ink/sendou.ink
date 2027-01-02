@@ -35,7 +35,7 @@ export function expiresAt(readyCheck: { createdAt: Temporal.Instant }) {
 
 export function hasExpired(readyCheck: { createdAt: Temporal.Instant }) {
 	return (
-		Temporal.Instant.compare(expiresAt(readyCheck), Temporal.Now.instant()) < 0
+		Temporal.Instant.compare(expiresAt(readyCheck), Temporal.Now.instant()) <= 0
 	);
 }
 

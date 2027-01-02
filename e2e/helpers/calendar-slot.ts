@@ -26,7 +26,7 @@ export function upcomingTime({
 	inDays: number;
 	hour: number;
 }) {
-	return localDay(Temporal.Now.instant())
+	return Temporal.Now.plainDateISO()
 		.add({ days: inDays })
 		.toZonedDateTime({
 			timeZone: Temporal.Now.timeZoneId(),

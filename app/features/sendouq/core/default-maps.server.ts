@@ -1,6 +1,7 @@
 import * as MapList from "~/features/map-list-generator/core/MapList";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { modesShort } from "~/modules/in-game-lists/modes";
+import { timeAgo } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import { SENDOUQ_BEST_OF } from "../q-constants";
 import * as SQGroupRepository from "../SQGroupRepository.server";
@@ -49,7 +50,7 @@ function resolveSeasonForDefaults() {
 	if (
 		Temporal.Instant.compare(
 			currentSeason.starts,
-			Temporal.Now.instant().subtract({ hours: 24 * ONE_WEEK_IN_DAYS }),
+			timeAgo({ days: ONE_WEEK_IN_DAYS }),
 		) > 0
 	) {
 		return Seasons.previous();

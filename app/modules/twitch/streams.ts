@@ -1,11 +1,10 @@
 import * as v from "valibot";
-import { minutesToMilliseconds } from "~/utils/dates";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { logger } from "~/utils/logger";
 import { twitchFetch } from "./fetch";
 import { type RawStream, type StreamsResponse, streamsSchema } from "./schemas";
 
-const FAILED_FETCH_FALLBACK_MAX_AGE_MS = minutesToMilliseconds(12);
+const FAILED_FETCH_FALLBACK_MAX_AGE_MS = 12 * 60 * 1000;
 
 let lastFetched: {
 	streams: ReturnType<typeof mapRawStream>[];

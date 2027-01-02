@@ -1,7 +1,6 @@
 import { type CacheEntry, cachified } from "@epic-web/cachified";
 import type { Tables } from "~/db/tables";
 import { cache, ttl } from "~/utils/cache.server";
-import { minutesToMilliseconds } from "~/utils/dates";
 import { isDeepEqual } from "~/utils/deep-equal";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "../leaderboards/leaderboards-constants";
 import { USER_SKILLS_CACHE_KEY } from "../sendouq/q-constants";
@@ -81,7 +80,7 @@ export function userSkills(season: number, { forceFresh = false } = {}) {
 			const value = await freshUserSkills(season);
 
 			if (Object.keys(value.userSkills).length === 0) {
-				context.metadata.ttl = ttl(minutesToMilliseconds(30));
+				context.metadata.ttl = ttl(30 * 60 * 1000);
 			}
 
 			return value;

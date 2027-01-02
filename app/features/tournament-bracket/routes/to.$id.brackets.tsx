@@ -859,7 +859,7 @@ function BracketStartSchedule(props: {
 		<Show
 			when={
 				startTime() &&
-				Temporal.Instant.compare(startTime()!, Temporal.Now.instant()) >= 0
+				Temporal.Instant.compare(startTime()!, Temporal.Now.instant()) > 0
 					? startTime()
 					: null
 			}
@@ -872,10 +872,8 @@ function BracketStartSchedule(props: {
 			{(shownStartTime) => (
 				<div class={styles.organizerBarSchedule}>
 					{checkInStartsAt() &&
-					Temporal.Instant.compare(
-						checkInStartsAt()!,
-						Temporal.Now.instant(),
-					) >= 0 ? (
+					Temporal.Instant.compare(checkInStartsAt()!, Temporal.Now.instant()) >
+						0 ? (
 						<span>
 							Check-in opens{" "}
 							<VenueLocaleTime

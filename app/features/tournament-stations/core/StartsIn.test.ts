@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { minutesToMilliseconds } from "~/utils/dates";
 import * as StartsIn from "./StartsIn";
 
 const NOW = Temporal.Instant.from("2026-11-14T12:00:00Z").epochMilliseconds;
@@ -30,8 +29,8 @@ describe("StartsIn.minutesFromNow", () => {
 		expect(
 			StartsIn.minutesFromNow(
 				{
-					earliest: NOW + minutesToMilliseconds(earliest),
-					latest: NOW + minutesToMilliseconds(latest),
+					earliest: NOW + earliest * 60_000,
+					latest: NOW + latest * 60_000,
 				},
 				NOW,
 			),

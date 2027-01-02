@@ -247,9 +247,8 @@ function findMatchingVod(
 	return {
 		platformVideoId: archivedStream.videoId,
 		timestampSeconds:
-			Math.round(
-				archivedStream.startsAt.until(matchStartedAt).total("seconds"),
-			) + vodTimestampOffsetSeconds(match),
+			archivedStream.startsAt.until(matchStartedAt).seconds +
+			vodTimestampOffsetSeconds(match),
 		viewCount: archivedStream.viewCount,
 		checkAfter: archivedStream.checkAfter,
 	};

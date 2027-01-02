@@ -3162,8 +3162,7 @@ const GLOBAL_STATUS_EXAMPLES: Array<{
 		status: {
 			state: "TO_CHECKIN",
 			url: tournamentPage(1),
-			checkInClosesAt:
-				Temporal.Now.instant().epochMilliseconds + 12 * 60 * 1000,
+			checkInClosesAt: Temporal.Now.instant().add({ minutes: 12 }),
 			...SEED_TOURNAMENT,
 		},
 	},
@@ -3208,8 +3207,7 @@ const GLOBAL_STATUS_EXAMPLES: Array<{
 			state: "TO_WAITING_FOR_BRACKET",
 			url: tournamentPage(1),
 			bracketName: "Top cut",
-			bracketStartsAt:
-				Temporal.Now.instant().epochMilliseconds + 2 * 60 * 60 * 1000,
+			bracketStartsAt: Temporal.Now.instant().add({ hours: 2 }),
 			...SEED_TOURNAMENT,
 		},
 	},

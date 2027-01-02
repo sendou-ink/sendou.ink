@@ -12,7 +12,7 @@ import type {
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
-import { timeFromNow } from "~/utils/dates";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 
 export interface Fixtures {
@@ -129,7 +129,7 @@ export interface Fixtures {
 		id: number;
 		setId: number;
 		userId: number;
-		atMs: number;
+		at: Temporal.Instant;
 		since: Temporal.Instant;
 	} | null;
 	/** The map the benchmark's actor (`heavyUser`) has the most map note tabs of. */
@@ -160,12 +160,12 @@ export interface Fixtures {
 	scannerIngest: {
 		povUserId: number;
 		tournamentId: number;
-		atMs: number;
+		at: Temporal.Instant;
 		since: Temporal.Instant;
 	} | null;
 	scannerIngestSendouq: {
 		userId: number;
-		atMs: number;
+		at: Temporal.Instant;
 		since: Temporal.Instant;
 	} | null;
 	castedTournamentId: number | null;
@@ -1319,11 +1319,7 @@ async function resolveLfgPostId() {
 	const row = await db
 		.selectFrom("LFGPost")
 		.select("id")
-		.where(
-			"updatedAt",
-			">",
-			Temporal.Now.instant().subtract({ hours: 24 * LFG.POST_FRESHNESS_DAYS }),
-		)
+		.where("updatedAt", ">", timeAgo({ days: LFG.POST_FRESHNESS_DAYS }))
 		.where("plusTierVisibility", "is", null)
 		.orderBy("updatedAt", "asc")
 		.limit(1)
@@ -1539,7 +1535,7 @@ async function resolveBanLoggedUserId() {
 	return row?.userId ?? null;
 }
 
-const SCANNER_INGEST_SINCE_WINDOW_SECONDS = 365 * 24 * 60 * 60;
+const SCANNER_INGEST_SINCE_WINDOW = { hours: 365 * 24 };
 
 async function resolveScannerIngest() {
 	const participantRow = await db
@@ -1585,10 +1581,8 @@ async function resolveScannerIngest() {
 	return {
 		povUserId: participantRow.userId,
 		tournamentId: latestGame.tournamentId,
-		atMs: latestGame.createdAt.epochMilliseconds,
-		since: latestGame.createdAt.subtract({
-			seconds: SCANNER_INGEST_SINCE_WINDOW_SECONDS,
-		}),
+		at: latestGame.createdAt,
+		since: latestGame.createdAt.subtract(SCANNER_INGEST_SINCE_WINDOW),
 	};
 }
 
@@ -1634,10 +1628,8 @@ async function resolveScannerIngestSendouq() {
 
 	return {
 		userId: memberRow.userId,
-		atMs: latestMatch.createdAt.epochMilliseconds,
-		since: latestMatch.createdAt.subtract({
-			seconds: SCANNER_INGEST_SINCE_WINDOW_SECONDS,
-		}),
+		at: latestMatch.createdAt,
+		since: latestMatch.createdAt.subtract(SCANNER_INGEST_SINCE_WINDOW),
 	};
 }
 
@@ -1702,7 +1694,7 @@ async function resolveHeavyLobby() {
 		id: row.lobbyId,
 		setId: row.setId,
 		userId: player.userId,
-		atMs: row.createdAt.epochMilliseconds,
+		at: row.createdAt,
 		since: row.createdAt.subtract({ hours: 24 * 7 }),
 	};
 }

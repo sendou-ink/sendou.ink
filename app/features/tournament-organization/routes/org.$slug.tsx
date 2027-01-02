@@ -738,17 +738,14 @@ function EventsList(props: { showYear?: boolean; filteredByMonth?: boolean }) {
 	const page = useOrganizationPage();
 	const { timeZone } = useUserIntlPreference();
 
-	/** Counted from 0. */
-	const startMonth = (startsAt: Temporal.Instant) =>
-		startsAt.toZonedDateTimeISO(timeZone()).month - 1;
-
 	const events = () =>
 		props.filteredByMonth
-			? page
-					.events()
-					.events.filter(
-						(event) => startMonth(event.startsAt) === page.events().month,
-					)
+			? page.events().events.filter(
+					(event) =>
+						// the page's month counts from 0
+						event.startsAt.toZonedDateTimeISO(timeZone()).month - 1 ===
+						page.events().month,
+				)
 			: page.events().events;
 	const pastEvents = () =>
 		events().filter(

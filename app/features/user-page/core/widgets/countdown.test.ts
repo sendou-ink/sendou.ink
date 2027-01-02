@@ -21,6 +21,11 @@ describe("Countdown.remainingUntil", () => {
 			expected: { days: 0, hours: 0, minutes: 0, seconds: 45 },
 		},
 		{
+			why: "part of a second left out",
+			target: "2026-09-05T12:00:01.9Z",
+			expected: { days: 0, hours: 0, minutes: 0, seconds: 1 },
+		},
+		{
 			why: "more than a year stays in days",
 			target: "2027-09-05T12:00:00Z",
 			expected: { days: 365, hours: 0, minutes: 0, seconds: 0 },
@@ -28,11 +33,12 @@ describe("Countdown.remainingUntil", () => {
 	])("splits the remaining time ($why)", ({ target, expected }) => {
 		expect(
 			Countdown.remainingUntil(NOW, Temporal.Instant.from(target)),
-		).toEqual(expected);
+		).toEqual(Temporal.Duration.from(expected));
 	});
 
 	test.each([
 		{ why: "same instant", target: "2026-09-05T12:00:00Z" },
+		{ why: "under a second left", target: "2026-09-05T12:00:00.9Z" },
 		{ why: "in the past", target: "2026-09-01T00:00:00Z" },
 	])("returns null once the target has passed ($why)", ({ target }) => {
 		expect(

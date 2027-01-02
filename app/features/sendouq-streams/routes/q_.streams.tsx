@@ -90,10 +90,13 @@ function RelativeStartTime(props: { startedAt: Temporal.Instant }) {
 	const isHydrated = useHydrated();
 	const now = useAutoRerender();
 
-	const minutesAgo = createMemo(() =>
-		Math.floor(
-			(props.startedAt.epochMilliseconds - now().epochMilliseconds) / 1000 / 60,
-		),
+	const minutesAgo = createMemo(
+		() =>
+			now().until(props.startedAt, {
+				largestUnit: "minute",
+				smallestUnit: "minute",
+				roundingMode: "floor",
+			}).minutes,
 	);
 	const formatted = () => {
 		// biome-ignore lint/plugin: relative time in the site language, only rendered in the browser

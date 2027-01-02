@@ -4,8 +4,9 @@ import { withUserId } from "~/utils/Test";
 import * as TournamentTeamRepository from "../tournament/TournamentTeamRepository.server";
 
 /**
- * Seeds a played tournament of `organizationId` starting at `startTime` with one team of `participantUserIds`, checked in by default. Its one match is played
- * out, because a participant of the organization's events is somebody in a game result.
+ * Seeds a played tournament of `organizationId` starting at `startTime` with one team of
+ * `participantUserIds`, checked in by default. Its one match is played out, because a participant
+ * of the organization's events is somebody in a game result.
  */
 export async function seedOrgEventWithParticipants({
 	organizationId,

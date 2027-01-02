@@ -1,5 +1,6 @@
 import { query } from "@solidjs/router";
 import * as ChatRoomResolver from "~/features/chat/ChatRoomResolver.server";
+import { timeAgo } from "~/utils/dates";
 import type { NoArgsQueryData } from "~/utils/types";
 import * as Daily from "../core/Daily.server";
 import * as VoiceAvailability from "../core/VoiceAvailability.server";
@@ -23,7 +24,7 @@ export const voiceDashboard = query(async () => {
 
 	requireVoiceDashboardAccess();
 
-	const since = Temporal.Now.instant().subtract({ hours: 24 * STATS_DAYS });
+	const since = timeAgo({ days: STATS_DAYS });
 
 	const settings = await VoiceRepository.findSettings();
 	const available = await VoiceAvailability.isAvailable();

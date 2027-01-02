@@ -254,7 +254,7 @@ function findMany({
 	const now = Temporal.Now.instant();
 	const listedSince = listedPostsCutoff();
 	const earliestListedWindowOpen = listedSince.subtract({
-		milliseconds: SCRIM.MAX_TIME_RANGE_MS,
+		minutes: SCRIM.MAX_TIME_RANGE_MINUTES,
 	});
 
 	return baseFindQuery

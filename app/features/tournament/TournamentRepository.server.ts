@@ -29,6 +29,7 @@ import type * as StreamQueue from "~/features/tournament-stream-queue/core/Strea
 import * as TournamentStreamQueueRepository from "~/features/tournament-stream-queue/TournamentStreamQueueRepository.server";
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import { isSupporter } from "~/modules/permissions/utils";
+import { timeAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	calendarEventStartTime,
@@ -908,11 +909,7 @@ export function findAllForShowcase() {
 				.select(({ fn }) => [fn.countAll<number>().as("count")])
 				.as("vodCount"),
 		])
-		.where(
-			"CalendarEventDate.startsAt",
-			">",
-			Temporal.Now.instant().subtract({ hours: 24 * 7 }),
-		)
+		.where("CalendarEventDate.startsAt", ">", timeAgo({ days: 7 }))
 		.orderBy("CalendarEventDate.startsAt", "asc")
 		.$narrowType<{ teamsCount: NotNull; membersCount: NotNull }>()
 		.execute();
@@ -1754,11 +1751,7 @@ export async function findRunningTournamentIds() {
 		.select("Tournament.id")
 		.where("Tournament.isFinalized", "=", 0)
 		.where("CalendarEventDate.startsAt", "<", Temporal.Now.instant())
-		.where(
-			"CalendarEventDate.startsAt",
-			">",
-			Temporal.Now.instant().subtract({ hours: 24 * 2 }),
-		)
+		.where("CalendarEventDate.startsAt", ">", timeAgo({ days: 2 }))
 		.where(tournamentHasStarted)
 		.where(settingsFlag("isTest"), "is not", 1)
 		.execute();

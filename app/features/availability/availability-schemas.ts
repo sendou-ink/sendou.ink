@@ -10,9 +10,11 @@ import {
 	select,
 	textField,
 } from "~/form/fields";
+import { localTimeZone } from "~/utils/dates";
 import { id, superRefine, type ValidationCtx } from "~/utils/schema";
 import { resolvedTimezoneName } from "~/utils/timezones";
 import { AVAILABILITY } from "./availability-constants";
+import * as Availability from "./core/Availability";
 
 const DAY_MINUTES = 24 * 60;
 const MAX_RANGES_PER_DAY = 24;
@@ -89,18 +91,12 @@ const teamEventFields = {
 		min: () => Temporal.Now.instant().subtract({ hours: 1 }),
 		// end of the next week, the furthest the schedule shows, plus hours of slack for server-side
 		// validation running in another timezone than the viewer's (whose week may already have rolled over)
-		max: () => {
-			const furthestNow = Temporal.Now.zonedDateTimeISO().add({
-				weeks: AVAILABILITY.WEEK_HORIZON,
-				hours: MAX_UTC_OFFSET_HOURS,
-			});
-
-			return furthestNow
-				.startOfDay()
-				.subtract({ days: furthestNow.dayOfWeek - 1 })
-				.add({ hours: MAX_UTC_OFFSET_HOURS })
-				.toInstant();
-		},
+		max: () =>
+			Availability.weekStartsAt(
+				Temporal.Now.instant().add({ hours: MAX_UTC_OFFSET_HOURS }),
+				localTimeZone(),
+				AVAILABILITY.WEEK_HORIZON,
+			).add({ hours: MAX_UTC_OFFSET_HOURS }),
 		minMessage: "errors.dateInPast",
 		maxMessage: "errors.dateTooFarAway",
 	}),

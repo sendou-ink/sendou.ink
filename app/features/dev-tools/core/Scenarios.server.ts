@@ -48,6 +48,7 @@ import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.s
 import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { toDBBoolean } from "~/utils/sql";
 import {
@@ -349,9 +350,7 @@ const SCENARIOS: Scenario[] = [
 				authorId: organizerId,
 				bracketProgression: BRACKET_FORMATS[format],
 				startTimes: [
-					isStarted
-						? Temporal.Now.instant().subtract({ minutes: 30 })
-						: Temporal.Now.instant().add({ hours: 2 }),
+					isStarted ? timeAgo({ minutes: 30 }) : timeFromNow({ hours: 2 }),
 				],
 			});
 			await registerTeams(tournament.id, teams, { isCheckedIn: isStarted });
@@ -393,7 +392,7 @@ const SCENARIOS: Scenario[] = [
 			const tournament = await TournamentFactory.create({
 				authorId: organizerId,
 				bracketProgression: BRACKET_FORMATS[format],
-				startTimes: [Temporal.Now.instant().subtract({ minutes: 30 })],
+				startTimes: [timeAgo({ minutes: 30 })],
 			});
 			const registeredTeams = await registerTeams(tournament.id, teams, {
 				isCheckedIn: true,
@@ -436,9 +435,9 @@ const SCENARIOS: Scenario[] = [
 			const [organizerId] = await freshUserIds(1);
 			const topCutStartTime =
 				start === "later-today"
-					? Temporal.Now.instant().add({ hours: 3 })
+					? timeFromNow({ hours: 3 })
 					: start === "tomorrow"
-						? Temporal.Now.instant().add({ hours: 24 })
+						? timeFromNow({ days: 1 })
 						: null;
 
 			const tournament = await TournamentFactory.create({
@@ -454,7 +453,7 @@ const SCENARIOS: Scenario[] = [
 						startTime: topCutStartTime ?? undefined,
 					},
 				],
-				startTimes: [Temporal.Now.instant().subtract({ minutes: 90 })],
+				startTimes: [timeAgo({ minutes: 90 })],
 			});
 			const registeredTeams = await registerTeams(tournament.id, 8, {
 				isCheckedIn: true,
@@ -500,7 +499,7 @@ const SCENARIOS: Scenario[] = [
 			const tournament = await TournamentFactory.create({
 				authorId: organizerId,
 				bracketProgression: BRACKET_FORMATS.single_elimination,
-				startTimes: [Temporal.Now.instant().subtract({ minutes: 30 })],
+				startTimes: [timeAgo({ minutes: 30 })],
 				helpdesk: { enabled: true, readBeforeAsking: null },
 			});
 			const registeredTeams = await registerTeams(tournament.id, teams, {
@@ -520,7 +519,7 @@ const SCENARIOS: Scenario[] = [
 					tournamentTeamId: team.id,
 					requestedByUserId: team.ownerUserId,
 				},
-				{ createdAt: Temporal.Now.instant().subtract({ minutes: 2 }) },
+				{ createdAt: timeAgo({ minutes: 2 }) },
 			);
 			await HelpdeskPostFactory.create(
 				{
@@ -531,7 +530,7 @@ const SCENARIOS: Scenario[] = [
 					fields: { player: subId },
 					message: "Our 4th is stuck in traffic, they are subbing.",
 				},
-				{ createdAt: Temporal.Now.instant().subtract({ minutes: 6 }) },
+				{ createdAt: timeAgo({ minutes: 6 }) },
 			);
 			await HelpdeskPostFactory.create(
 				{
@@ -541,7 +540,7 @@ const SCENARIOS: Scenario[] = [
 					message: "Are weapon swaps allowed after a lobby restart?",
 				},
 				{
-					createdAt: Temporal.Now.instant().subtract({ minutes: 15 }),
+					createdAt: timeAgo({ minutes: 15 }),
 					assignedUserId: organizerId,
 				},
 			);
@@ -553,7 +552,7 @@ const SCENARIOS: Scenario[] = [
 					category: "CHECK_IN_PROBLEM",
 				},
 				{
-					createdAt: Temporal.Now.instant().subtract({ minutes: 40 }),
+					createdAt: timeAgo({ minutes: 40 }),
 					resolved: { outcome: "RESOLVED", resolvedByUserId: organizerId },
 				},
 			);
@@ -608,7 +607,7 @@ const SCENARIOS: Scenario[] = [
 			const tournament = await TournamentFactory.create({
 				authorId: organizerId,
 				bracketProgression: BRACKET_FORMATS[format],
-				startTimes: [Temporal.Now.instant().subtract({ minutes: 30 })],
+				startTimes: [timeAgo({ minutes: 30 })],
 			});
 			await CalendarEventVenueFactory.create({ eventId: tournament.eventId });
 			await TournamentStaffFactory.create({
@@ -693,7 +692,7 @@ const SCENARIOS: Scenario[] = [
 					authorId: organizerId,
 					organizationId: organization.id,
 					bracketProgression: BRACKET_FORMATS[format],
-					startTimes: [Temporal.Now.instant().subtract({ minutes: 30 })],
+					startTimes: [timeAgo({ minutes: 30 })],
 				},
 				{
 					teamRosters: await freshTeamRosters(teams),
@@ -774,7 +773,7 @@ const SCENARIOS: Scenario[] = [
 			const [organizerId, userId] = await freshUserIds(2);
 			const tournament = await TournamentFactory.create({
 				authorId: organizerId,
-				startTimes: [Temporal.Now.instant().add({ hours: 2 })],
+				startTimes: [timeFromNow({ hours: 2 })],
 			});
 			await registerTeams(tournament.id, registeredTeams, {
 				isCheckedIn: false,
@@ -890,7 +889,7 @@ const SCENARIOS: Scenario[] = [
 			const [organizerId] = await freshUserIds(1);
 			const tournament = await TournamentFactory.create({
 				authorId: organizerId,
-				startTimes: [Temporal.Now.instant().subtract({ minutes: 10 })],
+				startTimes: [timeAgo({ minutes: 10 })],
 			});
 			const [team] = await registerTeams(tournament.id, 8, {
 				isCheckedIn: true,
@@ -945,7 +944,7 @@ const SCENARIOS: Scenario[] = [
 			const post = await ScrimPostFactory.create(
 				{
 					users: scrimUsers(ownerUserIds),
-					startsAt: Temporal.Now.instant().add({ hours: 3 }),
+					startsAt: timeFromNow({ hours: 3 }),
 					isScheduledForFuture: true,
 				},
 				{
@@ -1020,7 +1019,7 @@ const SCENARIOS: Scenario[] = [
 				{
 					hostUserId: hostId,
 					name: `Dev 8s ${freshSuffix()}`,
-					startsAt: Temporal.Now.instant().add(
+					startsAt: timeFromNow(
 						isCheckInOpen
 							? { minutes: CHECK_IN_LEAD_MINUTES / 2 }
 							: { hours: 1 },
@@ -1262,7 +1261,7 @@ const SCENARIOS: Scenario[] = [
 						hostUserId: hostId,
 						name: `Dev 8s ${freshSuffix()}`,
 						label: LOBBY_LABELS[i % LOBBY_LABELS.length],
-						startsAt: Temporal.Now.instant().add({ hours: i + 1 }),
+						startsAt: timeFromNow({ hours: i + 1 }),
 					},
 					{ signedUpUserIds },
 				);
@@ -1325,9 +1324,7 @@ const SCENARIOS: Scenario[] = [
 				await TournamentFactory.createPlayed(
 					{
 						authorId: organizerId,
-						startTimes: [
-							Temporal.Now.instant().subtract({ hours: 24 * 7 * (i + 1) }),
-						],
+						startTimes: [timeAgo({ days: 7 * (i + 1) })],
 					},
 					{ teamRosters, playedOut: "all" },
 				);
@@ -1392,9 +1389,7 @@ const SCENARIOS: Scenario[] = [
 				{
 					ban: {
 						bannedUntil:
-							duration === "permanent"
-								? null
-								: Temporal.Now.instant().add({ hours: 24 }),
+							duration === "permanent" ? null : timeFromNow({ days: 1 }),
 						bannedReason:
 							bannedBy === "automatic"
 								? "[automatic ban] This friend code is already in use by some other account."
@@ -1649,7 +1644,7 @@ async function lfgTournamentId() {
 	const [organizerId] = await freshUserIds(1);
 	const tournament = await TournamentFactory.create({
 		authorId: organizerId,
-		startTimes: [Temporal.Now.instant().add({ hours: 2 })],
+		startTimes: [timeFromNow({ hours: 2 })],
 	});
 
 	return tournament.id;
@@ -1705,7 +1700,7 @@ function runningLobby(
 		{
 			hostUserId: playerIds[0],
 			name: `Dev 8s ${freshSuffix()}`,
-			startsAt: Temporal.Now.instant().subtract({ minutes: 30 }),
+			startsAt: timeAgo({ minutes: 30 }),
 			roomSize: playerIds.length as LobbyRoomSize,
 			bestOf: LOBBY_BEST_OF,
 			weaponRandomizer,

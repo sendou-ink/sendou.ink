@@ -69,8 +69,8 @@ export const sqFrontPage = query(async (inviteCode: string | null) => {
 		: undefined;
 
 	return {
-		season: season ? season : undefined,
-		upcomingSeason: upcomingSeason ? upcomingSeason : undefined,
+		season: season ?? undefined,
+		upcomingSeason: upcomingSeason ?? undefined,
 		groupInvitedTo,
 		/** "NOW" or when a fresh account can join. */
 		queueJoinStatus:

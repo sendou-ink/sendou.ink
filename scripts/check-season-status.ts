@@ -18,9 +18,7 @@ const season = rawNth
 invariant(season, "No season found");
 
 logger.info(`Checking status for season ${season.nth}`);
-logger.info(
-	`Season period: ${season.starts.toString()} - ${season.ends.toString()}`,
-);
+logger.info(`Season period: ${season.starts} - ${season.ends}`);
 
 const activeMatches = await db
 	.selectFrom("GroupMatch")
@@ -39,9 +37,6 @@ if (activeMatchIds.length > 0) {
 	logger.info("No active matches found");
 }
 
-const seasonStartTimestamp = season.starts;
-const seasonEndTimestamp = season.ends;
-
 const tournaments = await db
 	.selectFrom("Tournament")
 	.innerJoin("CalendarEvent", "CalendarEvent.tournamentId", "Tournament.id")
@@ -57,8 +52,8 @@ const tournaments = await db
 		"CalendarEvent.name",
 		"CalendarEventDate.startsAt",
 	])
-	.where("CalendarEventDate.startsAt", ">=", seasonStartTimestamp)
-	.where("CalendarEventDate.startsAt", "<=", seasonEndTimestamp)
+	.where("CalendarEventDate.startsAt", ">=", season.starts)
+	.where("CalendarEventDate.startsAt", "<=", season.ends)
 	.orderBy("CalendarEventDate.startsAt")
 	.execute();
 
@@ -71,8 +66,9 @@ if (unfinalizedTournaments.length > 0) {
 		`Unfinalized ranked tournaments (${unfinalizedTournaments.length}):`,
 	);
 	for (const tournament of unfinalizedTournaments) {
-		const date = tournament.startsAt.toString();
-		logger.info(`  - ID ${tournament.id}: "${tournament.name}" (${date})`);
+		logger.info(
+			`  - ID ${tournament.id}: "${tournament.name}" (${tournament.startsAt})`,
+		);
 	}
 } else {
 	logger.info("No unfinalized ranked tournaments found");

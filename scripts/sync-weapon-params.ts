@@ -375,7 +375,7 @@ async function main() {
 
 	const latestVersion = sortedVersions[sortedVersions.length - 1];
 	const metadata = {
-		generatedAt: Temporal.Now.instant().toString(),
+		generatedAt: Temporal.Now.instant().toString({ smallestUnit: "second" }),
 		latestVersion: parseVersionToDisplay(latestVersion),
 		versions: sortedVersions.map(parseVersionToDisplay),
 	};

@@ -9,12 +9,9 @@ export function weekRange(date = Temporal.Now.instant()) {
 
 /** The seven `YYYY-MM-DD` dates of the week `date` (default: now) falls in. */
 export function weekDates(date = Temporal.Now.instant()) {
-	const { startsAt } = weekRange(date);
+	const monday = weekRange(date)
+		.startsAt.toZonedDateTimeISO(MACHINE_TIMEZONE)
+		.toPlainDate();
 
-	return R.range(0, 7).map((dayIndex) =>
-		Availability.dateInTimezone(
-			startsAt.add({ hours: 24 * dayIndex + 12 }),
-			MACHINE_TIMEZONE,
-		),
-	);
+	return R.range(0, 7).map((days) => monday.add({ days }).toString());
 }

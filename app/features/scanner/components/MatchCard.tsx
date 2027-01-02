@@ -8,7 +8,6 @@
  * timeline and deaths and kills (each with a ▶ when a clip covers it), and
  * the game's data as a zip to report a misread with.
  */
-
 import clsx from "clsx";
 import { createMemo, createSignal, For, Repeat, Show } from "solid-js";
 import { Ability } from "~/components/Ability";

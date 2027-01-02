@@ -21,11 +21,11 @@ import {
 	voiceSettingsPersisted,
 } from "./voice-persisted";
 
-const REJOIN_AFTER_RELOAD_WINDOW_MS = 30_000;
+const REJOIN_AFTER_RELOAD_WINDOW = { seconds: 30 };
 /** How long after the page went away a call it lost in the background is rejoined without asking. */
-const REJOIN_AFTER_BACKGROUND_DROP_WINDOW_MS = 30 * 60_000;
+const REJOIN_AFTER_BACKGROUND_DROP_WINDOW = { minutes: 30 };
 const RECONNECT_DELAYS_MS = [1_000, 2_000, 5_000, 10_000, 20_000];
-const RECONNECT_GIVE_UP_MS = 2 * 60_000;
+const RECONNECT_GIVE_UP_AFTER = { minutes: 2 };
 
 export interface VoiceRoomState {
 	available: boolean;
@@ -104,7 +104,7 @@ interface VoiceClientDeps {
 	rememberCall: (call: RememberedCall | null) => void;
 	takeRememberedCall: () => RememberedCall | null;
 	isPageReload: () => boolean;
-	now: () => number;
+	now: () => Temporal.Instant;
 	wait: (ms: number) => Promise<void>;
 	waitUntilOnline: () => Promise<void>;
 }
@@ -170,7 +170,7 @@ export function createVoiceClient(deps: VoiceClientDeps): VoiceClient {
 	let latestJoinRequest: Promise<unknown> = Promise.resolve();
 	let latestFollow: { roomIds: number[]; targetRoomId: number } | null = null;
 	let reconnection: {
-		lostAt: number;
+		lostAt: Temporal.Instant;
 		retries: number;
 		lostVoiceSessionIds: number[];
 	} | null = null;
@@ -439,7 +439,8 @@ export function createVoiceClient(deps: VoiceClientDeps): VoiceClient {
 		await deps.waitUntilOnline();
 		if (attempt !== joinAttempt || !snapshot.call || !reconnection) return;
 		leaveLostSessions(call.roomId);
-		if (deps.now() - reconnection.lostAt > RECONNECT_GIVE_UP_MS) {
+		const givesUpAt = reconnection.lostAt.add(RECONNECT_GIVE_UP_AFTER);
+		if (Temporal.Instant.compare(deps.now(), givesUpAt) > 0) {
 			return giveUp();
 		}
 
@@ -492,11 +493,12 @@ export function createVoiceClient(deps: VoiceClientDeps): VoiceClient {
 			const remembered = deps.takeRememberedCall();
 			if (!remembered) return;
 
-			const elapsedMs = deps.now() - remembered.at;
+			const isWithin = (window: Temporal.DurationLike) =>
+				Temporal.Instant.compare(deps.now(), remembered.at.add(window)) < 0;
 			const isAutomatic =
 				remembered.kind === "CLOSED"
-					? deps.isPageReload() && elapsedMs < REJOIN_AFTER_RELOAD_WINDOW_MS
-					: elapsedMs < REJOIN_AFTER_BACKGROUND_DROP_WINDOW_MS;
+					? deps.isPageReload() && isWithin(REJOIN_AFTER_RELOAD_WINDOW)
+					: isWithin(REJOIN_AFTER_BACKGROUND_DROP_WINDOW);
 			if (isAutomatic) {
 				await join(followedRoomId(remembered.roomId), { isAutomatic: true });
 				return;
@@ -845,7 +847,7 @@ export const voiceClient = createVoiceClient({
 		return remembered;
 	},
 	isPageReload,
-	now: () => Temporal.Now.instant().epochMilliseconds,
+	now: () => Temporal.Now.instant(),
 	wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 	waitUntilOnline: () =>
 		new Promise((resolve) => {

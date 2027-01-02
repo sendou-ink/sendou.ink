@@ -31,8 +31,8 @@ export function isDeepEqual<T>(data: T, other: T): boolean {
 	return hasEqualProperties(data, other);
 }
 
-type ComparableTemporal =
-	| { equals: (other: unknown) => boolean }
+export type TemporalObject =
+	| { equals: (other: unknown) => boolean; [Symbol.toStringTag]: string }
 	| Temporal.Duration;
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -81,11 +81,15 @@ function isEqualSet(data: Set<unknown>, other: Set<unknown>) {
 	return true;
 }
 
-export function isTemporal(value: object): value is ComparableTemporal {
-	return Object.prototype.toString.call(value).startsWith("[object Temporal.");
+export function isTemporal(value: unknown): value is TemporalObject {
+	const tag = (
+		value as { [Symbol.toStringTag]?: unknown } | null | undefined
+	)?.[Symbol.toStringTag];
+
+	return typeof tag === "string" && tag.startsWith("Temporal.");
 }
 
-function isEqualTemporal(data: ComparableTemporal, other: ComparableTemporal) {
+function isEqualTemporal(data: TemporalObject, other: TemporalObject) {
 	// the only type without `equals`
 	if (!("equals" in data)) return String(data) === String(other);
 

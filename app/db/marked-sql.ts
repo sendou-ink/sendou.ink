@@ -1,6 +1,6 @@
 /**
- * SQL that ends with a comment saying what its value is, next to the code that recognizes it in a query's AST. Callers
- * use the helpers of `~/utils/kysely.server` built on these.
+ * SQL that ends with a comment saying what its value is, next to the code that recognizes it in a query's AST.
+ * Repositories import it from `~/utils/kysely.server`.
  */
 import {
 	type Expression,
@@ -26,11 +26,23 @@ type MarkedSql =
 	| { type: "jsonArrayOfRows" | "jsonObjectOfRow"; rows: SelectQueryNode }
 	| { type: "jsonObject"; fields: Array<readonly [string, OperationNode]> };
 
-export function timestampSql<T>(expression: Expression<T>) {
+/**
+ * Marks an expression over a time as one itself, for SQL the dialect can't follow (it throws for those). Only
+ * for a whole value: a field of a nested object is marked inside the object.
+ *
+ * @example
+ * asTimestamp(sql<Temporal.Instant>`coalesce("A"."startsAt", "B"."startsAt")`).as("startsAt")
+ */
+export function asTimestamp<T extends Temporal.Instant | null>(
+	expression: Expression<T>,
+) {
 	return sql<T>`${expression}${sql.raw(TIMESTAMP_MARKER)}`;
 }
 
-export function notTimestampSql<T>(expression: Expression<T>) {
+/**
+ * Marks an expression over a time as not being one itself, e.g. a length of time or a `date()`. See {@link asTimestamp}.
+ */
+export function notTimestamp<T>(expression: Expression<T>) {
 	return sql<T>`${expression}${sql.raw(NOT_TIMESTAMP_MARKER)}`;
 }
 

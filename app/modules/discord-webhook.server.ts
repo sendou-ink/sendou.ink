@@ -1,3 +1,4 @@
+import { isoString } from "~/utils/dates";
 import { fetchWithTimeout } from "~/utils/fetch";
 import { logger } from "~/utils/logger";
 import { SENDOU_INK_BASE_URL, userPage } from "~/utils/urls";
@@ -57,14 +58,7 @@ function sendDiscordWebhook(
 
 function postEmbed(webhookUrl: string, embed: WebhookEmbed) {
 	const body = {
-		embeds: [
-			{
-				...embed,
-				timestamp: Temporal.Now.instant().toString({
-					smallestUnit: "millisecond",
-				}),
-			},
-		],
+		embeds: [{ ...embed, timestamp: isoString(Temporal.Now.instant()) }],
 		allowed_mentions: { parse: [] },
 	};
 

@@ -12,7 +12,7 @@ import * as SeriesTeamCount from "~/features/tournament-organization/core/Series
 import { getTentativeTier } from "~/features/tournament-organization/core/tentativeTiers.server";
 import { truncateWithOverflow } from "~/utils/arrays";
 import { cache, ttl } from "~/utils/cache.server";
-import { hoursToMilliseconds } from "~/utils/dates";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import type { CommonUser } from "~/utils/kysely.server";
 
 interface ParticipationInfo {
@@ -33,8 +33,8 @@ export async function frontPageTournaments(): Promise<{
 
 	return {
 		showcase: await showcaseTournamentsBetween({
-			from: Temporal.Now.instant().subtract({ hours: 6 }),
-			to: Temporal.Now.instant().add({ hours: 24 * 7 }),
+			from: timeAgo({ hours: 6 }),
+			to: timeFromNow({ days: 7 }),
 		}),
 		results: tournaments.results,
 	};
@@ -174,7 +174,7 @@ async function cachedTournaments() {
 	return cachified({
 		key: SHOWCASE_TOURNAMENTS_CACHE_KEY,
 		cache,
-		ttl: ttl(hoursToMilliseconds(2)),
+		ttl: ttl(2 * 60 * 60 * 1000),
 		async getFreshValue() {
 			const tournaments = await TournamentRepository.findAllForShowcase();
 			const mapped = tournaments.map(mapTournamentFromDB);
@@ -185,7 +185,7 @@ async function cachedTournaments() {
 }
 
 function deleteExtraResults(tournaments: ShowcaseCalendarEvent[]) {
-	const threeDaysAgo = Temporal.Now.instant().subtract({ hours: 24 * 3 });
+	const threeDaysAgo = timeAgo({ days: 3 });
 	const nonResults = tournaments.filter(
 		(tournament) =>
 			tournament.firstPlacers.length === 0 &&
@@ -213,8 +213,8 @@ function deleteExtraResults(tournaments: ShowcaseCalendarEvent[]) {
 	);
 
 	return {
-		results: [...rankedResultsToKeep, ...nonRankedResultsToKeep].sort(
-			(a, b) => b.startsAt.epochMilliseconds - a.startsAt.epochMilliseconds,
+		results: [...rankedResultsToKeep, ...nonRankedResultsToKeep].sort((a, b) =>
+			Temporal.Instant.compare(b.startsAt, a.startsAt),
 		),
 		upcoming: nonResults,
 	};
@@ -248,8 +248,8 @@ async function resolveShowcaseTournaments(
 		.filter((tournament) => !tournament.isRanked)
 		.slice(0, 6 - ranked.length);
 
-	return [...ranked, ...nonRanked].sort(
-		(a, b) => a.startsAt.epochMilliseconds - b.startsAt.epochMilliseconds,
+	return [...ranked, ...nonRanked].sort((a, b) =>
+		Temporal.Instant.compare(a.startsAt, b.startsAt),
 	);
 }
 

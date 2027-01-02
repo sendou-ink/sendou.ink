@@ -1,6 +1,5 @@
 import * as R from "remeda";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { instantToSeconds } from "~/db/database-time";
 import { backdate } from "~/db/seed/core/backdate";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
@@ -135,7 +134,7 @@ describe("resolveGlobalStatus", () => {
 			groupSize: { members: 2, max: 4 },
 			count: 1,
 			groupId: group.id,
-			expiresAt: expect.any(Number),
+			expiresAt: expect.any(Temporal.Instant),
 		});
 	});
 
@@ -251,7 +250,10 @@ describe("resolveGlobalStatus", () => {
 			url: tournamentRegisterPage(tournamentId),
 			logoUrl: expect.any(String),
 			tournamentName: "Pending Cup",
-			checkInClosesAt: instantToSeconds(startsAt) * 1000,
+			checkInClosesAt: startsAt.round({
+				smallestUnit: "second",
+				roundingMode: "floor",
+			}),
 		});
 	});
 
@@ -404,9 +406,7 @@ describe("resolveGlobalStatus", () => {
 		expect(status?.state).toBe("TO_CHECKIN");
 		expect(status?.url).toBe(tournamentRegisterPage(1));
 		expect(status?.tournamentName).toBe("test");
-		expect(status?.checkInClosesAt).toBe(
-			tournament.ctx.startsAt.epochMilliseconds,
-		);
+		expect(status?.checkInClosesAt).toEqual(tournament.ctx.startsAt);
 	});
 
 	test("ignores leagues", async () => {
@@ -695,8 +695,8 @@ describe("resolveGlobalStatus waiting for a follow-up bracket", () => {
 		const status = await resolveGlobalStatus(topCutPlayerId);
 
 		expect(status?.state).toBe("TO_WAITING_FOR_BRACKET");
-		expect(status?.bracketStartsAt).toBe(
-			Math.floor(topCutStartsAt.epochMilliseconds / 1000) * 1000,
+		expect(status?.bracketStartsAt).toEqual(
+			topCutStartsAt.round({ smallestUnit: "second", roundingMode: "floor" }),
 		);
 	});
 

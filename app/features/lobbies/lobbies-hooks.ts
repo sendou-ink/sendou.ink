@@ -10,7 +10,7 @@ import type { LobbyData, LobbyWeaponsData } from "./api/lobby-queries";
 import * as queries from "./api/lobby-queries";
 import * as LobbyState from "./core/LobbyState";
 
-// past the server's second-precision clock flipping the status too
+// past the server's clock flipping the status too, should it run slightly behind ours
 const STATUS_CHANGE_MARGIN_MS = 1000;
 // our clock ran ahead of the server's, it still told the old status
 const STATUS_CHANGE_RETRY_MS = 5000;

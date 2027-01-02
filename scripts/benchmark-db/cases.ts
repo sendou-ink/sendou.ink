@@ -76,6 +76,7 @@ import {
 	weaponCategories,
 	weaponIdToCategory,
 } from "~/modules/in-game-lists/weapon-ids";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import type { Fixtures } from "./fixtures";
 
 const SEARCH_QUERY = { query: "s", limit: 25 };
@@ -128,7 +129,7 @@ export function buildCases(fx: Fixtures): {
 	);
 
 	const modActionLogLast30Days = {
-		start: Temporal.Now.instant().subtract({ hours: 24 * 30 }),
+		start: timeAgo({ days: 30 }),
 		end: null,
 	};
 	addStatic("ModActionLogRepository.findByPeriod", () =>
@@ -870,13 +871,13 @@ export function buildCases(fx: Fixtures): {
 	add("LobbyRepository.findAllUpcomingByUserId", fx.heavyUser, (user) =>
 		LobbyRepository.findAllUpcomingByUserId({
 			userId: user.id,
-			startsBefore: Temporal.Now.instant().add({ hours: 24 * 3650 }),
+			startsBefore: timeFromNow({ years: 10 }),
 		}),
 	);
 	add("LobbyRepository.findAllJoinableStartingBefore", fx.heavyUser, (user) =>
 		LobbyRepository.findAllJoinableStartingBefore({
 			userId: user.id,
-			startsBefore: Temporal.Now.instant().add({ hours: 24 * 3650 }),
+			startsBefore: timeFromNow({ years: 10 }),
 			limit: 3,
 		}),
 	);
@@ -1122,7 +1123,7 @@ export function buildCases(fx: Fixtures): {
 		(ingest) =>
 			ScannerIngestRepository.tournamentActivityAt({
 				userId: ingest.povUserId,
-				at: ingest.atMs,
+				at: ingest.at,
 			}),
 	);
 	add(
@@ -1131,7 +1132,7 @@ export function buildCases(fx: Fixtures): {
 		(sendouq) =>
 			ScannerIngestRepository.groupMatchIdAt({
 				userId: sendouq.userId,
-				at: sendouq.atMs,
+				at: sendouq.at,
 			}),
 	);
 	add(
@@ -1140,7 +1141,7 @@ export function buildCases(fx: Fixtures): {
 		([userId, ingest]) =>
 			ScannerIngestRepository.staffTournamentIdsAt({
 				userId,
-				at: ingest.atMs,
+				at: ingest.at,
 			}),
 	);
 	add(
@@ -1190,18 +1191,14 @@ export function buildCases(fx: Fixtures): {
 		(ingest) =>
 			ScannerIngestRepository.findMatchesCreatedBetween({
 				povUserId: ingest.povUserId,
-				createdFrom: Temporal.Instant.fromEpochMilliseconds(
-					ingest.atMs,
-				).subtract({ hours: 3 }),
-				createdTo: Temporal.Instant.fromEpochMilliseconds(ingest.atMs).add({
-					hours: 3,
-				}),
+				createdFrom: ingest.at.subtract({ hours: 3 }),
+				createdTo: ingest.at.add({ hours: 3 }),
 			}),
 	);
 	add("ScannerIngestRepository.lobbySetIdAt", fx.heavyLobby, (lobby) =>
 		ScannerIngestRepository.lobbySetIdAt({
 			userId: lobby.userId,
-			at: lobby.atMs,
+			at: lobby.at,
 		}),
 	);
 	add(
@@ -1242,7 +1239,7 @@ export function buildCases(fx: Fixtures): {
 	add("ScrimPostRepository.findAllOpenStartingBefore", fx.heavyUser, (user) =>
 		ScrimPostRepository.findAllOpenStartingBefore({
 			userId: user.id,
-			startsBefore: Temporal.Now.instant().add({ hours: 24 * 3650 }),
+			startsBefore: timeFromNow({ years: 10 }),
 			limit: 3,
 		}),
 	);
@@ -1402,7 +1399,7 @@ export function buildCases(fx: Fixtures): {
 	);
 	addStatic("SQMatchRepository.findRecentFinalizedCancels (last 24h)", () =>
 		SQMatchRepository.findRecentFinalizedCancels({
-			since: Temporal.Now.instant().subtract({ hours: 24 }),
+			since: timeAgo({ days: 1 }),
 		}),
 	);
 
@@ -1598,7 +1595,7 @@ export function buildCases(fx: Fixtures): {
 			TournamentLFGRepository.findAllOpenLfgStartingBetween({
 				userId: user.id,
 				startsAfter: Temporal.Instant.fromEpochMilliseconds(0),
-				startsBefore: Temporal.Now.instant().add({ hours: 24 * 3650 }),
+				startsBefore: timeFromNow({ years: 10 }),
 				limit: 3,
 			}),
 	);
@@ -1808,7 +1805,7 @@ export function buildCases(fx: Fixtures): {
 		"TournamentOrganizationRepository.findAllOrganizedTournamentTeamCounts",
 		() =>
 			TournamentOrganizationRepository.findAllOrganizedTournamentTeamCounts({
-				startedAfter: Temporal.Now.instant().subtract({ hours: 24 * 90 }),
+				startedAfter: timeAgo({ days: 90 }),
 			}),
 	);
 
@@ -2104,9 +2101,7 @@ export function buildCases(fx: Fixtures): {
 		UserReportRepository.findRecent(ADMIN_MODERATION_RECENT_LIMIT),
 	);
 	addStatic("UserReportRepository.countSince", () =>
-		UserReportRepository.countSince(
-			Temporal.Now.instant().subtract({ hours: 24 }),
-		),
+		UserReportRepository.countSince(timeAgo({ days: 1 })),
 	);
 
 	add("UserCardRepository.findAllByUserIds", fx.manyUserIds, (userIds) =>

@@ -795,9 +795,7 @@ async function seedLuti({
 			maps: lutiRoundMaps,
 			isPlayableAt: (roundNumber) =>
 				LeagueScheduling.playableAtFromDate(
-					Temporal.PlainDate.from(
-						roundMonday(roundNumber).toPlainDate().toString(),
-					),
+					roundMonday(roundNumber).toPlainDate(),
 				),
 		});
 	}
@@ -889,7 +887,7 @@ async function seedLuti({
 		tournamentTeamId: nzapOpponentId,
 		authorId: memberIdsOf(nzapOpponentId)[0],
 		proposedAts: [at(1, 20), at(3, 19)],
-		createdAt: timeAgo({ days: 1 }),
+		createdAt: now.subtract({ hours: 24 }),
 	});
 	const [playedSet, scheduledSet, organizerSet, liveSet, castSet] = otherSets;
 	if (playedSet) {
@@ -898,7 +896,7 @@ async function seedLuti({
 		});
 		await TournamentFactory.backdateMatch({
 			matchId: playedSet.id,
-			playedAt: timeAgo({ days: 1, hours: 2 }),
+			playedAt: now.subtract({ hours: 26 }),
 		});
 	}
 	if (scheduledSet) {
@@ -941,7 +939,7 @@ async function seedLuti({
 			tournamentTeamId: teamId,
 			authorId: memberIdsOf(teamId)[0],
 			proposedAts: [at(2 + index, 20), at(4 + index, 19)],
-			createdAt: timeAgo({ hours: 20 - index * 6 }),
+			createdAt: now.subtract({ hours: 20 - index * 6 }),
 		});
 	}
 	await TournamentMatchScheduleFactory.schedule({

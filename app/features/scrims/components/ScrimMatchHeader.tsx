@@ -18,8 +18,7 @@ export function ScrimMatchHeader() {
 	const canCancel = () =>
 		allowedToCancel() &&
 		!scrim().post.canceled &&
-		Temporal.Instant.compare(scrim().post.startsAt, Temporal.Now.instant()) >=
-			0;
+		Temporal.Instant.compare(scrim().post.startsAt, Temporal.Now.instant()) > 0;
 
 	const opponentSide = () => {
 		const acceptedRequest = scrim().post.requests.find((r) => r.isAccepted);

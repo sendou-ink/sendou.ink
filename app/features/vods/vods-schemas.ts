@@ -14,6 +14,7 @@ import {
 	weaponSelectOptional,
 } from "~/form/fields";
 import { modesShort } from "~/modules/in-game-lists/modes";
+import { localTimeZone } from "~/utils/dates";
 import { id, nonEmptyString } from "~/utils/schema";
 import { VOD, videoMatchTypes } from "./vods-constants";
 import { extractYoutubeIdFromVideoUrl } from "./vods-utils";
@@ -84,7 +85,7 @@ export const vodFormBaseSchema = v.object({
 	}),
 	date: plainDate({
 		label: "labels.vodDate",
-		max: () => Temporal.Now.plainDateISO().add({ days: 1 }),
+		max: () => Temporal.Now.plainDateISO(localTimeZone()).add({ days: 1 }),
 		maxMessage: "errors.dateMustNotBeFuture",
 		minMessage: "errors.dateTooOld",
 	}),

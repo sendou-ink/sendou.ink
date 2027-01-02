@@ -5,6 +5,7 @@ import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import { HELPDESK_POST } from "~/features/helpdesk/helpdesk-constants";
+import { timeAgo } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
 import {
 	commonUserSelect,
@@ -287,14 +288,12 @@ export async function findAllOpenRoomIdsByUserId(
 	const params: OpenRoomParams = {
 		userId,
 		now: Temporal.Now.instant(),
-		joinedSince: Temporal.Now.instant().subtract({
-			hours: SQ_MEMBERSHIP_LOOKBACK_HOURS,
-		}),
-		helpdeskResolvedSince: Temporal.Now.instant().subtract({
+		joinedSince: timeAgo({ hours: SQ_MEMBERSHIP_LOOKBACK_HOURS }),
+		helpdeskResolvedSince: timeAgo({
 			hours: HELPDESK_POST.SIDEBAR_HOURS_AFTER_RESOLVE,
 		}),
-		helpdeskFiledSince: Temporal.Now.instant().subtract({
-			hours: 24 * HELPDESK_POST.SIDEBAR_DAYS_UNRESOLVED,
+		helpdeskFiledSince: timeAgo({
+			days: HELPDESK_POST.SIDEBAR_DAYS_UNRESOLVED,
 		}),
 	};
 

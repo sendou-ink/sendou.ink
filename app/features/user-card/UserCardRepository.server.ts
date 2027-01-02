@@ -14,6 +14,7 @@ import { userSkills } from "~/features/mmr/tiered.server";
 import type { XRankPlacementRegion } from "~/features/top-search/top-search-types";
 import { LRUCache } from "~/modules/cache";
 import type { StageId } from "~/modules/in-game-lists/types";
+import { timeAgo } from "~/utils/dates";
 import {
 	commonUserObjectFields,
 	jsonBuildObject,
@@ -414,11 +415,7 @@ function freeAgentPostIdScalar(eb: ExpressionBuilder<Tables, "User">) {
 		.select("LFGPost.id")
 		.whereRef("LFGPost.authorId", "=", "User.id")
 		.where("LFGPost.type", "=", "PLAYER_FOR_TEAM")
-		.where(
-			"LFGPost.updatedAt",
-			">",
-			Temporal.Now.instant().subtract({ hours: 24 * LFG.POST_FRESHNESS_DAYS }),
-		)
+		.where("LFGPost.updatedAt", ">", timeAgo({ days: LFG.POST_FRESHNESS_DAYS }))
 		.orderBy("LFGPost.updatedAt", "desc")
 		.limit(1)
 		.$asScalar();

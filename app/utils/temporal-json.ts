@@ -3,6 +3,7 @@
  * ends are ours and Solid's serializer isn't used: live events and web storage. What holds no Temporal object is the
  * same JSON as ever. Not for the public API or JSON columns, whose times stay numbers.
  */
+import { isTemporal, type TemporalObject } from "./deep-equal.ts";
 
 const TAG = "$temporal";
 
@@ -12,20 +13,12 @@ type TaggedValue = { [TAG]: [type: TemporalType, value: string] };
 type TemporalType = Exclude<keyof typeof Temporal, "Now">;
 
 export function stringifyWithTemporal(value: unknown): string {
-	// a replacer makes `JSON.stringify` several times slower
-	if (!containsTemporal(value)) return JSON.stringify(value);
-
-	return JSON.stringify(value, function (this: unknown, key, jsonValue) {
-		// `jsonValue` has been through `toJSON` already
-		const type = temporalType((this as Record<string, unknown>)[key]);
-
-		return type ? { [TAG]: [type, jsonValue] } : jsonValue;
-	});
+	return JSON.stringify(replaceTemporal(value, tagged));
 }
 
 /** Throws for malformed JSON, a malformed Temporal value included. */
 export function parseWithTemporal(json: string): unknown {
-	// as does a reviver `JSON.parse`
+	// a reviver makes `JSON.parse` several times slower
 	if (!json.includes(TAG)) return JSON.parse(json);
 
 	return JSON.parse(json, (_key, value) =>
@@ -33,15 +26,18 @@ export function parseWithTemporal(json: string): unknown {
 	);
 }
 
-export function containsTemporal(value: unknown): boolean {
+/** What to give `JSON.stringify` for it to write Temporal objects another way, cheaper than a replacer. */
+export function replaceTemporal(
+	value: unknown,
+	replacement: (temporal: TemporalObject) => unknown,
+): unknown {
+	return containsTemporal(value) ? replaced(value, replacement) : value;
+}
+
+function containsTemporal(value: unknown): boolean {
 	if (typeof value !== "object" || value === null) return false;
 	if (Array.isArray(value)) return value.some(containsTemporal);
-	if (
-		Object.getPrototypeOf(value) !== Object.prototype &&
-		temporalType(value)
-	) {
-		return true;
-	}
+	if (isTemporal(value)) return true;
 
 	for (const key of Object.keys(value)) {
 		if (containsTemporal((value as Record<string, unknown>)[key])) return true;
@@ -49,14 +45,28 @@ export function containsTemporal(value: unknown): boolean {
 	return false;
 }
 
-function temporalType(value: unknown) {
-	if (typeof value !== "object" || value === null) return null;
+function replaced(
+	value: unknown,
+	replacement: (temporal: TemporalObject) => unknown,
+): unknown {
+	if (typeof value !== "object" || value === null) return value;
+	if (Array.isArray(value)) {
+		return value.map((item) => replaced(item, replacement));
+	}
+	if (isTemporal(value)) return replacement(value);
+	if ("toJSON" in value) return value;
 
-	return (
-		Object.prototype.toString
-			.call(value)
-			.match(/^\[object Temporal\.(\w+)\]$/)?.[1] ?? null
-	);
+	const copy: Record<string, unknown> = {};
+	for (const key of Object.keys(value)) {
+		copy[key] = replaced((value as Record<string, unknown>)[key], replacement);
+	}
+	return copy;
+}
+
+function tagged(temporal: TemporalObject): TaggedValue {
+	const type = temporal[Symbol.toStringTag].slice("Temporal.".length);
+
+	return { [TAG]: [type as TemporalType, String(temporal)] };
 }
 
 function isTagged(value: unknown): value is TaggedValue {

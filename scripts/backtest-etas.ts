@@ -15,7 +15,6 @@ import * as R from "remeda";
 import { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentData } from "~/features/tournament-bracket/core/Tournament.server";
 import * as EtaSimulation from "~/features/tournament-stations/core/EtaSimulation";
-import { earliest, latest } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import { seededRandom } from "~/utils/random";
 import { bracketDataAt } from "./backtest-etas/bracket-data-at";
@@ -136,18 +135,15 @@ async function backtestTournament({
 	if (!raw) throw new Error(`Tournament ${tournamentId} not found`);
 
 	const games = await ReplayQueries.gameResults(tournamentId);
-	const [firstStageStart, ...otherStageStarts] = raw.data.stage.flatMap(
-		(stage) => stage.createdAt ?? [],
-	);
-	const [firstGame, ...otherGames] = games;
+	const firstAt = raw.data.stage
+		.flatMap((stage) => stage.createdAt ?? [])
+		.toSorted(Temporal.Instant.compare)[0];
+	const lastAt = games
+		.map((game) => game.createdAt)
+		.toSorted(Temporal.Instant.compare)
+		.at(-1);
 	const result = constantSets.map((): Sample[] => []);
-	if (!firstStageStart || !firstGame) return result;
-
-	const firstAt = earliest(firstStageStart, ...otherStageStarts);
-	const lastAt = latest(
-		firstGame.createdAt,
-		...otherGames.map((game) => game.createdAt),
-	);
+	if (!firstAt || !lastAt) return result;
 
 	for (
 		let at = firstAt;

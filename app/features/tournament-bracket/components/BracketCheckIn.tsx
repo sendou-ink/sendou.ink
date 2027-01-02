@@ -40,7 +40,7 @@ export function BracketCheckIn(props: { bracketIdx: number }) {
 						Temporal.Instant.compare(
 							bracket().startTime!,
 							Temporal.Now.instant(),
-						) >= 0 ? (
+						) > 0 ? (
 						<span class="text-lighter text-xxs">
 							{t("tournament:bracket.checkIn.opens")}{" "}
 							<VenueLocaleTime
@@ -55,11 +55,7 @@ export function BracketCheckIn(props: { bracketIdx: number }) {
 								inline
 							/>
 						</span>
-					) : bracket().startTime &&
-						Temporal.Instant.compare(
-							bracket().startTime!,
-							Temporal.Now.instant(),
-						) < 0 ? (
+					) : bracket().startTime ? (
 						<span class="text-warning">
 							{t("tournament:bracket.checkIn.over")}
 						</span>

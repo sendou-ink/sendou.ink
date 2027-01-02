@@ -1,6 +1,5 @@
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { publicCacheControl } from "~/utils/cache-control";
-import { secondsBetween } from "~/utils/dates";
 
 const MAX_CACHE_SECONDS = 60 * 60 * 4;
 
@@ -28,6 +27,6 @@ function cacheSeconds() {
 
 	return Math.min(
 		MAX_CACHE_SECONDS,
-		secondsBetween(now.toInstant(), nextUtcMidnight.toInstant()),
+		now.until(nextUtcMidnight, { largestUnit: "second" }).seconds,
 	);
 }

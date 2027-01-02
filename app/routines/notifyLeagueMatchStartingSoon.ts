@@ -11,9 +11,7 @@ export const NotifyLeagueMatchStartingSoonRoutine = new Routine({
 
 		const matches = await TournamentMatchRepository.findScheduledBetween({
 			startsAt: now,
-			endsAt: now.add({
-				seconds: LEAGUE_SCHEDULING.STARTING_SOON_SECONDS,
-			}),
+			endsAt: now.add(LEAGUE_SCHEDULING.STARTING_SOON),
 		});
 
 		for (const match of matches) {

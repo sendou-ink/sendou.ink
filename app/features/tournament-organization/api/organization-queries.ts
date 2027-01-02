@@ -218,19 +218,23 @@ export const organizationStats = query(async (slug: string) => {
 
 	requirePermission(org, "EDIT");
 
-	const fullMonths = recentFullMonths(ESTABLISHED_ORG.MONTHS_CONSIDERED);
+	const thisMonthStartsAt = Temporal.Now.zonedDateTimeISO("UTC")
+		.with({ day: 1 })
+		.startOfDay();
 
 	const monthlyStats: Array<{
 		month: Temporal.PlainYearMonth;
 		count: number;
 	}> = [];
-	for (const month of fullMonths) {
+	for (const monthsAgo of R.range(1, ESTABLISHED_ORG.MONTHS_CONSIDERED + 1)) {
+		const startsAt = thisMonthStartsAt.subtract({ months: monthsAgo });
+
 		monthlyStats.push({
-			month,
+			month: startsAt.toPlainDate().toPlainYearMonth(),
 			count: await TournamentOrganizationRepository.countActiveParticipants({
 				organizationId: org.id,
-				startTime: startOfMonth(month),
-				endTime: startOfMonth(month.add({ months: 1 })),
+				startTime: startsAt.toInstant(),
+				endTime: startsAt.add({ months: 1 }).toInstant(),
 			}),
 		});
 	}
@@ -314,14 +318,4 @@ async function seriesStuff({
 		logoUrl: events[0].logoUrl,
 		established: events.at(-1)!.startsAt,
 	};
-}
-
-function recentFullMonths(count: number) {
-	const thisMonth = Temporal.Now.plainDateISO("UTC").toPlainYearMonth();
-
-	return R.times(count, (index) => thisMonth.subtract({ months: index + 1 }));
-}
-
-function startOfMonth(month: Temporal.PlainYearMonth) {
-	return month.toPlainDate({ day: 1 }).toZonedDateTime("UTC").toInstant();
 }

@@ -69,6 +69,7 @@ const TEST_DATABASE = databaseScope({
 
 const JSON_SHAPED_TEXT = '{"note":"gg"}';
 
+const DAY = "2027-01-01";
 const T1 = Temporal.Instant.from("2027-01-01T12:00:00Z");
 const T2 = Temporal.Instant.from("2027-01-02T12:00:00Z");
 const T3 = Temporal.Instant.from("2027-01-03T12:00:00Z");
@@ -158,6 +159,19 @@ describe("writing", () => {
 
 		expect(rows).toEqual([{ id: 2 }]);
 	});
+
+	test.each([
+		["a PlainDate", Temporal.PlainDate.from(DAY)],
+		["one inside a JSON column", { day: Temporal.PlainDate.from(DAY) }],
+		["a Map", new Map([[1, 2]])],
+	])(
+		"refuses %s, which would be written wrong or not at all",
+		async (_why, value) => {
+			await expect(
+				sql`select ${value} as "value"`.execute(testDb),
+			).rejects.toThrow(TypeError);
+		},
+	);
 });
 
 describe("reading", () => {

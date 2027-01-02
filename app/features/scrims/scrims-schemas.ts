@@ -16,6 +16,7 @@ import {
 	tournamentSearchOptional,
 } from "~/form/fields";
 import { modesShort } from "~/modules/in-game-lists/modes";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import {
 	falsyToNull,
 	filterOutNullishMembers,
@@ -203,11 +204,8 @@ export const scrimsNewFormSchema = v.pipe(
 		at: datetime({
 			label: "labels.start",
 			bottomText: "bottomTexts.scrimStart",
-			min: () =>
-				Temporal.Now.instant().subtract({
-					hours: SCRIM.LISTED_HOURS_AFTER_START,
-				}),
-			max: () => Temporal.Now.instant().add({ hours: 15 * 24 }),
+			min: () => timeAgo({ hours: SCRIM.LISTED_HOURS_AFTER_START }),
+			max: () => timeFromNow({ days: 15 }),
 			minMessage: "errors.dateInPast",
 			maxMessage: "errors.dateTooFarInFuture",
 		}),

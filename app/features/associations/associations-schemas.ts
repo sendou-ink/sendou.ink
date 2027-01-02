@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { customField, textField } from "~/form/fields";
+import { timeAgo } from "~/utils/dates";
 import { id } from "~/utils/schema";
 import { ASSOCIATION } from "./associations-constants";
 
@@ -43,8 +44,7 @@ export const notFoundVisibilityField = customField(
 			v.check((at) => {
 				if (!at) return true;
 
-				const yesterday = Temporal.Now.instant().subtract({ hours: 24 });
-				return Temporal.Instant.compare(at, yesterday) >= 0;
+				return Temporal.Instant.compare(at, timeAgo({ days: 1 })) >= 0;
 			}, "forms:errors.dateInPast"),
 		),
 		forAssociation: associationIdentifierSchema,

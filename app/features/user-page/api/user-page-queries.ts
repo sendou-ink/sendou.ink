@@ -404,6 +404,9 @@ function reportsMonthlyCounts(
 		ReturnType<typeof UserReportRepository.findAllByReportedUserId>
 	>,
 ) {
+	const countByMonth = R.countBy(reports, (report) =>
+		utcMonth(report.createdAt).toString(),
+	);
 	const currentMonth = utcMonth(Temporal.Now.instant());
 
 	return Array.from({ length: REPORT_GRAPH_MONTHS }, (_, i) => {
@@ -411,12 +414,7 @@ function reportsMonthlyCounts(
 			months: REPORT_GRAPH_MONTHS - 1 - i,
 		});
 
-		return {
-			month,
-			count: reports.filter((report) =>
-				utcMonth(report.createdAt).equals(month),
-			).length,
-		};
+		return { month, count: countByMonth[month.toString()] ?? 0 };
 	});
 }
 

@@ -11,7 +11,7 @@ export function vodToVideoBeingAdded(
 	return {
 		title: vod.title,
 		youtubeUrl: youtubeIdToYoutubeUrl(vod.youtubeId),
-		date: dateFromPublishedAt(vod.youtubePublishedAt),
+		date: vod.youtubePublishedAt.toZonedDateTimeISO("UTC").toPlainDate(),
 		matches: vod.matches.map((match) => ({
 			...match,
 			startsAt: formatDuration(match.startsAt),
@@ -35,10 +35,6 @@ export function publishedAtFromDate(date: Temporal.PlainDate) {
 	return date
 		.toZonedDateTime({ timeZone: "UTC", plainTime: "12:00" })
 		.toInstant();
-}
-
-function dateFromPublishedAt(publishedAt: Temporal.Instant) {
-	return publishedAt.toZonedDateTimeISO("UTC").toPlainDate();
 }
 
 export function extractYoutubeIdFromVideoUrl(url: string): string | null {

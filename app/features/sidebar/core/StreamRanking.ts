@@ -14,7 +14,7 @@ export function rank(
 ): SidebarStream[] {
 	const now = Temporal.Now.instant();
 	const byStart = (a: RankedStream, b: RankedStream) =>
-		a.stream.startsAt.epochMilliseconds - b.stream.startsAt.epochMilliseconds;
+		Temporal.Instant.compare(a.stream.startsAt, b.stream.startsAt);
 
 	const selected = streams
 		.sort((a, b) => a.score - b.score || byStart(a, b))

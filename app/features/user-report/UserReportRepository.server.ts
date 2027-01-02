@@ -65,8 +65,6 @@ export function findTopReportedUsers({
 	limit: number;
 }) {
 	const { starts, ends } = Seasons.nthToReportingDateRange(season);
-	const startsAt = starts;
-	const endsAt = ends;
 
 	return db
 		.selectFrom("UserReport")
@@ -79,8 +77,8 @@ export function findTopReportedUsers({
 					.selectFrom("UserReport as Latest")
 					.select(["Latest.category", "Latest.description", "Latest.createdAt"])
 					.whereRef("Latest.reportedUserId", "=", "UserReport.reportedUserId")
-					.where("Latest.createdAt", ">=", startsAt)
-					.where("Latest.createdAt", "<=", endsAt)
+					.where("Latest.createdAt", ">=", starts)
+					.where("Latest.createdAt", "<=", ends)
 					.orderBy("Latest.createdAt", "desc")
 					.orderBy("Latest.id", "desc")
 					.limit(1),
@@ -88,8 +86,8 @@ export function findTopReportedUsers({
 				.$notNull()
 				.as("latestReport"),
 		])
-		.where("UserReport.createdAt", ">=", startsAt)
-		.where("UserReport.createdAt", "<=", endsAt)
+		.where("UserReport.createdAt", ">=", starts)
+		.where("UserReport.createdAt", "<=", ends)
 		.groupBy("UserReport.reportedUserId")
 		.orderBy("reportCount", "desc")
 		.orderBy((eb) => eb.fn.max("UserReport.createdAt"), "desc")

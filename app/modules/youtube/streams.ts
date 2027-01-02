@@ -1,5 +1,4 @@
 import * as R from "remeda";
-import { minutesToMilliseconds } from "~/utils/dates";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { logger } from "~/utils/logger";
 import * as Quota from "./quota";
@@ -11,7 +10,7 @@ const STREAM_TAG = "#sendouink";
 const MAX_SEARCH_PAGES = 3;
 /** Left unspent by searches so tracking already found streams keeps working all day. */
 const TRACKING_RESERVE_UNITS = 1_000;
-const FAILED_FETCH_FALLBACK_MAX_AGE_MS = minutesToMilliseconds(12);
+const FAILED_FETCH_FALLBACK_MAX_AGE_MS = 12 * 60 * 1000;
 
 const trackedVideoIds = new Set<string>();
 /** `performance.now()`, as is `fetchedAt` */
@@ -79,7 +78,7 @@ async function searchNewStreamsIfDue(searchIntervalMinutes: number) {
 	// half a minute early is fine, the routine calling this doesn't run to the second
 	if (
 		lastSearchAt !== null &&
-		now - lastSearchAt < minutesToMilliseconds(searchIntervalMinutes - 0.5)
+		now - lastSearchAt < (searchIntervalMinutes - 0.5) * 60 * 1000
 	) {
 		return;
 	}

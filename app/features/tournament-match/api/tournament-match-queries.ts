@@ -673,13 +673,14 @@ async function ownTeamAvailability({
 
 			return {
 				userId,
-				reported: memberWeeks.some(
-					(week) =>
-						Temporal.Instant.compare(week.weekStartsAt, window.endsAt) < 0 &&
-						Temporal.Instant.compare(
-							week.weekStartsAt.add({ hours: 7 * 24 }),
-							window.startsAt,
-						) > 0,
+				reported: memberWeeks.some(({ weekStartsAt }) =>
+					Availability.overlaps(
+						{
+							startsAt: weekStartsAt,
+							endsAt: weekStartsAt.add({ hours: 7 * 24 }),
+						},
+						window,
+					),
 				),
 				ranges: Availability.subtract(
 					Availability.clip(

@@ -170,8 +170,9 @@ export function createEventsClient(deps: EventsClientDeps): EventsClient {
 		if (
 			Temporal.Now.instant().epochMilliseconds - lastMessageAt <
 			SILENT_CONNECTION_TIMEOUT_MS
-		)
+		) {
 			return;
+		}
 
 		reopenNow();
 	};

@@ -10,8 +10,8 @@ export interface PendingCheckIn {
 	tournamentId: number;
 	tournamentName: string;
 	logoUrl: string;
-	/** Check-in closes as the tournament starts (ms timestamp). */
-	checkInClosesAt: number;
+	/** Check-in closes as the tournament starts. */
+	checkInClosesAt: Temporal.Instant;
 }
 
 /**
@@ -42,9 +42,7 @@ async function resolveByUserId() {
 	const now = Temporal.Now.instant();
 	const rows = await TournamentRepository.findPendingCheckInsStartingBetween({
 		startsAfter: now,
-		startsBefore: now.add({
-			milliseconds: TOURNAMENT.REGULAR_CHECK_IN_WINDOW_MS,
-		}),
+		startsBefore: now.add(TOURNAMENT.REGULAR_CHECK_IN_WINDOW),
 	});
 
 	const result = new Map<number, PendingCheckIn>();
@@ -56,7 +54,7 @@ async function resolveByUserId() {
 			tournamentId: row.tournamentId,
 			tournamentName: row.tournamentName,
 			logoUrl: row.logoUrl,
-			checkInClosesAt: row.startsAt.epochMilliseconds,
+			checkInClosesAt: row.startsAt,
 		});
 	}
 

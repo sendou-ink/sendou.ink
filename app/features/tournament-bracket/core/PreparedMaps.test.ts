@@ -987,7 +987,7 @@ describe("PreparedMaps - eliminationTeamCountPrefill", () => {
 				teams,
 				settings: {
 					bracketProgression,
-					regClosesAt: regClosesAt ? regClosesAt : undefined,
+					regClosesAt,
 					isInvitational,
 				},
 			},

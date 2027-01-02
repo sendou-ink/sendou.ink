@@ -85,18 +85,14 @@ describe("sse presence", () => {
 		await stream.ready();
 
 		expect(
-			PresenceStore.sweep(
-				Temporal.Now.instant().epochMilliseconds + PRESENCE.OFFLINE_GRACE_MS,
-			),
+			PresenceStore.sweep(performance.now() + PRESENCE.OFFLINE_GRACE_MS),
 		).toEqual([]);
 
 		stream.abort();
 		await stream.ended();
 
 		expect(
-			PresenceStore.sweep(
-				Temporal.Now.instant().epochMilliseconds + PRESENCE.OFFLINE_GRACE_MS,
-			),
+			PresenceStore.sweep(performance.now() + PRESENCE.OFFLINE_GRACE_MS),
 		).toEqual([{ userId: 11, status: "OFFLINE" }]);
 	});
 });
@@ -130,9 +126,7 @@ describe("sse presence of a user banned from the site", () => {
 		expect(statusWhileConnected).toBe("OFFLINE");
 		expect(published).not.toHaveBeenCalled();
 		expect(
-			PresenceStore.sweep(
-				Temporal.Now.instant().epochMilliseconds + PRESENCE.OFFLINE_GRACE_MS,
-			),
+			PresenceStore.sweep(performance.now() + PRESENCE.OFFLINE_GRACE_MS),
 		).toEqual([]);
 	});
 
@@ -205,7 +199,7 @@ describe("sse presence watching", () => {
 		await stream.ready();
 
 		for (const change of PresenceStore.sweep(
-			Temporal.Now.instant().epochMilliseconds + PRESENCE.IDLE_AFTER_MS,
+			performance.now() + PRESENCE.IDLE_AFTER_MS,
 		)) {
 			PresenceEvents.publish(change);
 		}

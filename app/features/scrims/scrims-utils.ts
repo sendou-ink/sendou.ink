@@ -1,7 +1,6 @@
 import * as R from "remeda";
 import { AVAILABILITY } from "~/features/availability/availability-constants";
 import type { TimeRange } from "~/features/availability/availability-types";
-import * as Availability from "~/features/availability/core/Availability";
 import * as Scrim from "./core/Scrim";
 import { LUTI_DIVS, SCRIM } from "./scrims-constants";
 import type { LutiDiv, ScrimPost } from "./scrims-types";
@@ -174,7 +173,7 @@ export function generateTimeOptions(
 	return R.pipe(
 		[toMinute(from), ...halfHours, toMinute(to)],
 		R.uniqueBy((time) => time.epochMilliseconds),
-		R.sortBy((time) => time.epochMilliseconds),
+		R.sort(Temporal.Instant.compare),
 	);
 }
 
@@ -182,20 +181,16 @@ export function formatFlexTimeDisplay(
 	startsAt: Temporal.Instant,
 	endsAt: Temporal.Instant,
 ): string | null {
-	const totalMinutes = Math.trunc(
-		Availability.durationMinutes({ startsAt, endsAt }),
-	);
-	const hours = Math.floor(totalMinutes / 60);
-	const remainingMinutes = totalMinutes % 60;
+	const { hours, minutes } = startsAt.until(endsAt, { largestUnit: "hour" });
 
-	if (hours > 0 && remainingMinutes > 0) {
-		return `+${hours}h ${remainingMinutes}m`;
+	if (hours > 0 && minutes > 0) {
+		return `+${hours}h ${minutes}m`;
 	}
 	if (hours > 0) {
 		return `+${hours}h`;
 	}
-	if (totalMinutes > 0) {
-		return `+${totalMinutes}m`;
+	if (minutes > 0) {
+		return `+${minutes}m`;
 	}
 
 	return null;

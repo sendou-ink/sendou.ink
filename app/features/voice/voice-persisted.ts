@@ -42,7 +42,7 @@ export const callToRejoinPersisted = PersistedState.define({
 	schema: v.nullable(
 		v.object({
 			roomId: v.number(),
-			at: v.number(),
+			at: v.instance(Temporal.Instant),
 			kind: v.picklist(["CLOSED", "HIDDEN"]),
 		}),
 	),

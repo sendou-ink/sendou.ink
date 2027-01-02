@@ -28,6 +28,7 @@ const BUILD_INPUTS = [
 	"vite-css-plugins.ts",
 	"vite-file-routes.ts",
 	"vite-i18n-plugin.ts",
+	"vite-temporal-polyfill-plugin.ts",
 ];
 const SERVER_ENTRY = "dist/server/node.js";
 const E2E_SITE_DOMAIN = `http://localhost:${POLISH_PORT - 400}`;

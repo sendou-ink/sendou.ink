@@ -50,7 +50,7 @@ describe("Bracket.canBeStarted", () => {
 					bracketProgression: [
 						{
 							...SINGLE_ELIMINATION,
-							startTime: bracketStartTime ? bracketStartTime : undefined,
+							startTime: bracketStartTime,
 						},
 					],
 				},

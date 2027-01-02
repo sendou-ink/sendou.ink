@@ -102,9 +102,9 @@ export async function busyBlocksByUserIds({
 	});
 	const leagueSets = await TournamentMatchRepository.findScheduledByUserIds({
 		userIds,
-		startsAt: startsAt.subtract({
-			seconds: LeagueScheduling.LEAGUE_SCHEDULING.SET_DURATION_SECONDS,
-		}),
+		startsAt: startsAt.subtract(
+			LeagueScheduling.LEAGUE_SCHEDULING.SET_DURATION,
+		),
 		endsAt,
 	});
 	const expectedTeamCount = await SeriesTeamCount.lookup();

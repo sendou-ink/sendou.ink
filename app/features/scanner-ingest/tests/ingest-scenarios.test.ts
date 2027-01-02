@@ -16,6 +16,7 @@ import * as sendouqMatchQueries from "~/features/sendouq-match/api/q-match-queri
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import * as tournamentMatchQueries from "~/features/tournament-match/api/tournament-match-queries";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
+import { timeAgo } from "~/utils/dates";
 import { callHandler, readQuery } from "~/utils/Test";
 import { linkStoredMatches } from "../core/relink.server";
 import {
@@ -23,14 +24,11 @@ import {
 	anotherSendouqMatch,
 	BRAVO_NAMES,
 	createUser,
-	daysAgo,
 	fetchIngestedMatches,
 	fetchLinks,
 	fetchReportedWeapons,
-	hoursLater,
 	ingest,
 	lobbyWorld,
-	minutesAgo,
 	qMatchPage,
 	renamed,
 	type ScannableGame,
@@ -487,13 +485,15 @@ describe("SendouQ flow", () => {
 	});
 
 	test("Q9 live send of an earlier set: queueing again afterwards does not capture the read", async () => {
-		const w = await sendouqWorld({ createdAt: minutesAgo(90) });
-		const maps = await w.conclude(minutesAgo(70));
+		const w = await sendouqWorld({ createdAt: timeAgo({ minutes: 90 }) });
+		const maps = await w.conclude(timeAgo({ minutes: 70 }));
 		const playedMap = maps[0]!;
-		await anotherSendouqMatch(w, minutesAgo(60));
+		await anotherSendouqMatch(w, timeAgo({ minutes: 60 }));
 
 		const res = await ingest(w.povUser, [
-			w.scanned(playedMap, { playedAt: minutesAgo(85).epochMilliseconds }),
+			w.scanned(playedMap, {
+				playedAt: timeAgo({ minutes: 85 }).epochMilliseconds,
+			}),
 		]);
 
 		expect(res.linkedMatches).toEqual([
@@ -536,14 +536,16 @@ describe("SendouQ flow", () => {
 	});
 
 	test("Q7 content-based fallback: old match resolves from mode+stage history", async () => {
-		const createdAt = daysAgo(10);
+		const createdAt = timeAgo({ days: 10 });
 		const w = await sendouqWorld({ createdAt });
-		const playedAt = hoursLater(createdAt, 3).epochMilliseconds;
-		await w.conclude(Temporal.Instant.fromEpochMilliseconds(playedAt));
+		const playedAt = createdAt.add({ hours: 3 });
+		await w.conclude(playedAt);
 
 		const res = await ingest(w.povUser, [
-			w.scanned(w.maps[0]!, { playedAt }),
-			w.scanned(w.maps[1]!, { playedAt: playedAt + 5 * 60 * 1000 }),
+			w.scanned(w.maps[0]!, { playedAt: playedAt.epochMilliseconds }),
+			w.scanned(w.maps[1]!, {
+				playedAt: playedAt.add({ minutes: 5 }).epochMilliseconds,
+			}),
 		]);
 
 		expect(res.contextResolved).toBe(true);
@@ -1043,7 +1045,9 @@ describe("tournament flow", () => {
 		]);
 
 		const [stored] = await fetchIngestedMatches();
-		await backdate("IngestedMatch", stored!.id, { createdAt: daysAgo(31) });
+		await backdate("IngestedMatch", stored!.id, {
+			createdAt: timeAgo({ days: 31 }),
+		});
 
 		const expiredPage = await tournamentMatchPage(
 			w.tournamentId,

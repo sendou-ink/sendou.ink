@@ -9,6 +9,7 @@ import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { logger } from "~/utils/logger";
 import { removeDiacritics } from "~/utils/strings";
 import { computedColumns } from "./computed-columns";
+import { toSqlValue } from "./database-time";
 import { EmptyValuesNoopPlugin } from "./empty-values-noop-plugin";
 import { JSON_COLUMNS } from "./json-columns";
 import { NodeSqliteDialect } from "./node-sqlite-dialect";
@@ -179,7 +180,7 @@ function formatSql(query: string, params: readonly unknown[]) {
 
 function addParams(query: string, params: readonly unknown[]) {
 	const coloredParams = params.map((param) =>
-		styleText("yellow", JSON.stringify(param)),
+		styleText("yellow", JSON.stringify(toSqlValue(param))),
 	);
 
 	return query.replace(/\?/g, () => coloredParams.shift() || "");

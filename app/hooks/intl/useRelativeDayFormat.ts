@@ -1,6 +1,5 @@
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { calendarDaysFrom } from "~/utils/dates";
 
 /**
  * Formats dates relative to the viewer's current day ("Today", "Tomorrow") in the site language,
@@ -26,11 +25,9 @@ export function useRelativeDayFormat() {
 
 	/** "Today" / "Tomorrow", null for any other day */
 	const relativeDayLabel = (time: Temporal.Instant) => {
-		const daysFromToday = calendarDaysFrom(
-			Temporal.Now.instant(),
-			time,
-			timeZone(),
-		);
+		const daysFromToday = Temporal.Now.plainDateISO(timeZone()).until(
+			time.toZonedDateTimeISO(timeZone()).toPlainDate(),
+		).days;
 		if (daysFromToday !== 0 && daysFromToday !== 1) return null;
 
 		const rtf = new Intl.RelativeTimeFormat(i18n.language, { numeric: "auto" });

@@ -1,3 +1,4 @@
+import { timeAgo } from "./dates";
 import { logger } from "./logger";
 
 const longUrlRegExp = /(https:\/\/)?sendou\.ink\/u\/([^/?#]+)/;
@@ -46,7 +47,6 @@ export function snowflakeToInstant(snowflake: string) {
 	);
 }
 
-const AGED_CRITERIA = 1000 * 60 * 60 * 24 * 30 * 3; // 3 months
 export function userDiscordIdIsAged(user: { discordId: string | null }) {
 	if (user.discordId === null) return false;
 
@@ -58,16 +58,19 @@ export function userDiscordIdIsAged(user: { discordId: string | null }) {
 		return false;
 	}
 
-	const timestamp = snowflakeToInstant(user.discordId).epochMilliseconds;
-
-	return Temporal.Now.instant().epochMilliseconds - timestamp > AGED_CRITERIA;
+	return (
+		Temporal.Instant.compare(
+			snowflakeToInstant(user.discordId),
+			timeAgo({ days: 90 }),
+		) < 0
+	);
 }
 
 export function accountCreatedInTheLastSixMonths(discordId: string) {
-	const timestamp = snowflakeToInstant(discordId).epochMilliseconds;
-
 	return (
-		Temporal.Now.instant().epochMilliseconds - timestamp <
-		1000 * 60 * 60 * 24 * 30 * 6
+		Temporal.Instant.compare(
+			snowflakeToInstant(discordId),
+			timeAgo({ days: 180 }),
+		) > 0
 	);
 }

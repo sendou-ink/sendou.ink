@@ -1,3 +1,5 @@
+import { earliest, latest } from "~/utils/dates";
+
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface SetParticipant {
@@ -22,7 +24,9 @@ export function summarize(participants: SetParticipant[]) {
 	};
 
 	for (const participant of participants) {
-		const weekIndex = weeks.indexOf(weekStart(participant.playedAt));
+		const weekIndex = Math.floor(
+			(participant.playedAt.epochMilliseconds - weeks[0]) / WEEK_MS,
+		);
 		const setsPerWeek =
 			players[participant.type].get(participant.otherUserId) ?? [];
 
@@ -62,23 +66,23 @@ export function weeklyPoints({
 	}));
 }
 
-function weekStartsBetween(playedAts: Temporal.Instant[]) {
-	if (playedAts.length === 0) return [];
+function weekStartsBetween([first, ...rest]: Temporal.Instant[]) {
+	if (!first) return [];
 
-	const weekStarts = playedAts.map(weekStart);
-	const first = Math.min(...weekStarts);
-	const last = Math.max(...weekStarts);
+	const firstDay = earliest(first, ...rest)
+		.toZonedDateTimeISO("UTC")
+		.startOfDay();
+	const firstWeek = firstDay.subtract({ days: firstDay.dayOfWeek - 1 });
+	const lastPlayedAt = latest(first, ...rest).epochMilliseconds;
 
 	const result: number[] = [];
-	for (let week = first; week <= last; week += WEEK_MS) {
+	for (
+		let week = firstWeek.epochMilliseconds;
+		week <= lastPlayedAt;
+		week += WEEK_MS
+	) {
 		result.push(week);
 	}
 
 	return result;
-}
-
-function weekStart(playedAt: Temporal.Instant) {
-	const day = playedAt.toZonedDateTimeISO("UTC").startOfDay();
-
-	return day.subtract({ days: day.dayOfWeek - 1 }).epochMilliseconds;
 }

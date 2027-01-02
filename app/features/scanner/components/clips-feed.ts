@@ -2,7 +2,6 @@
  * The clip list every view reads (landing strip, session strips, clip
  * history), refreshed after each save/delete/roll and readable through a hook.
  */
-
 import type { Accessor } from "solid-js";
 import { useExternalStore } from "~/hooks/useExternalStore";
 import { formatDuration } from "~/utils/duration";

@@ -350,7 +350,7 @@ function startPick({ slot, at }: { slot: TimeRange; at: Temporal.Instant }) {
 	const startsAt = latest(slot.startsAt, earliest(at, lastStartsAt));
 	const flexMinutes = Math.min(
 		Availability.durationMinutes({ startsAt, endsAt: lastStartsAt }),
-		SCRIM.MAX_TIME_RANGE_MS / (60 * 1000),
+		SCRIM.MAX_TIME_RANGE_MINUTES,
 	);
 
 	return { startsAt, rangeEnd: longestRangeEndWithin(flexMinutes) };

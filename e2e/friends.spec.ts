@@ -249,10 +249,10 @@ async function friendsWithSchedules(factories: Factories) {
 	const now = Temporal.Now.instant();
 	const daySlot = (dayIndex: number, start: string, end: string) => {
 		const date = weekDates(now)[dayIndex];
-		const toTimestamp = (time: string) =>
+		const at = (time: string) =>
 			Availability.localToInstant({ date, time, timezone: MACHINE_TIMEZONE });
 
-		return { startsAt: toTimestamp(start), endsAt: toTimestamp(end) };
+		return { startsAt: at(start), endsAt: at(end) };
 	};
 
 	await factories.AvailabilityWeekFactory.create({

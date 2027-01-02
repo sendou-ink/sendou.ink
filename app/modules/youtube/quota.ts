@@ -12,7 +12,7 @@ export type YoutubeEndpoint = keyof typeof QUOTA_COST;
 const QUOTA_TIME_ZONE = "America/Los_Angeles";
 
 let usedUnits = 0;
-let usedOnDay = "";
+let usedOnDay: Temporal.PlainDate | null = null;
 
 /** Quota units left today, resetting at midnight Pacific time like the YouTube Data API's own quota. */
 export function remainingUnits(now = Temporal.Now.instant()) {
@@ -32,8 +32,8 @@ export function spend(endpoint: YoutubeEndpoint, now = Temporal.Now.instant()) {
 }
 
 function resetIfNewDay(now: Temporal.Instant) {
-	const day = now.toZonedDateTimeISO(QUOTA_TIME_ZONE).toPlainDate().toString();
-	if (day === usedOnDay) return;
+	const day = now.toZonedDateTimeISO(QUOTA_TIME_ZONE).toPlainDate();
+	if (usedOnDay?.equals(day)) return;
 
 	usedOnDay = day;
 	usedUnits = 0;

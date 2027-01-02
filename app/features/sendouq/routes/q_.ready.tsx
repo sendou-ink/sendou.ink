@@ -18,7 +18,6 @@ import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
-import { secondsBetween } from "~/utils/dates";
 import { formatMinutesSeconds } from "~/utils/duration";
 import { ogPageImage } from "~/utils/meta-tags";
 import { inGameNameWithoutDiscriminator } from "~/utils/strings";
@@ -107,7 +106,7 @@ export default function QReadyPage() {
 function Countdown(props: { expiresAt: Temporal.Instant }) {
 	const now = useAutoRerender("second");
 
-	const secondsLeft = () => Math.max(0, secondsBetween(now(), props.expiresAt));
+	const secondsLeft = () => Math.max(0, now().until(props.expiresAt).seconds);
 
 	let lastRevalidatedAt: number | null = null;
 	let isRevalidating = false;

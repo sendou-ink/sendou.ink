@@ -27,6 +27,7 @@ import type {
 } from "~/features/user-page/user-page-constants";
 import { userRoles } from "~/modules/permissions/mapper.server";
 import { isSupporter } from "~/modules/permissions/utils";
+import { isoString } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	asTimestamp,
@@ -1705,7 +1706,7 @@ function widgetToJson(widget: StoredWidget): WidgetJson {
 		...widget,
 		settings: {
 			...widget.settings,
-			date: widget.settings.date.toString({ fractionalSecondDigits: 3 }),
+			date: isoString(widget.settings.date),
 		},
 	};
 }

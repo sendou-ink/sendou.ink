@@ -15,7 +15,7 @@ import { getTentativeTier } from "~/features/tournament-organization/core/tentat
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import { LRUCache } from "~/modules/cache";
 import { hasPermission } from "~/modules/permissions/utils";
-import { minutesToMilliseconds } from "~/utils/dates";
+import { timeAgo } from "~/utils/dates";
 import { type Params, redirect } from "~/utils/http";
 import {
 	notFound,
@@ -242,7 +242,7 @@ export function canSeeTournamentFriendCodes({
 	const tournamentStartedRecently =
 		Temporal.Instant.compare(
 			ctx.startsAt,
-			Temporal.Now.instant().subtract({ hours: 24 * friendCodeVisibilityDays }),
+			timeAgo({ days: friendCodeVisibilityDays }),
 		) > 0;
 
 	return tournamentStartedRecently && hasPermission(ctx, "ORGANIZE", user);
@@ -377,7 +377,7 @@ export async function refreshTournamentCache(tournamentId: number) {
 }
 
 const TOURNAMENT_DATA_CACHE_MAX_ENTRIES = 250;
-const TOURNAMENT_DATA_CACHE_TTL_MS = minutesToMilliseconds(30);
+const TOURNAMENT_DATA_CACHE_TTL_MS = 30 * 60 * 1000;
 
 type TournamentDataCacheEntry = {
 	storedAt: number;
@@ -683,36 +683,35 @@ export function clearAllTournamentDataCache() {
 
 const RUNNING_TOURNAMENT_MAX_AGE_HOURS = 6;
 
-function mostRecentStartTime(tournament: Tournament) {
-	const bracketStartTimes = tournament.ctx.settings.bracketProgression.flatMap(
-		(bracket) => bracket.startTime ?? [],
-	);
+/** Whether its start time or a bracket's, scheduled or actual, was within the last hours. */
+function hasStartedLately(tournament: Tournament) {
+	const now = Temporal.Now.instant();
+	const cutoff = now.subtract({ hours: RUNNING_TOURNAMENT_MAX_AGE_HOURS });
 
-	// a bracket actually starting keeps the tournament live even when it was
-	// never scheduled, or the schedule has long slipped
-	const actualBracketStartTimes = tournament.brackets
-		.filter((bracket) => !bracket.preview)
-		.flatMap((bracket) => bracket.createdAt ?? []);
-
-	const allStartTimes = [
+	const startTimes = [
 		tournament.ctx.startsAt,
-		...bracketStartTimes,
-		...actualBracketStartTimes,
+		...tournament.ctx.settings.bracketProgression.map(
+			(bracket) => bracket.startTime,
+		),
+		// a bracket actually starting keeps the tournament live even when it was
+		// never scheduled, or the schedule has long slipped
+		...tournament.brackets
+			.filter((bracket) => !bracket.preview)
+			.map((bracket) => bracket.createdAt),
 	];
 
-	const now = Temporal.Now.instant();
-
-	return allStartTimes
-		.filter((startTime) => Temporal.Instant.compare(startTime, now) < 0)
-		.sort((a, b) => Temporal.Instant.compare(b, a))[0];
+	return startTimes.some(
+		(startTime) =>
+			startTime &&
+			Temporal.Instant.compare(startTime, cutoff) >= 0 &&
+			Temporal.Instant.compare(startTime, now) <= 0,
+	);
 }
 
 /** A scheduled bracket the tournament is about to resume with, e.g. day 2 of a two day event once its check-in opens. */
 function hasImminentBracket(tournament: Tournament) {
 	const now = Temporal.Now.instant();
-	const opensAt = now.add({
-		milliseconds: TOURNAMENT.BRACKET_CHECK_IN_WINDOW_MS,
-	});
+	const opensAt = now.add(TOURNAMENT.BRACKET_CHECK_IN_WINDOW);
 
 	return tournament.ctx.settings.bracketProgression.some(
 		({ startTime }) =>
@@ -725,16 +724,8 @@ function hasImminentBracket(tournament: Tournament) {
 function isTournamentLive(tournament: Tournament) {
 	if (tournament.isTest) return false;
 	if (!tournament.hasStarted || tournament.everyBracketOver) return false;
-	if (hasImminentBracket(tournament)) return true;
 
-	const cutoff = Temporal.Now.instant().subtract({
-		hours: RUNNING_TOURNAMENT_MAX_AGE_HOURS,
-	});
-	const latestStartTime = mostRecentStartTime(tournament);
-
-	return Boolean(
-		latestStartTime && Temporal.Instant.compare(latestStartTime, cutoff) >= 0,
-	);
+	return hasImminentBracket(tournament) || hasStartedLately(tournament);
 }
 
 /** Evicts no longer live tournaments (e.g. abandoned ones whose latest day started over 6 hours ago). */

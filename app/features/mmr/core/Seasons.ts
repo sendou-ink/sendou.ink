@@ -117,13 +117,11 @@ export function currentOrPrevious(time?: Temporal.Instant): ListItem | null {
 }
 
 export function previous(time = Temporal.Now.instant()): ListItem | null {
-	let latestPreviousSeason: ListItem | null = null;
-	for (const season of list) {
-		if (Temporal.Instant.compare(time, season.ends) > 0)
-			latestPreviousSeason = season;
-	}
-
-	return latestPreviousSeason;
+	return (
+		list.findLast(
+			(season) => Temporal.Instant.compare(time, season.ends) > 0,
+		) ?? null
+	);
 }
 
 let seasonEndedOverride = false;
@@ -143,24 +141,21 @@ export function current(time?: Temporal.Instant): ListItem | null {
 
 	const resolvedTime = time ?? Temporal.Now.instant();
 
-	for (const season of list) {
-		if (
-			Temporal.Instant.compare(resolvedTime, season.starts) >= 0 &&
-			Temporal.Instant.compare(resolvedTime, season.ends) <= 0
-		) {
-			return season;
-		}
-	}
+	const latestStarted = list.findLast(
+		(season) => Temporal.Instant.compare(resolvedTime, season.starts) >= 0,
+	);
 
-	return null;
+	return latestStarted &&
+		Temporal.Instant.compare(resolvedTime, latestStarted.ends) <= 0
+		? latestStarted
+		: null;
 }
 
 export function next(time = Temporal.Now.instant()): ListItem | null {
-	for (const season of list) {
-		if (Temporal.Instant.compare(time, season.starts) < 0) return season;
-	}
-
-	return null;
+	return (
+		list.find((season) => Temporal.Instant.compare(time, season.starts) < 0) ??
+		null
+	);
 }
 
 /** Start and end of season `nth`. @throws if the season does not exist. */

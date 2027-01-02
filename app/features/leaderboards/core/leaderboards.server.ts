@@ -13,7 +13,6 @@ import * as UserRepository from "~/features/user-page/UserRepository.server";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { weaponCategories } from "~/modules/in-game-lists/weapon-ids";
 import { cache, ttl } from "~/utils/cache.server";
-import { hoursToMilliseconds, minutesToMilliseconds } from "~/utils/dates";
 import type { Unwrapped } from "~/utils/types";
 import { DEFAULT_LEADERBOARD_MAX_SIZE } from "../leaderboards-constants";
 
@@ -24,8 +23,8 @@ export async function cachedFullUserLeaderboard(season: number) {
 	return cachified({
 		key: `user-leaderboard-season-${season}`,
 		cache,
-		ttl: ttl(minutesToMilliseconds(30)),
-		staleWhileRevalidate: ttl(hoursToMilliseconds(2)),
+		ttl: ttl(30 * 60 * 1000),
+		staleWhileRevalidate: ttl(2 * 60 * 60 * 1000),
 		async getFreshValue() {
 			const leaderboard =
 				await LeaderboardRepository.findUserSPLeaderboard(season);
@@ -62,8 +61,8 @@ export async function cachedTeamLeaderboard({
 	return cachified({
 		key: teamLeaderboardCacheKey({ season, onlyOneEntryPerUser }),
 		cache,
-		ttl: ttl(minutesToMilliseconds(30)),
-		staleWhileRevalidate: ttl(hoursToMilliseconds(2)),
+		ttl: ttl(30 * 60 * 1000),
+		staleWhileRevalidate: ttl(2 * 60 * 60 * 1000),
 		async getFreshValue() {
 			return LeaderboardRepository.findTeamLeaderboardBySeason({
 				season,

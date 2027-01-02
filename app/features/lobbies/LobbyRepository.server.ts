@@ -813,7 +813,8 @@ export function insert({
 			.insertInto("Lobby")
 			.values({
 				...args,
-				...serializeMaps({ modes, mapPool }),
+				modes,
+				mapPool,
 				isApplicationRequired: toDBBoolean(isApplicationRequired),
 				chatRoomId: chatRoom.id,
 				shareKey: shortNanoid(),
@@ -1047,7 +1048,8 @@ export function edit({
 			.updateTable("Lobby")
 			.set({
 				...values,
-				...serializeMaps({ modes, mapPool }),
+				modes,
+				mapPool,
 				isApplicationRequired: toDBBoolean(isApplicationRequired),
 			})
 			.where("Lobby.id", "=", id)
@@ -1275,16 +1277,6 @@ async function deleteParticipantEndingSet(
 	return setEnding;
 }
 
-function serializeMaps({
-	modes,
-	mapPool,
-}: Pick<Tables["Lobby"], "modes" | "mapPool">) {
-	return {
-		modes,
-		mapPool: mapPool ?? null,
-	};
-}
-
 function visibilityRows({
 	visibility,
 	lobbyId,
@@ -1298,10 +1290,7 @@ function visibilityRows({
 }) {
 	if (visibility === "LINK_ONLY") return [];
 
-	return Visibility.toRows(visibility, {
-		createdAt,
-		ownerId,
-	}).map((row) => ({
+	return Visibility.toRows(visibility, { createdAt, ownerId }).map((row) => ({
 		...row,
 		lobbyId,
 	}));

@@ -44,7 +44,6 @@ import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import type { TournamentMaplistSource } from "~/modules/tournament-map-list-generator/types";
-import { minutesBetween } from "~/utils/dates";
 import * as LeagueScheduling from "../core/LeagueScheduling";
 import * as MatchMapPreview from "../core/MatchMapPreview";
 import { type TournamentMatchData, useMatch } from "../match-page-context";
@@ -453,7 +452,9 @@ function TournamentMatchBannerTopRow(props: { data: TournamentMatchData }) {
 											tournament: tournament(),
 											currentTime: currentTime(),
 										}),
-										totalMinutes: minutesBetween(started(), currentTime()),
+										totalMinutes: started().until(currentTime(), {
+											largestUnit: "minute",
+										}).minutes,
 									}}
 								/>
 							)}
@@ -587,7 +588,10 @@ function resolveCurrentMinutes({
 	const sessionStart = resolveCurrentSessionStartedAt({ data, tournament });
 	if (!sessionStart) return 0;
 
-	return Math.max(0, minutesBetween(sessionStart, currentTime));
+	return Math.max(
+		0,
+		sessionStart.until(currentTime, { largestUnit: "minute" }).minutes,
+	);
 }
 
 /** Start of what the sub-timer counts from: the current pick/ban turn, else the last reported game's end, else match start. */

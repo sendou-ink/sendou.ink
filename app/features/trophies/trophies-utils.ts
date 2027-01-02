@@ -11,6 +11,7 @@ import { ADMIN_ID, QA_IDS } from "~/features/admin/admin-constants";
 import type { Role } from "~/modules/permissions/types";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
 import { compressToBase64, decompressFromBase64 } from "~/utils/compression";
+import { timeFromNow } from "~/utils/dates";
 import * as XpTrophy from "./core/XpTrophy";
 import { TROPHY_UPCOMING_HIGHLIGHT_WEEKS } from "./trophies-constants";
 import { trophyTermsAgreedPersisted } from "./trophies-persisted";
@@ -100,13 +101,11 @@ export function hasUpcomingTournamentSoon(
 	if (!upcomingTournamentAt) return false;
 
 	return (
-		Temporal.Instant.compare(upcomingTournamentAt, Temporal.Now.instant()) >=
+		Temporal.Instant.compare(upcomingTournamentAt, Temporal.Now.instant()) >
 			0 &&
 		Temporal.Instant.compare(
 			upcomingTournamentAt,
-			Temporal.Now.instant().add({
-				hours: 24 * 7 * TROPHY_UPCOMING_HIGHLIGHT_WEEKS,
-			}),
+			timeFromNow({ weeks: TROPHY_UPCOMING_HIGHLIGHT_WEEKS }),
 		) <= 0
 	);
 }

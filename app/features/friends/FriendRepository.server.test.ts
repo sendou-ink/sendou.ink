@@ -408,7 +408,7 @@ describe("findByUserIdWithActivity", () => {
 			authorId: users.id(3),
 			name: "Looking Cup",
 			startTimes: [startsAt],
-			regClosesAt: regClosesAt ? regClosesAt : undefined,
+			regClosesAt,
 		});
 		await TournamentLFGTeamFactory.create({
 			tournamentId: tournament.id,

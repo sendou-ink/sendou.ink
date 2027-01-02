@@ -1,5 +1,4 @@
 /** Everything ingest scenario cases need: world builders (arrange), ingest wrapper (act), page query wrappers and row fetchers (assert). See README.md. */
-
 import * as R from "remeda";
 import { backdate } from "~/db/seed/core/backdate";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
@@ -21,7 +20,6 @@ import type {
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
-import { timeAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { callHandler, readQuery, withUserId } from "~/utils/Test";
 import * as StoredMatches from "../core/StoredMatches.server";
@@ -452,18 +450,6 @@ export function fetchLinks() {
 
 export function fetchReportedWeapons() {
 	return db.selectFrom("ReportedWeapon").selectAll().execute();
-}
-
-export function daysAgo(days: number) {
-	return timeAgo({ days });
-}
-
-export function minutesAgo(minutes: number) {
-	return timeAgo({ minutes });
-}
-
-export function hoursLater(date: Temporal.Instant, hours: number) {
-	return date.add({ hours });
 }
 
 async function createNamedUsers(names: string[]) {

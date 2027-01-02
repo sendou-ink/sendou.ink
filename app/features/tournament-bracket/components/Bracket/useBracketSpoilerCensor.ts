@@ -2,6 +2,7 @@ import { createMemo } from "solid-js";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useSpoilerFree } from "~/hooks/useSpoilerFree";
+import { timeAgo } from "~/utils/dates";
 
 export type SpoilerCensor = "full" | "score-only" | undefined;
 
@@ -14,9 +15,7 @@ export function useBracketSpoilerCensor() {
 		tournament().ctx.isFinalized &&
 		Temporal.Instant.compare(
 			tournament().ctx.startsAt,
-			Temporal.Now.instant().subtract({
-				hours: 24 * TOURNAMENT.VOD_VISIBILITY_DAYS,
-			}),
+			timeAgo({ days: TOURNAMENT.VOD_VISIBILITY_DAYS }),
 		) > 0;
 
 	const censored = createMemo(

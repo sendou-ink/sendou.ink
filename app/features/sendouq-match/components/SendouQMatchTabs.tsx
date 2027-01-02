@@ -57,9 +57,9 @@ export function SendouQMatchTabs() {
 
 	const lockedActionTabVisible = () =>
 		Temporal.Instant.compare(
-			match().createdAt.add({ hours: ACTION_TAB_AFTER_MATCH_MADE_HOURS }),
 			Temporal.Now.instant(),
-		) >= 0;
+			match().createdAt.add({ hours: ACTION_TAB_AFTER_MATCH_MADE_HOURS }),
+		) < 0;
 
 	const matchInProgress = () =>
 		!isLocked() && !awaitingConfirmation() && Boolean(currentMap());

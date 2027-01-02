@@ -528,7 +528,7 @@ export function datetimeLocalValue(
 ) {
 	const local =
 		time instanceof Temporal.Instant
-			? time.toZonedDateTimeISO(Temporal.Now.timeZoneId()).toPlainDateTime()
+			? time.toZonedDateTimeISO(MACHINE_TIMEZONE).toPlainDateTime()
 			: time;
 
 	return local.toString({ smallestUnit: "minute" });
@@ -999,8 +999,7 @@ export async function clickNavTab(page: Page, testId: string) {
 }
 
 /** The IANA timezone of the machine running the tests, the one fixture times should be computed in. */
-export const MACHINE_TIMEZONE =
-	Intl.DateTimeFormat().resolvedOptions().timeZone;
+export const MACHINE_TIMEZONE = Temporal.Now.timeZoneId();
 
 /** Pre-writes the timezone cookie so the first document request already renders in the timezone (default: the machine's). */
 export function setTimezoneCookie(page: Page, timezone = MACHINE_TIMEZONE) {

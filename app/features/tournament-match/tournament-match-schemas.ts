@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { array, datetime, idConstant } from "~/form/fields";
+import { timeFromNow } from "~/utils/dates";
 import { modeShort, stageId, weaponSplId } from "~/utils/schema";
 import { TOURNAMENT } from "../tournament/tournament-constants";
 import { LEAGUE_SCHEDULING } from "./core/LeagueScheduling";
@@ -86,8 +87,7 @@ const leagueTimeField = (label: "labels.candidateTime" | "labels.setTime") =>
 	datetime({
 		label,
 		min: () => Temporal.Now.instant(),
-		max: () =>
-			Temporal.Now.instant().add({ hours: CANDIDATE_MAX_DAYS_AHEAD * 24 }),
+		max: () => timeFromNow({ days: CANDIDATE_MAX_DAYS_AHEAD }),
 		minMessage: "errors.dateInPast",
 	});
 

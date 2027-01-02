@@ -3,7 +3,7 @@ import type {
 	BracketData,
 	MatchData,
 } from "~/features/tournament-bracket/core/engine/types";
-import { earliest, latest } from "~/utils/dates";
+import { earliest } from "~/utils/dates";
 
 export interface GameResult {
 	matchId: number;
@@ -52,8 +52,9 @@ export function bracketDataAt({
 		if (!stage) return [];
 		if (stage.type === "swiss") {
 			const generatedAt = swissRoundGeneratedAt.get(match.roundId);
-			if (!generatedAt || Temporal.Instant.compare(generatedAt, at) > 0)
+			if (!generatedAt || Temporal.Instant.compare(generatedAt, at) > 0) {
 				return [];
+			}
 		}
 
 		const isBye = !match.opponent1 || !match.opponent2;
@@ -63,10 +64,11 @@ export function bracketDataAt({
 		const playedGames = matchGames.filter(
 			(game) => Temporal.Instant.compare(game.createdAt, at) <= 0,
 		);
-		const [firstGame, ...otherGames] = matchGames;
-		const endedAt = firstGame
-			? latest(firstGame.createdAt, ...otherGames.map((game) => game.createdAt))
-			: match.startedAt;
+		const endedAt =
+			matchGames
+				.map((game) => game.createdAt)
+				.toSorted(Temporal.Instant.compare)
+				.at(-1) ?? match.startedAt;
 		const isOver =
 			match.winnerSide !== null &&
 			endedAt &&

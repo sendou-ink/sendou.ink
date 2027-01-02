@@ -13,6 +13,7 @@ import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useSpoilerFree } from "~/hooks/useSpoilerFree";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { isoString } from "~/utils/dates";
 import { navIconUrl, smallImageUrl } from "~/utils/urls";
 import type { CalendarEvent, ShowcaseCalendarEvent } from "../calendar-types";
 import { Tags } from "./Tags";
@@ -137,7 +138,7 @@ export function TournamentCard(props: {
 					) : (
 						<time
 							class={[styles.time, { invisible: !isHydrated() }]}
-							datetime={startsAt()!.toString()}
+							datetime={isoString(startsAt()!)}
 						>
 							{isHydrated()
 								? formatDistanceToNow(startsAt()!, { addSuffix: true })

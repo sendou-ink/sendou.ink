@@ -728,10 +728,10 @@ test.describe("Adding tournaments", () => {
 			// starting on another day than the tournament, the card shows the date too
 			await newTournament.goToStep("format");
 			await expect(newTournament.bracketCard("Final Stage")).toContainText(
-				new Intl.DateTimeFormat("en-US", {
+				followUpStartTime.toLocaleString("en-US", {
 					month: "short",
 					day: "numeric",
-				}).format(followUpStartTime.epochMilliseconds),
+				}),
 			);
 
 			await newTournament.selectBracket(1);

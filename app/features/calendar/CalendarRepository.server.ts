@@ -64,9 +64,9 @@ import type {
 
 const RECENT_TOURNAMENTS_SHOWN = 10;
 /** How long a LAN stays on the LAN map after its last day (or a tournament's last bracket) started. */
-const LAN_MAP_EVENT_SHOWN_FOR_DAYS = 1;
+const LAN_MAP_EVENT_SHOWN_FOR = { days: 1 };
 /** Longer for a tournament, as its later days' brackets don't need a start time: until finalized, up to this. */
-const LAN_MAP_TOURNAMENT_SHOWN_FOR_DAYS = 2;
+const LAN_MAP_TOURNAMENT_SHOWN_FOR = { days: 2 };
 
 const VENUE_COLUMNS = [
 	"CalendarEventVenue.name",
@@ -248,15 +248,12 @@ function findAllBetweenTwoTimestampsMapped(
 	at: Temporal.Instant;
 	events: Array<CalendarEventType>;
 }> {
+	const yesterday = timeAgo({ days: 1 });
 	const mapped: Array<CalendarEventType & { startsAt: Temporal.Instant }> =
 		rows.map((row) => {
 			const tags = calendarEventTags(row);
 
-			const isPastEvent =
-				Temporal.Instant.compare(
-					row.startsAt,
-					Temporal.Now.instant().subtract({ hours: 24 }),
-				) < 0;
+			const isPastEvent = Temporal.Instant.compare(row.startsAt, yesterday) < 0;
 			const tentativeTier =
 				row.tier === null &&
 				row.organizationId !== null &&
@@ -326,7 +323,7 @@ function findAllBetweenTwoTimestampsMapped(
 			at: events[0].startsAt,
 			events: events.toSorted(CalendarEvent.compareByTeamCount),
 		}))
-		.sort((a, b) => a.at.epochMilliseconds - b.at.epochMilliseconds);
+		.sort((a, b) => Temporal.Instant.compare(a.at, b.at));
 }
 
 /**
@@ -378,9 +375,7 @@ export async function findAllUpcomingWithVenue() {
 					eb(
 						eb.fn.max("CalendarEventDate.startsAt"),
 						">=",
-						Temporal.Now.instant().subtract({
-							hours: 24 * LAN_MAP_EVENT_SHOWN_FOR_DAYS,
-						}),
+						timeAgo(LAN_MAP_EVENT_SHOWN_FOR),
 					),
 				]),
 				eb.and([
@@ -388,9 +383,7 @@ export async function findAllUpcomingWithVenue() {
 					eb(
 						sql<Temporal.Instant>`max(${eb.fn.max("CalendarEventDate.startsAt")}, coalesce(${latestBracketStartTime()}, 0))`,
 						">=",
-						Temporal.Now.instant().subtract({
-							hours: 24 * LAN_MAP_TOURNAMENT_SHOWN_FOR_DAYS,
-						}),
+						timeAgo(LAN_MAP_TOURNAMENT_SHOWN_FOR),
 					),
 				]),
 			]),
@@ -488,9 +481,9 @@ export async function findById(
 		permissions: {
 			EDIT: [firstRow.authorId],
 			DELETE:
-				Temporal.Instant.compare(startTimes[0], now) < 0
-					? []
-					: [firstRow.authorId],
+				Temporal.Instant.compare(startTimes[0], now) > 0
+					? [firstRow.authorId]
+					: [],
 			REPORT_WINNERS: startTimes.every(
 				(startTime) => Temporal.Instant.compare(startTime, now) < 0,
 			)
@@ -578,7 +571,7 @@ export async function findRecentTournamentsByOrganizerUserId(userId: number) {
 				),
 			]),
 		)
-		.where("CalendarEventDate.startsAt", ">=", timeAgo({ months: 12 }))
+		.where("CalendarEventDate.startsAt", ">=", timeAgo({ years: 1 }))
 		.groupBy("CalendarEvent.id")
 		.orderBy("startsAt", "desc")
 		.execute();

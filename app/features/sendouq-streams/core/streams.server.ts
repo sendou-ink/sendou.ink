@@ -16,7 +16,6 @@ import { halfTierIndex } from "~/features/mmr/mmr-utils";
 import { SendouQ } from "~/features/sendouq/core/SendouQ.server";
 import * as QStreamsRepository from "~/features/sendouq-streams/QStreamsRepository.server";
 import { cache, ttl } from "~/utils/cache.server";
-import { minutesToMilliseconds } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import { navIconUrl, SENDOUQ_STREAMS_PAGE, tierImageUrl } from "~/utils/urls";
 import { SENDOUQ_STREAMS_KEY } from "../q-streams-constants";
@@ -27,7 +26,7 @@ export function cachedStreams() {
 	return cachified({
 		key: SENDOUQ_STREAMS_KEY,
 		cache,
-		ttl: ttl(minutesToMilliseconds(30)),
+		ttl: ttl(30 * 60 * 1000),
 		async getFreshValue() {
 			const matches = streamedMatches({
 				matchPlayers: await QStreamsRepository.findAllActiveMatchPlayers(),

@@ -21,12 +21,9 @@ import {
 	SqliteIntrospector,
 	SqliteQueryCompiler,
 } from "kysely";
+import { isPlainObject } from "remeda";
 import type { ComputedColumn } from "./computed-columns.ts";
-import {
-	instantToSeconds,
-	readInstants,
-	stringifyWithSeconds,
-} from "./database-time.ts";
+import { readInstants, toSqlValue } from "./database-time.ts";
 import type { TimestampColumns, TimestampShape } from "./timestamp-columns.ts";
 
 /** Query kinds worth caching a prepared statement for; DDL, raw SQL and `begin`/`commit` are prepared fresh. */
@@ -213,7 +210,9 @@ class NodeSqliteConnection implements DatabaseConnection {
 
 	async executeQuery<R>(compiledQuery: CompiledQuery): Promise<QueryResult<R>> {
 		const prepared = this.#preparedStatementFor(compiledQuery);
-		const parameters = toSqlValues(compiledQuery.parameters);
+		const parameters = compiledQuery.parameters.map(
+			toSqlValue,
+		) as SQLInputValue[];
 
 		if (prepared.columnNames.length > 0) {
 			return { rows: readRows<R>(prepared, parameters) };
@@ -239,7 +238,9 @@ class NodeSqliteConnection implements DatabaseConnection {
 
 		// uncached: the cursor stays open across yields, sharing the statement would reset it mid-iteration
 		const prepared = this.#prepare(compiledQuery);
-		const parameters = toSqlValues(compiledQuery.parameters);
+		const parameters = compiledQuery.parameters.map(
+			toSqlValue,
+		) as SQLInputValue[];
 
 		for (const row of prepared.statement.iterate(...parameters)) {
 			yield {
@@ -346,20 +347,6 @@ function columnMetadata(
 	};
 }
 
-function toSqlValues(parameters: readonly unknown[]) {
-	return parameters.map(toSqlValue) as SQLInputValue[];
-}
-
-/** An object or array is the value of a JSON column. */
-function toSqlValue(parameter: unknown) {
-	if (typeof parameter !== "object" || parameter === null) return parameter;
-	if (parameter instanceof Temporal.Instant) return instantToSeconds(parameter);
-
-	return Array.isArray(parameter) || isPlainObject(parameter)
-		? stringifyWithSeconds(parameter)
-		: parameter;
-}
-
 function readRows<R>(
 	prepared: PreparedStatement,
 	parameters: SQLInputValue[],
@@ -464,13 +451,6 @@ function sanitizeParsedJson(value: unknown) {
 
 		sanitizeParsedJson(child);
 	}
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-	if (typeof value !== "object" || value === null) return false;
-
-	const proto = Object.getPrototypeOf(value);
-	return proto === null || proto === Object.prototype;
 }
 
 function savepointCommand(command: string, savepointName: string) {

@@ -1,9 +1,10 @@
-import { For } from "solid-js";
+import * as R from "remeda";
+import { createMemo, For } from "solid-js";
 import { LinkButton } from "~/components/elements/Button";
 import { LocaleTime } from "~/components/LocaleTime";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useHydrated } from "~/hooks/useHydrated";
-import { localTimeZone, nullPaddedDatesOfMonth } from "~/utils/dates";
+import { nullPaddedDatesOfMonth } from "~/utils/dates";
 import { smallImageUrl } from "~/utils/urls";
 import type { OrganizationEventsData } from "../api/organization-queries";
 import { tournamentOrganizationPage } from "../tournament-organization-urls";
@@ -13,6 +14,7 @@ const A_MONDAY = Temporal.PlainDate.from("2024-01-01");
 
 interface EventCalendarProps {
 	organizationSlug: string;
+	/** Counted from 0. */
 	month: number;
 	year: number;
 	events: OrganizationEventsData["events"];
@@ -20,27 +22,29 @@ interface EventCalendarProps {
 }
 
 export function EventCalendar(props: EventCalendarProps) {
-	const dates = () =>
-		nullPaddedDatesOfMonth(
-			Temporal.PlainYearMonth.from({
-				year: props.year,
-				month: props.month + 1,
-			}),
-		);
+	const month = () =>
+		Temporal.PlainYearMonth.from({
+			year: props.year,
+			month: props.month + 1,
+		});
 	const isHydrated = useHydrated();
-	const { formatter: weekdayFormatter } = useDateTimeFormat({
+	const { formatter: weekdayFormatter, timeZone } = useDateTimeFormat({
 		weekday: "short",
 	});
 
-	const daysEvents = (date: Temporal.PlainDate | null) =>
-		date && isHydrated()
-			? props.events.filter((event) =>
+	const eventsByDay = createMemo(() =>
+		isHydrated()
+			? R.groupBy(props.events, (event) =>
 					event.startsAt
-						.toZonedDateTimeISO(localTimeZone())
+						.toZonedDateTimeISO(timeZone())
 						.toPlainDate()
-						.equals(date),
+						.toString(),
 				)
-			: [];
+			: {},
+	);
+	const today = createMemo(() =>
+		isHydrated() ? Temporal.Now.plainDateISO(timeZone()) : null,
+	);
 
 	const weekDates = Array.from({ length: 7 }, (_, i) =>
 		A_MONDAY.add({ days: i }),
@@ -50,8 +54,7 @@ export function EventCalendar(props: EventCalendarProps) {
 		<div class={styles.calendarContainer}>
 			<MonthSelector
 				organizationSlug={props.organizationSlug}
-				month={props.month}
-				year={props.year}
+				month={month()}
 			/>
 			<div class={styles.calendar}>
 				<For each={weekDates} keyed={(date) => date.dayOfWeek}>
@@ -61,11 +64,12 @@ export function EventCalendar(props: EventCalendarProps) {
 						</div>
 					)}
 				</For>
-				<For each={dates()} keyed={false}>
+				<For each={nullPaddedDatesOfMonth(month())} keyed={false}>
 					{(date) => (
 						<EventCalendarCell
 							date={date()}
-							events={daysEvents(date())}
+							today={today()}
+							events={eventsByDay()[String(date())] ?? []}
 							fallbackLogoUrl={props.fallbackLogoUrl}
 						/>
 					)}
@@ -77,22 +81,19 @@ export function EventCalendar(props: EventCalendarProps) {
 
 function EventCalendarCell(props: {
 	date: Temporal.PlainDate | null;
+	today: Temporal.PlainDate | null;
 	events: OrganizationEventsData["events"];
 	fallbackLogoUrl: string;
 }) {
-	const isHydrated = useHydrated();
-
-	const isToday = () =>
-		isHydrated() &&
-		props.date?.equals(Temporal.Now.plainDateISO(localTimeZone()));
-
 	return (
 		<div
 			class={[
 				styles.calendarDay,
 				{
 					[styles.calendarDayPrevious]: !props.date,
-					[styles.calendarDayToday]: isToday(),
+					[styles.calendarDayToday]: Boolean(
+						props.date && props.today?.equals(props.date),
+					),
 				},
 			]}
 		>
@@ -113,15 +114,8 @@ function EventCalendarCell(props: {
 
 function MonthSelector(props: {
 	organizationSlug: string;
-	month: number;
-	year: number;
+	month: Temporal.PlainYearMonth;
 }) {
-	const shownMonth = () =>
-		Temporal.PlainYearMonth.from({
-			year: props.year,
-			month: props.month + 1,
-		});
-
 	return (
 		<div class={styles.calendarMonthSelector}>
 			<LinkButton
@@ -131,14 +125,14 @@ function MonthSelector(props: {
 				preventScrollReset
 				to={tournamentOrganizationPage({
 					organizationSlug: props.organizationSlug,
-					...monthParams(shownMonth().subtract({ months: 1 })),
+					...monthParams(props.month.subtract({ months: 1 })),
 				})}
 			>
 				{"<"}
 			</LinkButton>
 			<div>
 				<LocaleTime
-					date={shownMonth()}
+					date={props.month}
 					options={{
 						year: "numeric",
 						month: "numeric",
@@ -152,7 +146,7 @@ function MonthSelector(props: {
 				preventScrollReset
 				to={tournamentOrganizationPage({
 					organizationSlug: props.organizationSlug,
-					...monthParams(shownMonth().add({ months: 1 })),
+					...monthParams(props.month.add({ months: 1 })),
 				})}
 			>
 				{">"}

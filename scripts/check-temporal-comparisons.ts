@@ -2,8 +2,7 @@
 
 // lists the code that compares Temporal values in a way that type checks but is wrong: `<` and sorts (throw, or go by
 // the text), `===`, `includes`, `Map` keys, `Set` members and keys of `<For>` (compare which object it is,
-// not the time), and the `typeof x === "number"` and `instanceof Date` checks that are never true for them, run by
-// `pnpm run checks:push`
+// not the time), and the `typeof x === "number"` checks that are never true for them, run by `pnpm run checks:push`
 
 import path from "node:path";
 import {
@@ -45,7 +44,6 @@ const COMPARE_ADVICE =
 const EQUALS_ADVICE = "use `a.equals(b)`";
 const SORT_ADVICE =
 	"sort with the type's `compare`, or by `epochMilliseconds` or the like";
-const DEAD_CHECK_ADVICE = "never true, check for null or undefined";
 const KEY_ADVICE = "key by `epochMilliseconds` or the text of the value";
 
 const ORDER_OPERATORS = new Set([
@@ -107,7 +105,7 @@ type Rule =
 	| "returned"
 	/** The node is a collection keyed by them. */
 	| "keys"
-	/** The node is a Temporal value, or nothing at all, and never a number or a `Date`. */
+	/** The node is a Temporal value, or nothing at all, and never a number. */
 	| "only";
 
 interface Candidate {
@@ -198,15 +196,8 @@ function candidateOf(node: Node): Omit<Candidate, "node"> | null {
 			return {
 				operands: [node.left.expression],
 				rule: "only",
-				advice: DEAD_CHECK_ADVICE,
+				advice: "never true, check for null or undefined",
 			};
-		}
-		if (
-			operator === SyntaxKind.InstanceOfKeyword &&
-			isIdentifier(node.right) &&
-			node.right.text === "Date"
-		) {
-			return { operands: [node.left], rule: "only", advice: DEAD_CHECK_ADVICE };
 		}
 		if (operands.some((operand) => PLAIN_OPERANDS.has(operand.kind))) {
 			return null;

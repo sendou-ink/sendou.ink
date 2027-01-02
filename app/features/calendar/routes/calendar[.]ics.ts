@@ -1,6 +1,7 @@
 import * as R from "remeda";
 import * as v from "valibot";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import { safeJSONParse } from "~/utils/schema";
 import * as CalendarRepository from "../CalendarRepository.server";
 import { calendarFiltersSearchParamsSchema } from "../calendar-schemas";
@@ -11,16 +12,14 @@ import * as ICal from "../core/ICal.server";
 /** Could be a parameter in the future. */
 const FEED_DAYS = 14;
 /** Handles timezone mismatch between server and client. */
-const SLACK_DAYS = 0.5;
+const SLACK_HOURS = 12;
 
 export const GET = async ({ request }: HandlerArgs) => {
 	const filters = resolveFilters(request);
 
 	const events = await CalendarRepository.findAllBetweenTwoTimestamps({
-		startTime: Temporal.Now.instant().subtract({ hours: 24 * SLACK_DAYS }),
-		endTime: Temporal.Now.instant().add({
-			hours: 24 * (FEED_DAYS + SLACK_DAYS),
-		}),
+		startTime: timeAgo({ hours: SLACK_HOURS }),
+		endTime: timeFromNow({ days: FEED_DAYS, hours: SLACK_HOURS }),
 	});
 
 	const filtered = CalendarEvent.applyFilters(events, filters);

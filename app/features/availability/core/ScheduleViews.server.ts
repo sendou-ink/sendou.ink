@@ -6,7 +6,7 @@
 import * as R from "remeda";
 import type { Tables } from "~/db/tables";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
-import { earliest, latest } from "~/utils/dates";
+import { earliest, latest, timeFromNow } from "~/utils/dates";
 import type { SerializeFrom } from "~/utils/types";
 import * as AvailabilityRepository from "../AvailabilityRepository.server";
 import { AVAILABILITY } from "../availability-constants";
@@ -333,9 +333,7 @@ export async function windowSchedules({
 	viewerId: number | null;
 }) {
 	// the horizon's last week starts at the current week's start at the latest, so nothing inside it reaches this far
-	const horizonEndsAt = Temporal.Now.instant().add({
-		hours: 24 * 7 * AVAILABILITY.WEEK_HORIZON,
-	});
+	const horizonEndsAt = timeFromNow({ weeks: AVAILABILITY.WEEK_HORIZON });
 	const withinHorizon = windows.filter(
 		(window) => Temporal.Instant.compare(window.startsAt, horizonEndsAt) < 0,
 	);
@@ -359,29 +357,34 @@ export async function windowSchedules({
 		...range,
 	});
 
+	const members = userIds.map((userId) => {
+		const memberWeeks = reportedWeeks.filter((week) => week.userId === userId);
+
+		return {
+			userId,
+			// which week a window falls in goes by the member's own clock, the one they filled the week in on
+			reportedRanges: memberWeeks.map((week) =>
+				Availability.weekRange(week.weekStartsAt, week.timezone),
+			),
+			slots: Availability.normalize(memberWeeks.flatMap((week) => week.slots)),
+			busy: busyByUserId.get(userId) ?? [],
+		};
+	});
+
 	return withinHorizon.map((window) => ({
 		id: window.id,
-		members: userIds.map((userId): WindowSchedule => {
-			const memberWeeks = reportedWeeks.filter(
-				(week) => week.userId === userId,
-			);
-			const busy = (busyByUserId.get(userId) ?? []).filter((block) =>
-				Availability.overlaps(block, window),
-			);
+		members: members.map((member): WindowSchedule => {
+			const overlapping = <T extends TimeRange>(ranges: Array<T>) =>
+				ranges.filter((other) => Availability.overlaps(other, window));
+			const busy = overlapping(member.busy);
 
 			return {
-				userId,
-				// which week a window falls in goes by the member's own clock, the one they filled the week in on
-				reported: memberWeeks.some((week) =>
-					Availability.weekStartsAt(window.startsAt, week.timezone).equals(
-						week.weekStartsAt,
-					),
+				userId: member.userId,
+				reported: member.reportedRanges.some((week) =>
+					Availability.includes(week, window.startsAt),
 				),
 				ranges: Availability.clip(
-					Availability.subtract(
-						memberWeeks.flatMap((week) => week.slots),
-						busy,
-					),
+					Availability.subtract(overlapping(member.slots), busy),
 					window,
 				),
 				busy,

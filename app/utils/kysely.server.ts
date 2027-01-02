@@ -23,8 +23,7 @@ import {
 	jsonArrayOfRowsSql,
 	jsonObjectOfRowSql,
 	jsonObjectSql,
-	notTimestampSql,
-	timestampSql,
+	notTimestamp,
 } from "~/db/marked-sql";
 import { db } from "~/db/sql";
 import type { DB, DBBoolean, Tables } from "~/db/tables";
@@ -37,6 +36,8 @@ import { utcOffsetPeriods } from "./dates";
 import { safeNumberParse } from "./number";
 import { errorIsSqliteForeignKeyConstraintFailure } from "./sql";
 import { USER_SUBMITTED_IMAGE_ROOT } from "./urls";
+
+export { asTimestamp, notTimestamp } from "~/db/marked-sql";
 
 // LIKE folds ASCII case only, but it's much cheaper than calling `unicode_lower` for every row
 const NON_ASCII_CASED_LETTER_REGEX = /(?=\P{ASCII})\p{Cased}/u;
@@ -938,26 +939,6 @@ export function jsonBuildObject<O extends Record<string, Expression<unknown>>>(
  */
 function asJson<T>(expr: Expression<T>): RawBuilder<T> {
 	return sql<T>`json(${expr})`;
-}
-
-/**
- * Marks an expression over a time as one itself, for SQL the dialect can't follow (it throws for those). Only
- * for a whole value: a field of a nested object is marked inside the object.
- *
- * @example
- * asTimestamp(sql<Temporal.Instant>`coalesce("A"."startsAt", "B"."startsAt")`).as("startsAt")
- */
-export function asTimestamp<T extends Temporal.Instant | null>(
-	expr: Expression<T>,
-): RawBuilder<T> {
-	return timestampSql(expr);
-}
-
-/**
- * Marks an expression over a time as not being one itself, e.g. a length of time or a `date()`. See {@link asTimestamp}.
- */
-export function notTimestamp<T>(expr: Expression<T>): RawBuilder<T> {
-	return notTimestampSql(expr);
 }
 
 function fieldsOfRow(

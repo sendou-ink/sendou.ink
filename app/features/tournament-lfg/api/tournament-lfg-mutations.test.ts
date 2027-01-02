@@ -10,6 +10,7 @@ import {
 	tournamentSharedCached,
 	tournamentTeamsFullCached,
 } from "~/features/tournament-bracket/core/Tournament.server";
+import { timeFromNow } from "~/utils/dates";
 import {
 	assertResponseErrored,
 	callMutation,
@@ -20,7 +21,7 @@ import * as mutations from "./tournament-lfg-mutations";
 
 const users = UserFactory.pool();
 
-const inAWeek = () => Temporal.Now.instant().add({ hours: 24 * 7 });
+const inAWeek = () => timeFromNow({ days: 7 });
 
 const createOpenTournament = (
 	args: Partial<Parameters<typeof TournamentFactory.create>[0]> = {},

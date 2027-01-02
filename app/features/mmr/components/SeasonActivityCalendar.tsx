@@ -34,7 +34,8 @@ export function SeasonActivityCalendar(props: {
 	const activityByDay = createMemo(
 		() => new Map(props.activeDays.map((day) => [day.date, day.activity])),
 	);
-	const seasonFirstDay = () => dayOf(props.seasonDateRange.starts);
+	const seasonFirstDay = createMemo(() => dayOf(props.seasonDateRange.starts));
+	const today = createMemo(() => (props.today ? dayOf(props.today) : null));
 	const weeks = createMemo(() =>
 		seasonWeeks({
 			seasonFirstDay: seasonFirstDay(),
@@ -42,10 +43,10 @@ export function SeasonActivityCalendar(props: {
 		}),
 	);
 	const months = () => calendarMonths(weeks());
-	const isUpcoming = (day: Temporal.PlainDate) =>
-		props.today
-			? Temporal.PlainDate.compare(day, dayOf(props.today)) > 0
-			: false;
+	const isUpcoming = (day: Temporal.PlainDate) => {
+		const currentDay = today();
+		return currentDay ? Temporal.PlainDate.compare(day, currentDay) > 0 : false;
+	};
 
 	return (
 		<div

@@ -14,6 +14,7 @@ import {
 	isLinkableLobby,
 	SCANNER_LOBBIES,
 } from "~/features/scanner/scanner-types";
+import { timeAgo } from "~/utils/dates";
 import {
 	isMemberOfMatch,
 	isOpponentOfMatch,
@@ -58,14 +59,14 @@ const LINKABLE_LOBBIES = SCANNER_LOBBIES.filter((lobby) =>
 );
 
 /** How long before the events' timestamp their match may have started (long sets, swiss rounds get startedAt at creation). */
-const MATCH_WINDOW_BEFORE_SECONDS = 4 * 60 * 60;
+const MATCH_WINDOW_BEFORE_HOURS = 4;
 /** Event timestamps come from client clocks, so allow the match to have "started" a little after them. */
-const MATCH_WINDOW_AFTER_SECONDS = 5 * 60;
+const MATCH_WINDOW_AFTER_MINUTES = 5;
 
 /** SendouQ sets run well under this long; matches created further before the events cannot be theirs. */
-const GROUP_MATCH_WINDOW_BEFORE_SECONDS = 2 * 60 * 60;
+const GROUP_MATCH_WINDOW_BEFORE_HOURS = 2;
 /** Event timestamps come from client clocks, so allow the match to have been created a little after them. */
-const GROUP_MATCH_WINDOW_AFTER_SECONDS = 5 * 60;
+const GROUP_MATCH_WINDOW_AFTER_MINUTES = 5;
 
 type UserSince = {
 	userId: number;
@@ -74,8 +75,7 @@ type UserSince = {
 
 type UserAt = {
 	userId: number;
-	/** wall-clock ms */
-	at: number;
+	at: Temporal.Instant;
 };
 
 /** Returns the games a user played in a tournament, in chronological order. */
@@ -141,8 +141,6 @@ export function lobbyGamesPlayedByUserSince(params: UserSince) {
  * same event is still within the window and would scope an earlier set's games out of reach.
  */
 export async function tournamentActivityAt({ userId, at }: UserAt) {
-	const time = toInstant(at);
-
 	const row = await db
 		.selectFrom("TournamentTeamMember")
 		.innerJoin(
@@ -160,11 +158,11 @@ export async function tournamentActivityAt({ userId, at }: UserAt) {
 		.where((eb) =>
 			eb.between(
 				"TournamentMatch.startedAt",
-				time.subtract({ seconds: MATCH_WINDOW_BEFORE_SECONDS }),
-				time.add({ seconds: MATCH_WINDOW_AFTER_SECONDS }),
+				at.subtract({ hours: MATCH_WINDOW_BEFORE_HOURS }),
+				at.add({ minutes: MATCH_WINDOW_AFTER_MINUTES }),
 			),
 		)
-		.orderBy(startedNearestBefore("TournamentMatch.startedAt", time))
+		.orderBy(startedNearestBefore("TournamentMatch.startedAt", at))
 		.executeTakeFirst();
 
 	return row
@@ -178,8 +176,6 @@ export async function tournamentActivityAt({ userId, at }: UserAt) {
  * a set still falls within the window.
  */
 export async function groupMatchIdAt({ userId, at }: UserAt) {
-	const time = toInstant(at);
-
 	const row = await db
 		.selectFrom("GroupMatch")
 		.select("GroupMatch.id")
@@ -195,12 +191,12 @@ export async function groupMatchIdAt({ userId, at }: UserAt) {
 		.where((eb) =>
 			eb.between(
 				"GroupMatch.createdAt",
-				time.subtract({ seconds: GROUP_MATCH_WINDOW_BEFORE_SECONDS }),
-				time.add({ seconds: GROUP_MATCH_WINDOW_AFTER_SECONDS }),
+				at.subtract({ hours: GROUP_MATCH_WINDOW_BEFORE_HOURS }),
+				at.add({ minutes: GROUP_MATCH_WINDOW_AFTER_MINUTES }),
 			),
 		)
 		.where("GroupMatch.cancelAcceptedByUserId", "is", null)
-		.orderBy(startedNearestBefore("GroupMatch.createdAt", time))
+		.orderBy(startedNearestBefore("GroupMatch.createdAt", at))
 		.executeTakeFirst();
 
 	return row?.id ?? null;
@@ -211,8 +207,6 @@ export async function groupMatchIdAt({ userId, at }: UserAt) {
  * before it. The most recently started wins, sets follow each other back to back.
  */
 export async function lobbySetIdAt({ userId, at }: UserAt) {
-	const time = toInstant(at);
-
 	const row = await db
 		.selectFrom("LobbySetParticipant")
 		.innerJoin("LobbySet", "LobbySet.id", "LobbySetParticipant.setId")
@@ -222,11 +216,11 @@ export async function lobbySetIdAt({ userId, at }: UserAt) {
 		.where((eb) =>
 			eb.between(
 				"LobbySet.createdAt",
-				time.subtract({ seconds: GROUP_MATCH_WINDOW_BEFORE_SECONDS }),
-				time.add({ seconds: GROUP_MATCH_WINDOW_AFTER_SECONDS }),
+				at.subtract({ hours: GROUP_MATCH_WINDOW_BEFORE_HOURS }),
+				at.add({ minutes: GROUP_MATCH_WINDOW_AFTER_MINUTES }),
 			),
 		)
-		.orderBy(startedNearestBefore("LobbySet.createdAt", time))
+		.orderBy(startedNearestBefore("LobbySet.createdAt", at))
 		.executeTakeFirst();
 
 	return row?.id ?? null;
@@ -237,8 +231,6 @@ export async function staffTournamentIdsAt({
 	userId,
 	at,
 }: UserAt): Promise<number[]> {
-	const time = toInstant(at);
-
 	const rows = await db
 		.selectFrom("TournamentMatch")
 		.innerJoin(
@@ -256,8 +248,8 @@ export async function staffTournamentIdsAt({
 		.where((eb) =>
 			eb.between(
 				"TournamentMatch.startedAt",
-				time.subtract({ seconds: MATCH_WINDOW_BEFORE_SECONDS }),
-				time.add({ seconds: MATCH_WINDOW_AFTER_SECONDS }),
+				at.subtract({ hours: MATCH_WINDOW_BEFORE_HOURS }),
+				at.add({ minutes: MATCH_WINDOW_AFTER_MINUTES }),
 			),
 		)
 		.where((eb) =>
@@ -880,10 +872,10 @@ async function findMergeCandidate(
 		storedDataById: Map<number, ScannerMatch>;
 	},
 ) {
-	const createdAfter = Temporal.Now.instant().subtract({
-		hours: 24 * MERGE_CANDIDATE_CREATED_AT_WINDOW_DAYS,
+	const createdAfter = timeAgo({
+		days: MERGE_CANDIDATE_CREATED_AT_WINDOW_DAYS,
 	});
-
+	const playedAt = playedAtOf(match);
 	const playedAtWindow = { hours: 24 * MERGE_CANDIDATE_PLAYED_AT_WINDOW_DAYS };
 
 	// ids first, straight from the covering indexes: sorting full rows would
@@ -899,20 +891,12 @@ async function findMergeCandidate(
 		.limit(MERGE_CANDIDATE_LIMIT);
 
 	const candidateIds = (
-		match.playedAt === null
+		playedAt === null
 			? await baseQuery.where("createdAt", ">=", createdAfter).execute()
 			: newestFirst(
 					await baseQuery
-						.where(
-							"playedAt",
-							">=",
-							toInstant(match.playedAt).subtract(playedAtWindow),
-						)
-						.where(
-							"playedAt",
-							"<=",
-							toInstant(match.playedAt).add(playedAtWindow),
-						)
+						.where("playedAt", ">=", playedAt.subtract(playedAtWindow))
+						.where("playedAt", "<=", playedAt.add(playedAtWindow))
 						.execute(),
 					await baseQuery
 						.where("playedAt", "is", null)
@@ -972,12 +956,9 @@ function startedNearestBefore(
 }
 
 function playedAtOf(match: ScannerMatch) {
-	return match.playedAt === null ? null : toInstant(match.playedAt);
-}
-
-/** From wall-clock ms. */
-function toInstant(ms: number) {
-	return Temporal.Instant.fromEpochMilliseconds(ms);
+	return match.playedAt === null
+		? null
+		: Temporal.Instant.fromEpochMilliseconds(match.playedAt);
 }
 
 function matchHash({

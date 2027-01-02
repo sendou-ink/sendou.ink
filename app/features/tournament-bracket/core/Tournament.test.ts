@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import type {
 	BracketData,
 	GeneratedRound,
@@ -1057,6 +1057,22 @@ describe("follow-up bracket preview before its check-in opens", () => {
 
 		expect(finals.previewSeeding).toEqual([1]);
 		expect(tournament.eligibleTeamsCountOfBracket(1)).toBe(3);
+	});
+});
+
+describe("at the exact start time", () => {
+	const startsAt = Temporal.Instant.from("2027-01-15T12:00:00Z");
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	test("registration and the regular check-in have closed", () => {
+		vi.useFakeTimers({ now: startsAt.epochMilliseconds });
+		const tournament = testTournament({ ctx: { startsAt } });
+
+		expect(tournament.registrationOpen).toBe(false);
+		expect(tournament.regularCheckInIsOpen).toBe(false);
 	});
 });
 

@@ -172,10 +172,8 @@ function weekView({
 		members,
 		windows: windows.map((window) => R.omit(window, ["userIds"])),
 		minPlayers,
-		teamEvents: teamEvents.filter(
-			(event) =>
-				Temporal.Instant.compare(event.startsAt, range.startsAt) >= 0 &&
-				Temporal.Instant.compare(event.startsAt, range.endsAt) < 0,
+		teamEvents: teamEvents.filter((event) =>
+			Availability.includes(range, event.startsAt),
 		),
 	};
 }

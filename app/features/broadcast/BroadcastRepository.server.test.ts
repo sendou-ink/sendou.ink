@@ -144,7 +144,7 @@ describe("BroadcastRepository new broadcast settings", () => {
 		const next = await createBroadcastKey({ organizationId });
 		await BroadcastRepository.insertChatRoomIfMissing({
 			...next,
-			expiresAt: Temporal.Now.instant().add({ hours: 24 * 7 }),
+			expiresAt: timeFromNow({ days: 7 }),
 		});
 
 		expect((await BroadcastRepository.findByChannel(next))?.settings).toEqual({
@@ -188,7 +188,7 @@ describe("BroadcastRepository new broadcast settings", () => {
 		const key = await createBroadcastKey({ organizationId });
 		await BroadcastRepository.insertChatRoomIfMissing({
 			...key,
-			expiresAt: Temporal.Now.instant().add({ hours: 24 * 7 }),
+			expiresAt: timeFromNow({ days: 7 }),
 		});
 
 		expect((await BroadcastRepository.findByChannel(key))?.settings).toEqual(

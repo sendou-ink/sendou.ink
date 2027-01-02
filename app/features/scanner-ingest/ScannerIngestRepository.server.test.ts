@@ -549,7 +549,7 @@ describe("lobbySetIdAt", () => {
 		expect(
 			await ScannerIngestRepository.lobbySetIdAt({
 				userId: playerId(),
-				at: PLAYED_AT,
+				at: PLAYED_AT_INSTANT,
 			}),
 		).toBe(set!.id);
 	});
@@ -565,7 +565,7 @@ describe("lobbySetIdAt", () => {
 		expect(
 			await ScannerIngestRepository.lobbySetIdAt({
 				userId: playerId(),
-				at: PLAYED_AT,
+				at: PLAYED_AT_INSTANT,
 			}),
 		).toBeNull();
 	});

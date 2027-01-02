@@ -85,7 +85,6 @@ const SNIPPETS = {
 			temporalCode("use(<For each={[start]} />);"),
 			temporalCode("use(<Show when={row.endedAt} keyed />);"),
 			temporalCode(`use(typeof row.endedAt === "number");`),
-			temporalCode("use(row.endedAt instanceof Date);"),
 		],
 		allowed: [
 			temporalCode("use(Temporal.Instant.compare(start, end) < 0);"),
@@ -102,7 +101,6 @@ const SNIPPETS = {
 			temporalCode("use(<For each={rows} />);"),
 			temporalCode("use(<Show when={row.endedAt} />);"),
 			temporalCode(`use(typeof legacyTime === "number");`),
-			temporalCode("use(legacyTime instanceof Date);"),
 			temporalCode(
 				"use(<For each={rows} keyed={(r: (typeof rows)[0]) => String(r.at)} />);",
 			),
@@ -199,7 +197,7 @@ function temporalCode(statement: string) {
 		"declare const end: Temporal.Instant;",
 		"declare const day: Temporal.PlainDate;",
 		"declare const instants: Temporal.Instant[];",
-		"declare const legacyTime: Temporal.Instant | Date | number;",
+		"declare const legacyTime: Temporal.Instant | number;",
 		"declare const row: Row;",
 		"declare const rows: Row[];",
 		"type By<T> = (item: T) => unknown;",

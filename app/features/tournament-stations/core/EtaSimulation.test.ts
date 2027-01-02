@@ -13,7 +13,6 @@ import {
 	roundMaps,
 	testTournament,
 } from "~/features/tournament-bracket/core/tests/test-utils";
-import { minutesToMilliseconds } from "~/utils/dates";
 import * as EtaSimulation from "./EtaSimulation";
 
 const NOW = Temporal.Instant.from("2026-11-14T12:00:00Z").epochMilliseconds;
@@ -27,11 +26,12 @@ const LAN_VENUE = {
 	timezone: "America/Chicago",
 };
 const { MINUTES_PER_GAME, SETUP_MINUTES } = EtaSimulation.ETA_CONSTANTS;
-const SETUP = minutesToMilliseconds(SETUP_MINUTES);
+/** Whole milliseconds, as the simulation counts. */
+const minutesToMs = (minutes: number) => Math.trunc(minutes * 60_000);
+const SETUP = minutesToMs(SETUP_MINUTES);
 
 /** Milliseconds a set of the given games takes. */
-const setOf = (games: number) =>
-	minutesToMilliseconds(games * MINUTES_PER_GAME);
+const setOf = (games: number) => minutesToMs(games * MINUTES_PER_GAME);
 const BEST_OF_3 = { best: setOf(2), worst: setOf(3) };
 
 const range = (earliest: number, latest = earliest) => ({
@@ -354,7 +354,7 @@ describe("EtaSimulation.simulate", () => {
 
 		const { matchStarts } = simulate({
 			data,
-			startTime: NOW + minutesToMilliseconds(30),
+			startTime: NOW + minutesToMs(30),
 		});
 
 		expect(matchStarts.get(first)).toEqual(range(0));
@@ -362,7 +362,7 @@ describe("EtaSimulation.simulate", () => {
 	});
 
 	test("starts a pair of a bracket yet to start at the bracket's start time", () => {
-		const startsIn = minutesToMilliseconds(30);
+		const startsIn = minutesToMs(30);
 
 		const { pairStarts } = EtaSimulation.simulate({
 			tournament: testTournament({
@@ -519,14 +519,14 @@ describe("EtaSimulation.simulate bracketStarts", () => {
 	});
 
 	test("starts a bracket yet to start at its start time when its source bracket ends before", () => {
-		const startsAt = NOW + minutesToMilliseconds(120);
+		const startsAt = NOW + minutesToMs(120);
 
 		expect(
 			topCutStartsIn(
 				groups(),
 				Temporal.Instant.fromEpochMilliseconds(startsAt),
 			),
-		).toEqual(range(minutesToMilliseconds(120)));
+		).toEqual(range(minutesToMs(120)));
 	});
 
 	test("estimates no start for a bracket yet to start without a start time", () => {
@@ -568,12 +568,12 @@ describe("EtaSimulation.simulate bracketStarts", () => {
 
 describe("EtaSimulation.simulate online", () => {
 	const ONLINE = EtaSimulation.ETA_CONSTANTS.ONLINE;
-	const TURNAROUND = minutesToMilliseconds(
+	const TURNAROUND = minutesToMs(
 		EtaSimulation.ETA_CONSTANTS.STREAM_TURNAROUND_MINUTES,
 	);
-	const FOLLOW_UP = minutesToMilliseconds(ONLINE.followUpMinutes);
+	const FOLLOW_UP = minutesToMs(ONLINE.followUpMinutes);
 	/** Milliseconds a best of 3 not started yet is expected to take, its teams' seeding skill not known. */
-	const SET = minutesToMilliseconds(
+	const SET = minutesToMs(
 		ONLINE.startOverheadMinutes +
 			EtaSimulation.expectedGamesLeft({
 				favouriteWinrate: 0.7,
@@ -625,7 +625,7 @@ describe("EtaSimulation.simulate online", () => {
 	};
 	/** The range of an estimate that many milliseconds out, its start cut at now as a close one's is. */
 	const rangeAround = (estimate: number) => {
-		const halfWidth = minutesToMilliseconds(
+		const halfWidth = minutesToMs(
 			ONLINE.rangeSpread * Math.sqrt(estimate / 60_000),
 		);
 		return range(Math.max(0, estimate - halfWidth), estimate + halfWidth);
@@ -669,7 +669,7 @@ describe("EtaSimulation.simulate online", () => {
 					? {
 							...match,
 							startedAt: Temporal.Instant.fromEpochMilliseconds(
-								NOW - minutesToMilliseconds(1),
+								NOW - minutesToMs(1),
 							),
 						}
 					: match,
@@ -679,7 +679,7 @@ describe("EtaSimulation.simulate online", () => {
 		const { matchStarts } = simulateOnline({ data });
 
 		expect(middleOf(matchStarts.get(finalId(data)))).toBeCloseTo(
-			SET - minutesToMilliseconds(1) + FOLLOW_UP,
+			SET - minutesToMs(1) + FOLLOW_UP,
 		);
 	});
 
@@ -695,7 +695,7 @@ describe("EtaSimulation.simulate online", () => {
 					? {
 							...match,
 							startedAt: Temporal.Instant.fromEpochMilliseconds(
-								NOW - minutesToMilliseconds(60),
+								NOW - minutesToMs(60),
 							),
 						}
 					: match,
@@ -705,7 +705,7 @@ describe("EtaSimulation.simulate online", () => {
 		const { matchStarts } = simulateOnline({ data });
 
 		const expected = rangeAround(
-			minutesToMilliseconds(ONLINE.overdueGameMinutes) + FOLLOW_UP,
+			minutesToMs(ONLINE.overdueGameMinutes) + FOLLOW_UP,
 		);
 		const estimate = matchStarts.get(finalId(data));
 		expect(estimate?.earliest).toBeCloseTo(expected.earliest);

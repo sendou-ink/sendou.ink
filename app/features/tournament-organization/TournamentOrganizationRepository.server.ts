@@ -276,7 +276,7 @@ export async function findEventsByMonth({
 		.where(
 			"CalendarEventDate.startsAt",
 			"<=",
-			monthStartsAt.add({ months: 1 }).add({ days: 1 }).toInstant(),
+			monthStartsAt.add({ months: 1, days: 1 }).toInstant(),
 		)
 		.orderBy("CalendarEventDate.startsAt", "asc")
 		.execute();

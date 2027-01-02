@@ -10,6 +10,7 @@ import {
 	toggle,
 	tournamentSearchOptional,
 } from "~/form/fields";
+import { timeFromNow } from "~/utils/dates";
 import {
 	id,
 	superRefine,
@@ -134,7 +135,7 @@ export const newLobbySchema = v.pipe(
 			label: "labels.start",
 			bottomText: "bottomTexts.lobbyStart",
 			min: () => Temporal.Now.instant().subtract({ minutes: 30 }),
-			max: () => Temporal.Now.instant().add({ hours: 14 * 24 }),
+			max: () => timeFromNow({ days: 14 }),
 			minMessage: "errors.dateInPast",
 			maxMessage: "errors.dateTooFarInFuture",
 		}),

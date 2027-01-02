@@ -20,6 +20,7 @@ import { actorId, actorIdOrNull } from "~/features/auth/core/user.server";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { kitSiblingIds } from "~/modules/in-game-lists/weapon-ids";
+import { timeAgo } from "~/utils/dates";
 import {
 	commonUserSelect,
 	jsonArrayFrom,
@@ -292,7 +293,7 @@ function isVisibleTo(
 	const fresh = eb(
 		"LFGPost.updatedAt",
 		">",
-		Temporal.Now.instant().subtract({ hours: 24 * LFG.POST_FRESHNESS_DAYS }),
+		timeAgo({ days: LFG.POST_FRESHNESS_DAYS }),
 	);
 	const unrestricted = eb("LFGPost.plusTierVisibility", "is", null);
 

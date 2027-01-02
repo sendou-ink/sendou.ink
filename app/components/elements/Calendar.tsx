@@ -54,7 +54,8 @@ export function SendouCalendar(props: SendouCalendarProps) {
 
 	const moveFocusTo = (date: Temporal.PlainDate) => {
 		setFocusedDate(date);
-		setViewMonth(date.toPlainYearMonth());
+		const month = date.toPlainYearMonth();
+		if (!month.equals(viewMonth())) setViewMonth(month);
 		flush();
 		grid.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
 	};

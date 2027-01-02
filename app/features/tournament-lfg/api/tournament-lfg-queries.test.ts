@@ -3,6 +3,7 @@ import * as PrivateUserNoteFactory from "~/db/seed/factories/PrivateUserNoteFact
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentLFGTeamFactory from "~/db/seed/factories/TournamentLFGTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import { timeFromNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { readQuery } from "~/utils/Test";
 import * as queries from "./tournament-lfg-queries";
@@ -25,7 +26,7 @@ describe("tournamentLfg", () => {
 	test("while registration is open lists the viewer's own group apart from the others", async () => {
 		const tournament = await TournamentFactory.create({
 			authorId: organizerId(),
-			startTimes: [Temporal.Now.instant().add({ hours: 24 * 7 })],
+			startTimes: [timeFromNow({ days: 7 })],
 		});
 		const ownGroup = await TournamentLFGTeamFactory.create({
 			tournamentId: tournament.id,
@@ -46,7 +47,7 @@ describe("tournamentLfg", () => {
 	test("sorts the groups by the viewer's private notes on their members", async () => {
 		const tournament = await TournamentFactory.create({
 			authorId: organizerId(),
-			startTimes: [Temporal.Now.instant().add({ hours: 24 * 7 })],
+			startTimes: [timeFromNow({ days: 7 })],
 		});
 		for (const userId of users.ids(5).slice(1)) {
 			await TournamentLFGTeamFactory.create({

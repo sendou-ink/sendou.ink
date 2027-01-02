@@ -3,7 +3,6 @@
  * every user-entered text at the longest the site's forms accept (unbroken, wrapping words and minimal variants),
  * mixed in with the dev seed's rows. Runs right after the dev seed and returns the pages showing them, see `build-db.ts`.
  */
-
 import * as R from "remeda";
 import { resetFaker } from "~/db/seed/core/faker";
 import * as SplatoonFaker from "~/db/seed/core/SplatoonFaker";
@@ -1090,9 +1089,7 @@ async function seedCalendarEvents(users: StressUsers, targets: StressTarget[]) {
 			"2",
 		),
 		startTimes: R.range(0, CALENDAR_EVENT.MAX_AMOUNT_OF_DATES).map((i) =>
-			Temporal.Now.instant()
-				.add({ hours: 24 * i })
-				.add({ hours: 1 }),
+			Temporal.Now.instant().add({ hours: 24 * i + 1 }),
 		),
 	});
 

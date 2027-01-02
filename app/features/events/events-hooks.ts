@@ -184,9 +184,9 @@ function subscribeToPageReturn(listener: () => void) {
 function noticeReturn() {
 	if (document.visibilityState !== "visible") return;
 
-	const awayFor =
-		Temporal.Now.instant().epochMilliseconds - lastForegroundTickAt;
-	lastForegroundTickAt = Temporal.Now.instant().epochMilliseconds;
+	const now = Temporal.Now.instant().epochMilliseconds;
+	const awayFor = now - lastForegroundTickAt;
+	lastForegroundTickAt = now;
 
 	// a quick tab away misses nothing the stream won't still deliver; catching up would be pure server load
 	if (awayFor < CATCH_UP_AWAY_MS) return;

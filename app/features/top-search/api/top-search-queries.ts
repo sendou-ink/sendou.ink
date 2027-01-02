@@ -5,7 +5,6 @@ import * as R from "remeda";
 import * as v from "valibot";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { cache, ttl } from "~/utils/cache.server";
-import { hoursToMilliseconds } from "~/utils/dates";
 import {
 	notFound,
 	notFoundIfNullish,
@@ -25,7 +24,7 @@ import { topSearchPage } from "../top-search-urls";
 import * as XRankPlacementRepository from "../XRankPlacementRepository.server";
 
 // placements are imported by a separate process once a month, so a cache it can't clear is fine
-const CACHE_TTL_MS = hoursToMilliseconds(1);
+const CACHE_TTL_MS = 60 * 60 * 1000;
 
 /** The months there are Top 500 placements of, newest first. */
 export const topSearchMonthYears = query(async () => {

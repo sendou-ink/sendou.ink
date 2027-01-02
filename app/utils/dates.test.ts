@@ -9,13 +9,10 @@ import {
 	vi,
 } from "vitest";
 import {
-	calendarDaysFrom,
 	formatDistanceToNow,
 	isoString,
 	localTimeZone,
-	minutesBetween,
 	nextFullHour,
-	secondsBetween,
 	timeAgo,
 	timeFromNow,
 	utcOffsetPeriods,
@@ -178,93 +175,6 @@ describe("zonesReadSameClock", () => {
 		},
 	])("$why: $expected", ({ a, b, expected }) => {
 		expect(zonesReadSameClock(a, b, FROM)).toBe(expected);
-	});
-});
-
-describe("calendarDaysFrom", () => {
-	test.each([
-		{
-			$why: "the same day",
-			from: "2024-06-01T06:00:00Z",
-			date: "2024-06-01T18:00:00Z",
-			expected: 0,
-		},
-		{
-			$why: "minutes later on the next day",
-			from: "2024-06-01T20:55:00Z",
-			date: "2024-06-01T21:05:00Z",
-			expected: 1,
-		},
-		{
-			$why: "almost two days later on the next day",
-			from: "2024-05-31T21:05:00Z",
-			date: "2024-06-02T20:55:00Z",
-			expected: 1,
-		},
-		{
-			$why: "the day before",
-			from: "2024-06-01T06:00:00Z",
-			date: "2024-05-31T06:00:00Z",
-			expected: -1,
-		},
-		{
-			$why: "the day after a 23 hour one",
-			from: "2024-03-30T22:05:00Z",
-			date: "2024-03-31T21:05:00Z",
-			expected: 1,
-		},
-		{
-			$why: "the end of a 25 hour day",
-			from: "2024-10-26T21:05:00Z",
-			date: "2024-10-27T21:55:00Z",
-			expected: 0,
-		},
-		{
-			$why: "the first day of the next year",
-			from: "2024-12-31T12:00:00Z",
-			date: "2025-01-01T12:00:00Z",
-			expected: 1,
-		},
-	])("counts $why in Helsinki", ({ from, date, expected }) => {
-		expect(
-			calendarDaysFrom(
-				Temporal.Instant.from(from),
-				Temporal.Instant.from(date),
-				"Europe/Helsinki",
-			),
-		).toBe(expected);
-	});
-
-	test("counts the days of the given zone", () => {
-		const from = Temporal.Instant.from("2024-06-01T20:55:00Z");
-		const date = Temporal.Instant.from("2024-06-01T21:05:00Z");
-
-		expect(calendarDaysFrom(from, date, "America/New_York")).toBe(0);
-	});
-});
-
-describe("minutesBetween and secondsBetween", () => {
-	const FROM = Temporal.Instant.from("2027-01-01T12:00:00Z");
-
-	test.each([
-		{ why: "nothing", apart: {}, minutes: 0, seconds: 0 },
-		{
-			why: "a started minute",
-			apart: { seconds: 119, milliseconds: 999 },
-			minutes: 1,
-			seconds: 119,
-		},
-		{
-			why: "a time in the past, towards zero",
-			apart: { seconds: -119, milliseconds: -999 },
-			minutes: -1,
-			seconds: -119,
-		},
-	])("count $why in whole units", ({ apart, minutes, seconds }) => {
-		const to = FROM.add({ seconds: 0, ...apart });
-
-		expect(minutesBetween(FROM, to)).toBe(minutes);
-		expect(secondsBetween(FROM, to)).toBe(seconds);
 	});
 });
 

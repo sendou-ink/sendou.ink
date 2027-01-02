@@ -43,7 +43,7 @@ export function canJoin(room: VoiceRoom, userId: number) {
 	return (
 		room.permissions.OBSERVE.includes(userId) &&
 		room.closedAt === null &&
-		Temporal.Instant.compare(room.expiresAt, Temporal.Now.instant()) >= 0
+		Temporal.Instant.compare(room.expiresAt, Temporal.Now.instant()) > 0
 	);
 }
 

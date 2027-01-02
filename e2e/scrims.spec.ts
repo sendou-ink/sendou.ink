@@ -33,7 +33,6 @@ const ASSOCIATION_NAME = "Inkling Alliance";
 const PICKUP_NAMES = ["Pickup One", "Pickup Two", "Pickup Three"];
 const REQUEST_MESSAGE = "Ready to scrim! Let's do this.";
 const GROUP_SIZE = 4;
-const DAY_HOURS = 24;
 const WEDNESDAY = 2;
 const TOURNAMENT_MAP_POOL: Array<{ mode: ModeShort; stageId: StageId }> = [
 	{ mode: "SZ", stageId: 1 },
@@ -710,10 +709,11 @@ function weekSlot(
 	start: string,
 	end: string,
 ) {
-	const date = Availability.dateInTimezone(
-		week.startsAt.add({ hours: dayIndex * DAY_HOURS + 12 }),
-		MACHINE_TIMEZONE,
-	);
+	const date = week.startsAt
+		.toZonedDateTimeISO(MACHINE_TIMEZONE)
+		.toPlainDate()
+		.add({ days: dayIndex })
+		.toString();
 	const at = (time: string) =>
 		Availability.localToInstant({ date, time, timezone: MACHINE_TIMEZONE });
 

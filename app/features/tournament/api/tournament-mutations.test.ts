@@ -146,7 +146,7 @@ describe("joinTeam", () => {
 	test("joining a team unsaves the tournament", async () => {
 		const tournament = await TournamentFactory.create({
 			authorId: users.id(1),
-			startTimes: [Temporal.Now.instant().add({ hours: 24 * 7 })],
+			startTimes: [timeFromNow({ days: 7 })],
 		});
 		const team = await TournamentTeamFactory.create({
 			tournamentId: tournament.id,
@@ -258,7 +258,7 @@ describe("joinTeam", () => {
 		async ({ memberCount, isLooking }) => {
 			const tournament = await TournamentFactory.create({
 				authorId: users.id(1),
-				startTimes: [Temporal.Now.instant().add({ hours: 24 * 7 })],
+				startTimes: [timeFromNow({ days: 7 })],
 			});
 			const team = await TournamentTeamFactory.create(
 				{ tournamentId: tournament.id, memberUserIds: users.ids(memberCount) },
@@ -318,7 +318,7 @@ const scenario = async ({
 
 	const tournament = await TournamentFactory.create({
 		authorId: captain.id,
-		startTimes: [Temporal.Now.instant().add({ hours: 24 * 7 })],
+		startTimes: [timeFromNow({ days: 7 })],
 		requireInGameNames,
 	});
 
@@ -470,7 +470,7 @@ describe("leaveTeam", () => {
 		const [captain, ...teammates] = await UserFactory.createMany(3);
 		const tournament = await TournamentFactory.create({
 			authorId: captain.id,
-			startTimes: [Temporal.Now.instant().add({ hours: 24 * 7 })],
+			startTimes: [timeFromNow({ days: 7 })],
 			isTest,
 		});
 		await TournamentTeamFactory.create({
@@ -575,7 +575,7 @@ describe("upsertTeam", () => {
 		const [owner] = await UserFactory.createMany(1);
 		const tournament = await TournamentFactory.create({
 			authorId: owner.id,
-			startTimes: [Temporal.Now.instant().add({ hours: 24 * 7 })],
+			startTimes: [timeFromNow({ days: 7 })],
 		});
 		await TournamentTeamFactory.create({
 			tournamentId: tournament.id,

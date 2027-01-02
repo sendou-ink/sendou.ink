@@ -3,7 +3,6 @@
  * capture preview, the LIVE/IDLE status line, Stop — over the same
  * SessionView. The capture itself lives in live-session.ts and outlives this view.
  */
-
 import { createEffect } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { Square } from "~/components/icons/lucide";

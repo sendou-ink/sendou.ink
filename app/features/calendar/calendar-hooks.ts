@@ -1,3 +1,4 @@
+import * as R from "remeda";
 import {
 	type Accessor,
 	createContext,
@@ -47,13 +48,8 @@ export function useCollapsableEvents(
 			const { containedTimes, date } = !collapsingDisabled()
 				? resolveCollapsedDateRange(times, i)
 				: {
-						containedTimes: new Set<number>().add(
-							eventTime.at.epochMilliseconds,
-						),
-						date: {
-							from: eventTime.at,
-							to: undefined,
-						},
+						containedTimes: new Set([eventTime.at.epochMilliseconds]),
+						date: { from: eventTime.at, to: undefined },
 					};
 
 			for (const time of containedTimes) {
@@ -89,17 +85,11 @@ export function useCollapsableEvents(
 						return newSet;
 					});
 				},
-				hiddenCount: !date.to
-					? eventTime.events.hidden.length
-					: times.reduce((acc, cur) => {
-							if (
-								Temporal.Instant.compare(cur.at, eventTime.at) < 0 ||
-								Temporal.Instant.compare(cur.at, date.to) > 0
-							) {
-								return acc;
-							}
-							return acc + cur.events.hidden.length;
-						}, 0),
+				hiddenCount: R.sumBy(times, (time) =>
+					containedTimes.has(time.at.epochMilliseconds)
+						? time.events.hidden.length
+						: 0,
+				),
 			});
 		}
 
@@ -111,20 +101,13 @@ function resolveCollapsedDateRange(
 	eventTimes: CalendarWeekData["eventTimes"],
 	forIndex: number,
 ) {
-	if (eventTimes[forIndex].events.shown.length > 0) {
-		return {
-			containedTimes: new Set<number>().add(
-				eventTimes[forIndex].at.epochMilliseconds,
-			),
-			date: {
-				from: eventTimes[forIndex].at,
-				to: undefined,
-			},
-		};
-	}
-
-	const containedTimes: Set<number> = new Set();
+	const from = eventTimes[forIndex].at;
+	const containedTimes = new Set([from.epochMilliseconds]);
 	let to: Temporal.Instant | undefined;
+
+	if (eventTimes[forIndex].events.shown.length > 0) {
+		return { containedTimes, date: { from, to } };
+	}
 
 	for (let j = forIndex + 1; j < eventTimes.length; j++) {
 		const eventTime = eventTimes[j];
@@ -137,23 +120,5 @@ function resolveCollapsedDateRange(
 		containedTimes.add(eventTime.at.epochMilliseconds);
 	}
 
-	containedTimes.add(eventTimes[forIndex].at.epochMilliseconds);
-
-	if (!to) {
-		return {
-			containedTimes,
-			date: {
-				from: eventTimes[forIndex].at,
-				to: undefined,
-			},
-		};
-	}
-
-	return {
-		containedTimes,
-		date: {
-			from: eventTimes[forIndex].at,
-			to,
-		},
-	};
+	return { containedTimes, date: { from, to } };
 }

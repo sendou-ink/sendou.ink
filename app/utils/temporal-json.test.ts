@@ -29,6 +29,21 @@ describe("stringifyWithTemporal", () => {
 		);
 	});
 
+	test("writes the fields next to one as JSON does", () => {
+		const fields = {
+			url: new URL("https://sendou.ink/u"),
+			gone: undefined,
+			list: [undefined, 1],
+		};
+		const at = Temporal.Instant.from("2027-01-01T00:00:00Z");
+
+		const json = stringifyWithTemporal({ fields, at });
+
+		expect(JSON.stringify(JSON.parse(json).fields)).toBe(
+			JSON.stringify(fields),
+		);
+	});
+
 	test("writes what holds no Temporal object as plain JSON", () => {
 		const value = {
 			id: 1,

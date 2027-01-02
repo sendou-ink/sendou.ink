@@ -11,6 +11,7 @@ import {
 	clearAllTournamentDataCache,
 	tournamentFromDB,
 } from "~/features/tournament-bracket/core/Tournament.server";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import {
 	fetchRunningTournamentStreams,
 	getLiveTournamentStreamAccounts,
@@ -22,9 +23,6 @@ const users = UserFactory.pool();
 const organizerId = () => users.id(1);
 const streamerId = () => users.id(2);
 const opponentId = () => users.id(3);
-
-const HOUR = 60 * 60;
-const DAY = 24 * HOUR;
 
 const ROUND_ROBIN: TournamentSettings["bracketProgression"] = [
 	{
@@ -48,7 +46,7 @@ async function runningLeagueSet({
 	const league = await TournamentFactory.create(
 		{
 			authorId: organizerId(),
-			startTimes: [Temporal.Now.instant().subtract({ seconds: 7 * DAY })],
+			startTimes: [timeAgo({ days: 7 })],
 			bracketProgression: ROUND_ROBIN,
 			minMembersPerTeam: 1,
 		},
@@ -128,7 +126,7 @@ describe("getLiveTournamentStreams", () => {
 	test("a tournament whose streamers stopped streaming after the registry filled is not live", async () => {
 		const tournament = await TournamentFactory.create({
 			authorId: organizerId(),
-			startTimes: [Temporal.Now.instant().subtract({ seconds: HOUR })],
+			startTimes: [Temporal.Now.instant().subtract({ hours: 1 })],
 			bracketProgression: ROUND_ROBIN,
 			minMembersPerTeam: 1,
 		});
@@ -158,7 +156,7 @@ describe("getLiveTournamentStreams", () => {
 
 	test("a league set outside its live window is not live even with a member streaming", async () => {
 		await runningLeagueSet({
-			scheduledAt: Temporal.Now.instant().add({ seconds: 2 * HOUR }),
+			scheduledAt: Temporal.Now.instant().add({ hours: 2 }),
 		});
 
 		expect(
@@ -180,9 +178,10 @@ describe("getUpcomingLeagueCastStreams", () => {
 	});
 
 	test("a set marked for cast shows as upcoming at its agreed time", async () => {
-		const scheduledAt = Temporal.Now.instant()
-			.add({ seconds: DAY })
-			.round({ smallestUnit: "second", roundingMode: "floor" });
+		const scheduledAt = timeFromNow({ days: 1 }).round({
+			smallestUnit: "second",
+			roundingMode: "floor",
+		});
 		const { match } = await runningLeagueSet({
 			scheduledAt,
 			castAccount: "league_cast",
@@ -200,7 +199,7 @@ describe("getUpcomingLeagueCastStreams", () => {
 
 	test("a set nobody marked for cast is not upcoming", async () => {
 		await runningLeagueSet({
-			scheduledAt: Temporal.Now.instant().add({ seconds: DAY }),
+			scheduledAt: timeFromNow({ days: 1 }),
 		});
 
 		expect(
@@ -210,7 +209,7 @@ describe("getUpcomingLeagueCastStreams", () => {
 
 	test("a set played before its agreed time is not upcoming", async () => {
 		await runningLeagueSet({
-			scheduledAt: Temporal.Now.instant().add({ seconds: DAY }),
+			scheduledAt: timeFromNow({ days: 1 }),
 			castAccount: "league_cast",
 			isPlayed: true,
 		});
@@ -222,7 +221,7 @@ describe("getUpcomingLeagueCastStreams", () => {
 
 	test("a set further than three days away is not upcoming yet", async () => {
 		await runningLeagueSet({
-			scheduledAt: Temporal.Now.instant().add({ seconds: 4 * DAY }),
+			scheduledAt: timeFromNow({ days: 4 }),
 			castAccount: "league_cast",
 		});
 

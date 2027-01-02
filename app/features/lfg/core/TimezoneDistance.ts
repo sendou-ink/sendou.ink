@@ -9,28 +9,26 @@ import { TIMEZONES } from "~/utils/timezones";
 
 /** Largest distance, in hours either way, counted as {@link closeness} `NEAR` and `MIDDLE`. */
 const CLOSENESS_MAX_HOURS = { NEAR: 3, MIDDLE: 6 } as const;
-const QUARTER_HOUR_IN_MS = 15 * 60 * 1000;
-const NANOSECONDS_IN_MINUTE = 60 * 1_000_000_000;
-
-// offsets change only at DST transitions, which happen on a quarter hour in UTC (e.g. Adelaide at :30)
-const offsetsThisQuarterHour = new Map<
-	string,
-	{ quarterHour: number; offset: number }
->();
+const NANOSECONDS_IN_HOUR = 60 * 60 * 1_000_000_000;
 
 /** Hours the local clock of `otherTimezone` is ahead of `timezone`'s, negative when behind, wrapped to [-12, 12]. */
 export function hourDifference(timezone: string, otherTimezone: string) {
-	const rawDifference =
-		(getTimezoneOffset(timezone) - getTimezoneOffset(otherTimezone)) / 60;
+	const now = Temporal.Now.instant();
 
-	// wrap to [-12, 12] so timezones across the date line compare by local clock time
-	return ((((rawDifference + 12) % 24) + 24) % 24) - 12;
+	return clockDifference(
+		utcOffsetHours(timezone, now),
+		utcOffsetHours(otherTimezone, now),
+	);
 }
 
 export function timezonesWithin(timezone: string, maxHours: number) {
+	const now = Temporal.Now.instant();
+	const offset = utcOffsetHours(timezone, now);
+
 	return TIMEZONES.filter(
 		(otherTimezone) =>
-			Math.abs(hourDifference(timezone, otherTimezone)) <= maxHours,
+			Math.abs(clockDifference(offset, utcOffsetHours(otherTimezone, now))) <=
+			maxHours,
 	);
 }
 
@@ -43,17 +41,15 @@ export function closeness(hours: number) {
 	return "FAR";
 }
 
-function getTimezoneOffset(timeZone: string) {
-	const now = Temporal.Now.instant();
-	const quarterHour = Math.floor(now.epochMilliseconds / QUARTER_HOUR_IN_MS);
+function utcOffsetHours(timeZone: string, now: Temporal.Instant) {
+	return (
+		now.toZonedDateTimeISO(timeZone).offsetNanoseconds / NANOSECONDS_IN_HOUR
+	);
+}
 
-	const cached = offsetsThisQuarterHour.get(timeZone);
-	if (cached?.quarterHour === quarterHour) return cached.offset;
+/** Wrapped to [-12, 12] so timezones across the date line compare by local clock time. */
+function clockDifference(offset: number, otherOffset: number) {
+	const difference = otherOffset - offset;
 
-	// minutes, positive West of GMT (opposite of ISO 8601)
-	const offset =
-		-now.toZonedDateTimeISO(timeZone).offsetNanoseconds / NANOSECONDS_IN_MINUTE;
-	offsetsThisQuarterHour.set(timeZone, { quarterHour, offset });
-
-	return offset;
+	return ((((difference + 12) % 24) + 24) % 24) - 12;
 }

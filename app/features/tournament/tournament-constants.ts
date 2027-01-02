@@ -28,11 +28,11 @@ export const TOURNAMENT = {
 	/** How many days after a tournament ends VOD links are shown on the bracket */
 	VOD_VISIBILITY_DAYS: 7,
 	/** How long before the start regular check-in opens, closing when the tournament starts */
-	REGULAR_CHECK_IN_WINDOW_MS: 60 * 60 * 1000,
+	REGULAR_CHECK_IN_WINDOW: { hours: 1 },
 	/** How long before a follow-up bracket's own start time its check-in opens, closing when it starts */
-	BRACKET_CHECK_IN_WINDOW_MS: 60 * 60 * 1000,
+	BRACKET_CHECK_IN_WINDOW: { hours: 1 },
 	/** Most time between the latest bracket starting and a follow-up bracket's own start time for it to still be the same day */
-	SAME_DAY_FOLLOW_UP_BRACKET_MAX_GAP_MS: 12 * 60 * 60 * 1000,
+	SAME_DAY_FOLLOW_UP_BRACKET_MAX_GAP: { hours: 12 },
 	ROUND_NAMES: {
 		WB_FINALS: "WB Finals",
 		GRAND_FINALS: "Grand Finals",

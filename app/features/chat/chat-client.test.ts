@@ -12,7 +12,7 @@ import type {
 	RouteChatRoom,
 } from "./chat-types";
 
-const LONG_AGO = Temporal.Instant.fromEpochMilliseconds(1 * 1000);
+const LONG_AGO = Temporal.Instant.from("2020-01-01T00:00:00Z");
 
 const READ_DEBOUNCE_MS = 20;
 

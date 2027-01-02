@@ -17,7 +17,6 @@ import { useUser } from "~/features/auth/core/user";
 import { SENDOUQ_BEST_OF } from "~/features/sendouq/q-constants";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { latest, minutesBetween } from "~/utils/dates";
 import { resolveGroupNames } from "../core/match-timeline";
 import * as SendouQMatch from "../core/SendouQMatch";
 import { useSendouQMatch } from "../q-match-hooks";
@@ -139,14 +138,14 @@ function SendouQMatchBannerTopRow(props: { awaitingConfirmation: boolean }) {
 	const score = () => SendouQMatch.score(match());
 
 	const startedAt = () => match().createdAt;
+	const lastMapReportedAt = () =>
+		match()
+			.mapList.flatMap((map) => map.reportedAt ?? [])
+			.toSorted(Temporal.Instant.compare)
+			.at(-1) ?? null;
+	const minutesSince = (time: Temporal.Instant) =>
+		Math.max(0, time.until(now(), { largestUnit: "minute" }).minutes);
 
-	const lastMapReportedAt = () => {
-		const [first, ...rest] = match().mapList.flatMap(
-			(map) => map.reportedAt ?? [],
-		);
-
-		return first ? latest(first, ...rest) : null;
-	};
 	return (
 		<MatchBannerTopRow
 			score={{
@@ -165,11 +164,8 @@ function SendouQMatchBannerTopRow(props: { awaitingConfirmation: boolean }) {
 			) : (
 				<MatchBannerTimer
 					time={{
-						currentMinutes: Math.max(
-							0,
-							minutesBetween(lastMapReportedAt() ?? startedAt(), now()),
-						),
-						totalMinutes: Math.max(0, minutesBetween(startedAt(), now())),
+						currentMinutes: minutesSince(lastMapReportedAt() ?? startedAt()),
+						totalMinutes: minutesSince(startedAt()),
 					}}
 				/>
 			)}

@@ -8,7 +8,7 @@ import { PATCHES } from "../builds-constants";
 /** Game patch (e.g. "11.2.0") that was current at the given time, null if older than every known patch. */
 export function currentAt(time: Temporal.Instant) {
 	// in UTC, so that the server and every browser name the same patch
-	const isoDate = time.toString().slice(0, 10);
+	const isoDate = time.toZonedDateTimeISO("UTC").toPlainDate().toString();
 
 	return PATCHES.find(({ date }) => date <= isoDate)?.patch ?? null;
 }

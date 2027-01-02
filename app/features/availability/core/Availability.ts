@@ -14,8 +14,6 @@ import type {
 	WindowAvailability,
 } from "../availability-types";
 
-const MINUTE_MS = 60 * 1000;
-
 const MONDAY = 1;
 const SUNDAY = 7;
 
@@ -73,8 +71,8 @@ export function isSameWeek(
 	rangeStartsAt: Temporal.Instant,
 ) {
 	return (
-		Math.abs(weekStart.epochMilliseconds - rangeStartsAt.epochMilliseconds) <
-		AVAILABILITY.WEEK_MATCH_MAX_DISTANCE_SECONDS * 1000
+		Math.abs(weekStart.until(rangeStartsAt).seconds) <
+		AVAILABILITY.WEEK_MATCH_MAX_DISTANCE_SECONDS
 	);
 }
 
@@ -130,12 +128,11 @@ export function overlaps(one: TimeRange, other: TimeRange) {
 
 /** The ranges sorted and merged so that no two overlap or touch. Empty ranges are dropped. */
 export function normalize(ranges: Array<TimeRange>): Array<TimeRange> {
-	const sorted = R.sortBy(
-		ranges.filter(
+	const sorted = ranges
+		.filter(
 			(range) => Temporal.Instant.compare(range.endsAt, range.startsAt) > 0,
-		),
-		(range) => range.startsAt.epochMilliseconds,
-	);
+		)
+		.sort((a, b) => Temporal.Instant.compare(a.startsAt, b.startsAt));
 
 	const merged: Array<TimeRange> = [];
 	for (const range of sorted) {
@@ -285,21 +282,28 @@ export function availabilitySegments(members: Array<MemberAvailability>) {
 			member.ranges.flatMap((range) => [range.startsAt, range.endsAt]),
 		),
 		R.uniqueBy((time) => time.epochMilliseconds),
-		R.sortBy((time) => time.epochMilliseconds),
+		R.sort(Temporal.Instant.compare),
+	);
+	const boundaryIndexes = new Map(
+		boundaries.map((time, index) => [time.epochMilliseconds, index]),
 	);
 
-	return boundaries.slice(0, -1).map((startsAt, index) => {
-		const segment = { startsAt, endsAt: boundaries[index + 1] };
+	const segments = boundaries.slice(0, -1).map((startsAt, index) => ({
+		startsAt,
+		endsAt: boundaries[index + 1],
+		userIds: [] as Array<number>,
+	}));
+	for (const { userId, ranges } of normalized) {
+		for (const range of ranges) {
+			const covered = segments.slice(
+				boundaryIndexes.get(range.startsAt.epochMilliseconds),
+				boundaryIndexes.get(range.endsAt.epochMilliseconds),
+			);
+			for (const segment of covered) segment.userIds.push(userId);
+		}
+	}
 
-		return {
-			...segment,
-			userIds: normalized
-				.filter((member) =>
-					member.ranges.some((range) => contains(range, segment)),
-				)
-				.map((member) => member.userId),
-		};
-	});
+	return segments;
 }
 
 type AvailabilitySegment = ReturnType<typeof availabilitySegments>[number];
@@ -342,9 +346,14 @@ function maximalWindows({
 }
 
 export function durationMinutes(range: TimeRange) {
+	return range.startsAt.until(range.endsAt).total("minutes");
+}
+
+/** Whether `time` is inside the range, its exclusive end left out. */
+export function includes(range: TimeRange, time: Temporal.Instant) {
 	return (
-		(range.endsAt.epochMilliseconds - range.startsAt.epochMilliseconds) /
-		MINUTE_MS
+		Temporal.Instant.compare(time, range.startsAt) >= 0 &&
+		Temporal.Instant.compare(time, range.endsAt) < 0
 	);
 }
 

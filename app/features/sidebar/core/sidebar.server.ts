@@ -276,7 +276,7 @@ async function combinedStreams(): Promise<SidebarStream[]> {
 	}
 
 	const now = Temporal.Now.instant();
-	const windowEndsAt = Temporal.Now.instant().add({
+	const windowEndsAt = now.add({
 		hours: 24 * UPCOMING_TOURNAMENT_WINDOW_DAYS,
 	});
 	for (const event of upcomingTournaments) {

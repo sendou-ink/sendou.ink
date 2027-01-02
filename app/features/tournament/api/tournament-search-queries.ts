@@ -1,6 +1,7 @@
 import { query } from "@solidjs/router";
 import * as v from "valibot";
 import { getUser } from "~/features/auth/core/user.server";
+import { timeAgo } from "~/utils/dates";
 import * as TournamentRepository from "../TournamentRepository.server";
 
 const RECENT_WINDOW_DAYS = 7;
@@ -30,11 +31,7 @@ export const tournamentSearch = query(
 				limit,
 				...(window === "PAST"
 					? { maxStartTime: Temporal.Now.instant() }
-					: {
-							minStartTime: Temporal.Now.instant().subtract({
-								hours: 24 * RECENT_WINDOW_DAYS,
-							}),
-						}),
+					: { minStartTime: timeAgo({ days: RECENT_WINDOW_DAYS }) }),
 			}),
 			query: text,
 		};

@@ -13,6 +13,7 @@ import { scrimsSearchParams } from "~/features/scrims/scrims-search-params";
 import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalendarEventRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
+import { timeAgo, timeFromNow } from "~/utils/dates";
 import type { CommonUser } from "~/utils/kysely.server";
 import {
 	LOBBIES_ICON_URL,
@@ -127,8 +128,8 @@ async function organizationTournaments(userId: number) {
 }
 
 function sortByStart(events: Array<SidebarEvent>) {
-	return events.sort(
-		(a, b) => a.startsAt.epochMilliseconds - b.startsAt.epochMilliseconds,
+	return events.sort((a, b) =>
+		Temporal.Instant.compare(a.startsAt, b.startsAt),
 	);
 }
 
@@ -136,7 +137,7 @@ function findUpcomingTeamEvents(userId: number) {
 	return AvailabilityRepository.findAllUpcomingTeamEventsByUserId({
 		userId,
 		startsAt: Temporal.Now.instant(),
-		endsAt: Temporal.Now.instant().add({ hours: 24 * TEAM_EVENT_WINDOW_DAYS }),
+		endsAt: timeFromNow({ days: TEAM_EVENT_WINDOW_DAYS }),
 	});
 }
 
@@ -144,10 +145,8 @@ function findUpcomingTeamEvents(userId: number) {
 function findUpcomingLeagueMatches(userId: number) {
 	return TournamentMatchRepository.findScheduledByUserId({
 		userId,
-		startsAt: Temporal.Now.instant().subtract({
-			hours: LEAGUE_MATCH_STARTED_GRACE_HOURS,
-		}),
-		endsAt: Temporal.Now.instant().add({ hours: 24 * TEAM_EVENT_WINDOW_DAYS }),
+		startsAt: timeAgo({ hours: LEAGUE_MATCH_STARTED_GRACE_HOURS }),
+		endsAt: timeFromNow({ days: TEAM_EVENT_WINDOW_DAYS }),
 	});
 }
 
@@ -155,9 +154,7 @@ function findUpcomingLeagueMatches(userId: number) {
 function findUpcomingLobbies(userId: number) {
 	return LobbyRepository.findAllUpcomingByUserId({
 		userId,
-		startsBefore: Temporal.Now.instant().add({
-			hours: 24 * UPCOMING_LOBBY_WINDOW_DAYS,
-		}),
+		startsBefore: timeFromNow({ days: UPCOMING_LOBBY_WINDOW_DAYS }),
 	});
 }
 

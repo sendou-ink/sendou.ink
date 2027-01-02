@@ -389,17 +389,13 @@ function slotsOfDay({
 	day: Day;
 }): Array<DaySlot> {
 	return slots
-		.filter((slot) => withinDay(slot.startsAt, day))
+		.filter((slot) => Availability.includes(day, slot.startsAt))
 		.map((slot) => ({
 			...slot,
 			range: dayRange(slot, day),
 			fullRange: slot.fullSpan ? dayRange(slot.fullSpan, day) : null,
 		}));
 }
-
-const withinDay = (time: Temporal.Instant, day: Day) =>
-	Temporal.Instant.compare(time, day.startsAt) >= 0 &&
-	Temporal.Instant.compare(time, day.endsAt) < 0;
 
 const dayRange = (range: TimeRange, day: Day) => ({
 	start: Availability.durationMinutes({

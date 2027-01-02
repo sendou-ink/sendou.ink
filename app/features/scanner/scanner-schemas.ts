@@ -28,6 +28,8 @@ const MAX_PLAUSIBLE_TEXT_LENGTH = 32;
 
 /** how far ahead of the server's clock a sender's clock may run */
 const PLAYED_AT_MAX_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
+/** Within what a `Temporal.Instant` can hold. */
+const MAX_SECONDS = 8_000_000_000_000;
 
 const scannerLobbySchema = v.picklist(SCANNER_LOBBIES);
 export const modeShortSchema = v.picklist(modesShort);
@@ -122,8 +124,12 @@ const scannerMatchKillSchema = v.object({
 });
 
 export const scannerMatchSchema = v.object({
-	startsAt: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))),
-	endsAt: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))),
+	startsAt: v.nullable(
+		v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(MAX_SECONDS)),
+	),
+	endsAt: v.nullable(
+		v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(MAX_SECONDS)),
+	),
 	/** wall-clock ms the game was played */
 	playedAt: v.nullable(
 		v.pipe(

@@ -545,7 +545,7 @@ export function permissionsOf(args: {
 }): ResolvedRoom["permissions"] {
 	const closed = args.room.closedAt !== null;
 	const expired =
-		Temporal.Instant.compare(args.room.expiresAt, Temporal.Now.instant()) < 0;
+		Temporal.Instant.compare(args.room.expiresAt, Temporal.Now.instant()) <= 0;
 	const postingClosed = closed || expired || args.acceptsMessages === false;
 	// site staff read every room for moderation
 	const OBSERVE = R.unique([...args.observerUserIds, ...SITE_STAFF_IDS]);

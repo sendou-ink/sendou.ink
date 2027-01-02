@@ -458,7 +458,7 @@ async function resolveLobby({
 		roomSize: lobby.roomSize,
 		status: lobby.endedAt
 			? "FINISHED"
-			: Temporal.Instant.compare(lobby.startsAt, Temporal.Now.instant()) >= 0
+			: Temporal.Instant.compare(lobby.startsAt, Temporal.Now.instant()) > 0
 				? "UPCOMING"
 				: "ONGOING",
 	};

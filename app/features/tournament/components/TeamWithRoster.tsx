@@ -10,13 +10,15 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import styles from "./TeamWithRoster.module.css";
 
-type RosterMember = TournamentTeamFull["members"][number] & {
+type RosterMember = Omit<TournamentTeamFull["members"][number], "createdAt"> & {
 	noteSentiment: Tables["PrivateUserNote"]["sentiment"] | null;
 	friendCode: string | null;
 };
 
 export function TeamWithRoster(props: {
-	team: Omit<TournamentTeamFull, "members"> & { members: RosterMember[] };
+	team: Pick<TournamentTeamFull, "name" | "logoUrl"> & {
+		members: RosterMember[];
+	};
 	mapPool?: Array<Pick<Tables["MapPoolMap"], "stageId" | "mode">> | null;
 	seed?: number;
 	bracketLabel?: string;

@@ -5,7 +5,6 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/leaderboards-constants";
 import { USER_SKILLS_CACHE_KEY } from "~/features/sendouq/q-constants";
 import { cache } from "~/utils/cache.server";
-import { minutesToMilliseconds } from "~/utils/dates";
 import { isDeepEqual } from "~/utils/deep-equal";
 import { seededRandom } from "~/utils/random";
 import { USER_LEADERBOARD_MIN_ENTRIES_FOR_LEVIATHAN } from "./mmr-constants";
@@ -70,7 +69,7 @@ describe("userSkills", () => {
 	test("expires a season whose initial skills are not seeded yet", async () => {
 		await userSkills(SEASON);
 
-		expect(cachedTtl()).toBe(minutesToMilliseconds(30));
+		expect(cachedTtl()).toBe(30 * 60 * 1000);
 	});
 });
 

@@ -1,10 +1,32 @@
 /** Conversion between `Temporal.Instant` and the integer seconds the database stores. */
-import { containsTemporal } from "../utils/temporal-json.ts";
+import { isPlainObject } from "remeda";
+import { isTemporal, type TemporalObject } from "../utils/deep-equal.ts";
+import { replaceTemporal } from "../utils/temporal-json.ts";
 import type { TimestampShape } from "./timestamp-columns";
 
 /** Rounded down to the second. */
 export function instantToSeconds(instant: Temporal.Instant) {
 	return Math.floor(instant.epochMilliseconds / 1000);
+}
+
+/** What a query parameter is bound as. An object or array is the value of a JSON column. */
+export function toSqlValue(parameter: unknown): unknown {
+	if (
+		typeof parameter !== "object" ||
+		parameter === null ||
+		ArrayBuffer.isView(parameter)
+	) {
+		return parameter;
+	}
+	if (isTemporal(parameter)) return temporalToSeconds(parameter);
+	if (Array.isArray(parameter) || isPlainObject(parameter)) {
+		return JSON.stringify(replaceTemporal(parameter, temporalToSeconds));
+	}
+
+	// `node:sqlite` takes a first parameter that is an object for named ones and binds nothing
+	throw new TypeError(
+		`A ${parameter.constructor.name} can't be a query parameter`,
+	);
 }
 
 /** Turns the seconds at the places the shape names into Instants, in place for a JSON document. */
@@ -35,19 +57,12 @@ export function readInstants(value: unknown, shape: TimestampShape): unknown {
 	return value;
 }
 
-/** `JSON.stringify` with Instants as seconds, where it alone writes ISO strings. */
-export function stringifyWithSeconds(value: object): string {
-	// a replacer makes `JSON.stringify` several times slower
-	if (!containsTemporal(value)) return JSON.stringify(value);
+function temporalToSeconds(temporal: TemporalObject) {
+	if (temporal instanceof Temporal.Instant) return instantToSeconds(temporal);
 
-	return JSON.stringify(value, function (this: unknown, key, jsonValue) {
-		// `jsonValue` has been through `toJSON` already
-		const original = (this as Record<string, unknown>)[key];
-
-		return original instanceof Temporal.Instant
-			? instantToSeconds(original)
-			: jsonValue;
-	});
+	throw new TypeError(
+		`A ${temporal[Symbol.toStringTag]} can't be written to the database, only a Temporal.Instant`,
+	);
 }
 
 function isItemShape(

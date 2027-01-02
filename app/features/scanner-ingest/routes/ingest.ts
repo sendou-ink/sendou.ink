@@ -11,6 +11,7 @@ import {
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import { tournamentMatchChannel } from "~/features/tournament-match/tournament-match-utils";
 import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
+import { timeAgo } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import * as Matches from "../core/Matches";
 import * as Scoreboards from "../core/Scoreboards";
@@ -30,7 +31,7 @@ const MAX_STORED_MATCHES_PER_HOUR = 200;
 const MAX_STORED_BYTES_PER_DAY = 2 * 1024 * 1024;
 
 /** Stored matches created this close to a sent read's detection time are from the same capture. */
-const SAME_CAPTURE_WINDOW_SECONDS = 3 * 60 * 60;
+const SAME_CAPTURE_WINDOW = { hours: 3 };
 
 export const POST = defineHandler(
 	{ body: ingestBodySchema },
@@ -346,7 +347,7 @@ async function resolveIngestContext({
 	if (best) {
 		logger.debug(
 			`ingest: resolved ${Scoreboards.contextKey(best.candidate.context)} for user ${povUserId} ` +
-				`from activity at ${Temporal.Instant.fromEpochMilliseconds(at)} (${best.matched} matches aligned, ${candidates.length} candidates)`,
+				`from activity at ${at} (${best.matched} matches aligned, ${candidates.length} candidates)`,
 		);
 		return {
 			context: best.candidate.context,
@@ -355,9 +356,7 @@ async function resolveIngestContext({
 	}
 
 	if (povUserId && hasPovMatches && countAttachableMatches(matches) >= 2) {
-		const since = Temporal.Now.instant().subtract({
-			hours: 24 * CONTENT_RESOLUTION_WINDOW_DAYS,
-		});
+		const since = timeAgo({ days: CONTENT_RESOLUTION_WINDOW_DAYS });
 		const games = [
 			...(await ScannerIngestRepository.gamesPlayedByUserSince({
 				userId: povUserId,
@@ -388,9 +387,7 @@ async function resolveIngestContext({
 		}
 	}
 
-	logger.debug(
-		`ingest: no context for user ${povUserId} at ${Temporal.Instant.fromEpochMilliseconds(at)}`,
-	);
+	logger.debug(`ingest: no context for user ${povUserId} at ${at}`);
 	return null;
 }
 
@@ -415,11 +412,11 @@ async function consoleClockOffsetOf({
 		await ScannerIngestRepository.findMatchesCreatedBetween({
 			povUserId,
 			createdFrom: Temporal.Instant.fromEpochMilliseconds(
-				(Math.min(...shownAts) - SAME_CAPTURE_WINDOW_SECONDS) * 1000,
-			),
+				Math.min(...shownAts) * 1000,
+			).subtract(SAME_CAPTURE_WINDOW),
 			createdTo: Temporal.Instant.fromEpochMilliseconds(
-				(Math.max(...shownAts) + SAME_CAPTURE_WINDOW_SECONDS) * 1000,
-			),
+				Math.max(...shownAts) * 1000,
+			).add(SAME_CAPTURE_WINDOW),
 		});
 	const candidates = [
 		...consoleReads,
@@ -472,20 +469,20 @@ function withoutDisprovenCast(match: ScannerMatch): ScannerMatch {
 }
 
 /**
- * Wall-clock ms to look the user's activity up at: the latest game's results screen, then its
+ * Times to look the user's activity up at: the latest game's results screen, then its
  * start, else "now" (live reads without a scoreboard). A set's last game is reported before its
  * results screen shows and the report starts the team's next set, so only the game's start still
  * falls inside the set it belongs to. Newest first, as a tie goes to the first candidate.
  */
-function activityAnchors(matches: ScannerMatch[]): number[] {
+function activityAnchors(matches: ScannerMatch[]): Temporal.Instant[] {
 	const latest = R.firstBy(
 		matches.filter((match) => match.playedAt !== null),
 		[(match) => match.playedAt!, "desc"],
 	);
-	if (!latest) return [Temporal.Now.instant().epochMilliseconds];
+	if (!latest) return [Temporal.Now.instant()];
 
 	const startedAt = Matches.gameStartedAt(latest);
-	return startedAt === null
-		? [latest.playedAt!]
-		: [latest.playedAt!, startedAt];
+	return [latest.playedAt!, startedAt]
+		.filter((ms) => ms !== null)
+		.map((ms) => Temporal.Instant.fromEpochMilliseconds(ms));
 }

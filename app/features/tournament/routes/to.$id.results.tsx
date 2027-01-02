@@ -18,6 +18,7 @@ import { Table } from "~/components/Table";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useSpoilerFree } from "~/hooks/useSpoilerFree";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { timeAgo } from "~/utils/dates";
 import {
 	SPR_INFO_URL,
 	tournamentMatchPage,
@@ -59,9 +60,7 @@ export default function TournamentResultsPage(
 		const withinSpoilerWindow =
 			Temporal.Instant.compare(
 				tournament().ctx.startsAt,
-				Temporal.Now.instant().subtract({
-					hours: 24 * TOURNAMENT.VOD_VISIBILITY_DAYS,
-				}),
+				timeAgo({ days: TOURNAMENT.VOD_VISIBILITY_DAYS }),
 			) > 0;
 
 		return withinSpoilerWindow && isCensored(tournament().ctx.id);

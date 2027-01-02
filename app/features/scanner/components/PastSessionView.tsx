@@ -1,5 +1,4 @@
 /** A past live session: date, range and numbers over the shared SessionView, with Delete session. */
-
 import { Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
@@ -10,7 +9,6 @@ import {
 	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
-import { hoursToMilliseconds } from "~/utils/dates";
 import { SESSION_MAX_AGE_MS } from "../core/sessions";
 import { scannerSearchParams } from "../scanner-search-params";
 import { deleteCompactedSessions } from "../store/compacted-matches";
@@ -67,7 +65,7 @@ export function PastSessionView() {
 				feed().loaded ? (
 					<NotFound>
 						This session is gone — sessions are kept for{" "}
-						{SESSION_MAX_AGE_MS / hoursToMilliseconds(24)} days.
+						{SESSION_MAX_AGE_MS / (24 * 60 * 60 * 1000)} days.
 					</NotFound>
 				) : null
 			}

@@ -4,7 +4,6 @@
  * the calendar's filters splitting them into shown and hidden, their order within a time and the dates an event can
  * be given.
  */
-
 import * as R from "remeda";
 import * as v from "valibot";
 import {

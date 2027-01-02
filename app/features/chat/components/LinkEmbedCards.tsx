@@ -52,7 +52,7 @@ import type { LinkEmbedData } from "../chat-types";
 import * as LinkEmbeds from "../core/LinkEmbeds";
 import styles from "./LinkEmbedCards.module.css";
 
-const RECENT_EMBED_FRESH_MS = 60_000;
+const RECENT_EMBED_FRESH_MINUTES = 1;
 const DATE_OPTIONS: Intl.DateTimeFormatOptions = {
 	day: "numeric",
 	month: "short",
@@ -76,7 +76,7 @@ interface RecentEmbed {
 	/** The card data loaded last, `undefined` until the first load. */
 	embed: LinkEmbedData | null | undefined;
 	request: Promise<LinkEmbedData | null | undefined>;
-	requestedAt: number;
+	freshUntil: Temporal.Instant;
 }
 
 // browser only: virtualized message rows unmount when scrolled away, this keeps a row scrolled back to from
@@ -1267,19 +1267,20 @@ function useLinkEmbed(
 	};
 }
 
-/** Loads the card data of the path unless it was loaded (or asked for) within {@link RECENT_EMBED_FRESH_MS}, `undefined` when loading failed. */
+/** Loads the card data of the path unless it was loaded (or asked for) within {@link RECENT_EMBED_FRESH_MINUTES}, `undefined` when loading failed. */
 function requestLinkEmbed(path: string) {
 	const recent = recentEmbeds.get(path);
 	if (
 		recent &&
-		Temporal.Now.instant().epochMilliseconds - recent.requestedAt <
-			RECENT_EMBED_FRESH_MS
+		Temporal.Instant.compare(Temporal.Now.instant(), recent.freshUntil) < 0
 	) {
 		return recent.request;
 	}
 
 	const entry: RecentEmbed = {
-		requestedAt: Temporal.Now.instant().epochMilliseconds,
+		freshUntil: Temporal.Now.instant().add({
+			minutes: RECENT_EMBED_FRESH_MINUTES,
+		}),
 		embed: recent?.embed,
 		request: chatQueries.linkEmbed(path).then(
 			(embed) => {

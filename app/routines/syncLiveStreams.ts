@@ -12,10 +12,9 @@ import { getStreams } from "~/modules/twitch/streams";
 import { hasTwitchEnvVars } from "~/modules/twitch/utils.server";
 import { getLiveStreams as getYoutubeLiveStreams } from "~/modules/youtube/streams";
 import { hasYoutubeEnvVars } from "~/modules/youtube/utils.server";
-import { minutesToMilliseconds } from "~/utils/dates";
 import { Routine } from "./routine.server";
 
-const TOURNAMENT_STREAM_SYNC_INTERVAL_MS = minutesToMilliseconds(30);
+const TOURNAMENT_STREAM_SYNC_INTERVAL_MS = 30 * 60 * 1000;
 const YOUTUBE_SEARCH_INTERVAL_MINS = 20;
 const YOUTUBE_SEARCH_INTERVAL_DURING_TOURNAMENTS_MINS = 10;
 /** `performance.now()` */

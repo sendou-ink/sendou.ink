@@ -12,5 +12,8 @@ export function useEventDateTimeFormatter(): (ms: number) => string {
 
 /** `2026-09-16` in UTC, for file names */
 export function utcDay(ms: number): string {
-	return Temporal.Instant.fromEpochMilliseconds(ms).toString().slice(0, 10);
+	return Temporal.Instant.fromEpochMilliseconds(ms)
+		.toZonedDateTimeISO("UTC")
+		.toPlainDate()
+		.toString();
 }

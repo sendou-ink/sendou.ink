@@ -17,6 +17,7 @@ import * as rootQueries from "~/features/layout/api/root-queries";
 import { useLayoutData } from "~/features/layout/LayoutDataProvider";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import * as Redirect from "~/modules/redirects/core/Redirect";
+import { timeAgo } from "~/utils/dates";
 import { getSessionId } from "~/utils/session-id";
 import { ERROR_GIRL_IMAGE_PATH, SENDOU_INK_DISCORD_URL } from "~/utils/urls";
 import { SendouButton } from "./elements/Button";
@@ -24,13 +25,11 @@ import { Image } from "./Image";
 import { LogInButtonContainer } from "./layout/LogInButtonContainer";
 import { Main } from "./Main";
 
-const MAINTENANCE_RELOAD_COOLDOWN_MS = 60_000;
-
 const maintenanceReloadedAtPersisted = PersistedState.define({
 	key: "maintenanceReloadedAt",
 	storage: "session",
-	schema: v.number(),
-	default: 0,
+	schema: v.instance(Temporal.Instant),
+	default: Temporal.Instant.fromEpochMilliseconds(0),
 });
 
 /** The error page, the fallback of an `<Errored>` boundary: `error` is what the boundary caught. */
@@ -191,7 +190,7 @@ function ServiceUnavailable() {
 
 		PersistedState.write(
 			maintenanceReloadedAtPersisted,
-			Temporal.Now.instant().epochMilliseconds,
+			Temporal.Now.instant(),
 		);
 		window.location.reload();
 	});
@@ -205,9 +204,10 @@ function ServiceUnavailable() {
 
 function isReloadDue() {
 	return (
-		Temporal.Now.instant().epochMilliseconds -
-			PersistedState.read(maintenanceReloadedAtPersisted) >
-		MAINTENANCE_RELOAD_COOLDOWN_MS
+		Temporal.Instant.compare(
+			PersistedState.read(maintenanceReloadedAtPersisted),
+			timeAgo({ minutes: 1 }),
+		) < 0
 	);
 }
 

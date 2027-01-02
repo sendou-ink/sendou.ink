@@ -8,6 +8,7 @@ import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { isoString } from "~/utils/dates";
 import { smallImageUrl } from "~/utils/urls";
 import styles from "./TournamentSummaryRow.module.css";
 
@@ -39,7 +40,7 @@ export function TournamentSummaryRow(props: {
 				Temporal.Instant.compare(
 					props.tournament.startTime,
 					Temporal.Now.instant(),
-				) >= 0,
+				) > 0,
 		);
 
 	return (
@@ -80,7 +81,7 @@ export function TournamentSummaryRow(props: {
 						isUpcoming() ? (
 							<time
 								class={[styles.metaItem, { invisible: !isHydrated() }]}
-								datetime={props.tournament.startTime.toString()}
+								datetime={isoString(props.tournament.startTime)}
 							>
 								{isHydrated()
 									? formatDistanceToNow(props.tournament.startTime, {

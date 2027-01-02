@@ -12,40 +12,27 @@ interface VotingRange {
 	endsAt: Temporal.Instant;
 }
 
-export function lastCompletedVotingMonth(
-	now = Temporal.Now.instant(),
-): Temporal.PlainYearMonth {
-	let match: VotingRange | null = null;
-	for (const season of Seasons.list) {
-		const range = seasonToVotingRange(season);
+export function lastCompletedVotingMonth(): Temporal.PlainYearMonth {
+	const now = Temporal.Now.instant();
+	const range = Seasons.list
+		.map(seasonToVotingRange)
+		.findLast(({ endsAt }) => Temporal.Instant.compare(endsAt, now) < 0);
 
-		const nowToEnd = Temporal.Instant.compare(now, range.endsAt);
-		if (nowToEnd > 0) {
-			match = range;
-		} else if (nowToEnd < 0) {
-			break;
-		}
-	}
-
-	if (!match) {
+	if (!range) {
 		throw new Error("No previous voting found.");
 	}
 
-	return votingMonthOf(match);
+	return votingMonthOf(range);
 }
 
-export function nextNonCompletedVoting(
-	now = Temporal.Now.instant(),
-): VotingRange | null {
-	for (const season of Seasons.list) {
-		const range = seasonToVotingRange(season);
+export function nextNonCompletedVoting(): VotingRange | null {
+	const now = Temporal.Now.instant();
 
-		if (Temporal.Instant.compare(now, range.endsAt) < 0) {
-			return range;
-		}
-	}
-
-	return null;
+	return (
+		Seasons.list
+			.map(seasonToVotingRange)
+			.find(({ endsAt }) => Temporal.Instant.compare(endsAt, now) > 0) ?? null
+	);
 }
 
 /** The month a voting, its votes and its suggestions go by. */

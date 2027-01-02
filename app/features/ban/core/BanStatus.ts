@@ -3,7 +3,6 @@
  * columns, so whether a user is banned depends on the time it is asked at.
  */
 import type { Tables } from "~/db/tables";
-import { isDeepEqual } from "~/utils/deep-equal";
 
 export type Ban = Pick<Tables["User"], "isBannedPermanently" | "bannedUntil">;
 
@@ -29,16 +28,14 @@ export function sourceLogOf<T extends Ban>(
 	ban: Ban,
 	latestLog: T | null,
 ): T | null {
-	if (!latestLog || isUnban(ban)) return null;
+	const isSameBan = ban.bannedUntil
+		? latestLog?.bannedUntil?.equals(ban.bannedUntil)
+		: ban.isBannedPermanently && latestLog?.isBannedPermanently;
 
-	return isDeepEqual(columnsOf(latestLog), columnsOf(ban)) ? latestLog : null;
+	return isSameBan ? latestLog : null;
 }
 
 /** Whether a logged ban is one being taken away. */
 export function isUnban(ban: Ban) {
 	return !ban.isBannedPermanently && ban.bannedUntil === null;
-}
-
-function columnsOf({ isBannedPermanently, bannedUntil }: Ban): Ban {
-	return { isBannedPermanently, bannedUntil };
 }

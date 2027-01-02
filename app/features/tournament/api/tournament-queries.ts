@@ -41,6 +41,7 @@ import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { hasPermission } from "~/modules/permissions/utils";
+import { timeAgo } from "~/utils/dates";
 import { redirect } from "~/utils/http";
 import {
 	forbidden,
@@ -106,9 +107,7 @@ export const tournamentLayout = query(async (tournamentId: string) => {
 		tournament.ctx.isFinalized &&
 		Temporal.Instant.compare(
 			tournament.ctx.startsAt,
-			Temporal.Now.instant().subtract({
-				hours: 24 * TOURNAMENT.VOD_VISIBILITY_DAYS,
-			}),
+			timeAgo({ days: TOURNAMENT.VOD_VISIBILITY_DAYS }),
 		) > 0;
 
 	const layoutTournament: TournamentLayoutData = {
@@ -326,9 +325,10 @@ export const tournamentTeamList = query(
 		});
 
 		return {
-			teams: pageTeams.map((team) => ({
+			// times are slow to send and the page shows none of them
+			teams: pageTeams.map(({ createdAt: _, checkIns: __, ...team }) => ({
 				...team,
-				members: team.members.map((member) => ({
+				members: team.members.map(({ createdAt: ___, ...member }) => ({
 					...member,
 					...rosterFields(member.userId),
 				})),
@@ -715,10 +715,11 @@ function parseTeamParams(tournamentId: string, tournamentTeamId: string) {
 function estimatedEnd(tournament: Tournament) {
 	if (tournament.isLeague) return null;
 	if (
-		Temporal.Instant.compare(tournament.ctx.startsAt, Temporal.Now.instant()) <
+		Temporal.Instant.compare(tournament.ctx.startsAt, Temporal.Now.instant()) <=
 		0
-	)
+	) {
 		return null;
+	}
 	const isMultiSession = tournament.ctx.settings.bracketProgression.some(
 		(bracket) => bracket.startTime,
 	);
@@ -748,10 +749,11 @@ function rosterAvailability({
 	if (tournament.isLeague) return null;
 
 	if (
-		Temporal.Instant.compare(tournament.ctx.startsAt, Temporal.Now.instant()) <
+		Temporal.Instant.compare(tournament.ctx.startsAt, Temporal.Now.instant()) <=
 		0
-	)
+	) {
 		return null;
+	}
 
 	return ScheduleViews.registrationAvailability({
 		tournament: {

@@ -10,7 +10,7 @@
 import { PRESENCE } from "../presence-constants";
 import type { PresenceChoice, PresenceStatus } from "../presence-types";
 
-/** What is known about a user's presence at a point in time. Times are in milliseconds. */
+/** What is known about a user's presence at a point in time. Times are `performance.now()`. */
 export interface PresenceState {
 	/** Open event stream connections, one per tab with the site open. */
 	connectionCount: number;
