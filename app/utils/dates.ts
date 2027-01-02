@@ -165,22 +165,36 @@ export function zonesReadSameClock(a: string, b: string, from = new Date()) {
 	return true;
 }
 
+/** The browser's zone (on the server its own). UTC when that is unknown: Chrome then reports `Etc/Unknown`, which throws when used. */
 export function localTimeZone() {
-	return Intl.DateTimeFormat().resolvedOptions().timeZone;
+	const timeZone = Temporal.Now.timeZoneId();
+
+	return isUsableTimeZone(timeZone) ? timeZone : "UTC";
 }
 
-const calendarDayFormatters = new Map<
-	string | undefined,
-	Intl.DateTimeFormat
->();
+let lastUsableTimeZone: string | null = null;
 
-/** How many calendar days of the zone (the browser's or server's own by default) `date` is after `from`: 0 on the same day, 1 on the next. */
-export function calendarDaysFrom(from: Date, date: Date, timeZone?: string) {
+function isUsableTimeZone(timeZone: string) {
+	if (timeZone === lastUsableTimeZone) return true;
+
+	try {
+		Intl.DateTimeFormat("en-US", { timeZone });
+		lastUsableTimeZone = timeZone;
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+const calendarDayFormatters = new Map<string, Intl.DateTimeFormat>();
+
+/** How many calendar days of the zone `date` is after `from`: 0 on the same day, 1 on the next. */
+export function calendarDaysFrom(from: Date, date: Date, timeZone: string) {
 	return calendarDayNumber(date, timeZone) - calendarDayNumber(from, timeZone);
 }
 
 /** Days since the epoch of the date's calendar day in the zone. */
-function calendarDayNumber(date: Date, timeZone: string | undefined) {
+function calendarDayNumber(date: Date, timeZone: string) {
 	let formatter = calendarDayFormatters.get(timeZone);
 	if (!formatter) {
 		formatter = new Intl.DateTimeFormat("en-US", {

@@ -13,6 +13,7 @@ import {
 	calendarDaysFrom,
 	dateToYYYYMMDDInTimeZone,
 	formatDistanceToNow,
+	localTimeZone,
 	nextFullHour,
 	utcOffsetPeriods,
 	weekNumberToDate,
@@ -266,6 +267,29 @@ describe("calendarDaysFrom", () => {
 		const date = new Date("2024-06-01T21:05:00Z");
 
 		expect(calendarDaysFrom(from, date, "America/New_York")).toBe(0);
+	});
+});
+
+describe("localTimeZone", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	test.each([
+		{
+			$why: "the reported zone",
+			reported: "Asia/Kathmandu",
+			expected: "Asia/Kathmandu",
+		},
+		{
+			$why: "UTC when the system's zone is unknown",
+			reported: "Etc/Unknown",
+			expected: "UTC",
+		},
+	])("gives $why", ({ reported, expected }) => {
+		vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue(reported);
+
+		expect(localTimeZone()).toBe(expected);
 	});
 });
 

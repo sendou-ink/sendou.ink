@@ -36,7 +36,6 @@ import {
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
-import { localTimeZone } from "~/utils/dates";
 import { isDeepEqual } from "~/utils/deep-equal";
 import { ogPageImage } from "~/utils/meta-tags";
 import { timeString } from "~/utils/schema";
@@ -152,7 +151,7 @@ export default function ScrimsPage() {
 						)}
 					</Show>
 					<div class="mt-6 text-xs text-center text-lighter">
-						{t("calendar:inYourTimeZone")} {timeZone() ?? localTimeZone()}
+						{t("calendar:inYourTimeZone")} {timeZone()}
 					</div>
 				</Main>
 			</ScrimPostsContext>
@@ -760,12 +759,9 @@ function DayHeading(props: { posts: ScrimPost[] }) {
 	);
 }
 
-function postsByDay(posts: ScrimPost[], timeZone: string | undefined) {
+function postsByDay(posts: ScrimPost[], timeZone: string) {
 	const grouped = R.groupBy(posts, (post) =>
-		Availability.dateInTimezone(
-			post.startsAt,
-			timeZone ?? Temporal.Now.timeZoneId(),
-		),
+		Availability.dateInTimezone(post.startsAt, timeZone),
 	);
 
 	return Object.entries(grouped).sort(([a], [b]) => a.localeCompare(b));

@@ -741,8 +741,7 @@ function EventsList(props: { showYear?: boolean; filteredByMonth?: boolean }) {
 
 	/** Counted from 0. */
 	const startMonth = (startsAt: Temporal.Instant) =>
-		startsAt.toZonedDateTimeISO(timeZone() ?? Temporal.Now.timeZoneId()).month -
-		1;
+		startsAt.toZonedDateTimeISO(timeZone()).month - 1;
 
 	const events = () =>
 		props.filteredByMonth

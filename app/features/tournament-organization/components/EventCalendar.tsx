@@ -3,7 +3,7 @@ import { LinkButton } from "~/components/elements/Button";
 import { LocaleTime } from "~/components/LocaleTime";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useHydrated } from "~/hooks/useHydrated";
-import { nullPaddedDatesOfMonth } from "~/utils/dates";
+import { localTimeZone, nullPaddedDatesOfMonth } from "~/utils/dates";
 import { smallImageUrl } from "~/utils/urls";
 import type { OrganizationEventsData } from "../api/organization-queries";
 import { tournamentOrganizationPage } from "../tournament-organization-urls";
@@ -36,7 +36,7 @@ export function EventCalendar(props: EventCalendarProps) {
 		date && isHydrated()
 			? props.events.filter((event) =>
 					event.startsAt
-						.toZonedDateTimeISO(Temporal.Now.timeZoneId())
+						.toZonedDateTimeISO(localTimeZone())
 						.toPlainDate()
 						.equals(date),
 				)
@@ -83,7 +83,8 @@ function EventCalendarCell(props: {
 	const isHydrated = useHydrated();
 
 	const isToday = () =>
-		isHydrated() && props.date?.equals(Temporal.Now.plainDateISO());
+		isHydrated() &&
+		props.date?.equals(Temporal.Now.plainDateISO(localTimeZone()));
 
 	return (
 		<div

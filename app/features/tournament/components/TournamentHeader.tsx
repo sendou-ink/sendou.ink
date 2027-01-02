@@ -82,22 +82,18 @@ function StartTime(props: {
 	venueTimezone: string | null;
 }) {
 	const { timeZone } = useUserIntlPreference();
-	const options = (): Intl.DateTimeFormatOptions => {
-		const zone = timeZone();
-
-		return {
-			weekday: "long",
-			day: "numeric",
-			month: "long",
-			year: isThisYear(instantToDate(props.date), {
-				in: zone ? tz(zone) : undefined,
-			})
-				? undefined
-				: "numeric",
-			hour: "numeric",
-			minute: "numeric",
-		};
-	};
+	const options = (): Intl.DateTimeFormatOptions => ({
+		weekday: "long",
+		day: "numeric",
+		month: "long",
+		year: isThisYear(instantToDate(props.date), {
+			in: tz(timeZone()),
+		})
+			? undefined
+			: "numeric",
+		hour: "numeric",
+		minute: "numeric",
+	});
 	const { format } = useVenueTimeFormat(options, () => props.venueTimezone);
 	const viewerTime = () =>
 		props.venueTimezone ? format(props.date).viewer : null;

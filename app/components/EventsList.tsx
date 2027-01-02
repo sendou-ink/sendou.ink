@@ -41,10 +41,7 @@ export function EventsList(props: { events: SidebarEvent[] }) {
 	);
 
 	const getDayKey = (time: Temporal.Instant) =>
-		time
-			.toZonedDateTimeISO(timeZone() ?? Temporal.Now.timeZoneId())
-			.toPlainDate()
-			.toString();
+		time.toZonedDateTimeISO(timeZone()).toPlainDate().toString();
 
 	const formatDayHeader = (time: Temporal.Instant) =>
 		relativeDayLabel(time) ?? dateFormatter().format(time);

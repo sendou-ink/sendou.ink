@@ -77,14 +77,13 @@ export function sideDisplayName(side: {
 	return `${owner.username}'s pickup`;
 }
 
-/** Whether the post passes the list filters: its LUTI div range (when it has one) and its time overlap the filter's, the time compared against the weekday or weekend filter by the post's day. Day and time are those of `timeZone`, the local one by default. */
+/** Whether the post passes the list filters: its LUTI div range (when it has one) and its time overlap the filter's, the time compared against the weekday or weekend filter by the post's day. Day and time are those of `timeZone`. */
 export function applyFilters(
 	post: ScrimPost,
 	filters: ScrimFilters,
-	timeZone?: string,
+	timeZone: string,
 ): boolean {
-	const inZone = (time: Temporal.Instant) =>
-		time.toZonedDateTimeISO(timeZone ?? Temporal.Now.timeZoneId());
+	const inZone = (time: Temporal.Instant) => time.toZonedDateTimeISO(timeZone);
 	const hasMinFilter = filters.divs?.min !== null;
 	const hasMaxFilter = filters.divs?.max !== null;
 	if (filters.divs && (hasMinFilter || hasMaxFilter) && post.divs) {

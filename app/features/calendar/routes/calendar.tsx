@@ -80,10 +80,7 @@ export default function CalendarPage() {
 	const week = createMemo(() => CalendarWeek.around(dayViewed()));
 	const eventTimesByDay = createMemo(() =>
 		R.groupBy(data().eventTimes, (eventTime) =>
-			eventTime.at
-				.toZonedDateTimeISO(timeZone() ?? Temporal.Now.timeZoneId())
-				.toPlainDate()
-				.toString(),
+			eventTime.at.toZonedDateTimeISO(timeZone()).toPlainDate().toString(),
 		),
 	);
 

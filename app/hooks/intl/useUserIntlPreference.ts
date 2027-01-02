@@ -1,6 +1,8 @@
+import { createMemo } from "solid-js";
 import type { UserPreferences } from "~/db/tables-json";
 import { useUser } from "~/features/auth/core/user";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { localTimeZone } from "~/utils/dates";
 import { useHydrated } from "../useHydrated";
 import { useServerIntl } from "./ServerIntl";
 
@@ -28,15 +30,16 @@ export function useUserIntlPreference() {
 		);
 	};
 
+	// memoized: with the polyfill reading the browser's zone is slow
+	const timeZone = createMemo(() =>
+		hydrated() ? localTimeZone() : (serverIntl()?.timezone ?? "UTC"),
+	);
+
 	return {
 		language,
 		hourCycle: () => resolveHourCycle(user()?.preferences?.clockFormat),
-		/**
-		 * `undefined` once hydrated: the browser's own zone. UTC while unknown, so the server and the hydrating
-		 * browser group dates the same
-		 */
-		timeZone: () =>
-			hydrated() ? undefined : (serverIntl()?.timezone ?? "UTC"),
+		/** UTC while unknown, so the server and the hydrating browser group dates the same */
+		timeZone,
 		isLoaded: () => hydrated() || Boolean(serverIntl()?.timezone),
 	};
 }

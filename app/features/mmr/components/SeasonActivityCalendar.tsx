@@ -29,9 +29,7 @@ export function SeasonActivityCalendar(props: {
 		month: props.monthNames ?? "long",
 	}));
 	const dayOf = (time: Temporal.Instant) =>
-		time
-			.toZonedDateTimeISO(timeZone() ?? Temporal.Now.timeZoneId())
-			.toPlainDate();
+		time.toZonedDateTimeISO(timeZone()).toPlainDate();
 
 	const activityByDay = createMemo(
 		() => new Map(props.activeDays.map((day) => [day.date, day.activity])),

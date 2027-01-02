@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { databaseTimestampToInstant } from "~/utils/dates";
+import { databaseTimestampToInstant, localTimeZone } from "~/utils/dates";
 import { SCRIM_TRACKING_AUTO_LOCK_HOURS } from "../scrims-constants";
 import type { ScrimFilters, ScrimPost } from "../scrims-types";
 import {
@@ -184,7 +184,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 	});
 
@@ -197,7 +197,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns true when only filter min is set and post max is at or above filter min", () => {
@@ -212,7 +212,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns false when only filter min is set and post max is below filter min", () => {
@@ -227,7 +227,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test("returns true when only filter max is set and post min is at or below filter max", () => {
@@ -242,7 +242,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns false when only filter max is set and post min is above filter max", () => {
@@ -257,7 +257,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test("returns true when post divs overlap with filter divs", () => {
@@ -272,7 +272,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns true when post divs exactly match filter divs", () => {
@@ -287,7 +287,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns false when post divs are too high for filter", () => {
@@ -302,7 +302,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test("returns false when post divs are too low for filter", () => {
@@ -317,7 +317,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test.each([
@@ -355,11 +355,11 @@ describe("Scrim.applyFilters", () => {
 				);
 
 				expect(
-					applyFilters(post, {
-						divs: filterDivs,
-						weekdayTimes: null,
-						weekendTimes: null,
-					}),
+					applyFilters(
+						post,
+						{ divs: filterDivs, weekdayTimes: null, weekendTimes: null },
+						localTimeZone(),
+					),
 				).toBe(true);
 			},
 		);
@@ -421,7 +421,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns true when post time overlaps with weekday time filter", () => {
@@ -432,7 +432,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns false when post time is before weekday time filter", () => {
@@ -443,7 +443,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test("returns false when post time is after weekday time filter", () => {
@@ -454,7 +454,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test("returns true when post time range overlaps with weekday time filter", () => {
@@ -468,7 +468,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns false when post time range does not overlap with weekday time filter", () => {
@@ -482,7 +482,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test("returns true when post time range ends exactly at the filter start edge", () => {
@@ -496,7 +496,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns true when a post time range crossing midnight overlaps the filter", () => {
@@ -510,7 +510,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns true when a filter crossing midnight covers the post time", () => {
@@ -521,7 +521,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 	});
 
@@ -534,7 +534,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: { start: "10:00", end: "18:00" },
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns true when post time overlaps with weekend time filter on Sunday", () => {
@@ -545,7 +545,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: { start: "10:00", end: "18:00" },
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns false when post time is outside weekend time filter", () => {
@@ -556,7 +556,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: { start: "10:00", end: "18:00" },
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test("ignores weekday time filter on weekends", () => {
@@ -567,7 +567,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 	});
 
@@ -584,7 +584,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(true);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(true);
 		});
 
 		test("returns false when div filter matches but time filter does not", () => {
@@ -599,7 +599,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test("returns false when time filter matches but div filter does not", () => {
@@ -614,7 +614,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 
 		test("returns false when neither filter matches", () => {
@@ -629,7 +629,7 @@ describe("Scrim.applyFilters", () => {
 				weekendTimes: null,
 			};
 
-			expect(applyFilters(post, filters)).toBe(false);
+			expect(applyFilters(post, filters, localTimeZone())).toBe(false);
 		});
 	});
 });

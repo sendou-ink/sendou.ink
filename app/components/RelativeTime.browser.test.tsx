@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { render } from "~/utils/test-render";
 import { RelativeTime } from "./RelativeTime";
 
@@ -26,6 +26,10 @@ function expectedTitle(time: Temporal.Instant) {
 }
 
 describe("RelativeTime", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
 	test("tooltip shows the exact time", async () => {
 		const time = Temporal.Instant.from("2025-08-02T12:00:00Z");
 
@@ -35,5 +39,17 @@ describe("RelativeTime", () => {
 		await expect.element(abbr).toBeVisible();
 
 		expect(abbr.element().getAttribute("title")).toBe(expectedTitle(time));
+	});
+
+	test("tooltip is in UTC when the browser doesn't know its zone", async () => {
+		vi.spyOn(Temporal.Now, "timeZoneId").mockReturnValue("Etc/Unknown");
+
+		const screen = await renderRelativeTime(
+			Temporal.Instant.from("2025-08-02T12:00:00Z"),
+		);
+
+		await expect
+			.element(screen.getByText("3 days ago"))
+			.toHaveAttribute("title", expect.stringContaining("UTC"));
 	});
 });

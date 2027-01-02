@@ -81,7 +81,7 @@ export function useRangeText() {
 	});
 
 	return (range: TimeRange) => {
-		const zone = timeZone() ?? Temporal.Now.timeZoneId();
+		const zone = timeZone();
 
 		return Availability.dateInTimezone(range.startsAt, zone) ===
 			Availability.dateInTimezone(range.endsAt, zone)
