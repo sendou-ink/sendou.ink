@@ -16,7 +16,6 @@ import { getTentativeTier } from "~/features/tournament-organization/core/tentat
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import { LRUCache } from "~/modules/cache";
 import { hasPermission } from "~/modules/permissions/utils";
-import { epochMilliseconds, type PointInTime } from "~/utils/dates";
 import { type Params, redirect } from "~/utils/http";
 import {
 	notFound,
@@ -228,10 +227,8 @@ export async function requireVisibleTournament(tournamentId: number) {
 
 type TournamentFriendCodeCtx = Pick<
 	TournamentData["ctx"],
-	"permissions" | "settings"
-> & {
-	startsAt: PointInTime;
-};
+	"permissions" | "settings" | "startsAt"
+>;
 
 /** Organizers see the participants' friend codes only for a while after the start. Leagues run for many weeks, so theirs stay visible for longer. */
 export function canSeeTournamentFriendCodes({
@@ -243,9 +240,10 @@ export function canSeeTournamentFriendCodes({
 }) {
 	const friendCodeVisibilityDays = ctx.settings.isLeague ? 120 : 30;
 	const tournamentStartedRecently =
-		epochMilliseconds(ctx.startsAt) >
-		Temporal.Now.instant().subtract({ hours: 24 * friendCodeVisibilityDays })
-			.epochMilliseconds;
+		Temporal.Instant.compare(
+			ctx.startsAt,
+			Temporal.Now.instant().subtract({ hours: 24 * friendCodeVisibilityDays }),
+		) > 0;
 
 	return tournamentStartedRecently && hasPermission(ctx, "ORGANIZE", user);
 }

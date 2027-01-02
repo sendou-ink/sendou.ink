@@ -1,10 +1,9 @@
-import { TZDate, tzOffset } from "@date-fns/tz";
+import { TZDate } from "@date-fns/tz";
 import type { LanguageCode } from "~/modules/i18n/config";
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
-const WEEK_MS = 7 * DAY_MS;
 const HALF_MONTH_MS = 15 * DAY_MS;
 
 const AVERAGE_MONTH_DAYS = 30.44;
@@ -200,39 +199,19 @@ export function utcOffsetPeriods(
 	timeZone: string,
 	{ starts, ends }: { starts: Temporal.Instant; ends: Temporal.Instant },
 ): UtcOffsetPeriod[] {
-	const offsetSecondsAt = (ms: number) => tzOffset(timeZone, new Date(ms)) * 60;
+	const periods: UtcOffsetPeriod[] = [];
 
-	const periods = [
-		{
-			startsAt: Math.floor(starts.epochMilliseconds / 1000),
-			offsetSeconds: offsetSecondsAt(starts.epochMilliseconds),
-		},
-	];
-	// no zone changes its offset twice within a week
-	for (
-		let weekStartMs = starts.epochMilliseconds;
-		weekStartMs < ends.epochMilliseconds;
-		weekStartMs += WEEK_MS
+	let periodStart: Temporal.ZonedDateTime | null =
+		starts.toZonedDateTimeISO(timeZone);
+	while (
+		periodStart &&
+		periodStart.epochMilliseconds <= ends.epochMilliseconds
 	) {
-		const weekEndMs = Math.min(weekStartMs + WEEK_MS, ends.epochMilliseconds);
-		const offsetSeconds = offsetSecondsAt(weekEndMs);
-		if (offsetSeconds === periods[periods.length - 1].offsetSeconds) continue;
-
-		let unchangedMs = weekStartMs;
-		let changedMs = weekEndMs;
-		while (changedMs - unchangedMs > MINUTE_MS) {
-			const middleMs = Math.floor((unchangedMs + changedMs) / 2);
-			if (offsetSecondsAt(middleMs) === offsetSeconds) {
-				changedMs = middleMs;
-			} else {
-				unchangedMs = middleMs;
-			}
-		}
-
 		periods.push({
-			startsAt: Math.floor(changedMs / MINUTE_MS) * 60,
-			offsetSeconds,
+			startsAt: Math.floor(periodStart.epochMilliseconds / 1000),
+			offsetSeconds: periodStart.offsetNanoseconds / 1_000_000_000,
 		});
+		periodStart = periodStart.getTimeZoneTransition("next");
 	}
 
 	return periods;
