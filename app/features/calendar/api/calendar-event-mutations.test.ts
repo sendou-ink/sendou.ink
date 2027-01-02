@@ -1,7 +1,9 @@
 import { addDays, subDays } from "date-fns";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { REGULAR_USER_TEST_ID } from "~/db/seed/constants";
 import * as BadgeFactory from "~/db/seed/factories/BadgeFactory";
+import * as CalendarEventFactory from "~/db/seed/factories/CalendarEventFactory";
+import * as ImageFactory from "~/db/seed/factories/ImageFactory";
 import * as ScrimPostFactory from "~/db/seed/factories/ScrimPostFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
@@ -11,6 +13,8 @@ import * as TrophyFactory from "~/db/seed/factories/TrophyFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as CalendarRepository from "~/features/calendar/CalendarRepository.server";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
+import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
+import { imageDataUrl } from "~/features/img-upload/tests/fixtures";
 import * as rootQueries from "~/features/layout/api/root-queries";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import * as ScrimMapListRepository from "~/features/scrims/ScrimMapListRepository.server";
@@ -32,6 +36,10 @@ import {
 } from "../tests/fixtures";
 import * as mutations from "./calendar-event-mutations";
 import * as queries from "./calendar-event-queries";
+
+vi.mock("~/features/img-upload/s3.server", () => ({
+	uploadImmutableToS3: vi.fn(),
+}));
 
 /** Saves the event form as `user`, its redirect or error toast returned as the `Response` it is. */
 const saveEvent = (
@@ -66,6 +74,14 @@ const deleteAs = (user: TestUser, eventId: number) =>
 			throw error;
 		},
 	);
+
+/** What the form holds for a calendar event in a week instead of a tournament. */
+const calendarEventFields = {
+	toToolsEnabled: false,
+	date: [addDays(new Date(), 7).toISOString() as never],
+	startTime: null,
+	bracketUrl: "https://example.com",
+};
 
 const users = UserFactory.pool();
 
@@ -164,14 +180,6 @@ describe("saveEvent: bracket URL", () => {
 		await UserFactory.createRegular(null, { roles: ["TOURNAMENT_ORGANIZER"] });
 	});
 
-	const newEventFields = (overrides: Partial<CalendarNewFormValues>) =>
-		calendarNewFormValues({
-			toToolsEnabled: false,
-			date: [addDays(new Date(), 7).toISOString() as never],
-			startTime: null,
-			...overrides,
-		});
-
 	test.each([
 		{
 			why: "missing",
@@ -184,22 +192,18 @@ describe("saveEvent: bracket URL", () => {
 			expectedError: "forms:errors.invalidUrl",
 		},
 	])("rejects bracket URL ($why)", async ({ bracketUrl, expectedError }) => {
-		const res = await saveEvent(newEventFields({ bracketUrl }), {
-			user: "regular",
-		});
+		const res = await saveEvent(
+			calendarNewFormValues({ ...calendarEventFields, bracketUrl }),
+			{ user: "regular" },
+		);
 
 		expect(res.fieldErrors.bracketUrl).toBe(expectedError);
 	});
 
 	test("tournament with no bracket URL gets the default one", async () => {
-		const res = await saveEvent(
-			newEventFields({
-				toToolsEnabled: true,
-				date: [],
-				startTime: addDays(new Date(), 7).toISOString() as never,
-			}),
-			{ user: "regular" },
-		);
+		const res = await saveEvent(calendarNewFormValues({ bracketUrl: "" }), {
+			user: "regular",
+		});
 
 		expect(res.fieldErrors).toBeUndefined();
 
@@ -527,13 +531,6 @@ describe("saveEvent: venue", () => {
 		venueTimezone: "America/Chicago",
 	};
 
-	const calendarEventFields = {
-		toToolsEnabled: false,
-		date: [addDays(new Date(), 7).toISOString() as never],
-		startTime: null,
-		bracketUrl: "https://example.com",
-	};
-
 	test("LAN tournament is created with its venue", async () => {
 		const res = await saveEvent(calendarNewFormValues(lanFields), {
 			user: "regular",
@@ -760,6 +757,132 @@ describe("saveEvent: helpdesk", () => {
 	});
 });
 
+describe("saveEvent: logo", () => {
+	const newLogo = async () => ({
+		type: "NEW" as const,
+		dataUrl: await imageDataUrl("webp"),
+	});
+
+	const savedLogo = async (eventId: number) => ({
+		public: (await CalendarRepository.findById(eventId))?.logoUrl,
+		toEditors: (
+			await CalendarRepository.findById(eventId, {
+				includeUnvalidatedLogo: true,
+			})
+		)?.logoUrl,
+	});
+
+	test("waits for a moderator when added to a calendar event", async () => {
+		await UserFactory.createRegular();
+
+		const res = await saveEvent(
+			calendarNewFormValues({
+				...calendarEventFields,
+				avatarImgId: await newLogo(),
+			}),
+			{ user: "regular" },
+		);
+
+		expect(await savedLogo(await savedEventId(res))).toEqual({
+			public: null,
+			toEditors: expect.stringContaining("/img-"),
+		});
+		expect(await ImageRepository.findAllUnvalidated()).toEqual([
+			expect.objectContaining({ usage: "EVENT_LOGO" }),
+		]);
+	});
+
+	test("is public right away on a supporter's calendar event", async () => {
+		await UserFactory.createRegular(null, { patronTier: 2 });
+
+		const res = await saveEvent(
+			calendarNewFormValues({
+				...calendarEventFields,
+				avatarImgId: await newLogo(),
+			}),
+			{ user: "regular" },
+		);
+
+		expect((await savedLogo(await savedEventId(res))).public).toEqual(
+			expect.stringContaining("/img-"),
+		);
+	});
+
+	test("is public right away on a tournament", async () => {
+		await UserFactory.createRegular(null, { roles: ["TOURNAMENT_ORGANIZER"] });
+
+		const res = await saveEvent(
+			calendarNewFormValues({ avatarImgId: await newLogo() }),
+			{ user: "regular" },
+		);
+
+		expect((await savedLogo(await savedEventId(res))).public).toEqual(
+			expect.stringContaining("/img-"),
+		);
+	});
+
+	test("is public right away when a tournament is edited", async () => {
+		const organizer = await UserFactory.createRegular(null, {
+			roles: ["TOURNAMENT_ORGANIZER"],
+		});
+		const tournament = await TournamentFactory.create({
+			authorId: organizer.id,
+		});
+
+		await saveEvent(
+			calendarNewFormValues({
+				eventToEditId: tournament.eventId,
+				avatarImgId: await newLogo(),
+			}),
+			{ user: "regular" },
+		);
+
+		expect((await savedLogo(tournament.eventId)).public).toEqual(
+			expect.stringContaining("/img-"),
+		);
+	});
+
+	test("waits for a moderator when a calendar event is edited as if it was a tournament", async () => {
+		const author = await UserFactory.createRegular();
+		const event = await CalendarEventFactory.create({ authorId: author.id });
+
+		await saveEvent(
+			calendarNewFormValues({
+				eventToEditId: event.id,
+				avatarImgId: await newLogo(),
+			}),
+			{ user: "regular" },
+		);
+
+		expect(await savedLogo(event.id)).toEqual({
+			public: null,
+			toEditors: expect.stringContaining("/img-"),
+		});
+	});
+
+	test("is kept when a calendar event is edited", async () => {
+		const author = await UserFactory.createRegular();
+		const logo = await ImageFactory.create({ submitterUserId: author.id });
+		const event = await CalendarEventFactory.create({
+			authorId: author.id,
+			avatarImgId: logo.id,
+		});
+
+		await saveEvent(
+			calendarNewFormValues({
+				...calendarEventFields,
+				eventToEditId: event.id,
+				avatarImgId: { type: "EXISTING", imgId: logo.id, url: logo.url },
+			}),
+			{ user: "regular" },
+		);
+
+		expect((await CalendarRepository.findById(event.id))?.avatarImgId).toBe(
+			logo.id,
+		);
+	});
+});
+
 describe("saveEvent: the pages showing the event", () => {
 	test("are loaded again when going back to them after saving an edit", async () => {
 		const author = await UserFactory.createRegular(null, {
@@ -843,10 +966,7 @@ describe("saveEvent and deleteEvent: the sidebar's events", () => {
 	test("are left alone by a calendar event, which they never list", async () => {
 		const res = await saveEvent(
 			calendarNewFormValues({
-				toToolsEnabled: false,
-				date: [addDays(new Date(), 7).toISOString() as never],
-				startTime: null,
-				bracketUrl: "https://sendou.ink",
+				...calendarEventFields,
 			}),
 			{ user: "regular" },
 		);

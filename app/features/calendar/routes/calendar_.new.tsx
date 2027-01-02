@@ -83,6 +83,7 @@ import {
 	type TeamPickCountsFormValue,
 	TOURNAMENT_FORM_STEPS,
 	teamPickSettingsFromFormValues,
+	tournamentLogoField,
 	tournamentTagsField,
 	valuesMovedWithStartTime,
 	venueNameAfterAddressPick,
@@ -343,6 +344,7 @@ function CalendarEventFields() {
 			<VenueFields />
 			<FormField name="date" />
 			<FormField name="bracketUrl" required />
+			<FormField name="avatarImgId" />
 			<FormField name="discordInviteCode" />
 			<FormField name="tags" />
 			{data().badgeOptions.length > 0 ? (
@@ -407,7 +409,7 @@ function TournamentSteps() {
 					) : null}
 					<DescriptionField isTournament />
 					<FormField name="rules" />
-					<FormField name="avatarImgId" />
+					<FormField name="avatarImgId" field={tournamentLogoField} />
 					<FormField name="discordInviteCode" />
 					<FormField name="tags" field={tournamentTagsField} />
 				</div>
@@ -1268,10 +1270,7 @@ function defaultValuesOf(data: EventFormData) {
 		),
 		badges: baseEvent?.badgePrizes?.map((b) => b.id) ?? [],
 		trophyId: baseEvent?.trophy?.id ?? null,
-		avatarImgId: existingImage(
-			baseEvent?.avatarImgId,
-			baseEvent?.tournament?.ctx.logoUrl,
-		),
+		avatarImgId: existingImage(baseEvent?.avatarImgId, baseEvent?.logoUrl),
 		regClosesAt,
 		minMembersPerTeam: String(settings?.minMembersPerTeam ?? 4) as
 			| "1"

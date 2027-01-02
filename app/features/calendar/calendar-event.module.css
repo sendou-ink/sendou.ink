@@ -1,3 +1,26 @@
+.identity {
+	display: flex;
+	align-items: center;
+	gap: var(--s-4);
+	container-type: inline-size;
+}
+
+.logo {
+	flex-shrink: 0;
+	border-radius: var(--radius-avatar);
+
+	@container (max-width: 480px) {
+		width: 64px;
+		height: 64px;
+	}
+}
+
+.title {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
 .day {
 	color: var(--color-text-high);
 }
@@ -10,6 +33,10 @@
 
 	& > time {
 		min-height: 1.25rem;
+
+		&:only-of-type {
+			grid-column: 1 / -1;
+		}
 	}
 }
 

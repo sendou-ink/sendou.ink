@@ -83,44 +83,60 @@ export default function CalendarEventPage(props: RouteProps<"/calendar/:id">) {
 
 	return (
 		<Main class="stack lg">
-			<section class="stack sm">
-				<div class={styles.times}>
-					<For each={data().event.startTimes}>
-						{(startTime, i) => (
-							<>
-								<span
-									class={[
-										styles.day,
-										{
-											hidden: data().event.startTimes.length === 1,
-										},
-									]}
-								>
-									{t("calendar:day", {
-										number: i() + 1,
-									})}
-								</span>
-								<VenueLocaleTime
-									date={startTime}
-									venueTimezone={data().event.venue?.timezone}
-									options={{
-										hour: "numeric",
-										minute: "numeric",
-										day: "numeric",
-										month: "numeric",
-										weekday: "long",
-										year: "numeric",
-									}}
-								/>
-							</>
+			<section class="stack md">
+				<div class={styles.identity}>
+					<Show when={data().event.logoUrl}>
+						{(logoUrl) => (
+							<img
+								src={logoUrl()}
+								alt=""
+								class={styles.logo}
+								width={96}
+								height={96}
+								data-testid="event-logo"
+							/>
 						)}
-					</For>
+					</Show>
+					<div class={["stack sm", styles.title]}>
+						<div class={styles.times}>
+							<For each={data().event.startTimes}>
+								{(startTime, i) => (
+									<>
+										<span
+											class={[
+												styles.day,
+												{
+													hidden: data().event.startTimes.length === 1,
+												},
+											]}
+										>
+											{t("calendar:day", {
+												number: i() + 1,
+											})}
+										</span>
+										<VenueLocaleTime
+											date={startTime}
+											venueTimezone={data().event.venue?.timezone}
+											options={{
+												hour: "numeric",
+												minute: "numeric",
+												day: "numeric",
+												month: "numeric",
+												weekday: "long",
+												year: "numeric",
+											}}
+										/>
+									</>
+								)}
+							</For>
+						</div>
+						<div class="stack xs">
+							<h2>{data().event.name}</h2>
+							<Tags tags={data().event.tags} />
+						</div>
+					</div>
 				</div>
 				<div class="stack md">
-					<div class="stack xs">
-						<h2>{data().event.name}</h2>
-						<Tags tags={data().event.tags} />
-					</div>
 					<Show when={data().event.venue}>
 						{(venue) => <VenueInfo venue={venue()} />}
 					</Show>

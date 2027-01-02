@@ -37,14 +37,18 @@ export type ResolvedImages<T> = T extends unknown
  *
  * A kept (`EXISTING`) image must be the user's own upload unless `isCurrentImgId` says the edited
  * entity already holds it; forms that only ever keep the user's own images can leave it out.
+ *
+ * `autoValidate` overrides what the fields say, for a form whose images need approval only in some cases.
  */
 export async function resolveImageFields<T extends AnySchema>({
 	schema,
 	data,
 	isCurrentImgId,
+	autoValidate: autoValidateOverride,
 }: {
 	schema: T;
 	data: v.InferOutput<T>;
+	autoValidate?: boolean;
 	isCurrentImgId?: (imgId: number) => boolean | Promise<boolean>;
 }): Promise<ResolvedImages<v.InferOutput<T>>> {
 	const user = requireUser();
@@ -55,7 +59,7 @@ export async function resolveImageFields<T extends AnySchema>({
 			resolved[key] = await imageFieldValueToImgId({
 				value: resolved[key] as ImageFieldValue,
 				user,
-				autoValidate,
+				autoValidate: autoValidateOverride ?? autoValidate,
 				withSmallCopy,
 				isCurrentImgId,
 			});

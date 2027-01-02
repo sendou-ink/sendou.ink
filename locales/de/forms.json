@@ -441,7 +441,6 @@
 	"bottomTexts.teamPickReset": "Das Ändern der Map-Einstellungen setzt die von den Teams bereits ausgewählten Arenen zurück und checkt diese Teams aus",
 	"bottomTexts.regClosesAtDate": "Leer lassen, um die Anmeldung zum Turnierbeginn zu schließen. Nach Anmeldeschluss können nur noch TOs Änderungen an Team-Rostern vornehmen.",
 	"bottomTexts.maxTeamSize": "Maximale Anzahl an Spielern, die pro Team angemeldet werden können. Gilt nicht für Turnierorganisatoren. Standard ist 6.",
-	"bottomTexts.avatarValidation": "Beachte, dass für Nicht-Patrons ein Überprüfungsprozess stattfindet, bevor der Avatar angezeigt wird.",
 	"bottomTexts.ranked": "Gewertete Turniere wirken sich auf die SP aus. Turniere ohne offene Anmeldung (mit Skill-Cap) oder „Gimmick-Turniere“ müssen immer ungewertet ausgetragen werden. Jedes Turnier, das während der Off-Season stattfindet, ist unabhängig von der Auswahl hier immer ungewertet.",
 	"bottomTexts.lfgTab": "Ermöglicht es Teilnehmern, über die LFG-Funktion nach weiteren Mitgliedern zu suchen und sich (nach Anmeldeschluss) als Ersatzspieler einzutragen.",
 	"bottomTexts.autonomousSubs": "Wenn aktiviert, können Teams während des laufenden Turniers selbstständig Ersatzspieler hinzufügen. Wenn deaktiviert, muss dies durch die TOs erfolgen.",

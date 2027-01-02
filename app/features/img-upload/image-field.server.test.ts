@@ -1,4 +1,3 @@
-import sharp from "sharp";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as ImageFactory from "~/db/seed/factories/ImageFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
@@ -8,6 +7,7 @@ import { assertResponseErrored } from "~/utils/Test";
 import { smallImageFileName } from "~/utils/urls";
 import { imageFieldValueToImgId } from "./image-field.server";
 import { uploadImmutableToS3 } from "./s3.server";
+import { imageDataUrl } from "./tests/fixtures";
 
 vi.mock("./s3.server", () => ({
 	uploadImmutableToS3: vi.fn(),
@@ -34,16 +34,6 @@ async function thrownBy(promise: Promise<unknown>) {
 		() => null,
 		(error: unknown) => error,
 	);
-}
-
-async function imageDataUrl(extension: "webp" | "png") {
-	const image = await sharp({
-		create: { width: 100, height: 100, channels: 3, background: "red" },
-	})
-		.toFormat(extension)
-		.toBuffer();
-
-	return `data:image/${extension};base64,${image.toString("base64")}`;
 }
 
 describe("imageFieldValueToImgId", () => {

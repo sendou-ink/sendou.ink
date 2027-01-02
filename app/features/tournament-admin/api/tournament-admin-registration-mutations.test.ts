@@ -1,5 +1,4 @@
 import { addDays } from "date-fns";
-import sharp from "sharp";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as CalendarEventVenueFactory from "~/db/seed/factories/CalendarEventVenueFactory";
 import * as SavedCalendarEventFactory from "~/db/seed/factories/SavedCalendarEventFactory";
@@ -8,6 +7,7 @@ import * as TournamentLFGTeamFactory from "~/db/seed/factories/TournamentLFGTeam
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
+import { imageDataUrl } from "~/features/img-upload/tests/fixtures";
 import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalendarEventRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import * as TournamentLFGRepository from "~/features/tournament-lfg/TournamentLFGRepository.server";
@@ -455,7 +455,7 @@ describe("upsertRegistration", () => {
 				tournamentTeamId: team.id,
 				linkedTeam: false,
 				pickUpName: "Pickup Squad",
-				logo: { type: "NEW", dataUrl: await pngDataUrl() },
+				logo: { type: "NEW", dataUrl: await imageDataUrl("png") },
 				teamId: null,
 				ownerId: String(teamOwnerId()),
 				members: [teamOwnerId(), teamMemberId()].map(userMember),
@@ -472,13 +472,3 @@ describe("upsertRegistration", () => {
 		expect(saved?.pickupAvatarUrl).toEqual(expect.any(String));
 	});
 });
-
-async function pngDataUrl() {
-	const png = await sharp({
-		create: { width: 8, height: 8, channels: 3, background: "#ff0000" },
-	})
-		.png()
-		.toBuffer();
-
-	return `data:image/png;base64,${png.toString("base64")}`;
-}

@@ -15,12 +15,17 @@ export class CalendarEventPage {
 			editButton: page.getByRole("link", { name: "Edit" }),
 			deleteButton: page.getByRole("button", { name: "Delete event" }),
 			reportWinnersButton: page.getByRole("link", { name: "Report winners" }),
+			logo: page.getByTestId("event-logo"),
 			venueInfo: page.getByTestId("venue-info"),
 		};
 	}
 
 	async goto(eventId: Tables["CalendarEvent"]["id"]) {
 		await navigate({ page: this.page, url: calendarEventPage(eventId) });
+	}
+
+	heading(eventName: string) {
+		return this.page.getByRole("heading", { name: eventName });
 	}
 
 	resultRow(teamName: string) {
