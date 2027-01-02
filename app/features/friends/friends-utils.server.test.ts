@@ -1,4 +1,3 @@
-import { addHours, addMinutes, subMinutes } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
 import * as FriendshipFactory from "~/db/seed/factories/FriendshipFactory";
@@ -12,7 +11,7 @@ import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
 import { RunningTournaments } from "~/features/tournament-bracket/core/RunningTournaments.server";
 import { runningTournamentWithMatch } from "~/features/tournament-bracket/core/tests/test-utils";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { instantToDate } from "~/utils/dates";
 import { friendActivityResolver } from "./friends-utils.server";
 
 const users = UserFactory.pool();
@@ -95,7 +94,7 @@ describe("friendActivityResolver", () => {
 
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(
-			addMinutes(groupExpiresAt(dateToDatabaseTimestamp(new Date())), 1),
+			instantToDate(groupExpiresAt(Temporal.Now.instant()).add({ minutes: 1 })),
 		);
 		try {
 			expect((await activityOfFriend()).type).toBeNull();
@@ -238,7 +237,7 @@ async function friendInStartedLobby(
 		{
 			...(name ? { name } : {}),
 			hostUserId: friendId(),
-			startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+			startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			visibility,
 		},
 		{ signedUpUserIds, checkedInUserIds: [friendId()] },
@@ -258,7 +257,7 @@ async function friendInUpcomingLobby({
 	return LobbyFactory.create(
 		{
 			hostUserId: friendId(),
-			startsAt: dateToDatabaseTimestamp(addHours(new Date(), startsInHours)),
+			startsAt: Temporal.Now.instant().add({ hours: startsInHours }),
 		},
 		{ signedUpUserIds },
 	);

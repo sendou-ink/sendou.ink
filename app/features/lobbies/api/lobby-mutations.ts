@@ -2,7 +2,6 @@
 
 import { redirect, reload, respond } from "@solidjs/web";
 import type * as v from "valibot";
-import { instantToSeconds } from "~/db/database-time";
 import * as AssociationRepository from "~/features/associations/AssociationRepository.server";
 import * as associationQueries from "~/features/associations/api/association-queries";
 import * as Visibility from "~/features/associations/core/Visibility";
@@ -23,10 +22,7 @@ import {
 	requireRole,
 } from "~/modules/permissions/guards.server";
 import { hasPermission } from "~/modules/permissions/utils";
-import {
-	databaseTimestampNow,
-	databaseTimestampToInstant,
-} from "~/utils/dates";
+import { isBefore } from "~/utils/dates";
 import { notFoundIfNullish } from "~/utils/http-errors.server";
 import { errorToast, errorToastIfFalsy } from "~/utils/toasts.server";
 import { lobbiesPage } from "~/utils/urls";
@@ -101,7 +97,7 @@ export const createLobby = defineFormMutation(
 			name: values.name ?? `${user.username}'s lobby`,
 			description: values.description,
 			label: values.label,
-			startsAt: instantToSeconds(values.startsAt),
+			startsAt: values.startsAt,
 			bestOf: Number(values.bestOf) as LobbyBestOf,
 			...maps,
 			weaponRandomizer: values.weaponRandomizer,
@@ -484,7 +480,7 @@ export const editLobby = defineFormMutation(
 			async ({ lobby }) => {
 				requirePermission(lobby, "MANAGE");
 				const [issue] = Visibility.formIssues(values, {
-					startsAt: databaseTimestampToInstant(lobby.startsAt),
+					startsAt: lobby.startsAt,
 					isEdit: true,
 					messages: LOBBY_VISIBILITY_ISSUE_MESSAGES,
 				});
@@ -734,13 +730,13 @@ async function withLobby<T>(
 	const viewer = lobby.participants.find(
 		(participant) => participant.id === user.id,
 	);
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
 
 	return work({
 		lobby,
 		sets,
 		viewer,
-		hasStarted: now >= lobby.startsAt,
+		hasStarted: !isBefore(now, lobby.startsAt),
 		viewerActions: () =>
 			LobbyState.viewerState({
 				lobby,
@@ -830,8 +826,8 @@ async function signUpUser({
 	/** What happens when they'd be present right away but are active elsewhere (e.g. SendouQ): `REJECT` errors out, `SIGN_UP_ABSENT` signs them up without checking them in */
 	onConflict: "REJECT" | "SIGN_UP_ABSENT";
 }) {
-	const now = databaseTimestampNow();
-	const hasStarted = now >= lobby.startsAt;
+	const now = Temporal.Now.instant();
+	const hasStarted = !isBefore(now, lobby.startsAt);
 
 	const withSpotCount = LobbyState.signedUpCount(lobby.participants);
 	const isLate =

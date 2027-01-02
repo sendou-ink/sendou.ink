@@ -11,7 +11,7 @@
 			"~/*": ["./app/*"]
 		},
 		"target": "ES2024",
-		"lib": ["DOM", "DOM.Iterable", "ES2024", "ESNext.Temporal"],
+		"lib": ["DOM", "DOM.Iterable", "ES2024", "ESNext.Date", "ESNext.Temporal"],
 		"module": "preserve",
 		"moduleResolution": "bundler",
 		"jsx": "preserve",

@@ -88,7 +88,7 @@ export const userResultsSearchParams = SearchParams.define({
 const startedSeason = v.pipe(
 	v.number(),
 	v.integer(),
-	v.check((nth) => Seasons.allStarted(new Date()).includes(nth)),
+	v.check((nth) => Seasons.allStarted().includes(nth)),
 );
 
 const startedSeasonParam = SP.param(v.nullable(startedSeason), {

@@ -8,8 +8,8 @@ import type { LobbySide } from "../lobbies-constants";
 export interface SetLike {
 	bestOf: number;
 	forfeitingSide: LobbySide | null;
-	disputedAt: number | null;
-	confirmedAt: number | null;
+	disputedAt: Temporal.Instant | null;
+	confirmedAt: Temporal.Instant | null;
 	games: Array<{
 		winnerSide: LobbySide | null;
 		reportedByUserId: number | null;
@@ -81,18 +81,21 @@ export function reportedCount(set: Pick<SetLike, "games">) {
 	return set.games.filter((game) => game.winnerSide !== null).length;
 }
 
-/** The reported maps a page shows, sent along a confirmation or dispute: a mismatch means the result changed since. */
+/** The reported maps a page shows, sent along a confirmation or dispute: a mismatch means the result changed since. `lastReportedAt` is in milliseconds, 0 with none. */
 export type ShownResult = { reportedCount: number; lastReportedAt: number };
 
 /** See {@link ShownResult}. */
 export function shownResult(set: {
-	games: Array<{ winnerSide: LobbySide | null; reportedAt: number | null }>;
+	games: Array<{
+		winnerSide: LobbySide | null;
+		reportedAt: Temporal.Instant | null;
+	}>;
 }): ShownResult {
 	const reported = set.games.filter((game) => game.winnerSide !== null);
 
 	return {
 		reportedCount: reported.length,
-		lastReportedAt: reported.at(-1)?.reportedAt ?? 0,
+		lastReportedAt: reported.at(-1)?.reportedAt?.epochMilliseconds ?? 0,
 	};
 }
 

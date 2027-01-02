@@ -1,6 +1,5 @@
 import { db } from "~/db/sql";
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { actAs } from "../core/actAs";
 import { defineFactory } from "../core/defineFactory";
@@ -73,7 +72,7 @@ export const { create } = defineFactory({
 		for (const [userId, date] of Object.entries(joinedAt ?? {})) {
 			await db
 				.updateTable("GroupMember")
-				.set({ createdAt: dateToDatabaseTimestamp(date) })
+				.set({ createdAt: date.toTemporalInstant() })
 				.where("groupId", "=", group.id)
 				.where("userId", "=", Number(userId))
 				.execute();

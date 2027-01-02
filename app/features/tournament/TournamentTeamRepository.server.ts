@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import type { NotNull, Transaction } from "kysely";
 import { sql } from "kysely";
 import * as R from "remeda";
@@ -9,10 +8,11 @@ import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import type { MapPool } from "~/features/map-list-generator/core/map-pool";
 import type { ModeWithStage } from "~/modules/in-game-lists/types";
 import { RECENTLY_PLAYED_MAPS_WINDOW } from "~/modules/tournament-map-list-generator/constants";
-import { databaseTimestampNow, databaseTimestampToDate } from "~/utils/dates";
+import { isAfter } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
 import { invariant } from "~/utils/invariant";
 import {
+	asTimestamp,
 	jsonArrayFrom,
 	tournamentLogoWithDefault,
 	tournamentRegisteredTeamCount,
@@ -121,7 +121,7 @@ const regOpenTournamentTeamsByJoinedUserId = (
       "CalendarEventDate"."startsAt"
     )`,
 			">",
-			databaseTimestampNow(),
+			Temporal.Now.instant(),
 		)
 		.execute();
 
@@ -254,7 +254,7 @@ export function insertPlaceholderPlayer(
 			defaultName: name,
 			inGameName,
 			isPlaceholder: 1,
-			createdAt: databaseTimestampNow(),
+			createdAt: Temporal.Now.instant(),
 		})
 		.returning("id")
 		.executeTakeFirstOrThrow();
@@ -266,7 +266,7 @@ export function insertPlaceholderPlayer(
  * @internal
  */
 export function insertFakePlayerPool() {
-	const createdAt = databaseTimestampNow();
+	const createdAt = Temporal.Now.instant();
 
 	return db
 		.insertInto("User")
@@ -397,7 +397,7 @@ export function insertFakeTeams({
 				await trx
 					.insertInto("TournamentTeamCheckIn")
 					.values({
-						checkedInAt: databaseTimestampNow(),
+						checkedInAt: Temporal.Now.instant(),
 						tournamentTeamId: id,
 						bracketIdx: null,
 					})
@@ -665,15 +665,17 @@ async function registrationClosedNow(
 			"CalendarEvent.id",
 		)
 		.select(
-			sql<number>`coalesce(
-				"Tournament"."settings" ->> 'regClosesAt',
-				min("CalendarEventDate"."startsAt")
-			)`.as("regClosesAt"),
+			asTimestamp(
+				sql<Temporal.Instant>`coalesce(
+					"Tournament"."settings" ->> 'regClosesAt',
+					min("CalendarEventDate"."startsAt")
+				)`,
+			).as("regClosesAt"),
 		)
 		.where("Tournament.id", "=", tournamentId)
 		.executeTakeFirstOrThrow();
 
-	return regClosesAt <= databaseTimestampNow();
+	return !isAfter(regClosesAt, Temporal.Now.instant());
 }
 
 /** Re-checked inside the writing transaction, the caller's check can be stale by the time it writes. LFG placeholder teams don't count. */
@@ -850,7 +852,7 @@ export function checkIn(
 		await trx
 			.insertInto("TournamentTeamCheckIn")
 			.values({
-				checkedInAt: databaseTimestampNow(),
+				checkedInAt: Temporal.Now.instant(),
 				tournamentTeamId,
 				bracketIdx,
 			})
@@ -889,7 +891,7 @@ export function checkOut({
 			await trx
 				.insertInto("TournamentTeamCheckIn")
 				.values({
-					checkedInAt: databaseTimestampNow(),
+					checkedInAt: Temporal.Now.instant(),
 					tournamentTeamId,
 					bracketIdx,
 					isCheckOut: 1,
@@ -1151,8 +1153,8 @@ export function findAllRegistrationsByUserIds({
 	excludeTournamentId,
 }: {
 	userIds: Array<number>;
-	startsAt: number;
-	endsAt: number;
+	startsAt: Temporal.Instant;
+	endsAt: Temporal.Instant;
 	excludeTournamentId?: number;
 }) {
 	return (
@@ -1291,9 +1293,9 @@ export async function ensureChatRoom(
 			"CalendarEventDate.eventId",
 			"CalendarEvent.id",
 		)
-		.select([
+		.select((eb) => [
 			"TournamentTeam.chatRoomId",
-			sql<number>`min("CalendarEventDate"."startsAt")`.as("startsAt"),
+			eb.fn.min("CalendarEventDate.startsAt").as("startsAt"),
 			sql<number | null>`"Tournament"."settings" ->> 'isLeague'`.as("isLeague"),
 		])
 		.where("TournamentTeam.id", "=", tournamentTeamId)
@@ -1312,12 +1314,13 @@ export async function ensureChatRoom(
 	const room = await ChatRepository.insertRoom(
 		{
 			type: "TOURNAMENT_TEAM",
-			expiresAt: addDays(
-				databaseTimestampToDate(team.startsAt),
-				team.isLeague
-					? LEAGUE_TEAM_CHAT_ROOM_LIFESPAN_DAYS
-					: TEAM_CHAT_ROOM_LIFESPAN_DAYS,
-			),
+			expiresAt: team.startsAt.add({
+				hours:
+					24 *
+					(team.isLeague
+						? LEAGUE_TEAM_CHAT_ROOM_LIFESPAN_DAYS
+						: TEAM_CHAT_ROOM_LIFESPAN_DAYS),
+			}),
 		},
 		trx,
 	);

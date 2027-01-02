@@ -2,7 +2,6 @@ import { add, addHours, sub, subHours } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as TournamentRepository from "./TournamentRepository.server";
 
 const QUERY = "In The Zone";
@@ -13,7 +12,7 @@ const createTournament = (name: string, startsAt: Date) =>
 	TournamentFactory.create({
 		authorId: users.id(1),
 		name,
-		startTimes: [dateToDatabaseTimestamp(startsAt)],
+		startTimes: [startsAt.toTemporalInstant()],
 	});
 
 // fixed length: calendar weeks across a DST change are an hour off, enough to flip the order
@@ -91,7 +90,7 @@ describe("TournamentRepository.searchByName", () => {
 
 	test("tells whether a tournament is upcoming, ongoing or finished", async () => {
 		await users.create(8);
-		const startsAt = dateToDatabaseTimestamp(new Date());
+		const startsAt = Temporal.Now.instant();
 		const played = {
 			authorId: users.id(1),
 			startTimes: [startsAt],

@@ -1,4 +1,3 @@
-import { addDays, sub } from "date-fns";
 import {
 	type Expression,
 	type ExpressionBuilder,
@@ -10,12 +9,12 @@ import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB, DBBoolean } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { daysAgo, monthsAgo } from "~/utils/dates";
 import { commonUserSelect } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
 import { FRIEND } from "./friends-constants";
 
-const lookingTournamentStartsAt = sql<number>`(
+const lookingTournamentStartsAt = sql<Temporal.Instant>`(
 	select min("CalendarEventDate"."startsAt")
 	from "CalendarEventDate"
 	inner join "CalendarEvent" on "CalendarEvent"."id" = "CalendarEventDate"."eventId"
@@ -24,8 +23,8 @@ const lookingTournamentStartsAt = sql<number>`(
 
 interface WithActivityParams {
 	userId: number;
-	now: number;
-	lfgShownUntil: number;
+	now: Temporal.Instant;
+	lfgShownUntil: Temporal.Instant;
 }
 
 const friendsWithActivityQuery = precompileSelect(
@@ -63,13 +62,10 @@ const teamMembersWithActivityQuery = precompileSelect(
 );
 
 export async function findByUserIdWithActivity(userId: number) {
-	const now = new Date();
 	const params = {
 		userId,
-		now: dateToDatabaseTimestamp(now),
-		lfgShownUntil: dateToDatabaseTimestamp(
-			addDays(now, FRIEND.LFG_SHOWN_DAYS_BEFORE_START),
-		),
+		now: Temporal.Now.instant(),
+		lfgShownUntil: daysAgo(-FRIEND.LFG_SHOWN_DAYS_BEFORE_START),
 	};
 	const friendRows = await friendsWithActivityQuery.execute(params);
 	const teamMemberRows = await teamMembersWithActivityQuery.execute(params);
@@ -79,7 +75,7 @@ export async function findByUserIdWithActivity(userId: number) {
 		...teamMemberRows.map((row) => ({
 			...row,
 			friendshipId: null as number | null,
-			friendshipCreatedAt: null as number | null,
+			friendshipCreatedAt: null as Temporal.Instant | null,
 			isPinned: 0 as DBBoolean,
 		})),
 	];
@@ -134,9 +130,7 @@ export function deleteOldPendingRequests() {
 		.where(
 			"FriendRequest.createdAt",
 			"<",
-			dateToDatabaseTimestamp(
-				sub(new Date(), { months: FRIEND.PENDING_REQUEST_EXPIRES_IN_MONTHS }),
-			),
+			monthsAgo(FRIEND.PENDING_REQUEST_EXPIRES_IN_MONTHS),
 		)
 		.executeTakeFirst();
 }
@@ -430,8 +424,8 @@ function otherUserIdOf(
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function withLfgJoins<QB extends SelectQueryBuilder<any, any, any>>(
 	qb: QB,
-	nowTimestamp: number,
-	lfgShownUntilTimestamp: number,
+	now: Temporal.Instant,
+	lfgShownUntil: Temporal.Instant,
 ) {
 	// only the tables the callers select from: with `keyof DB` type checking the joins took ~5s
 	const baseQuery = qb as SelectQueryBuilder<
@@ -461,14 +455,14 @@ function withLfgJoins<QB extends SelectQueryBuilder<any, any, any>>(
 								"TournamentTeamMember.tournamentTeamId",
 							)
 							.where(
-								sql<number>`coalesce(
+								sql<Temporal.Instant>`coalesce(
 									"LookingTournament"."settings" ->> 'regClosesAt',
 									${lookingTournamentStartsAt}
 								)`,
 								">",
-								nowTimestamp,
+								now,
 							)
-							.where(lookingTournamentStartsAt, "<=", lfgShownUntilTimestamp),
+							.where(lookingTournamentStartsAt, "<=", lfgShownUntil),
 					),
 				),
 		)

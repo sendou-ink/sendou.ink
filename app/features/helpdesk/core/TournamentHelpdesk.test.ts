@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import { describe, expect, test } from "vitest";
 import {
 	member,
@@ -11,7 +10,7 @@ import {
 	testTournament,
 	tournamentCtxTeam,
 } from "~/features/tournament-bracket/core/tests/test-utils";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { daysAgo } from "~/utils/dates";
 import * as TournamentHelpdesk from "./TournamentHelpdesk";
 
 describe("TournamentHelpdesk.settingsOf", () => {
@@ -58,7 +57,7 @@ describe("TournamentHelpdesk.categoriesOf", () => {
 
 describe("TournamentHelpdesk.addPlayerPageOf", () => {
 	const captain = member(1, 0);
-	const regClosesAt = dateToDatabaseTimestamp(addDays(new Date(), 1));
+	const regClosesAt = daysAgo(-1);
 	/** Team 1 lost its first match of eight teams' single elimination. */
 	const knockedOut = () => {
 		const teamIds = [1, 2, 3, 4, 5, 6, 7, 8];

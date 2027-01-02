@@ -13,6 +13,7 @@ import * as TournamentStationRepository from "~/features/tournament-stations/Tou
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import * as StreamQueueBoard from "~/features/tournament-stream-queue/core/StreamQueueBoard";
 import type { ModeShort } from "~/modules/in-game-lists/types";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { assertResponseErrored, callMutationAnswer } from "~/utils/Test";
 import { tournamentDivisionsPage } from "~/utils/urls";
@@ -189,7 +190,7 @@ async function startedSwissFirstRound(tournamentId: number) {
 
 const RANKED_MODE_ORDER: ModeShort[] = ["SZ", "TC", "RM"];
 /** Any fixed point in time works. */
-const PLAYABLE_AT = 1_800_000_000;
+const PLAYABLE_AT = databaseTimestampToInstant(1_800_000_000);
 /** Turf War is not among the ranked modes a default team picked tournament plays. */
 const MODE_ORDER_WITH_UNPLAYED_MODE: ModeShort[] = ["SZ", "TW", "TC"];
 
@@ -317,7 +318,7 @@ describe("startBracket", () => {
 			invariant(bracket && !bracket.preview);
 			expect(bracket.hasScheduling).toBe(hasScheduling);
 			for (const round of bracket.data.round) {
-				expect(round.isPlayableAt).toBe(isPlayableAt);
+				expect(round.isPlayableAt).toEqual(isPlayableAt);
 			}
 		},
 	);

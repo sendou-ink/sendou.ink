@@ -21,15 +21,14 @@ const opponentId = () => users.id(4);
 const organizerId = () => users.id(5);
 const viewerId = () => users.id(6);
 
-const HOUR = 60 * 60;
-const DAY = 24 * HOUR;
+const DAY_HOURS = 24;
 
-/** Monday 2027-01-25 00:00 UTC; any fixed point works, the queries take explicit windows. */
-const WEEK_STARTS_AT = 1_800_000_000;
+/** A Monday; any fixed point works, the queries take explicit windows. */
+const WEEK_STARTS_AT = Temporal.Instant.from("2027-01-25T00:00Z");
 
 const WINDOW = {
 	startsAt: WEEK_STARTS_AT,
-	endsAt: WEEK_STARTS_AT + 7 * DAY,
+	endsAt: WEEK_STARTS_AT.add({ hours: 7 * DAY_HOURS }),
 };
 
 const ROUND_ROBIN: TournamentSettings["bracketProgression"] = [
@@ -68,8 +67,8 @@ describe("Schedules.findVisibleByUserIds", () => {
 			timezone: "UTC",
 			slots: [
 				{
-					startsAt: WEEK_STARTS_AT + DAY + 18 * HOUR,
-					endsAt: WEEK_STARTS_AT + DAY + 22 * HOUR,
+					startsAt: WEEK_STARTS_AT.add({ hours: DAY_HOURS + 18 }),
+					endsAt: WEEK_STARTS_AT.add({ hours: DAY_HOURS + 22 }),
 				},
 			],
 		});
@@ -78,8 +77,8 @@ describe("Schedules.findVisibleByUserIds", () => {
 			teamId: team.id,
 			authorId: memberId(),
 			name: "VoD review",
-			startsAt: WEEK_STARTS_AT + DAY + 20 * HOUR,
-			endsAt: WEEK_STARTS_AT + DAY + 21 * HOUR,
+			startsAt: WEEK_STARTS_AT.add({ hours: DAY_HOURS + 20 }),
+			endsAt: WEEK_STARTS_AT.add({ hours: DAY_HOURS + 21 }),
 		});
 	});
 
@@ -136,8 +135,8 @@ describe("Schedules.busyBlocksByUserIds", () => {
 			teamId: team.id,
 			authorId: memberId(),
 			name: "VoD review",
-			startsAt: WEEK_STARTS_AT + DAY,
-			endsAt: WEEK_STARTS_AT + DAY + 2 * HOUR,
+			startsAt: WEEK_STARTS_AT.add({ hours: DAY_HOURS }),
+			endsAt: WEEK_STARTS_AT.add({ hours: DAY_HOURS + 2 }),
 		});
 
 		const byUserId = await Schedules.busyBlocksByUserIds({
@@ -150,8 +149,8 @@ describe("Schedules.busyBlocksByUserIds", () => {
 				{
 					type: "teamEvent",
 					name: "VoD review",
-					startsAt: WEEK_STARTS_AT + DAY,
-					endsAt: WEEK_STARTS_AT + DAY + 2 * HOUR,
+					startsAt: WEEK_STARTS_AT.add({ hours: DAY_HOURS }),
+					endsAt: WEEK_STARTS_AT.add({ hours: DAY_HOURS + 2 }),
 				},
 			]);
 		}
@@ -161,7 +160,7 @@ describe("Schedules.busyBlocksByUserIds", () => {
 	test("an accepted scrim blocks both sides for the assumed length", async () => {
 		await ScrimPostFactory.create(
 			{
-				startsAt: WEEK_STARTS_AT + 2 * DAY,
+				startsAt: WEEK_STARTS_AT.add({ hours: 2 * DAY_HOURS }),
 				users: [{ userId: memberId(), isOwner: 1 }],
 			},
 			{
@@ -176,8 +175,8 @@ describe("Schedules.busyBlocksByUserIds", () => {
 				{
 					type: "scrim",
 					name: null,
-					startsAt: WEEK_STARTS_AT + 2 * DAY,
-					endsAt: WEEK_STARTS_AT + 2 * DAY + 1.5 * HOUR,
+					startsAt: WEEK_STARTS_AT.add({ hours: 2 * DAY_HOURS }),
+					endsAt: WEEK_STARTS_AT.add({ hours: 2 * DAY_HOURS + 1, minutes: 30 }),
 				},
 			]);
 		}
@@ -186,7 +185,7 @@ describe("Schedules.busyBlocksByUserIds", () => {
 	test("a scrim that is only requested is not a block", async () => {
 		await ScrimPostFactory.create(
 			{
-				startsAt: WEEK_STARTS_AT + 2 * DAY,
+				startsAt: WEEK_STARTS_AT.add({ hours: 2 * DAY_HOURS }),
 				users: [{ userId: memberId(), isOwner: 1 }],
 			},
 			{ requests: [{ users: [{ userId: opponentId(), isOwner: 1 }] }] },
@@ -199,15 +198,15 @@ describe("Schedules.busyBlocksByUserIds", () => {
 	test("a range scrim blocks at the accepted request's chosen time", async () => {
 		await ScrimPostFactory.create(
 			{
-				startsAt: WEEK_STARTS_AT + DAY,
-				rangeEndsAt: WEEK_STARTS_AT + DAY + 3 * HOUR,
+				startsAt: WEEK_STARTS_AT.add({ hours: DAY_HOURS }),
+				rangeEndsAt: WEEK_STARTS_AT.add({ hours: DAY_HOURS + 3 }),
 				users: [{ userId: memberId(), isOwner: 1 }],
 			},
 			{
 				requests: [
 					{
 						users: [{ userId: opponentId(), isOwner: 1 }],
-						startsAt: WEEK_STARTS_AT + DAY + HOUR,
+						startsAt: WEEK_STARTS_AT.add({ hours: DAY_HOURS + 1 }),
 						isAccepted: true,
 					},
 				],
@@ -218,8 +217,8 @@ describe("Schedules.busyBlocksByUserIds", () => {
 			{
 				type: "scrim",
 				name: null,
-				startsAt: WEEK_STARTS_AT + DAY + HOUR,
-				endsAt: WEEK_STARTS_AT + DAY + 2.5 * HOUR,
+				startsAt: WEEK_STARTS_AT.add({ hours: DAY_HOURS + 1 }),
+				endsAt: WEEK_STARTS_AT.add({ hours: DAY_HOURS + 2, minutes: 30 }),
 			},
 		]);
 	});
@@ -228,7 +227,7 @@ describe("Schedules.busyBlocksByUserIds", () => {
 		const tournament = await TournamentFactory.create({
 			authorId: organizerId(),
 			name: "In The Zone 42",
-			startTimes: [WEEK_STARTS_AT + 3 * DAY],
+			startTimes: [WEEK_STARTS_AT.add({ hours: 3 * DAY_HOURS })],
 			bracketProgression: DOUBLE_ELIMINATION,
 		});
 		await TournamentTeamFactory.create({
@@ -240,8 +239,8 @@ describe("Schedules.busyBlocksByUserIds", () => {
 			{
 				type: "tournament",
 				name: "In The Zone 42",
-				startsAt: WEEK_STARTS_AT + 3 * DAY,
-				endsAt: WEEK_STARTS_AT + 3 * DAY + 4 * HOUR,
+				startsAt: WEEK_STARTS_AT.add({ hours: 3 * DAY_HOURS }),
+				endsAt: WEEK_STARTS_AT.add({ hours: 3 * DAY_HOURS + 4 }),
 			},
 		]);
 		expect(await blocksOf(outsiderId())).toBeUndefined();
@@ -250,7 +249,7 @@ describe("Schedules.busyBlocksByUserIds", () => {
 	test("excludeTournamentId leaves that tournament's registration out, others stay", async () => {
 		const excluded = await TournamentFactory.create({
 			authorId: organizerId(),
-			startTimes: [WEEK_STARTS_AT + 3 * DAY],
+			startTimes: [WEEK_STARTS_AT.add({ hours: 3 * DAY_HOURS })],
 		});
 		await TournamentTeamFactory.create({
 			tournamentId: excluded.id,
@@ -259,7 +258,7 @@ describe("Schedules.busyBlocksByUserIds", () => {
 		const other = await TournamentFactory.create({
 			authorId: organizerId(),
 			name: "Elsewhere Open",
-			startTimes: [WEEK_STARTS_AT + 4 * DAY],
+			startTimes: [WEEK_STARTS_AT.add({ hours: 4 * DAY_HOURS })],
 			bracketProgression: DOUBLE_ELIMINATION,
 		});
 		await TournamentTeamFactory.create({
@@ -281,7 +280,7 @@ describe("Schedules.busyBlocksByUserIds", () => {
 	test("test and league tournaments are not blocks", async () => {
 		const testTournament = await TournamentFactory.create({
 			authorId: organizerId(),
-			startTimes: [WEEK_STARTS_AT + 3 * DAY],
+			startTimes: [WEEK_STARTS_AT.add({ hours: 3 * DAY_HOURS })],
 			isTest: true,
 		});
 		await TournamentTeamFactory.create({
@@ -291,7 +290,7 @@ describe("Schedules.busyBlocksByUserIds", () => {
 
 		const leagueTournament = await TournamentFactory.create({
 			authorId: organizerId(),
-			startTimes: [WEEK_STARTS_AT + 4 * DAY],
+			startTimes: [WEEK_STARTS_AT.add({ hours: 4 * DAY_HOURS })],
 		});
 		await setTournamentSettings(leagueTournament.id, { isLeague: true });
 		await TournamentTeamFactory.create({
@@ -306,7 +305,7 @@ describe("Schedules.busyBlocksByUserIds", () => {
 		const league = await TournamentFactory.create(
 			{
 				authorId: organizerId(),
-				startTimes: [WEEK_STARTS_AT - 7 * DAY],
+				startTimes: [WEEK_STARTS_AT.subtract({ hours: 7 * DAY_HOURS })],
 				bracketProgression: ROUND_ROBIN,
 				minMembersPerTeam: 1,
 			},
@@ -321,7 +320,7 @@ describe("Schedules.busyBlocksByUserIds", () => {
 		const [match] = await TournamentFactory.startBracket(league.id);
 		await TournamentMatchScheduleFactory.schedule({
 			matchId: match.id,
-			scheduledAt: WEEK_STARTS_AT + 2 * DAY,
+			scheduledAt: WEEK_STARTS_AT.add({ hours: 2 * DAY_HOURS }),
 		});
 
 		for (const userId of [memberId(), opponentId()]) {
@@ -329,8 +328,8 @@ describe("Schedules.busyBlocksByUserIds", () => {
 				{
 					type: "tournament",
 					name: expect.any(String),
-					startsAt: WEEK_STARTS_AT + 2 * DAY,
-					endsAt: WEEK_STARTS_AT + 2 * DAY + HOUR,
+					startsAt: WEEK_STARTS_AT.add({ hours: 2 * DAY_HOURS }),
+					endsAt: WEEK_STARTS_AT.add({ hours: 2 * DAY_HOURS + 1 }),
 				},
 			]);
 		}
@@ -349,7 +348,7 @@ describe("Schedules.busyBlocksByUserIds", () => {
 	test("a dropped-out team's registration is not a block", async () => {
 		const tournament = await TournamentFactory.create({
 			authorId: organizerId(),
-			startTimes: [WEEK_STARTS_AT + 3 * DAY],
+			startTimes: [WEEK_STARTS_AT.add({ hours: 3 * DAY_HOURS })],
 		});
 		const tournamentTeam = await TournamentTeamFactory.create({
 			tournamentId: tournament.id,
@@ -368,19 +367,19 @@ describe("Schedules.busyBlocksByUserIds", () => {
 			teamId: team.id,
 			authorId: memberId(),
 			name: "Before the window",
-			startsAt: WEEK_STARTS_AT - 3 * HOUR,
+			startsAt: WEEK_STARTS_AT.subtract({ hours: 3 }),
 			endsAt: WEEK_STARTS_AT,
 		});
 		await TeamEventFactory.create({
 			teamId: team.id,
 			authorId: memberId(),
 			name: "Straddles the start",
-			startsAt: WEEK_STARTS_AT - HOUR,
-			endsAt: WEEK_STARTS_AT + HOUR,
+			startsAt: WEEK_STARTS_AT.subtract({ hours: 1 }),
+			endsAt: WEEK_STARTS_AT.add({ hours: 1 }),
 		});
 		await ScrimPostFactory.create(
 			{
-				startsAt: WEEK_STARTS_AT + 2 * DAY,
+				startsAt: WEEK_STARTS_AT.add({ hours: 2 * DAY_HOURS }),
 				users: [{ userId: memberId(), isOwner: 1 }],
 			},
 			{
@@ -393,13 +392,16 @@ describe("Schedules.busyBlocksByUserIds", () => {
 			teamId: team.id,
 			authorId: memberId(),
 			name: "After the window",
-			startsAt: WINDOW.endsAt + HOUR,
-			endsAt: WINDOW.endsAt + 2 * HOUR,
+			startsAt: WINDOW.endsAt.add({ hours: 1 }),
+			endsAt: WINDOW.endsAt.add({ hours: 2 }),
 		});
 
 		expect(
 			(await blocksOf(memberId()))?.map((block) => block.startsAt),
-		).toEqual([WEEK_STARTS_AT - HOUR, WEEK_STARTS_AT + 2 * DAY]);
+		).toEqual([
+			WEEK_STARTS_AT.subtract({ hours: 1 }),
+			WEEK_STARTS_AT.add({ hours: 2 * DAY_HOURS }),
+		]);
 	});
 });
 

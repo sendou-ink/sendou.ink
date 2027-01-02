@@ -29,7 +29,7 @@ export type NoArgsQueryData<T> = T extends (
 	: never;
 
 /**
- * A resource route's answer as its client receives it: passed through JSON (dates as strings, functions and `undefined` fields dropped).
+ * A resource route's answer as its client receives it: passed through JSON (dates as strings, Temporal objects as they are, functions and `undefined` fields dropped).
  */
 export type SerializeFrom<T> = T extends (...args: any[]) => unknown
 	? SerializedData<DataFrom<T>>
@@ -50,7 +50,17 @@ type IsVoid<T> =
 
 type SerializedData<T> = T extends Response ? never : Serialize<T>;
 
-type Serialize<T> = T extends string | number | boolean | null | undefined
+type TemporalObject = InstanceType<
+	(typeof Temporal)[Exclude<keyof typeof Temporal, "Now">]
+>;
+
+type Serialize<T> = T extends
+	| string
+	| number
+	| boolean
+	| null
+	| undefined
+	| TemporalObject
 	? T
 	: T extends Date | URL
 		? string

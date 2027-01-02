@@ -1,4 +1,3 @@
-import { subMinutes } from "date-fns";
 import * as ReadyCheck from "~/features/sendouq/core/ready-check.server";
 import { SENDOUQ } from "~/features/sendouq/q-constants";
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
@@ -10,7 +9,9 @@ export const ExpireReadyChecksRoutine = new Routine({
 	name: "ExpireReadyChecks",
 	func: async () => {
 		const readyChecks = await SQGroupRepository.findAllReadyChecksStartedBefore(
-			subMinutes(new Date(), SENDOUQ.READY_CHECK_MINUTES),
+			Temporal.Now.instant().subtract({
+				minutes: SENDOUQ.READY_CHECK_MINUTES,
+			}),
 		);
 
 		for (const readyCheck of readyChecks) {

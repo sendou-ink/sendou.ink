@@ -16,7 +16,6 @@ import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
-import { databaseTimestampToInstant } from "~/utils/dates";
 import { ogPageImage } from "~/utils/meta-tags";
 import { lobbiesPage, navIconUrl, SUPPORT_PAGE } from "~/utils/urls";
 import * as mutations from "../api/lobby-mutations";
@@ -152,7 +151,7 @@ function EditLobbyForm(props: {
 		const { at, forAssociation } = props.lobby.visibility.notFoundVisibility;
 
 		return {
-			at: at === null ? null : databaseTimestampToInstant(at),
+			at,
 			forAssociation,
 		};
 	};

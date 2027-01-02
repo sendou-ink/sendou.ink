@@ -3,7 +3,6 @@ import { db } from "~/db/sql";
 import type { DB, TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
-import { databaseTimestampNow } from "~/utils/dates";
 import * as Scrim from "./core/Scrim";
 import * as ScrimMapByMap from "./core/ScrimMapByMap";
 import * as ScrimMapListRepository from "./ScrimMapListRepository.server";
@@ -23,7 +22,7 @@ export async function reportMapAndGenerateNext(
 			.updateTable("ScrimMap")
 			.set({
 				winnerSide: args.winnerSide,
-				reportedAt: databaseTimestampNow(),
+				reportedAt: Temporal.Now.instant(),
 				reportedByUserId: actorId(),
 			})
 			.where("id", "=", args.mapId)

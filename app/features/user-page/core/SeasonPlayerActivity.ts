@@ -1,11 +1,10 @@
 import { addWeeks, startOfWeek } from "date-fns";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { instantToDate } from "~/utils/dates";
 
 interface SetParticipant {
 	otherUserId: number;
 	type: "MATE" | "ENEMY";
-	/** Database timestamp of the set */
-	playedAt: number;
+	playedAt: Temporal.Instant;
 }
 
 /** `[week index, sets played]` for each week with at least one set, ascending. The index points to `weeks` of `summarize`. */
@@ -63,11 +62,12 @@ export function weeklyPoints({
 	}));
 }
 
-function weekStartsBetween(playedAts: number[]) {
+function weekStartsBetween(playedAts: Temporal.Instant[]) {
 	if (playedAts.length === 0) return [];
 
-	const first = weekStart(Math.min(...playedAts));
-	const last = weekStart(Math.max(...playedAts));
+	const weekStarts = playedAts.map(weekStart);
+	const first = Math.min(...weekStarts);
+	const last = Math.max(...weekStarts);
 
 	const result: number[] = [];
 	for (let week = first; week <= last; week = addWeeks(week, 1).getTime()) {
@@ -77,8 +77,8 @@ function weekStartsBetween(playedAts: number[]) {
 	return result;
 }
 
-function weekStart(playedAt: number) {
-	return startOfWeek(databaseTimestampToDate(playedAt), {
+function weekStart(playedAt: Temporal.Instant) {
+	return startOfWeek(instantToDate(playedAt), {
 		weekStartsOn: 1,
 	}).getTime();
 }

@@ -21,10 +21,6 @@ import type {
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
-import {
-	databaseTimestampToJavascriptTimestamp,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { callHandler, readQuery, withUserId } from "~/utils/Test";
 import * as StoredMatches from "../core/StoredMatches.server";
@@ -138,7 +134,7 @@ export async function lobbyWorld() {
 	const lobby = await LobbyFactory.create(
 		{
 			hostUserId: userIds[0]!,
-			startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+			startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 		},
 		{ signedUpUserIds: userIds.slice(1), checkedInUserIds: userIds },
 	);
@@ -278,7 +274,7 @@ export async function tournamentWorld(
 				mode: row.mode,
 				stage: row.stageId,
 				order: matchIdx * SET_STAGGER_MINUTES + row.number,
-				playedAt: databaseTimestampToJavascriptTimestamp(row.createdAt),
+				playedAt: row.createdAt.epochMilliseconds,
 				winnerNames: namesByTeamId.get(row.winnerTeamId)!,
 				loserNames: namesByTeamId.get(
 					row.winnerTeamId === played.winnerTeamId

@@ -6,7 +6,7 @@ import { faker } from "../core/faker";
 
 type Options = {
 	/** When the report was made, for one that should look older than now. */
-	createdAt?: Date;
+	createdAt?: Date | Temporal.Instant;
 };
 
 export const { create } = defineFactory({

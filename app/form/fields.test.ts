@@ -1,10 +1,9 @@
 import * as v from "valibot";
-import { afterEach, describe, expect, test } from "vitest";
-import { localDateToDayMonthYear } from "~/utils/dates";
+import { describe, expect, test } from "vitest";
 import * as Fields from "./fields";
 import {
 	datetime,
-	dayMonthYear,
+	plainDate,
 	textField,
 	textFieldOptional,
 	weaponSelect,
@@ -93,32 +92,26 @@ describe("datetime", () => {
 	});
 });
 
-describe("dayMonthYear", () => {
-	const schema = dayMonthYear({ label: "labels.date" });
-	const originalTimezone = process.env.TZ;
-
-	afterEach(() => {
-		if (originalTimezone === undefined) {
-			delete process.env.TZ;
-		} else {
-			process.env.TZ = originalTimezone;
-		}
+describe("plainDate", () => {
+	const schema = plainDate({
+		label: "labels.date",
+		min: () => Temporal.PlainDate.from("2026-09-01"),
+		max: () => Temporal.PlainDate.from("2026-09-30"),
 	});
 
 	test.each([
-		{ clientTimezone: "Europe/Helsinki", why: "client ahead of UTC" },
-		{ clientTimezone: "America/New_York", why: "client behind UTC" },
-		{ clientTimezone: "Pacific/Kiritimati", why: "client far ahead of UTC" },
-	])("keeps the day picked on the client ($why)", ({ clientTimezone }) => {
-		process.env.TZ = clientTimezone;
-		const pickedOnClient = JSON.parse(
-			JSON.stringify(localDateToDayMonthYear(new Date(2026, 8, 28))),
+		{ why: "the earliest day", input: "2026-09-01", success: true },
+		{ why: "the latest day", input: "2026-09-30", success: true },
+		{ why: "the day before the earliest", input: "2026-08-31", success: false },
+		{ why: "the day after the latest", input: "2026-10-01", success: false },
+	])("$why -> $success", ({ input, success }) => {
+		expect(v.safeParse(schema, Temporal.PlainDate.from(input)).success).toBe(
+			success,
 		);
+	});
 
-		process.env.TZ = "UTC";
-		const result = v.parse(schema, pickedOnClient);
-
-		expect(result).toEqual({ day: 28, month: 8, year: 2026 });
+	test("rejects a missing value", () => {
+		expect(v.safeParse(schema, null).success).toBe(false);
 	});
 });
 

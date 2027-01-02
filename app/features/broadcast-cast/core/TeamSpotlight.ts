@@ -20,8 +20,8 @@ interface GameResult {
 	mode: ModeShort;
 	stageId: StageId;
 	winnerTeamId: number;
-	/** When it was reported, in any unit as long as it is the same for every game. */
-	createdAt: number;
+	/** When it was reported. */
+	createdAt: Temporal.Instant;
 }
 
 /**
@@ -71,7 +71,9 @@ export function build({
 					}),
 					playedAt:
 						matchGames.length > 0
-							? Math.max(...matchGames.map((game) => game.createdAt))
+							? Math.max(
+									...matchGames.map((game) => game.createdAt.epochMilliseconds),
+								)
 							: null,
 				};
 			}),

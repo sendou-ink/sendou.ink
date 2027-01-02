@@ -3,7 +3,6 @@ import * as v from "valibot";
 import { ServerConfig } from "~/config.server";
 import { STAFF_DISCORD_IDS } from "~/features/admin/admin-constants";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import { fetchWithTimeout } from "~/utils/fetch";
 import { logger } from "~/utils/logger";
 import type { Unpacked } from "~/utils/types";
@@ -42,7 +41,7 @@ export async function updatePatreonData(): Promise<void> {
 		).map((discordId) => ({
 			discordId,
 			patronTier: 4,
-			patronStartedAt: databaseTimestampNow(),
+			patronStartedAt: Temporal.Now.instant(),
 		})),
 	];
 
@@ -127,9 +126,9 @@ function parsePatronData({
 
 		patronsWithIds.push({
 			patreonId: patron.relationships.user.data.id,
-			patronStartedAt: dateToDatabaseTimestamp(
-				new Date(patron.attributes.pledge_relationship_start ?? Date.now()),
-			),
+			patronStartedAt: patron.attributes.pledge_relationship_start
+				? Temporal.Instant.from(patron.attributes.pledge_relationship_start)
+				: Temporal.Now.instant(),
 			patronTier: idToTierNumber(tier),
 		});
 	}

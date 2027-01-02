@@ -18,7 +18,7 @@ import { useUser } from "~/features/auth/core/user";
 import { SENDOUQ_BEST_OF } from "~/features/sendouq/q-constants";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { instantToDate, latest } from "~/utils/dates";
 import { resolveGroupNames } from "../core/match-timeline";
 import * as SendouQMatch from "../core/SendouQMatch";
 import { useSendouQMatch } from "../q-match-hooks";
@@ -139,17 +139,18 @@ function SendouQMatchBannerTopRow(props: { awaitingConfirmation: boolean }) {
 	const match = () => data.match;
 	const score = () => SendouQMatch.score(match());
 
-	const startedAt = () => databaseTimestampToDate(match().createdAt);
+	const startedAt = () => instantToDate(match().createdAt);
 
-	const lastMapReportedAt = () =>
-		match().mapList.reduce<number | null>(
-			(acc, m) =>
-				m.reportedAt && (!acc || m.reportedAt > acc) ? m.reportedAt : acc,
-			null,
+	const lastMapReportedAt = () => {
+		const [first, ...rest] = match().mapList.flatMap(
+			(map) => map.reportedAt ?? [],
 		);
+
+		return first ? latest(first, ...rest) : null;
+	};
 	const lastReportAt = () => {
 		const reportedAt = lastMapReportedAt();
-		return reportedAt ? databaseTimestampToDate(reportedAt) : startedAt();
+		return reportedAt ? instantToDate(reportedAt) : startedAt();
 	};
 
 	return (
@@ -166,9 +167,7 @@ function SendouQMatchBannerTopRow(props: { awaitingConfirmation: boolean }) {
 				<MatchBannerStartedAt
 					time={startedAt()}
 					endTime={
-						lastMapReportedAt()
-							? databaseTimestampToDate(lastMapReportedAt()!)
-							: null
+						lastMapReportedAt() ? instantToDate(lastMapReportedAt()!) : null
 					}
 				/>
 			) : (

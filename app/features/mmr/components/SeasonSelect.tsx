@@ -46,8 +46,10 @@ export function SeasonSelect(props: {
 type SeasonsOfYear = ReturnType<typeof seasonsByYear>[number];
 
 function seasonsByYear() {
-	const grouped = Object.groupBy(Seasons.allStarted(), (seasonNth) =>
-		Seasons.nthToDateRange(seasonNth).starts.getFullYear(),
+	const grouped = Object.groupBy(
+		Seasons.allStarted(),
+		(seasonNth) =>
+			Seasons.nthToDateRange(seasonNth).starts.toZonedDateTimeISO("UTC").year,
 	);
 
 	return Object.entries(grouped)

@@ -1,5 +1,4 @@
 import { isServer } from "@solidjs/web";
-import { addWeeks } from "date-fns";
 import type { RawPicoCAD2File } from "picocad2-web";
 import {
 	type Accessor,
@@ -12,7 +11,7 @@ import { ADMIN_ID, QA_IDS } from "~/features/admin/admin-constants";
 import type { Role } from "~/modules/permissions/types";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
 import { compressToBase64, decompressFromBase64 } from "~/utils/compression";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { daysAgo, isAfter, isPast } from "~/utils/dates";
 import * as XpTrophy from "./core/XpTrophy";
 import { TROPHY_UPCOMING_HIGHLIGHT_WEEKS } from "./trophies-constants";
 import { trophyTermsAgreedPersisted } from "./trophies-persisted";
@@ -97,16 +96,16 @@ export function canReviewTrophies(user?: { roles: Array<Role> } | null) {
 }
 
 export function hasUpcomingTournamentSoon(
-	upcomingTournamentAt: number | null | undefined,
+	upcomingTournamentAt: Temporal.Instant | null | undefined,
 ) {
 	if (!upcomingTournamentAt) return false;
 
-	const startTime = databaseTimestampToDate(upcomingTournamentAt);
-	const now = new Date();
-
 	return (
-		startTime > now &&
-		startTime <= addWeeks(now, TROPHY_UPCOMING_HIGHLIGHT_WEEKS)
+		!isPast(upcomingTournamentAt) &&
+		!isAfter(
+			upcomingTournamentAt,
+			daysAgo(-7 * TROPHY_UPCOMING_HIGHLIGHT_WEEKS),
+		)
 	);
 }
 

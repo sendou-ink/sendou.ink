@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { TournamentRoundMaps } from "~/db/tables-json";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import type { TournamentMapListMap } from "~/modules/tournament-map-list-generator/types";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import type { WhoSide } from "../tournament-bracket-constants";
 import {
 	CUSTOM_FLOW_VALIDATION_ERRORS,
@@ -1810,7 +1811,7 @@ describe("currentTurnSessionStartedAt", () => {
 			currentTurn: null,
 			events: [],
 			results: [],
-			matchStartedAt: 1000,
+			matchStartedAt: databaseTimestampToInstant(1000),
 			maps: { count: 3, type: "BEST_OF", pickBan: "BAN_2" },
 			teams,
 		});
@@ -1838,26 +1839,26 @@ describe("currentTurnSessionStartedAt", () => {
 			currentTurn: { teamId: 200, action: "BAN" },
 			events: [],
 			results: [],
-			matchStartedAt: 1000,
+			matchStartedAt: databaseTimestampToInstant(1000),
 			maps: { count: 3, type: "BEST_OF", pickBan: "BAN_2" },
 			teams,
 		});
 
-		expect(result).toBe(1000);
+		expect(result).toEqual(databaseTimestampToInstant(1000));
 	});
 
 	test("BAN_2: second banner's session starts at the first ban's timestamp", () => {
 		const result = currentTurnSessionStartedAt({
 			matchId: 1,
 			currentTurn: { teamId: 100, action: "BAN" },
-			events: [{ createdAt: 1500 }],
+			events: [{ createdAt: databaseTimestampToInstant(1500) }],
 			results: [],
-			matchStartedAt: 1000,
+			matchStartedAt: databaseTimestampToInstant(1000),
 			maps: { count: 3, type: "BEST_OF", pickBan: "BAN_2" },
 			teams,
 		});
 
-		expect(result).toBe(1500);
+		expect(result).toEqual(databaseTimestampToInstant(1500));
 	});
 
 	test("COUNTERPICK: loser's session starts when the result is reported", () => {
@@ -1865,13 +1866,15 @@ describe("currentTurnSessionStartedAt", () => {
 			matchId: 1,
 			currentTurn: { teamId: 200, action: "PICK" },
 			events: [],
-			results: [{ createdAt: 2000, winnerTeamId: 100 }],
-			matchStartedAt: 1000,
+			results: [
+				{ createdAt: databaseTimestampToInstant(2000), winnerTeamId: 100 },
+			],
+			matchStartedAt: databaseTimestampToInstant(1000),
 			maps: { count: 5, type: "BEST_OF", pickBan: "COUNTERPICK" },
 			teams,
 		});
 
-		expect(result).toBe(2000);
+		expect(result).toEqual(databaseTimestampToInstant(2000));
 	});
 
 	test("CUSTOM: consecutive same-team events share the session start", () => {
@@ -1892,14 +1895,14 @@ describe("currentTurnSessionStartedAt", () => {
 		const result = currentTurnSessionStartedAt({
 			matchId: 1,
 			currentTurn: { teamId: 200, action: "BAN" },
-			events: [{ createdAt: 1500 }],
+			events: [{ createdAt: databaseTimestampToInstant(1500) }],
 			results: [],
-			matchStartedAt: 1000,
+			matchStartedAt: databaseTimestampToInstant(1000),
 			maps: customMaps,
 			teams,
 		});
 
-		expect(result).toBe(1000);
+		expect(result).toEqual(databaseTimestampToInstant(1000));
 	});
 
 	test("CUSTOM: a result restarts the session even when the same team is responsible again", () => {
@@ -1919,14 +1922,19 @@ describe("currentTurnSessionStartedAt", () => {
 		const result = currentTurnSessionStartedAt({
 			matchId: 1,
 			currentTurn: { teamId: 100, action: "BAN" },
-			events: [{ createdAt: 1100 }, { createdAt: 2500 }],
-			results: [{ createdAt: 2000, winnerTeamId: 200 }],
-			matchStartedAt: 1000,
+			events: [
+				{ createdAt: databaseTimestampToInstant(1100) },
+				{ createdAt: databaseTimestampToInstant(2500) },
+			],
+			results: [
+				{ createdAt: databaseTimestampToInstant(2000), winnerTeamId: 200 },
+			],
+			matchStartedAt: databaseTimestampToInstant(1000),
 			maps: customMaps,
 			teams,
 		});
 
-		expect(result).toBe(2000);
+		expect(result).toEqual(databaseTimestampToInstant(2000));
 	});
 
 	test("CUSTOM: the loser's pick session starts when the winner finishes banning, not at the result", () => {
@@ -1946,14 +1954,19 @@ describe("currentTurnSessionStartedAt", () => {
 		const result = currentTurnSessionStartedAt({
 			matchId: 1,
 			currentTurn: { teamId: 100, action: "PICK" },
-			events: [{ createdAt: 1100 }, { createdAt: 2500 }],
-			results: [{ createdAt: 2000, winnerTeamId: 200 }],
-			matchStartedAt: 1000,
+			events: [
+				{ createdAt: databaseTimestampToInstant(1100) },
+				{ createdAt: databaseTimestampToInstant(2500) },
+			],
+			results: [
+				{ createdAt: databaseTimestampToInstant(2000), winnerTeamId: 200 },
+			],
+			matchStartedAt: databaseTimestampToInstant(1000),
 			maps: customMaps,
 			teams,
 		});
 
-		expect(result).toBe(2500);
+		expect(result).toEqual(databaseTimestampToInstant(2500));
 	});
 });
 

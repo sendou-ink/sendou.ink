@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
 import type { TournamentTierNumber } from "~/features/tournament/core/tiering";
@@ -10,7 +9,7 @@ import type {
 import { fetchTournamentStreams } from "~/features/tournament-bracket/core/Tournament.server";
 import * as LeagueScheduling from "~/features/tournament-match/core/LeagueScheduling";
 import { cache } from "~/utils/cache.server";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import { daysAgo, isAfter, isPast } from "~/utils/dates";
 import { tournamentMatchPage, tournamentStreamsPage } from "~/utils/urls";
 
 export const COMBINED_STREAMS_KEY = "combined-streams";
@@ -29,7 +28,7 @@ export type SidebarStream = {
 	overlayIconUrl?: string;
 	url: string;
 	subtitle: string;
-	startsAt: number;
+	startsAt: Temporal.Instant;
 	tier: TournamentTierNumber | null;
 	membersPerTeam?: number;
 	tentativeTier?: number;
@@ -76,7 +75,7 @@ export function getLiveTournamentStreams(
 			imageUrl: tournament.ctx.logoUrl,
 			url: tournamentStreamsPage(tournament.ctx.id),
 			subtitle: deriveCurrentRound(tournament),
-			startsAt: dateToDatabaseTimestamp(tournament.ctx.startsAt),
+			startsAt: tournament.ctx.startsAt,
 			tier: tournament.ctx.tier,
 			membersPerTeam: tournament.minMembersPerTeam,
 		});
@@ -89,10 +88,7 @@ export function getLiveTournamentStreams(
 export function getUpcomingLeagueCastStreams(
 	runningTournaments: RunningTournamentStreams,
 ): SidebarStream[] {
-	const now = databaseTimestampNow();
-	const horizon = dateToDatabaseTimestamp(
-		addDays(new Date(), UPCOMING_LEAGUE_CAST_WINDOW_DAYS),
-	);
+	const horizon = daysAgo(-UPCOMING_LEAGUE_CAST_WINDOW_DAYS);
 	const liveIds = new Set(
 		getLiveTournamentStreams(runningTournaments).map((stream) => stream.id),
 	);
@@ -105,9 +101,11 @@ export function getUpcomingLeagueCastStreams(
 			if (liveIds.has(stream.id)) return [];
 			if (set.castAccount === null) return [];
 			if (set.hasWinner) return [];
-			if (set.scheduledAt < now || set.scheduledAt > horizon) return [];
+			if (isPast(set.scheduledAt) || isAfter(set.scheduledAt, horizon)) {
+				return [];
+			}
 
-			return [{ ...stream, startsAt: set.scheduledAt }];
+			return [stream];
 		});
 	});
 }
@@ -126,7 +124,7 @@ export function getLiveTournamentStreamAccounts(
 interface LeagueSet {
 	id: number;
 	bracketIdx: number;
-	scheduledAt: number;
+	scheduledAt: Temporal.Instant;
 	hasWinner: boolean;
 	teamNames: [string, string];
 	memberUserIds: number[];
@@ -146,7 +144,7 @@ function leagueSets(tournament: Tournament): LeagueSet[] {
 			const teamTwo = match.opponent2?.id
 				? tournament.teamById(match.opponent2.id)
 				: null;
-			if (!teamOne || !teamTwo || typeof match.scheduledAt !== "number") {
+			if (!teamOne || !teamTwo || !match.scheduledAt) {
 				return [];
 			}
 
@@ -170,7 +168,7 @@ function liveLeagueSets(
 	tournament: Tournament,
 	tournamentStreams: TournamentStream[],
 ): Array<LeagueSet & { streams: TournamentStream[] }> {
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
 
 	return leagueSets(tournament).flatMap((set) => {
 		if (

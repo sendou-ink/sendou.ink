@@ -148,7 +148,8 @@ export function matchesPlayedByTeamId(
 ): Map<number, MatchPlayed[]> {
 	const bracketsInPlayedOrder = R.sortBy(
 		tournament.brackets,
-		(bracket) => bracket.createdAt ?? Number.POSITIVE_INFINITY,
+		(bracket) =>
+			bracket.createdAt?.epochMilliseconds ?? Number.POSITIVE_INFINITY,
 		(bracket) => bracket.idx,
 	);
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import { SCRIM_TRACKING_AUTO_LOCK_HOURS } from "../scrims-constants";
 import type { ScrimFilters, ScrimPost } from "../scrims-types";
 import {
@@ -21,7 +21,9 @@ import {
 	teamPlayers,
 } from "./Scrim";
 
-const HOUR = 60 * 60;
+/** The given hour of 1970-01-01 in UTC. */
+const evening = (hours: number) =>
+	Temporal.Instant.fromEpochMilliseconds(hours * 60 * 60 * 1000);
 
 type MockUser = { id: number };
 type MockRequest = { isAccepted: boolean; users: MockUser[] };
@@ -149,13 +151,13 @@ describe("Scrim.applyFilters", () => {
 	): ScrimPost {
 		return {
 			id: 1,
-			startsAt: dateToDatabaseTimestamp(startsAt),
-			rangeEndsAt: rangeEndsAt ? dateToDatabaseTimestamp(rangeEndsAt) : null,
+			startsAt: startsAt.toTemporalInstant(),
+			rangeEndsAt: rangeEndsAt ? rangeEndsAt.toTemporalInstant() : null,
 			divs: divs ? { min: divs.min as any, max: divs.max as any } : null,
 			users: [],
 			requests: [],
 			canceled: null,
-			createdAt: databaseTimestampNow(),
+			createdAt: Temporal.Now.instant(),
 			isPrivate: false,
 			chatRoomId: null,
 			text: "",
@@ -669,51 +671,49 @@ describe("Scrim.sideOfUser", () => {
 describe("Scrim.isTrackingLocked", () => {
 	const ONE_HOUR_MS = 60 * 60 * 1000;
 	const lockWindowMs = SCRIM_TRACKING_AUTO_LOCK_HOURS * ONE_HOUR_MS;
-	const now = 1_000_000_000;
-	const secondsAgo = (ms: number) => (now - ms) / 1000;
+	const now = Temporal.Instant.fromEpochMilliseconds(1_000_000_000);
+	const ago = (milliseconds: number) => now.subtract({ milliseconds });
 
 	test("returns false when no map list submitted yet", () => {
-		expect(isTrackingLocked({ startTime: secondsAgo(ONE_HOUR_MS), now })).toBe(
-			false,
-		);
+		expect(isTrackingLocked({ startTime: ago(ONE_HOUR_MS), now })).toBe(false);
 	});
 
 	test("returns false just inside the auto-lock window from list submission", () => {
-		const startTime = secondsAgo(lockWindowMs);
-		const updatedAt = secondsAgo(lockWindowMs - ONE_HOUR_MS);
+		const startTime = ago(lockWindowMs);
+		const updatedAt = ago(lockWindowMs - ONE_HOUR_MS);
 		expect(
 			isTrackingLocked({ startTime, mapLists: [{ updatedAt }], now }),
 		).toBe(false);
 	});
 
 	test("returns true just past the auto-lock window from list submission", () => {
-		const startTime = secondsAgo(lockWindowMs * 2);
-		const updatedAt = secondsAgo(lockWindowMs + ONE_HOUR_MS);
+		const startTime = ago(lockWindowMs * 2);
+		const updatedAt = ago(lockWindowMs + ONE_HOUR_MS);
 		expect(
 			isTrackingLocked({ startTime, mapLists: [{ updatedAt }], now }),
 		).toBe(true);
 	});
 
 	test("uses the most recent reported map as the reference point", () => {
-		const startTime = secondsAgo(lockWindowMs * 2);
+		const startTime = ago(lockWindowMs * 2);
 		expect(
 			isTrackingLocked({
 				startTime,
-				maps: [{ reportedAt: secondsAgo(ONE_HOUR_MS) }],
-				mapLists: [{ updatedAt: secondsAgo(lockWindowMs * 2) }],
+				maps: [{ reportedAt: ago(ONE_HOUR_MS) }],
+				mapLists: [{ updatedAt: ago(lockWindowMs * 2) }],
 				now,
 			}),
 		).toBe(false);
 	});
 
 	test("uses the most recent list update when there are no reported maps", () => {
-		const startTime = secondsAgo(lockWindowMs * 2);
+		const startTime = ago(lockWindowMs * 2);
 		expect(
 			isTrackingLocked({
 				startTime,
 				mapLists: [
-					{ updatedAt: secondsAgo(lockWindowMs * 2) },
-					{ updatedAt: secondsAgo(ONE_HOUR_MS) },
+					{ updatedAt: ago(lockWindowMs * 2) },
+					{ updatedAt: ago(ONE_HOUR_MS) },
 				],
 				now,
 			}),
@@ -721,38 +721,40 @@ describe("Scrim.isTrackingLocked", () => {
 	});
 
 	test("returns false when the map list was submitted long before a scrim that just started", () => {
-		const startTime = secondsAgo(ONE_HOUR_MS);
-		const updatedAt = secondsAgo(lockWindowMs * 10);
+		const startTime = ago(ONE_HOUR_MS);
+		const updatedAt = ago(lockWindowMs * 10);
 		expect(
 			isTrackingLocked({ startTime, mapLists: [{ updatedAt }], now }),
 		).toBe(false);
 	});
 
 	test("returns true once the auto-lock window has elapsed since the start time", () => {
-		const startTime = secondsAgo(lockWindowMs + ONE_HOUR_MS);
-		const updatedAt = secondsAgo(lockWindowMs * 10);
+		const startTime = ago(lockWindowMs + ONE_HOUR_MS);
+		const updatedAt = ago(lockWindowMs * 10);
 		expect(
 			isTrackingLocked({ startTime, mapLists: [{ updatedAt }], now }),
 		).toBe(true);
 	});
 
 	test("returns false for a scrim that has not started yet", () => {
-		const startTime = (now + lockWindowMs) / 1000;
-		const updatedAt = secondsAgo(lockWindowMs * 10);
+		const startTime = now.add({ milliseconds: lockWindowMs });
+		const updatedAt = ago(lockWindowMs * 10);
 		expect(
 			isTrackingLocked({ startTime, mapLists: [{ updatedAt }], now }),
 		).toBe(false);
 	});
 
 	test("returns false when no map list was ever submitted for a scrim that started long ago", () => {
-		expect(
-			isTrackingLocked({ startTime: secondsAgo(lockWindowMs * 10), now }),
-		).toBe(false);
+		expect(isTrackingLocked({ startTime: ago(lockWindowMs * 10), now })).toBe(
+			false,
+		);
 	});
 
 	test("locks seconds after the auto-lock window has elapsed", () => {
-		const realNow = new Date("2025-06-01T20:00:00Z").getTime();
-		const startTime = (realNow - lockWindowMs - 10_000) / 1000;
+		const realNow = Temporal.Instant.from("2025-06-01T20:00Z");
+		const startTime = realNow.subtract({
+			milliseconds: lockWindowMs + 10_000,
+		});
 
 		expect(
 			isTrackingLocked({
@@ -764,14 +766,16 @@ describe("Scrim.isTrackingLocked", () => {
 	});
 });
 
-const freeFrom = (userId: number, startsAt: number, endsAt: number) => ({
+const freeFrom = (
+	userId: number,
+	startsAt: Temporal.Instant,
+	endsAt: Temporal.Instant,
+) => ({
 	userId,
 	ranges: [{ startsAt, endsAt }],
 });
 
 describe("Scrim.pickableSlots", () => {
-	const evening = (hours: number) => hours * HOUR;
-
 	test("starts a slot the whole team is free for at its own start", () => {
 		const members = [1, 2, 3, 4].map((userId) =>
 			freeFrom(userId, evening(18), evening(23)),
@@ -857,7 +861,7 @@ describe("Scrim.pickableSlots", () => {
 			tier: "FULL",
 			userIds: [1, 2, 3, 4],
 		});
-		expect(slot.pick.startsAt).toBe(evening(20));
+		expect(slot.pick.startsAt).toEqual(evening(20));
 	});
 
 	test("prefers the longer whole-team span over a later shorter one", () => {
@@ -953,8 +957,11 @@ describe("Scrim.teamPlayers", () => {
 });
 
 describe("Scrim.rosterFit", () => {
-	const evening = (hours: number) => hours * HOUR;
-	const free = (userId: number, startsAt: number, endsAt: number) => ({
+	const free = (
+		userId: number,
+		startsAt: Temporal.Instant,
+		endsAt: Temporal.Instant,
+	) => ({
 		userId,
 		reported: true,
 		ranges: [{ startsAt, endsAt }],
@@ -974,7 +981,7 @@ describe("Scrim.rosterFit", () => {
 			members,
 		});
 
-		expect(fit?.startsAt).toBe(evening(20));
+		expect(fit?.startsAt).toEqual(evening(20));
 		expect(fit?.availableCount).toBe(4);
 		expect(fit?.window).toEqual({
 			startsAt: evening(20),
@@ -989,7 +996,7 @@ describe("Scrim.rosterFit", () => {
 
 		expect(
 			rosterFit({ starts: [evening(18), evening(19)], members })?.startsAt,
-		).toBe(evening(18));
+		).toEqual(evening(18));
 	});
 
 	test("leaves a member free for only part of the scrim out of the count", () => {
@@ -1129,8 +1136,8 @@ describe("Scrim.nextMapIndex", () => {
 describe("Scrim.lastReportedMap", () => {
 	test("returns the reported map with the highest index", () => {
 		const maps = [
-			{ index: 1, reportedAt: 200 },
-			{ index: 0, reportedAt: 300 },
+			{ index: 1, reportedAt: databaseTimestampToInstant(200) },
+			{ index: 0, reportedAt: databaseTimestampToInstant(300) },
 			{ index: 2, reportedAt: null },
 		];
 

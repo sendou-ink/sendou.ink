@@ -29,7 +29,7 @@ import { SendouForm } from "~/form/SendouForm";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import { databaseTimestampToInstant, nextFullHour } from "~/utils/dates";
+import { latest, nextFullHour } from "~/utils/dates";
 import * as mutations from "../api/tournament-match-mutations";
 import * as LeagueScheduling from "../core/LeagueScheduling";
 import {
@@ -103,14 +103,15 @@ function ScheduleBoard(props: {
 		},
 		{ lazy: true },
 	);
-	const candidateTier = (proposedAt: number): PlayableWindowTier | null => {
+	const candidateTier = (
+		proposedAt: Temporal.Instant,
+	): PlayableWindowTier | null => {
 		const windows = playableWindows();
 		if (!windows) return null;
 
 		const set = LeagueScheduling.busyBlock(proposedAt);
-		const covering = windows.filter(
-			(window) =>
-				window.startsAt <= set.startsAt && window.endsAt >= set.endsAt,
+		const covering = windows.filter((window) =>
+			Availability.contains(window, set),
 		);
 		if (covering.some((window) => window.tier === "FULL")) return "FULL";
 		if (covering.length > 0) return "ONE_SHORT";
@@ -228,8 +229,8 @@ function CandidateColumn(props: {
 	isOwn: boolean;
 	canPick: boolean;
 	canReject: boolean;
-	now: number;
-	candidateTier: (proposedAt: number) => PlayableWindowTier | null;
+	now: Temporal.Instant;
+	candidateTier: (proposedAt: Temporal.Instant) => PlayableWindowTier | null;
 }) {
 	const { t } = useTranslation(["tournament"]);
 	const match = useMatch();
@@ -239,7 +240,7 @@ function CandidateColumn(props: {
 	const { formatter: candidateTimeFormatter } = useDateTimeFormat(
 		CANDIDATE_TIME_FORMAT,
 	);
-	const tierOf = (proposedAt: number) =>
+	const tierOf = (proposedAt: Temporal.Instant) =>
 		props.isOwn ? null : props.candidateTier(proposedAt);
 	const someCandidateHasTier = () =>
 		props.proposals.some((proposal) => tierOf(proposal.proposedAt) !== null);
@@ -350,21 +351,17 @@ function CandidateColumn(props: {
 
 function ProposeTimesForm(props: {
 	isReschedule: boolean;
-	isPlayableAt: number | null;
+	isPlayableAt: Temporal.Instant | null;
 	/** The team's candidates still ahead, which the form starts from and a submit replaces. */
-	ownProposedAts: Array<number>;
+	ownProposedAts: Array<Temporal.Instant>;
 }) {
 	const { t } = useTranslation(["tournament"]);
 	const match = useMatch();
 
-	const earliest = () => {
+	const earliestTime = () => {
 		const nextHour = nextFullHour();
-		if (props.isPlayableAt === null) return nextHour;
 
-		const playableAt = databaseTimestampToInstant(props.isPlayableAt);
-		return Temporal.Instant.compare(playableAt, nextHour) > 0
-			? playableAt
-			: nextHour;
+		return props.isPlayableAt ? latest(props.isPlayableAt, nextHour) : nextHour;
 	};
 	const hasProposed = () => props.ownProposedAts.length > 0;
 
@@ -380,9 +377,7 @@ function ProposeTimesForm(props: {
 				mutation={mutations.proposeTimes}
 				defaultValues={{
 					...match.ref(),
-					times: hasProposed()
-						? props.ownProposedAts.map(databaseTimestampToInstant)
-						: [earliest()],
+					times: hasProposed() ? props.ownProposedAts : [earliestTime()],
 				}}
 				submitButtonText={
 					hasProposed()

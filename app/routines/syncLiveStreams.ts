@@ -13,7 +13,6 @@ import { getStreams } from "~/modules/twitch/streams";
 import { hasTwitchEnvVars } from "~/modules/twitch/utils.server";
 import { getLiveStreams as getYoutubeLiveStreams } from "~/modules/youtube/streams";
 import { hasYoutubeEnvVars } from "~/modules/youtube/utils.server";
-import { databaseTimestampNow } from "~/utils/dates";
 import { Routine } from "./routine.server";
 
 const TOURNAMENT_STREAM_SYNC_INTERVAL_MINS = 30;
@@ -121,7 +120,7 @@ async function syncTournamentStreams(liveStreams: LiveStreamRow[]) {
 		liveStreams,
 	);
 
-	const timestamp = databaseTimestampNow();
+	const timestamp = Temporal.Now.instant();
 	await LiveStreamRepository.insertTournamentStreamViewerCounts(
 		tournamentStreams.map((stream) => ({ ...stream, timestamp })),
 	);

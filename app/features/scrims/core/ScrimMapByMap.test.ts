@@ -3,6 +3,7 @@ import type { Tables } from "~/db/tables";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { stagesObj } from "~/modules/in-game-lists/stage-ids";
 import type { StageId } from "~/modules/in-game-lists/types";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import { canUndo, generateNextMap, stats, unionPool } from "./ScrimMapByMap";
 
 type MapRow = Pick<
@@ -157,8 +158,8 @@ describe("ScrimMapByMap.generateNextMap", () => {
 describe("ScrimMapByMap.canUndo", () => {
 	test("returns true for the most recent reported map", () => {
 		const history = [
-			makeMap({ index: 0, reportedAt: 100 }),
-			makeMap({ index: 1, reportedAt: 200 }),
+			makeMap({ index: 0, reportedAt: databaseTimestampToInstant(100) }),
+			makeMap({ index: 1, reportedAt: databaseTimestampToInstant(200) }),
 		];
 
 		expect(canUndo(history[1], history)).toBe(true);
@@ -171,8 +172,8 @@ describe("ScrimMapByMap.canUndo", () => {
 
 	test("returns false for a non-latest reported map", () => {
 		const history = [
-			makeMap({ index: 0, reportedAt: 100 }),
-			makeMap({ index: 1, reportedAt: 200 }),
+			makeMap({ index: 0, reportedAt: databaseTimestampToInstant(100) }),
+			makeMap({ index: 1, reportedAt: databaseTimestampToInstant(200) }),
 		];
 		expect(canUndo(history[0], history)).toBe(false);
 	});
@@ -183,8 +184,8 @@ describe("ScrimMapByMap.canUndo", () => {
 
 	test("returns true when an unreported next map exists after the latest reported", () => {
 		const history = [
-			makeMap({ index: 0, reportedAt: 100 }),
-			makeMap({ index: 1, reportedAt: 200 }),
+			makeMap({ index: 0, reportedAt: databaseTimestampToInstant(100) }),
+			makeMap({ index: 1, reportedAt: databaseTimestampToInstant(200) }),
 			makeMap({ index: 2, reportedAt: null }),
 		];
 
@@ -199,21 +200,21 @@ describe("ScrimMapByMap.stats", () => {
 			mode: "SZ",
 			stageId: stagesObj.SCORCH_GORGE,
 			winnerSide: "ALPHA",
-			reportedAt: 100,
+			reportedAt: databaseTimestampToInstant(100),
 		}),
 		makeMap({
 			index: 1,
 			mode: "SZ",
 			stageId: stagesObj.MAKOMART,
 			winnerSide: "BRAVO",
-			reportedAt: 200,
+			reportedAt: databaseTimestampToInstant(200),
 		}),
 		makeMap({
 			index: 2,
 			mode: "TC",
 			stageId: stagesObj.MAKOMART,
 			winnerSide: "ALPHA",
-			reportedAt: 300,
+			reportedAt: databaseTimestampToInstant(300),
 		}),
 		makeMap({
 			index: 3,

@@ -4,6 +4,7 @@ import type {
 	MemberRoleType,
 } from "~/features/team/team-constants";
 import { isSupporter } from "~/modules/permissions/utils";
+import { isAfter, isBefore } from "~/utils/dates";
 import { SHORT_NANOID_LENGTH } from "~/utils/id";
 import { mySlugify } from "~/utils/slugify";
 import type * as TeamRepository from "./TeamRepository.server";
@@ -144,7 +145,7 @@ export function getMemberRoleType(member: {
 
 /** Participants of the result who were neither a current member nor a member at the time of the result. */
 export function subsOfResult<T extends { id: number }>(
-	result: { participants: Array<T>; startsAt: number },
+	result: { participants: Array<T>; startsAt: Temporal.Instant },
 	members: Array<Pick<Tables["TeamMember"], "userId" | "createdAt" | "leftAt">>,
 ) {
 	const currentMembers = members.filter((member) => !member.leftAt);
@@ -156,9 +157,9 @@ export function subsOfResult<T extends { id: number }>(
 			pastMembers.some(
 				(member) =>
 					member.userId === cur.id &&
-					member.createdAt < result.startsAt &&
+					isBefore(member.createdAt, result.startsAt) &&
 					member.leftAt &&
-					member.leftAt > result.startsAt,
+					isAfter(member.leftAt, result.startsAt),
 			)
 		) {
 			return acc;

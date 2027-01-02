@@ -5,7 +5,6 @@ import * as FriendshipFactory from "~/db/seed/factories/FriendshipFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentLFGTeamFactory from "~/db/seed/factories/TournamentLFGTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import * as FriendRepository from "./FriendRepository.server";
 
@@ -385,7 +384,7 @@ describe("findByUserIdWithActivity", () => {
 		const friendRow = result.find((r) => r.id === users.id(2));
 		expect(friendRow).toBeDefined();
 		expect(friendRow!.friendshipId).toBeTypeOf("number");
-		expect(friendRow!.friendshipCreatedAt).toBeTypeOf("number");
+		expect(friendRow!.friendshipCreatedAt).toBeInstanceOf(Temporal.Instant);
 	});
 
 	test("returns empty array when user has no friends or team members", async () => {
@@ -408,10 +407,8 @@ describe("findByUserIdWithActivity", () => {
 		const tournament = await TournamentFactory.create({
 			authorId: users.id(3),
 			name: "Looking Cup",
-			startTimes: [dateToDatabaseTimestamp(startsAt)],
-			regClosesAt: regClosesAt
-				? dateToDatabaseTimestamp(regClosesAt)
-				: undefined,
+			startTimes: [startsAt.toTemporalInstant()],
+			regClosesAt: regClosesAt ? regClosesAt.toTemporalInstant() : undefined,
 		});
 		await TournamentLFGTeamFactory.create({
 			tournamentId: tournament.id,

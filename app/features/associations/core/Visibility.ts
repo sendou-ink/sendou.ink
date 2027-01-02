@@ -2,7 +2,6 @@
  * Who sees content limited to an audience (scrim posts, lobbies): an association, friends or a Plus
  * tier, optionally widening at a later time when nobody was found. Stored as `ContentVisibility` rows.
  */
-import { instantToSeconds } from "~/db/database-time";
 import type { Tables } from "~/db/tables";
 import type {
 	AssociationIdentifier,
@@ -23,7 +22,7 @@ export type VisibilityRow = Pick<
  */
 export function toRows(
 	visibility: AssociationVisibility | null,
-	{ createdAt, ownerId }: { createdAt: number; ownerId: number },
+	{ createdAt, ownerId }: { createdAt: Temporal.Instant; ownerId: number },
 ): VisibilityRow[] {
 	if (!visibility) {
 		return [audienceRow({ identifier: null, visibleFrom: createdAt, ownerId })];
@@ -51,7 +50,7 @@ function audienceRow({
 	ownerId,
 }: {
 	identifier: AssociationIdentifier | null;
-	visibleFrom: number;
+	visibleFrom: Temporal.Instant;
 	ownerId: number;
 }): VisibilityRow {
 	const row: VisibilityRow = {
@@ -91,7 +90,7 @@ export function fromForm({
 		notFoundInstructions: notFoundVisibility.at
 			? [
 					{
-						at: instantToSeconds(notFoundVisibility.at),
+						at: notFoundVisibility.at,
 						forAssociation:
 							notFoundVisibility.forAssociation !== "PUBLIC"
 								? notFoundVisibility.forAssociation
@@ -104,13 +103,13 @@ export function fromForm({
 
 /**
  * Maps stored `ContentVisibility` rows, in the order they come into effect, back to the values of the
- * visibility form fields: the inverse of `toRows` after `fromForm`. The "not found" step's `at` is a database
- * timestamp. Rows of content seen only through its share link (none) can't be told apart here.
+ * visibility form fields: the inverse of `toRows` after `fromForm`. Rows of content seen only
+ * through its share link (none) can't be told apart here.
  */
 export function toForm(rows: VisibilityRow[]): {
 	baseVisibility: FormAssociationIdentifier;
 	notFoundVisibility: {
-		at: number | null;
+		at: Temporal.Instant | null;
 		forAssociation: FormAssociationIdentifier;
 	};
 } {

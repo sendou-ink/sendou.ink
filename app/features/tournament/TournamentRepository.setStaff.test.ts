@@ -53,11 +53,11 @@ describe("TournamentRepository.setStaff", () => {
 		});
 		const after = await staffCreatedAtOf(tournament.id);
 
-		expect(after.get(originalStafferId())).toBe(
+		expect(after.get(originalStafferId())).toEqual(
 			before.get(originalStafferId()),
 		);
-		expect(after.get(addedStafferId())).toBeGreaterThan(
-			before.get(originalStafferId())!,
+		expect(after.get(addedStafferId())!.epochMilliseconds).toBeGreaterThan(
+			before.get(originalStafferId())!.epochMilliseconds,
 		);
 	});
 });

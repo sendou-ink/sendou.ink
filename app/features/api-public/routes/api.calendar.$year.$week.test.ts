@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import * as CalendarEventFactory from "~/db/seed/factories/CalendarEventFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { callHandler } from "~/utils/Test";
 import type { GetCalendarWeekResponse } from "../schema";
 import { GET } from "./api.calendar.$year.$week";
@@ -21,7 +20,7 @@ describe("GET /api/calendar/:year/:week", () => {
 		// between ISO weeks 2 and 3 of 2025
 		await CalendarEventFactory.create({
 			authorId: user.id,
-			startTimes: [dateToDatabaseTimestamp(new Date("2025-01-13T00:00:00Z"))],
+			startTimes: [Temporal.Instant.from("2025-01-13T00:00:00Z")],
 		});
 
 		const weekTwoEvents = await fetchWeek(2025, 2);

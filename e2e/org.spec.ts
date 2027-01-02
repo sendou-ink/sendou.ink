@@ -1,8 +1,7 @@
-import { addHours, subHours, subMonths } from "date-fns";
+import { addHours, subMonths } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { ESTABLISHED_ORG } from "~/features/tournament-organization/tournament-organization-constants";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	expect,
 	impersonate,
@@ -192,7 +191,7 @@ test.describe("Tournament Organization", () => {
 				authorId: ADMIN_ID,
 				name: TOURNAMENT_NAME,
 				organizationId: org.id,
-				startTimes: [dateToDatabaseTimestamp(lastMonth)],
+				startTimes: [lastMonth.toTemporalInstant()],
 			},
 			{ teamRosters },
 		);
@@ -238,7 +237,7 @@ test.describe("Tournament Organization", () => {
 				authorId: NZAP_TEST_ID,
 				name: TOURNAMENT_NAME,
 				organizationId: org.id,
-				startTimes: [dateToDatabaseTimestamp(subHours(new Date(), 2))],
+				startTimes: [Temporal.Now.instant().subtract({ hours: 2 })],
 			},
 			{ teamRosters, playedOut: "all" },
 		);

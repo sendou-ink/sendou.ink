@@ -1,23 +1,10 @@
 /**
- * Time ranges of reported availability as absolute timestamps: the weeks they are reported for as a
+ * Time ranges of reported availability as absolute times: the weeks they are reported for as a
  * timezone sees them, the range arithmetic taking commitments out of them, how one person fits an
  * event's window and the windows enough members of a roster are free for together.
  */
-import { TZDate } from "@date-fns/tz";
-import {
-	addWeeks,
-	format,
-	getISOWeek,
-	isMonday,
-	isSunday,
-	startOfWeek,
-} from "date-fns";
 import * as R from "remeda";
-import {
-	databaseTimestampToJavascriptTimestamp,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
-import { invariant } from "~/utils/invariant";
+import { earliest, isAfter, isBefore, latest } from "~/utils/dates";
 import { AVAILABILITY } from "../availability-constants";
 import type {
 	BusyBlock,
@@ -27,60 +14,72 @@ import type {
 	WindowAvailability,
 } from "../availability-types";
 
-const MINUTE_IN_SECONDS = 60;
+const MINUTE_MS = 60 * 1000;
+
+const MONDAY = 1;
+const SUNDAY = 7;
 
 /**
- * Database timestamp of the Monday 00:00 starting the week `date` falls in, as seen in `timezone`,
- * or of the week `weekOffset` weeks away from it.
+ * The Monday 00:00 starting the week `time` falls in, as seen in `timezone`, or the week
+ * `weekOffset` weeks away from it.
  */
-export function weekStartsAt(date: Date, timezone: string, weekOffset = 0) {
-	return weekRange(date, timezone, weekOffset).startsAt;
+export function weekStartsAt(
+	time: Temporal.Instant,
+	timezone: string,
+	weekOffset = 0,
+) {
+	return weekRange(time, timezone, weekOffset).startsAt;
 }
 
 /**
- * The week `date` falls in, or the week `weekOffset` weeks away from it, `endsAt` being the next
+ * The week `time` falls in, or the week `weekOffset` weeks away from it, `endsAt` being the next
  * Monday 00:00. Not always 7×24h: a week with a DST transition is an hour shorter or longer, which
- * is why the offset is counted in calendar weeks of `timezone` and not added to `date` beforehand.
+ * is why the offset is counted in calendar weeks of `timezone` and not added to `time` beforehand.
  */
 export function weekRange(
-	date: Date,
+	time: Temporal.Instant,
 	timezone: string,
 	weekOffset = 0,
 ): TimeRange {
-	const zoned = new TZDate(date.getTime(), timezone);
-	const start = addWeeks(startOfWeek(zoned, { weekStartsOn: 1 }), weekOffset);
+	const day = time.toZonedDateTimeISO(timezone).toPlainDate();
+	const monday = day
+		.subtract({ days: day.dayOfWeek - 1 })
+		.add({ weeks: weekOffset });
 
 	return {
-		startsAt: dateToDatabaseTimestamp(start),
-		endsAt: dateToDatabaseTimestamp(addWeeks(start, 1)),
+		startsAt: monday.toZonedDateTime(timezone).toInstant(),
+		endsAt: monday.add({ weeks: 1 }).toZonedDateTime(timezone).toInstant(),
 	};
 }
 
-/** Whether `date` falls on the first day of its week (Monday), as the week is seen in `timezone`. */
-export function isFirstDayOfWeek(date: Date, timezone: string) {
-	return isMonday(new TZDate(date.getTime(), timezone));
+/** Whether `time` falls on a Monday in `timezone`. */
+export function isFirstDayOfWeek(time: Temporal.Instant, timezone: string) {
+	return time.toZonedDateTimeISO(timezone).dayOfWeek === MONDAY;
 }
 
-/** Whether `date` falls on the last day of its week (Sunday), as the week is seen in `timezone`. */
-export function isLastDayOfWeek(date: Date, timezone: string) {
-	return isSunday(new TZDate(date.getTime(), timezone));
+/** Whether `time` falls on a Sunday in `timezone`. */
+export function isLastDayOfWeek(time: Temporal.Instant, timezone: string) {
+	return time.toZonedDateTimeISO(timezone).dayOfWeek === SUNDAY;
 }
 
-/** ISO week number of the week the timestamp falls in, as seen in `timezone`. */
-export function isoWeekNumber(timestamp: number, timezone: string) {
-	return getISOWeek(inTimezone(timestamp, timezone));
+/** ISO week number of the week the time falls in, as seen in `timezone`. */
+export function isoWeekNumber(time: Temporal.Instant, timezone: string) {
+	return time.toZonedDateTimeISO(timezone).weekOfYear!;
 }
 
 /** Whether the two week starts name the same week: closer than timezones can set them apart (hours, never days). */
-export function isSameWeek(weekStart: number, rangeStartsAt: number) {
+export function isSameWeek(
+	weekStart: Temporal.Instant,
+	rangeStartsAt: Temporal.Instant,
+) {
 	return (
-		Math.abs(weekStart - rangeStartsAt) <
-		AVAILABILITY.WEEK_MATCH_MAX_DISTANCE_SECONDS
+		Math.abs(weekStart.epochMilliseconds - rangeStartsAt.epochMilliseconds) <
+		AVAILABILITY.WEEK_MATCH_MAX_DISTANCE_SECONDS * 1000
 	);
 }
 
-/** Database timestamp of `date` (`YYYY-MM-DD`) at `time` (`HH:mm`) in `timezone`. */
-export function localToTimestamp({
+/** `date` (`YYYY-MM-DD`) at `time` (`HH:mm`) in `timezone`. */
+export function localToInstant({
 	date,
 	time,
 	timezone,
@@ -89,29 +88,17 @@ export function localToTimestamp({
 	time: string;
 	timezone: string;
 }) {
-	const [year, month, day] = date.split("-").map(Number);
-	const [hours, minutes] = time.split(":").map(Number);
-
-	invariant(
-		[year, month, day, hours, minutes].every((part) => Number.isFinite(part)),
-		`Malformed local time: ${date} ${time}`,
-	);
-
-	return dateToDatabaseTimestamp(
-		new TZDate(year, month - 1, day, hours, minutes, 0, timezone),
-	);
+	return Temporal.PlainDate.from(date)
+		.toZonedDateTime({ timeZone: timezone, plainTime: time })
+		.toInstant();
 }
 
 /**
- * `YYYY-MM-DD` of the timestamp in `timezone`. A slot's day depends on who is looking,
- * so it is always resolved from the timestamp, never from the day its author entered it on.
+ * `YYYY-MM-DD` of the time in `timezone`. A slot's day depends on who is looking,
+ * so it is always resolved from the time, never from the day its author entered it on.
  */
-export function dateInTimezone(timestamp: number, timezone: string) {
-	return format(inTimezone(timestamp, timezone), "yyyy-MM-dd");
-}
-
-export function timeInTimezone(timestamp: number, timezone: string) {
-	return format(inTimezone(timestamp, timezone), "HH:mm");
+export function dateInTimezone(time: Temporal.Instant, timezone: string) {
+	return time.toZonedDateTimeISO(timezone).toPlainDate().toString();
 }
 
 /**
@@ -128,29 +115,31 @@ export function dateAcrossTimezones({
 	to: string;
 }) {
 	return dateInTimezone(
-		localToTimestamp({ date, time: "12:00", timezone: from }),
+		localToInstant({ date, time: "12:00", timezone: from }),
 		to,
 	);
 }
 
 /** Whether the two ranges share any time at all. Ranges that merely touch do not overlap. */
 export function overlaps(one: TimeRange, other: TimeRange) {
-	return one.startsAt < other.endsAt && other.startsAt < one.endsAt;
+	return (
+		isBefore(one.startsAt, other.endsAt) && isBefore(other.startsAt, one.endsAt)
+	);
 }
 
 /** The ranges sorted and merged so that no two overlap or touch. Empty ranges are dropped. */
 export function normalize(ranges: Array<TimeRange>): Array<TimeRange> {
 	const sorted = R.sortBy(
-		ranges.filter((range) => range.endsAt > range.startsAt),
-		(range) => range.startsAt,
+		ranges.filter((range) => isAfter(range.endsAt, range.startsAt)),
+		(range) => range.startsAt.epochMilliseconds,
 	);
 
 	const merged: Array<TimeRange> = [];
 	for (const range of sorted) {
 		const previous = merged[merged.length - 1];
 
-		if (previous && range.startsAt <= previous.endsAt) {
-			previous.endsAt = Math.max(previous.endsAt, range.endsAt);
+		if (previous && !isAfter(range.startsAt, previous.endsAt)) {
+			previous.endsAt = latest(previous.endsAt, range.endsAt);
 		} else {
 			merged.push({ ...range });
 		}
@@ -175,10 +164,10 @@ export function subtract(
 				continue;
 			}
 
-			if (range.startsAt < block.startsAt) {
+			if (isBefore(range.startsAt, block.startsAt)) {
 				next.push({ startsAt: range.startsAt, endsAt: block.startsAt });
 			}
-			if (range.endsAt > block.endsAt) {
+			if (isAfter(range.endsAt, block.endsAt)) {
 				next.push({ startsAt: block.endsAt, endsAt: range.endsAt });
 			}
 		}
@@ -195,10 +184,10 @@ export function clip(
 	window: TimeRange,
 ): Array<TimeRange> {
 	return normalize(ranges).flatMap((range) => {
-		const startsAt = Math.max(range.startsAt, window.startsAt);
-		const endsAt = Math.min(range.endsAt, window.endsAt);
+		const startsAt = latest(range.startsAt, window.startsAt);
+		const endsAt = earliest(range.endsAt, window.endsAt);
 
-		return endsAt > startsAt ? [{ startsAt, endsAt }] : [];
+		return isAfter(endsAt, startsAt) ? [{ startsAt, endsAt }] : [];
 	});
 }
 
@@ -229,10 +218,7 @@ export function availabilityInWindow({
 	);
 	if (overlapping.length === 0) return { status: "unavailable" };
 
-	const covers = overlapping.some(
-		(range) =>
-			range.startsAt <= window.startsAt && range.endsAt >= window.endsAt,
-	);
+	const covers = overlapping.some((range) => contains(range, window));
 
 	return covers
 		? { status: "available", ranges: overlapping }
@@ -254,22 +240,19 @@ export function playableWindows({
 	minDurationMinutes?: number;
 }): Array<PlayableWindow> {
 	const segments = availabilitySegments(members);
-	const minDuration = minDurationMinutes * MINUTE_IN_SECONDS;
+	const isLongEnough = (window: TimeRange) =>
+		durationMinutes(window) >= minDurationMinutes;
 
 	const full = maximalWindows({ segments, threshold: minPlayers }).filter(
-		(window) => window.endsAt - window.startsAt >= minDuration,
+		isLongEnough,
 	);
 
 	const oneShort =
 		minPlayers - 1 > 0
 			? maximalWindows({ segments, threshold: minPlayers - 1 }).filter(
 					(window) =>
-						window.endsAt - window.startsAt >= minDuration &&
-						!full.some(
-							(fullWindow) =>
-								fullWindow.startsAt >= window.startsAt &&
-								fullWindow.endsAt <= window.endsAt,
-						),
+						isLongEnough(window) &&
+						!full.some((fullWindow) => contains(window, fullWindow)),
 				)
 			: [];
 
@@ -293,21 +276,18 @@ export function availabilitySegments(members: Array<MemberAvailability>) {
 		normalized.flatMap((member) =>
 			member.ranges.flatMap((range) => [range.startsAt, range.endsAt]),
 		),
-		R.unique(),
-		R.sortBy((timestamp) => timestamp),
+		R.uniqueBy((time) => time.epochMilliseconds),
+		R.sortBy((time) => time.epochMilliseconds),
 	);
 
 	return boundaries.slice(0, -1).map((startsAt, index) => {
-		const endsAt = boundaries[index + 1];
+		const segment = { startsAt, endsAt: boundaries[index + 1] };
 
 		return {
-			startsAt,
-			endsAt,
+			...segment,
 			userIds: normalized
 				.filter((member) =>
-					member.ranges.some(
-						(range) => range.startsAt <= startsAt && range.endsAt >= endsAt,
-					),
+					member.ranges.some((range) => contains(range, segment)),
 				)
 				.map((member) => member.userId),
 		};
@@ -333,7 +313,7 @@ function maximalWindows({
 		let end = index;
 		while (end + 1 < segments.length) {
 			const next = segments[end + 1];
-			if (next.startsAt !== segments[end].endsAt) break;
+			if (!next.startsAt.equals(segments[end].endsAt)) break;
 
 			const shared = userIds.filter((userId) => next.userIds.includes(userId));
 			if (shared.length < threshold) break;
@@ -344,7 +324,7 @@ function maximalWindows({
 
 		const endsAt = segments[end].endsAt;
 		const previous = windows[windows.length - 1];
-		if (previous && previous.endsAt >= endsAt) continue;
+		if (previous && !isBefore(previous.endsAt, endsAt)) continue;
 
 		windows.push({ startsAt: segment.startsAt, endsAt, userIds });
 	}
@@ -352,9 +332,17 @@ function maximalWindows({
 	return windows;
 }
 
-function inTimezone(timestamp: number, timezone: string) {
-	return new TZDate(
-		databaseTimestampToJavascriptTimestamp(timestamp),
-		timezone,
+export function durationMinutes(range: TimeRange) {
+	return (
+		(range.endsAt.epochMilliseconds - range.startsAt.epochMilliseconds) /
+		MINUTE_MS
+	);
+}
+
+/** Whether `inner` is fully inside `outer`, sharing an edge included. */
+export function contains(outer: TimeRange, inner: TimeRange) {
+	return (
+		!isAfter(outer.startsAt, inner.startsAt) &&
+		!isBefore(outer.endsAt, inner.endsAt)
 	);
 }

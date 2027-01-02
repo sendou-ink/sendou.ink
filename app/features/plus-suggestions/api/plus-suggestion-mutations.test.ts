@@ -1,12 +1,10 @@
-import { subHours } from "date-fns";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as PlusSuggestionFactory from "~/db/seed/factories/PlusSuggestionFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import {
 	nextNonCompletedVoting,
-	rangeToMonthYear,
+	votingMonthOf,
 } from "~/features/plus-voting/core";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { callMutationAnswer } from "~/utils/Test";
 import * as PlusSuggestionRepository from "../PlusSuggestionRepository.server";
@@ -41,12 +39,12 @@ describe("editSuggestion and deleteSuggestionEntry", () => {
 		}) as Promise<Response>;
 
 	const entryTextsNow = async () => {
-		const voting = nextNonCompletedVoting(new Date());
+		const voting = nextNonCompletedVoting();
 		invariant(voting, "No upcoming voting");
 
-		const suggestions = await PlusSuggestionRepository.findAllByMonth(
-			rangeToMonthYear(voting),
-		);
+		const suggestions = await PlusSuggestionRepository.findAllByMonth({
+			votingMonth: votingMonthOf(voting),
+		});
 
 		return suggestions.flatMap((suggestion) =>
 			suggestion.entries.map((entry) => entry.text),
@@ -68,13 +66,13 @@ describe("editSuggestion and deleteSuggestionEntry", () => {
 			authorId: suggesterId(),
 			suggestedId: candidateId(),
 			text: SUGGESTION_TEXT,
-			createdAt: dateToDatabaseTimestamp(subHours(new Date(), 2)),
+			createdAt: Temporal.Now.instant().subtract({ hours: 2 }),
 		});
 		const comment = await PlusSuggestionFactory.create({
 			authorId: commenterId(),
 			suggestedId: candidateId(),
 			text: COMMENT_TEXT,
-			createdAt: dateToDatabaseTimestamp(subHours(new Date(), 1)),
+			createdAt: Temporal.Now.instant().subtract({ hours: 1 }),
 		});
 		suggestionId = suggestion.id;
 		commentId = comment.id;

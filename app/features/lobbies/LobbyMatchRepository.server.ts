@@ -6,7 +6,6 @@ import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as ScannerIngestRepository from "~/features/scanner-ingest/ScannerIngestRepository.server";
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
 import type { ModeWithStage } from "~/modules/in-game-lists/types";
-import { databaseTimestampNow } from "~/utils/dates";
 import { commonUserSelect, jsonArrayFrom } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
 import type { Unwrapped } from "~/utils/types";
@@ -246,7 +245,7 @@ export function reportGame({
 			.updateTable("LobbyGame")
 			.set({
 				winnerSide,
-				reportedAt: databaseTimestampNow(),
+				reportedAt: Temporal.Now.instant(),
 				reportedByUserId: userId,
 			})
 			.where("LobbyGame.setId", "=", setId)
@@ -332,7 +331,7 @@ export function disputeSet({
 
 		await trx
 			.updateTable("LobbySet")
-			.set({ disputedAt: databaseTimestampNow() })
+			.set({ disputedAt: Temporal.Now.instant() })
 			.where("LobbySet.id", "=", setId)
 			.execute();
 
@@ -369,7 +368,7 @@ export async function endLeftSet(
 		.updateTable("LobbySet")
 		.set(
 			isDecided
-				? { confirmedAt: databaseTimestampNow() }
+				? { confirmedAt: Temporal.Now.instant() }
 				: { forfeitingSide: side },
 		)
 		.where("LobbySet.id", "=", setId)
@@ -385,7 +384,7 @@ export function insertReadyCheck({
 	userIds,
 }: {
 	lobbyId: number;
-	expiresAt: number;
+	expiresAt: Temporal.Instant;
 	userIds: number[];
 }) {
 	return db.transaction().execute(async (trx) => {
@@ -421,7 +420,7 @@ export async function confirmReadyChecks({
 	lobbyId: number;
 	userId: number;
 }) {
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
 
 	return db.transaction().execute(async (trx) => {
 		const checks = await trx
@@ -471,7 +470,7 @@ function confirmShownResult(
 
 		await trx
 			.updateTable("LobbySet")
-			.set({ confirmedAt: databaseTimestampNow(), confirmedByUserId: userId })
+			.set({ confirmedAt: Temporal.Now.instant(), confirmedByUserId: userId })
 			.where("LobbySet.id", "=", setId)
 			.execute();
 

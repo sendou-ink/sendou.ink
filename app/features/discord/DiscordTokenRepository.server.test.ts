@@ -3,6 +3,8 @@ import * as DiscordTokenFactory from "~/db/seed/factories/DiscordTokenFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as DiscordTokenRepository from "./DiscordTokenRepository.server";
 
+const EXPIRES_AT = Temporal.Instant.from("2027-01-01T00:00:00Z");
+
 const users = UserFactory.pool();
 
 beforeEach(async () => {
@@ -17,13 +19,13 @@ describe("DiscordTokenRepository.upsert", () => {
 			userId: users.id(1),
 			accessToken: "new-access",
 			refreshToken: "new-refresh",
-			expiresAt: 123,
+			expiresAt: EXPIRES_AT,
 		});
 
 		expect(await DiscordTokenRepository.findByUserId(users.id(1))).toEqual({
 			accessToken: "new-access",
 			refreshToken: "new-refresh",
-			expiresAt: 123,
+			expiresAt: EXPIRES_AT,
 		});
 		expect(await DiscordTokenRepository.findAllUserIds()).toEqual([
 			users.id(1),

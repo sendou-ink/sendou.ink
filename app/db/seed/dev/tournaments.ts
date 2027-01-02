@@ -1,12 +1,5 @@
 import { TZDate } from "@date-fns/tz";
-import {
-	addDays,
-	addHours,
-	addMinutes,
-	addWeeks,
-	sub,
-	subWeeks,
-} from "date-fns";
+import { addDays, addHours, addWeeks, sub, subWeeks } from "date-fns";
 import type {
 	CastAccount,
 	TeamPickSettings,
@@ -22,11 +15,7 @@ import * as LeagueScheduling from "~/features/tournament-match/core/LeagueSchedu
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-	dateToYYYYMMDD,
-} from "~/utils/dates";
+import { dateToYYYYMMDD, instantToDate } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { NZAP_YOUTUBE_ID } from "../constants";
 import { faker, unique } from "../core/faker";
@@ -261,7 +250,7 @@ export type SeededTournaments = {
 	regOpen: {
 		id: number;
 		name: string;
-		startsAt: number;
+		startsAt: Temporal.Instant;
 		/** The roster the admin registered on. */
 		memberUserIds: number[];
 	};
@@ -382,7 +371,7 @@ export async function seedTestTournament(users: SeededUsers) {
 	const tournament = await TournamentFactory.create({
 		name: "Format Test",
 		authorId: users.adminId,
-		startTimes: [dateToDatabaseTimestamp(addMinutes(new Date(), 30))],
+		startTimes: [Temporal.Now.instant().add({ minutes: 30 })],
 		mapPickingStyle: "AUTO",
 		teamPick: RANKED_MODES_TEAM_PICK,
 		bracketProgression: SWISS_TO_SINGLE_ELIMINATION,
@@ -413,7 +402,7 @@ async function seedInTheZone({
 	trophies,
 }: Ctx & { teams: SeededTeams; trophies: SeededTrophies }) {
 	const name = nameFor("In The Zone");
-	const startsAt = dateToDatabaseTimestamp(daysFromNow(2));
+	const startsAt = daysFromNow(2).toTemporalInstant();
 
 	const tournament = await TournamentFactory.create({
 		name,
@@ -480,7 +469,7 @@ async function seedPaddlingPool({ users, organizations, rosters }: Ctx) {
 			authorId: users.adminId,
 			organizationId: organizations[0]?.id,
 			avatarImgId: await validatedLogoImgId("paddling-pool.png", users.adminId),
-			startTimes: [dateToDatabaseTimestamp(hoursAgo(1))],
+			startTimes: [hoursAgo(1).toTemporalInstant()],
 			mapPickingStyle: "AUTO",
 			teamPick: PADDLING_POOL_TEAM_PICK,
 			mapPoolMaps: PADDLING_POOL_MAP_POOL,
@@ -525,7 +514,7 @@ async function seedLowInk({ users, rosters }: Ctx) {
 	const tournament = await TournamentFactory.create({
 		name: nameFor("Low Ink"),
 		authorId: users.adminId,
-		startTimes: [dateToDatabaseTimestamp(hoursAgo(4))],
+		startTimes: [hoursAgo(4).toTemporalInstant()],
 		mapPickingStyle: "TO",
 		mapPoolMaps: toSetMapPool(),
 		bracketProgression: SWISS_TO_SINGLE_ELIMINATION,
@@ -553,7 +542,7 @@ async function seedSwimOrSink({ users, rosters }: Ctx) {
 			name: nameFor("Swim or Sink"),
 			authorId: users.adminId,
 			avatarImgId: await validatedLogoImgId("swim-or-sink.png", users.adminId),
-			startTimes: [dateToDatabaseTimestamp(hoursAgo(1))],
+			startTimes: [hoursAgo(1).toTemporalInstant()],
 			mapPickingStyle: "TO",
 			mapPoolMaps: toSetMapPool(),
 			bracketProgression: ROUND_ROBIN_TO_SINGLE_ELIMINATION,
@@ -595,7 +584,7 @@ async function seedInkArena({ users, rosters }: Ctx) {
 	const tournament = await TournamentFactory.create({
 		name: nameFor("Ink Arena"),
 		authorId: users.adminId,
-		startTimes: [dateToDatabaseTimestamp(hoursAgo(2))],
+		startTimes: [hoursAgo(2).toTemporalInstant()],
 		mapPickingStyle: "TO",
 		mapPoolMaps: toSetMapPool(),
 		bracketProgression: DOUBLE_ELIMINATION,
@@ -658,13 +647,11 @@ async function seedSouthernSplash({ users, rosters }: Ctx) {
 		name: nameFor("Southern Splash"),
 		authorId: users.adminId,
 		startTimes: [
-			dateToDatabaseTimestamp(
-				venueWallClock({
-					daysAhead: 7,
-					hour: 10,
-					timeZone: "Australia/Melbourne",
-				}),
-			),
+			venueWallClock({
+				daysAhead: 7,
+				hour: 10,
+				timeZone: "Australia/Melbourne",
+			}).toTemporalInstant(),
 		],
 		mapPickingStyle: "TO",
 		mapPoolMaps: toSetMapPool(),
@@ -713,8 +700,8 @@ async function seedLuti({
 	seriesLogoImgIds,
 }: Ctx & { seriesLogoImgIds: Map<string, number> }) {
 	const now = new Date();
-	const thisMonday = databaseTimestampToDate(
-		Availability.weekStartsAt(now, "UTC"),
+	const thisMonday = instantToDate(
+		Availability.weekStartsAt(now.toTemporalInstant(), "UTC"),
 	);
 	const roundMonday = (roundNumber: number) =>
 		addWeeks(thisMonday, roundNumber - LUTI_CURRENT_ROUND);
@@ -733,8 +720,8 @@ async function seedLuti({
 				TOURNAMENT_NAME_STEMS[2],
 				users.adminId,
 			),
-			startTimes: [dateToDatabaseTimestamp(startsAt)],
-			regClosesAt: dateToDatabaseTimestamp(subWeeks(startsAt, 1)),
+			startTimes: [startsAt.toTemporalInstant()],
+			regClosesAt: subWeeks(startsAt, 1).toTemporalInstant(),
 			mapPickingStyle: "TO",
 			mapPoolMaps: toSetMapPool(),
 			bracketProgression: lutiProgression(),
@@ -863,10 +850,8 @@ async function seedLuti({
 	}
 
 	const at = (daysFromMonday: number, hour: number) =>
-		dateToDatabaseTimestamp(
-			addHours(addDays(thisMonday, daysFromMonday), hour),
-		);
-	const nowAt = dateToDatabaseTimestamp(now);
+		addHours(addDays(thisMonday, daysFromMonday), hour).toTemporalInstant();
+	const nowAt = now.toTemporalInstant();
 	const streamerUserIds: number[] = [];
 
 	// Division X: every set scheduled, one of them live right now
@@ -877,21 +862,19 @@ async function seedLuti({
 	);
 	await TournamentMatchScheduleFactory.schedule({
 		matchId: xLive.id,
-		scheduledAt: nowAt - 10 * 60,
+		scheduledAt: nowAt.subtract({ minutes: 10 }),
 	});
 	streamerUserIds.push(memberIdsOf(teamIdsOf(xLive)[0])[1]);
 	await TournamentMatchScheduleFactory.schedule({
 		matchId: xAdmin.id,
-		scheduledAt: dateToDatabaseTimestamp(
-			new Date(
-				Date.UTC(
-					now.getUTCFullYear(),
-					now.getUTCMonth(),
-					now.getUTCDate() + 1,
-					19,
-				),
+		scheduledAt: new Date(
+			Date.UTC(
+				now.getUTCFullYear(),
+				now.getUTCMonth(),
+				now.getUTCDate() + 1,
+				19,
 			),
-		),
+		).toTemporalInstant(),
 	});
 	await TournamentMatchScheduleFactory.schedule({
 		matchId: xLater.id,
@@ -939,14 +922,14 @@ async function seedLuti({
 	if (liveSet) {
 		await TournamentMatchScheduleFactory.schedule({
 			matchId: liveSet.id,
-			scheduledAt: nowAt - 5 * 60,
+			scheduledAt: nowAt.subtract({ minutes: 5 }),
 		});
 		streamerUserIds.push(memberIdsOf(teamIdsOf(liveSet)[1])[0]);
 	}
 	if (castSet) {
 		await TournamentMatchScheduleFactory.schedule({
 			matchId: castSet.id,
-			scheduledAt: nowAt + 26 * 60 * 60,
+			scheduledAt: nowAt.add({ hours: 26 }),
 		});
 		await TournamentFactory.castMatch({
 			tournamentId: tournament.id,
@@ -997,7 +980,7 @@ async function seedSuperjump({ users, rosters }: Ctx) {
 	const tournament = await TournamentFactory.create({
 		name: nameFor("Superjump"),
 		authorId: users.adminId,
-		startTimes: [dateToDatabaseTimestamp(hoursAgo(3))],
+		startTimes: [hoursAgo(3).toTemporalInstant()],
 		mapPickingStyle: "TO",
 		mapPoolMaps: toSetMapPool(),
 		bracketProgression: DOUBLE_ELIMINATION_GROUPS_WITH_REDEMPTION_AND_TOP_CUT,
@@ -1088,7 +1071,7 @@ async function seedHistoricalTournaments({
 				name: nameFor(stem.name),
 				avatarImgId: await seriesLogoImgId(seriesLogoImgIds, stem, authorId),
 				authorId,
-				startTimes: [dateToDatabaseTimestamp(startsAt)],
+				startTimes: [startsAt.toTemporalInstant()],
 				mapPickingStyle: "AUTO",
 				teamPick,
 				bracketProgression: progression,
@@ -1149,7 +1132,7 @@ async function seedPreTrophyPicnics({
 				avatarImgId: await seriesLogoImgId(seriesLogoImgIds, stem, authorId),
 				authorId,
 				organizationId,
-				startTimes: [dateToDatabaseTimestamp(startsAt)],
+				startTimes: [startsAt.toTemporalInstant()],
 				bracketProgression: DOUBLE_ELIMINATION,
 				badges: i === 0 ? [badges.ids[0]] : [],
 			},

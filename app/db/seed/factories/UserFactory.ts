@@ -1,4 +1,3 @@
-import { add } from "date-fns";
 import { db } from "~/db/sql";
 import type { Tables } from "~/db/tables";
 import type { CustomTheme, Pronouns, UserPreferences } from "~/db/tables-json";
@@ -398,8 +397,10 @@ export async function grant(
 		await AdminRepository.forcePatron({
 			id: userId,
 			patronTier,
-			patronStartedAt: new Date(),
-			patronExpiresAt: add(new Date(), PATRONAGE_LENGTH),
+			patronStartedAt: Temporal.Now.instant(),
+			patronExpiresAt: Temporal.Now.zonedDateTimeISO("UTC")
+				.add(PATRONAGE_LENGTH)
+				.toInstant(),
 		});
 	}
 

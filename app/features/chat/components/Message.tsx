@@ -1,5 +1,4 @@
 import type { JSX } from "@solidjs/web";
-import { sub } from "date-fns";
 import { createMemo, Match, Show, Switch, useContext } from "solid-js";
 import { toastQueue } from "~/components/elements/Toast";
 import { Reply as ReplyIcon, RotateCw } from "~/components/icons/lucide";
@@ -12,7 +11,7 @@ import {
 } from "~/features/user-card/components/UserCard";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { daysAgo, isBefore } from "~/utils/dates";
 import { chatStickerUrl, customChatImageUrl } from "~/utils/urls";
 import { Avatar } from "../../../components/Avatar";
 import { SendouButton } from "../../../components/elements/Button";
@@ -686,7 +685,7 @@ function SiteLinkPill(props: { url: string; path: string }) {
 	);
 }
 
-function MessageTimestamp(props: { createdAt: number }) {
+function MessageTimestamp(props: { createdAt: Temporal.Instant }) {
 	const { formatter: dateTimeFormatter } = useDateTimeFormat({
 		day: "numeric",
 		month: "numeric",
@@ -698,12 +697,11 @@ function MessageTimestamp(props: { createdAt: number }) {
 		minute: "numeric",
 	});
 	const text = () => {
-		const date = databaseTimestampToDate(props.createdAt);
-		const moreThanDayAgo = sub(new Date(), { days: 1 }) > date;
+		const moreThanDayAgo = isBefore(props.createdAt, daysAgo(1));
 
 		return moreThanDayAgo
-			? dateTimeFormatter().format(date)
-			: timeFormatter().format(date);
+			? dateTimeFormatter().format(props.createdAt)
+			: timeFormatter().format(props.createdAt);
 	};
 
 	return <time class={styles.messageTime}>{text()}</time>;

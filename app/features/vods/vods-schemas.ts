@@ -2,9 +2,9 @@ import * as v from "valibot";
 import {
 	array,
 	customField,
-	dayMonthYear as dayMonthYearField,
 	fieldset,
 	idConstantOptional,
+	plainDate,
 	radioGroup,
 	select,
 	selectOptional,
@@ -82,7 +82,7 @@ export const vodFormBaseSchema = v.object({
 		label: "labels.vodTitle",
 		maxLength: VOD.TITLE_MAX_LENGTH,
 	}),
-	date: dayMonthYearField({
+	date: plainDate({
 		label: "labels.vodDate",
 		max: () => Temporal.Now.plainDateISO().add({ days: 1 }),
 		maxMessage: "errors.dateMustNotBeFuture",

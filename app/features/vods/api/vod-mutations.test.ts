@@ -39,7 +39,7 @@ const vodFields = ({
 }) => ({
 	youtubeUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
 	title: "Grand finals",
-	date: { day: 1, month: 0, year: 2025 },
+	date: Temporal.PlainDate.from("2025-01-01"),
 	type,
 	teamSize: "4" as const,
 	pov,

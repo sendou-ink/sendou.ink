@@ -79,7 +79,7 @@ export interface StageData {
 	type: StageType;
 	settings: StageSettings;
 	number: number;
-	createdAt?: number | null;
+	createdAt?: Temporal.Instant | null;
 }
 
 export interface GroupData {
@@ -97,7 +97,7 @@ export interface RoundData {
 	number: number;
 	maps?: TournamentRoundMaps | null;
 	/** Leagues: the round's sets are playable from this time on. */
-	isPlayableAt?: number | null;
+	isPlayableAt?: Temporal.Instant | null;
 }
 
 export interface MatchResults {
@@ -114,9 +114,9 @@ export interface MatchData extends MatchResults {
 	groupId: number;
 	roundId: number;
 	number: number;
-	startedAt?: number | null;
+	startedAt?: Temporal.Instant | null;
 	/** Leagues: the time the teams (or the organizer) agreed the set is played at. */
-	scheduledAt?: number | null;
+	scheduledAt?: Temporal.Instant | null;
 }
 
 /** Whole state of one tournament's brackets. Never mutated in place, every engine operation returns a new one. */
@@ -170,7 +170,7 @@ export type RoundMapsInput = TournamentRoundMaps & {
 	roundId: number;
 	section?: RoundSection | null;
 	/** Leagues: the round's sets are playable from this time on. */
-	isPlayableAt?: number | null;
+	isPlayableAt?: Temporal.Instant | null;
 };
 
 /** {@link CreateBracketInput} with settings already resolved to internal {@link StageSettings}. */

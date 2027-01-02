@@ -1,6 +1,6 @@
-import { format } from "date-fns";
 import * as R from "remeda";
 import { createMemo, createSignal, For } from "solid-js";
+import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useElementSize } from "~/hooks/useElementSize";
 import { useHydrated } from "~/hooks/useHydrated";
 import { niceStep } from "~/utils/number";
@@ -21,14 +21,13 @@ const TOOLTIP_CLAMP = 40;
 /** One bar per calendar month, count axis starting at zero. */
 export function ReportsBarChart(props: {
 	monthlyCounts: Array<{
-		/** Start of the calendar month as a JavaScript timestamp */
-		month: number;
+		month: Temporal.PlainYearMonth;
 		count: number;
 	}>;
 }) {
 	const isHydrated = useHydrated();
 
-	// month labels depend on the viewer's time zone, so they are only rendered on the client
+	// drawn to the size of its container, which the server does not know
 	return (
 		<>
 			{!isHydrated() || props.monthlyCounts.length === 0 ? (
@@ -41,9 +40,13 @@ export function ReportsBarChart(props: {
 }
 
 function Chart(props: {
-	monthlyCounts: Array<{ month: number; count: number }>;
+	monthlyCounts: Array<{ month: Temporal.PlainYearMonth; count: number }>;
 }) {
 	const { ref: measureRef, size } = useElementSize<HTMLDivElement>();
+	const { formatter: monthFormatter } = useDateTimeFormat({
+		month: "short",
+		year: "2-digit",
+	});
 	const [hoveredIndex, setHoveredIndex] = createSignal<number | null>(null);
 
 	const layout = createMemo(() => {
@@ -155,7 +158,7 @@ function Chart(props: {
 					) : null}
 					<For
 						each={props.monthlyCounts}
-						keyed={(monthlyCount) => monthlyCount.month}
+						keyed={(monthlyCount) => monthlyCount.month.toString()}
 					>
 						{(monthlyCount, index) => (
 							<>
@@ -175,7 +178,7 @@ function Chart(props: {
 					</For>
 					<For
 						each={props.monthlyCounts}
-						keyed={(monthlyCount) => monthlyCount.month}
+						keyed={(monthlyCount) => monthlyCount.month.toString()}
 					>
 						{(monthlyCount, index) => (
 							<>
@@ -186,7 +189,7 @@ function Chart(props: {
 										y={layout().height - 6}
 										text-anchor="middle"
 									>
-										{monthLabel(monthlyCount().month)}
+										{monthFormatter().format(monthlyCount().month)}
 									</text>
 								) : null}
 							</>
@@ -205,7 +208,7 @@ function Chart(props: {
 						}}
 					>
 						<div class={styles.tooltipMonth}>
-							{monthLabel(hovered()!.month)}
+							{monthFormatter().format(hovered()!.month)}
 						</div>
 						<div class={styles.tooltipCount}>{hovered()!.count}</div>
 					</div>
@@ -213,10 +216,6 @@ function Chart(props: {
 			</div>
 		</div>
 	);
-}
-
-function monthLabel(month: number) {
-	return format(new Date(month), "MMM yy");
 }
 
 /** Integer ticks from zero with a round step, the last one at or above `maxCount`. */

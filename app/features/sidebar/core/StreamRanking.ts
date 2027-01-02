@@ -2,7 +2,7 @@ import type { SidebarStream } from "~/features/core/streams/streams.server";
 import type { TierName } from "~/features/mmr/mmr-constants";
 import { halfTierIndex } from "~/features/mmr/mmr-utils";
 import type { TournamentTierNumber } from "~/features/tournament/core/tiering";
-import { databaseTimestampNow } from "~/utils/dates";
+import { isAfter } from "~/utils/dates";
 
 type RankedStream = { stream: SidebarStream; score: number };
 
@@ -13,19 +13,21 @@ export function rank(
 	streams: RankedStream[],
 	maxStreams: number,
 ): SidebarStream[] {
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
+	const byStart = (a: RankedStream, b: RankedStream) =>
+		a.stream.startsAt.epochMilliseconds - b.stream.startsAt.epochMilliseconds;
 
 	const selected = streams
-		.sort((a, b) => a.score - b.score || a.stream.startsAt - b.stream.startsAt)
+		.sort((a, b) => a.score - b.score || byStart(a, b))
 		.slice(0, maxStreams);
 
 	const live = selected
-		.filter((rs) => rs.stream.startsAt <= now)
+		.filter((rs) => !isAfter(rs.stream.startsAt, now))
 		.sort((a, b) => a.score - b.score);
 
 	const upcoming = selected
-		.filter((rs) => rs.stream.startsAt > now)
-		.sort((a, b) => a.stream.startsAt - b.stream.startsAt);
+		.filter((rs) => isAfter(rs.stream.startsAt, now))
+		.sort(byStart);
 
 	return [...live, ...upcoming].map((rs) => rs.stream);
 }

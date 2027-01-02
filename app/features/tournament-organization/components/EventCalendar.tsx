@@ -3,11 +3,13 @@ import { LinkButton } from "~/components/elements/Button";
 import { LocaleTime } from "~/components/LocaleTime";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useHydrated } from "~/hooks/useHydrated";
-import { databaseTimestampToDate, nullPaddedDatesOfMonth } from "~/utils/dates";
+import { nullPaddedDatesOfMonth } from "~/utils/dates";
 import { smallImageUrl } from "~/utils/urls";
 import type { OrganizationEventsData } from "../api/organization-queries";
 import { tournamentOrganizationPage } from "../tournament-organization-urls";
 import styles from "./EventCalendar.module.css";
+
+const A_MONDAY = Temporal.PlainDate.from("2024-01-01");
 
 interface EventCalendarProps {
 	organizationSlug: string;
@@ -19,27 +21,29 @@ interface EventCalendarProps {
 
 export function EventCalendar(props: EventCalendarProps) {
 	const dates = () =>
-		nullPaddedDatesOfMonth({ month: props.month, year: props.year });
+		nullPaddedDatesOfMonth(
+			Temporal.PlainYearMonth.from({
+				year: props.year,
+				month: props.month + 1,
+			}),
+		);
 	const isHydrated = useHydrated();
 	const { formatter: weekdayFormatter } = useDateTimeFormat({
 		weekday: "short",
-		timeZone: "UTC",
 	});
 
-	const daysEvents = (date: Date | null) =>
-		props.events.filter((event) => {
-			const startTimeDate = databaseTimestampToDate(event.startsAt);
+	const daysEvents = (date: Temporal.PlainDate | null) =>
+		date && isHydrated()
+			? props.events.filter((event) =>
+					event.startsAt
+						.toZonedDateTimeISO(Temporal.Now.timeZoneId())
+						.toPlainDate()
+						.equals(date),
+				)
+			: [];
 
-			return (
-				isHydrated() &&
-				startTimeDate.getDate() === date?.getUTCDate() &&
-				startTimeDate.getMonth() === date.getUTCMonth()
-			);
-		});
-
-	const weekDates = Array.from(
-		{ length: 7 },
-		(_, i) => new Date(Date.UTC(2024, 0, 1 + i)),
+	const weekDates = Array.from({ length: 7 }, (_, i) =>
+		A_MONDAY.add({ days: i }),
 	);
 
 	return (
@@ -50,10 +54,10 @@ export function EventCalendar(props: EventCalendarProps) {
 				year={props.year}
 			/>
 			<div class={styles.calendar}>
-				<For each={weekDates}>
+				<For each={weekDates} keyed={(date) => date.dayOfWeek}>
 					{(date) => (
 						<div class={styles.calendarDayHeader}>
-							{weekdayFormatter().format(date)}
+							{weekdayFormatter().format(date())}
 						</div>
 					)}
 				</For>
@@ -72,17 +76,14 @@ export function EventCalendar(props: EventCalendarProps) {
 }
 
 function EventCalendarCell(props: {
-	date: Date | null;
+	date: Temporal.PlainDate | null;
 	events: OrganizationEventsData["events"];
 	fallbackLogoUrl: string;
 }) {
 	const isHydrated = useHydrated();
 
 	const isToday = () =>
-		isHydrated() &&
-		props.date?.getUTCDate() === new Date().getDate() &&
-		props.date?.getUTCMonth() === new Date().getMonth() &&
-		props.date?.getUTCFullYear() === new Date().getFullYear();
+		isHydrated() && props.date?.equals(Temporal.Now.plainDateISO());
 
 	return (
 		<div
@@ -94,7 +95,7 @@ function EventCalendarCell(props: {
 				},
 			]}
 		>
-			<div class={styles.calendarDayDate}>{props.date?.getUTCDate()}</div>
+			<div class={styles.calendarDayDate}>{props.date?.day}</div>
 			{props.events.length === 1 ? (
 				<img
 					class={styles.calendarDayLogo}

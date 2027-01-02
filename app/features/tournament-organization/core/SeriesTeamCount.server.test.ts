@@ -1,4 +1,3 @@
-import { subDays } from "date-fns";
 import * as R from "remeda";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
@@ -6,7 +5,7 @@ import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOr
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { cache } from "~/utils/cache.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { daysAgo } from "~/utils/dates";
 import * as SeriesTeamCount from "./SeriesTeamCount.server";
 
 const users = UserFactory.pool();
@@ -166,7 +165,7 @@ async function createEdition({
 		authorId: authorId(),
 		name,
 		organizationId,
-		startTimes: [dateToDatabaseTimestamp(subDays(new Date(), startedDaysAgo))],
+		startTimes: [daysAgo(startedDaysAgo)],
 	});
 
 	for (const idx of R.range(0, teamCount)) {

@@ -12,7 +12,6 @@ import { userIdsToIdentifier } from "~/features/mmr/mmr-utils";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
 import { pinClockInsideSeason } from "~/features/sendouq/tests/season-clock";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as LeaderboardRepository from "./LeaderboardRepository.server";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "./leaderboards-constants";
 
@@ -20,12 +19,12 @@ const SEASON = Seasons.currentOrPrevious()!.nth;
 const SEASON_RANGE = Seasons.nthToDateRange(SEASON);
 const OVER_THRESHOLD = MATCHES_COUNT_NEEDED_FOR_LEADERBOARD + 1;
 const IN_SEASON = SEASON_RANGE.starts;
-const OUT_OF_SEASON = new Date(SEASON_RANGE.starts.getTime() - 60 * 1000);
+const OUT_OF_SEASON = SEASON_RANGE.starts.subtract({ minutes: 1 });
 
 /** Players of the tests' SendouQ groups. Weapon reports come from the first two. */
 const users = UserFactory.pool();
 
-const createSendouqMatch = (createdAt: Date) =>
+const createSendouqMatch = (createdAt: Temporal.Instant) =>
 	// played out so that the groups go inactive and the same users can queue again
 	SQMatchFactory.create(
 		{
@@ -58,7 +57,7 @@ const reportSendouqWeapons = async (args: {
 	userId: number;
 	weaponSplId: MainWeaponId;
 	count: number;
-	matchCreatedAt?: Date;
+	matchCreatedAt?: Temporal.Instant;
 }) => {
 	const match = await createSendouqMatch(args.matchCreatedAt ?? IN_SEASON);
 
@@ -75,7 +74,7 @@ const reportTournamentWeapons = async (args: {
 	weaponSplId: MainWeaponId;
 	count: number;
 	isFinalized?: boolean;
-	createdAt?: Date;
+	createdAt?: Temporal.Instant;
 }) => {
 	const match = await createTournamentMatch({
 		authorId: args.userId,
@@ -87,7 +86,7 @@ const reportTournamentWeapons = async (args: {
 		mapIndex,
 		userId: args.userId,
 		weaponSplId: args.weaponSplId,
-		createdAt: dateToDatabaseTimestamp(args.createdAt ?? IN_SEASON),
+		createdAt: args.createdAt ?? IN_SEASON,
 	}));
 };
 

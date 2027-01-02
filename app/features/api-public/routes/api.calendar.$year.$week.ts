@@ -2,11 +2,7 @@ import * as v from "valibot";
 import { db } from "~/db/sql";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-	weekNumberToDateRange,
-} from "~/utils/dates";
+import { instantToDate, weekNumberToDateRange } from "~/utils/dates";
 import { parseParams } from "~/utils/http-errors.server";
 import { coerceNumber } from "~/utils/schema";
 import { SENDOU_INK_BASE_URL } from "~/utils/urls";
@@ -30,7 +26,7 @@ export const GET = async ({ params }: HandlerArgs) => {
 
 	const result: GetCalendarWeekResponse = events.map((event) => ({
 		name: event.name,
-		startTime: databaseTimestampToDate(event.startsAt).toISOString(),
+		startTime: instantToDate(event.startsAt).toISOString(),
 		tournamentId: event.tournamentId,
 		tournamentUrl: event.tournamentId
 			? `${SENDOU_INK_BASE_URL}${tournamentBracketsPage({ tournamentId: event.tournamentId })}`
@@ -56,12 +52,8 @@ function fetchEventsOfWeek(args: { week: number; year: number }) {
 			"CalendarEvent.name",
 			"CalendarEventDate.startsAt",
 		])
-		.where(
-			"CalendarEventDate.startsAt",
-			">=",
-			dateToDatabaseTimestamp(startTime),
-		)
-		.where("CalendarEventDate.startsAt", "<", dateToDatabaseTimestamp(endTime))
+		.where("CalendarEventDate.startsAt", ">=", startTime.toTemporalInstant())
+		.where("CalendarEventDate.startsAt", "<", endTime.toTemporalInstant())
 		.where("CalendarEvent.hidden", "=", 0)
 		.orderBy("CalendarEventDate.startsAt", "asc")
 		.execute();

@@ -1,10 +1,8 @@
-import { addHours, addMinutes, subMinutes } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import type { TournamentSettings } from "~/db/tables-json";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import type { TournamentTierNumber } from "~/features/tournament/core/tiering";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import type { Factories } from "./factories";
 
@@ -297,17 +295,17 @@ export async function playMatchesById(
 
 /** A start time in the future: brackets can't be started yet but their maps can be prepared. */
 export function upcomingTournamentTimes() {
-	return [dateToDatabaseTimestamp(addHours(new Date(), 2))];
+	return [Temporal.Now.instant().add({ hours: 2 })];
 }
 
 /** A start time soon enough for the check-in to be open, the tournament not started yet. */
 export function checkInOpenTournamentTimes() {
-	return [dateToDatabaseTimestamp(addMinutes(new Date(), 30))];
+	return [Temporal.Now.instant().add({ minutes: 30 })];
 }
 
 /** A start time in the past: check-in is over and brackets can be started from the UI. */
 export function startedTournamentTimes() {
-	return [dateToDatabaseTimestamp(subMinutes(new Date(), 30))];
+	return [Temporal.Now.instant().subtract({ minutes: 30 })];
 }
 
 /**
@@ -417,7 +415,7 @@ export async function createLanTournament(
 	}: {
 		teamCount?: number;
 		stations?: StationSeed[];
-		startTimes?: number[];
+		startTimes?: Temporal.Instant[];
 	} = {},
 ) {
 	const tournament = await factories.TournamentFactory.create({

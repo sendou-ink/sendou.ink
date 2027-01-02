@@ -1,8 +1,6 @@
 import { TZDate, tzOffset } from "@date-fns/tz";
 import { format } from "date-fns";
-import type { MonthYear } from "~/features/plus-voting/core";
 import type { LanguageCode } from "~/modules/i18n/config";
-import type { DayMonthYear } from "./schema";
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -89,6 +87,36 @@ export function databaseTimestampToInstant(timestamp: number) {
 	);
 }
 
+export function isBefore(time: Temporal.Instant, other: Temporal.Instant) {
+	return Temporal.Instant.compare(time, other) < 0;
+}
+
+export function isAfter(time: Temporal.Instant, other: Temporal.Instant) {
+	return Temporal.Instant.compare(time, other) > 0;
+}
+
+export function isPast(time: Temporal.Instant) {
+	return isBefore(time, Temporal.Now.instant());
+}
+
+export function earliest(...times: [Temporal.Instant, ...Temporal.Instant[]]) {
+	return times.reduce((a, b) => (isBefore(b, a) ? b : a));
+}
+
+export function latest(...times: [Temporal.Instant, ...Temporal.Instant[]]) {
+	return times.reduce((a, b) => (isAfter(b, a) ? b : a));
+}
+
+/** Counted in 24-hour steps. */
+export function daysAgo(days: number) {
+	return Temporal.Now.instant().subtract({ hours: 24 * days });
+}
+
+/** The same day of an earlier month (UTC), or that month's last day. */
+export function monthsAgo(months: number) {
+	return Temporal.Now.zonedDateTimeISO("UTC").subtract({ months }).toInstant();
+}
+
 /** Now rounded up to the full hour on the browser's (or server's) clock. */
 export function nextFullHour() {
 	return Temporal.Now.zonedDateTimeISO()
@@ -96,11 +124,16 @@ export function nextFullHour() {
 		.toInstant();
 }
 
+/** For code that still takes a `Date`. */
+export function instantToDate(time: Temporal.Instant) {
+	return new Date(time.epochMilliseconds);
+}
+
 export function databaseTimestampToDate(timestamp: number) {
 	return new Date(databaseTimestampToJavascriptTimestamp(timestamp));
 }
 
-export function databaseTimestampToJavascriptTimestamp(timestamp: number) {
+function databaseTimestampToJavascriptTimestamp(timestamp: number) {
 	return timestamp * 1000;
 }
 
@@ -110,32 +143,6 @@ export function dateToDatabaseTimestamp(date: Date) {
 
 export function databaseTimestampNow() {
 	return dateToDatabaseTimestamp(new Date());
-}
-
-function dayMonthYearToDate({ day, month, year }: DayMonthYear) {
-	return new Date(Date.UTC(year, month, day, 12));
-}
-
-export function dayMonthYearToLocalDate({ day, month, year }: DayMonthYear) {
-	return new Date(year, month, day);
-}
-
-export function localDateToDayMonthYear(date: Date): DayMonthYear {
-	return {
-		day: date.getDate(),
-		month: date.getMonth(),
-		year: date.getFullYear(),
-	};
-}
-
-export function dayMonthYearToPlainDate({ day, month, year }: DayMonthYear) {
-	return Temporal.PlainDate.from({ year, month: month + 1, day });
-}
-
-export function plainDateToDayMonthYear(
-	date: Temporal.PlainDate,
-): DayMonthYear {
-	return { day: date.day, month: date.month - 1, year: date.year };
 }
 
 /**
@@ -187,11 +194,6 @@ function calendarDayNumber(date: Date, timeZone: string | undefined) {
 	const [month, day, year] = formatter.format(date).split("/").map(Number);
 
 	return Date.UTC(year, month - 1, day) / DAY_MS;
-}
-
-/** Day/month/year to a database timestamp, noon UTC. */
-export function dayMonthYearToDatabaseTimestamp(args: DayMonthYear) {
-	return dateToDatabaseTimestamp(dayMonthYearToDate(args));
 }
 
 // https://stackoverflow.com/a/71336659
@@ -247,23 +249,23 @@ export interface UtcOffsetPeriod {
 /** The UTC offsets `timeZone` uses from `starts` to `ends`, the first one already in effect at `starts`. */
 export function utcOffsetPeriods(
 	timeZone: string,
-	{ starts, ends }: { starts: Date; ends: Date },
+	{ starts, ends }: { starts: Temporal.Instant; ends: Temporal.Instant },
 ): UtcOffsetPeriod[] {
 	const offsetSecondsAt = (ms: number) => tzOffset(timeZone, new Date(ms)) * 60;
 
 	const periods = [
 		{
-			startsAt: Math.floor(starts.getTime() / 1000),
-			offsetSeconds: offsetSecondsAt(starts.getTime()),
+			startsAt: Math.floor(starts.epochMilliseconds / 1000),
+			offsetSeconds: offsetSecondsAt(starts.epochMilliseconds),
 		},
 	];
 	// no zone changes its offset twice within a week
 	for (
-		let weekStartMs = starts.getTime();
-		weekStartMs < ends.getTime();
+		let weekStartMs = starts.epochMilliseconds;
+		weekStartMs < ends.epochMilliseconds;
 		weekStartMs += WEEK_MS
 	) {
-		const weekEndMs = Math.min(weekStartMs + WEEK_MS, ends.getTime());
+		const weekEndMs = Math.min(weekStartMs + WEEK_MS, ends.epochMilliseconds);
 		const offsetSeconds = offsetSecondsAt(weekEndMs);
 		if (offsetSeconds === periods[periods.length - 1].offsetSeconds) continue;
 
@@ -287,23 +289,13 @@ export function utcOffsetPeriods(
 	return periods;
 }
 
-/** Same as datesOfMonth but padded with nulls at the start so the month starts on a Monday */
-export function nullPaddedDatesOfMonth({ month, year }: MonthYear) {
-	const dates = datesOfMonth({ month, year });
-	const firstDay = dates[0].getUTCDay();
-	const nulls = Array.from(
-		{ length: firstDay === 0 ? 6 : firstDay - 1 },
-		() => null,
+/** The days of the month, padded with nulls at the start so the month starts on a Monday. */
+export function nullPaddedDatesOfMonth(month: Temporal.PlainYearMonth) {
+	const firstDay = month.toPlainDate({ day: 1 });
+	const nulls = Array.from({ length: firstDay.dayOfWeek - 1 }, () => null);
+	const dates = Array.from({ length: month.daysInMonth }, (_, i) =>
+		firstDay.add({ days: i }),
 	);
-	return [...nulls, ...dates];
-}
 
-function datesOfMonth({ month, year }: MonthYear) {
-	const dates: Date[] = [];
-	const date = new Date(Date.UTC(year, month, 1));
-	while (date.getUTCMonth() === month) {
-		dates.push(new Date(date));
-		date.setUTCDate(date.getUTCDate() + 1);
-	}
-	return dates;
+	return [...nulls, ...dates];
 }

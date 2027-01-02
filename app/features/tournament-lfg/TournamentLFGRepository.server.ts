@@ -3,7 +3,6 @@ import { db } from "~/db/sql";
 import type { DB, Tables } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
 import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamRepository.server";
-import { databaseTimestampNow } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
 import { invariant } from "~/utils/invariant";
 import {
@@ -172,7 +171,7 @@ export function mergeTeams({
 					.end(),
 				tournamentTeamId: survivingTeamId,
 				// reset so the merged-in members sort after the surviving team's original members
-				createdAt: databaseTimestampNow(),
+				createdAt: Temporal.Now.instant(),
 			}))
 			.where("TournamentTeamMember.tournamentTeamId", "=", otherTeamId)
 			.execute();
@@ -551,8 +550,8 @@ export function findAllOpenLfgStartingBetween({
 	limit,
 }: {
 	userId: number;
-	startsAfter: number;
-	startsBefore: number;
+	startsAfter: Temporal.Instant;
+	startsBefore: Temporal.Instant;
 	limit: number;
 }) {
 	const setting = (key: string) =>
@@ -599,7 +598,11 @@ export function findAllOpenLfgStartingBetween({
 		.where((eb) =>
 			eb.or([
 				eb(setting("regClosesAt"), "is", null),
-				eb(setting("regClosesAt"), "=", eb.ref("CalendarEventDate.startsAt")),
+				eb(
+					"CalendarEventDate.startsAt",
+					"=",
+					setting("regClosesAt").$castTo<Temporal.Instant>(),
+				),
 			]),
 		)
 		.where((eb) => eb(lookingPlayerCount(eb), ">", 0))

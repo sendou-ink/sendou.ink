@@ -1,4 +1,4 @@
-import { add } from "date-fns";
+import { daysAgo, isBefore } from "~/utils/dates";
 import * as Seasons from "../features/mmr/core/Seasons";
 import * as SkillRepository from "../features/mmr/SkillRepository.server";
 import { notify } from "../features/notifications/core/notify.server";
@@ -11,7 +11,7 @@ export const NotifySeasonStartRoutine = new Routine({
 		const season = Seasons.current();
 
 		// old notifications get deleted after 14 days, make sure we don't send the same notification twice
-		if (!season || add(season.starts, { days: 7 }) < new Date()) {
+		if (!season || isBefore(season.starts, daysAgo(7))) {
 			return;
 		}
 

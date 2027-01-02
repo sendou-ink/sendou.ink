@@ -68,7 +68,6 @@ import {
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { isDeepEqual } from "~/utils/deep-equal";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
@@ -1319,7 +1318,7 @@ function BuildExport(props: {
 				headGearSplId: null,
 				clothesGearSplId: null,
 				shoesGearSplId: null,
-				updatedAt: dateToDatabaseTimestamp(new Date()),
+				updatedAt: Temporal.Now.instant(),
 			}}
 		/>
 	);

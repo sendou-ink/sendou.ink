@@ -15,7 +15,9 @@ import { LocaleTimeRange } from "~/components/LocaleTimeRange";
 import { Placement } from "~/components/Placement";
 import { QRCodeSVG } from "~/components/QRCodeSVG";
 import { weaponKits } from "~/features/build-analyzer/data/weapon-kits";
+import type { FormattableTime } from "~/hooks/intl/useDateTimeFormat";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
+import type { PointInTime } from "~/utils/dates";
 import styles from "./Graphic.module.css";
 
 const GRAPHIC_DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
@@ -120,7 +122,7 @@ export function GraphicTitle(props: { children: JSX.Element }) {
 	return <span class={[styles.headerTitle, "truncate"]}>{props.children}</span>;
 }
 
-export function GraphicDateSubtitle(props: { date: number | Date }) {
+export function GraphicDateSubtitle(props: { date: PointInTime }) {
 	return (
 		<LocaleTime
 			date={props.date}
@@ -131,8 +133,8 @@ export function GraphicDateSubtitle(props: { date: number | Date }) {
 }
 
 export function GraphicDateRangeSubtitle(props: {
-	from: number | Date;
-	to: number | Date;
+	from: FormattableTime;
+	to: FormattableTime;
 }) {
 	return (
 		<LocaleTimeRange

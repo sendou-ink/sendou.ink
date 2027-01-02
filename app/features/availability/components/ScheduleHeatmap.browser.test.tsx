@@ -19,12 +19,12 @@ function renderHeatmap(props: HeatmapProps) {
 /** A week as the team schedule query builds it, the player free 18:00–22:00 (viewer-local) on the given days. */
 function weekFreeOn(dates: Array<string>): HeatmapProps["week"] {
 	const range = Availability.weekRange(
-		new Date("2026-10-21T12:00:00Z"),
+		Temporal.Instant.from("2026-10-21T12:00:00Z"),
 		TIMEZONE,
 	);
 	const days = ScheduleWeek.days(range, TIMEZONE).map((day) => ({
 		...day,
-		startsAt: Availability.localToTimestamp({
+		startsAt: Availability.localToInstant({
 			date: day.date,
 			time: "00:00",
 			timezone: TIMEZONE,
@@ -32,12 +32,12 @@ function weekFreeOn(dates: Array<string>): HeatmapProps["week"] {
 		windowTier: null,
 	}));
 	const slots = dates.map((date) => ({
-		startsAt: Availability.localToTimestamp({
+		startsAt: Availability.localToInstant({
 			date,
 			time: "18:00",
 			timezone: TIMEZONE,
 		}),
-		endsAt: Availability.localToTimestamp({
+		endsAt: Availability.localToInstant({
 			date,
 			time: "22:00",
 			timezone: TIMEZONE,

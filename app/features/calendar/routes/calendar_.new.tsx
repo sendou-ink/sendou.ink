@@ -57,12 +57,7 @@ import { rankedModesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
-import {
-	databaseTimestampToInstant,
-	localTimeZone,
-	nextFullHour,
-	zonesReadSameClock,
-} from "~/utils/dates";
+import { localTimeZone, nextFullHour, zonesReadSameClock } from "~/utils/dates";
 import { TIMEZONES } from "~/utils/timezones";
 import {
 	CALENDAR_NEW_PAGE,
@@ -1197,9 +1192,7 @@ function defaultValuesOf(data: EventFormData) {
 		: "";
 
 	const startTime = data.isAddingTournament
-		? data.eventToEdit?.startTimes?.[0]
-			? databaseTimestampToInstant(data.eventToEdit.startTimes[0])
-			: nextFullHour()
+		? (data.eventToEdit?.startTimes[0] ?? nextFullHour())
 		: null;
 
 	const bracketProgressionValues = settings?.bracketProgression
@@ -1210,16 +1203,19 @@ function defaultValuesOf(data: EventFormData) {
 	// a copy starts at a new time, follow-up brackets and registration closing keep their distance to it
 	const copyMovedBy =
 		data.eventToCopy && tournamentCtx && startTime
-			? databaseTimestampToInstant(tournamentCtx.startsAt).until(startTime)
+			? tournamentCtx.startsAt.until(startTime)
 			: new Temporal.Duration();
 	const brackets = shiftBracketStartTimes(
 		bracketProgressionValues.brackets,
 		copyMovedBy,
 	);
 
+	const baseRegClosesAt = settings?.regClosesAt;
 	const regClosesAt =
-		settings?.regClosesAt && settings.regClosesAt !== tournamentCtx?.startsAt
-			? databaseTimestampToInstant(settings.regClosesAt).add(copyMovedBy)
+		baseRegClosesAt &&
+		tournamentCtx &&
+		!baseRegClosesAt.equals(tournamentCtx.startsAt)
+			? baseRegClosesAt.add(copyMovedBy)
 			: null;
 
 	return {
@@ -1246,9 +1242,7 @@ function defaultValuesOf(data: EventFormData) {
 		venueTimezone: baseEvent?.venue?.timezone ?? null,
 		date: data.isAddingTournament
 			? []
-			: (data.eventToEdit?.startTimes?.map(databaseTimestampToInstant) ?? [
-					nextFullHour(),
-				]),
+			: (data.eventToEdit?.startTimes ?? [nextFullHour()]),
 		startTime,
 		// tournaments hide this field, the mutation coalesces the empty value to the default
 		bracketUrl: data.isAddingTournament

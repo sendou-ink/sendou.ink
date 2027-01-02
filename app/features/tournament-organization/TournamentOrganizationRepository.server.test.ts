@@ -5,7 +5,6 @@ import * as CalendarEventResultFactory from "~/db/seed/factories/CalendarEventRe
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as Series from "./core/Series";
 import * as TournamentOrganizationRepository from "./TournamentOrganizationRepository.server";
 import { seedOrgEventWithParticipants } from "./test-utils";
@@ -94,7 +93,7 @@ describe("findEventsByMonth", () => {
 		await CalendarEventFactory.create({
 			authorId: users.id(1),
 			organizationId: org.id,
-			startTimes: [dateToDatabaseTimestamp(startTime)],
+			startTimes: [startTime.toTemporalInstant()],
 		});
 
 		return org;
@@ -127,8 +126,7 @@ describe("findEventsByMonth", () => {
 });
 
 describe("findPaginatedEventsBySeries", () => {
-	const NEWEST_EVENT_STARTED_AT = 1_700_000_000;
-	const DAY_IN_SECONDS = 60 * 60 * 24;
+	const NEWEST_EVENT_STARTED_AT = Temporal.Instant.from("2023-11-14T22:13:20Z");
 	const EVENT_COUNT = TOURNAMENT_SERIES_EVENTS_PER_PAGE + 1;
 
 	beforeEach(async () => {
@@ -142,7 +140,7 @@ describe("findPaginatedEventsBySeries", () => {
 				authorId: users.id(1),
 				organizationId,
 				name: `Low Ink #${nth}`,
-				startTimes: [NEWEST_EVENT_STARTED_AT - nth * DAY_IN_SECONDS],
+				startTimes: [NEWEST_EVENT_STARTED_AT.subtract({ hours: 24 * nth })],
 			});
 		}
 	};
@@ -373,7 +371,7 @@ describe("findAllEventsBySeries", () => {
 				authorId: users.id(1),
 				organizationId: org.id,
 				name: eventName,
-				startTimes: [1_700_000_000],
+				startTimes: [Temporal.Instant.from("2023-11-14T22:13:20Z")],
 			});
 			const organization = await TournamentOrganizationRepository.findBySlug(
 				org.slug,
@@ -414,7 +412,7 @@ describe("findAllEventsBySeries", () => {
 					authorId: users.id(1),
 					organizationId: org.id,
 					name,
-					startTimes: [1_700_000_000],
+					startTimes: [Temporal.Instant.from("2023-11-14T22:13:20Z")],
 				});
 				eventIdsByName.set(name, event.id);
 			}
@@ -446,7 +444,7 @@ describe("findAllEventsBySeries", () => {
 			authorId: users.id(1),
 			organizationId: org.id,
 			name: "100 Percent Cup",
-			startTimes: [1_700_000_000],
+			startTimes: [Temporal.Instant.from("2023-11-14T22:13:20Z")],
 		});
 
 		const events = await TournamentOrganizationRepository.findAllEventsBySeries(
@@ -461,9 +459,9 @@ describe("findAllEventsBySeries", () => {
 });
 
 describe("countActiveParticipants", () => {
-	const WINDOW_START = 1_700_000_000;
-	const WINDOW_END = WINDOW_START + 60 * 60 * 24 * 31;
-	const IN_WINDOW = WINDOW_START + 60 * 60 * 24;
+	const WINDOW_START = Temporal.Instant.from("2023-11-14T22:13:20Z");
+	const WINDOW_END = WINDOW_START.add({ hours: 24 * 31 });
+	const IN_WINDOW = WINDOW_START.add({ hours: 24 });
 
 	const countForOrg = (organizationId: number) =>
 		TournamentOrganizationRepository.countActiveParticipants({
@@ -533,7 +531,7 @@ describe("countActiveParticipants", () => {
 
 		await seedOrgEventWithParticipants({
 			organizationId: org.id,
-			startTime: WINDOW_END + 60 * 60 * 24,
+			startTime: WINDOW_END.add({ hours: 24 }),
 			participantUserIds: [users.id(1), users.id(2)],
 		});
 
@@ -567,8 +565,7 @@ describe("countActiveParticipants", () => {
 });
 
 describe("findAllSeriesWinsByUserId", () => {
-	const FIRST_EVENT_STARTED_AT = 1_700_000_000;
-	const DAY_IN_SECONDS = 60 * 60 * 24;
+	const FIRST_EVENT_STARTED_AT = Temporal.Instant.from("2023-11-14T22:13:20Z");
 
 	const winnerId = () => users.id(1);
 	const loserId = () => users.id(2);
@@ -585,7 +582,7 @@ describe("findAllSeriesWinsByUserId", () => {
 	}: {
 		organizationId: number;
 		name: string;
-		startTime: number;
+		startTime: Temporal.Instant;
 		winnerUserId?: number;
 	}) => {
 		const loserUserId = winnerUserId === winnerId() ? loserId() : winnerId();
@@ -626,7 +623,7 @@ describe("findAllSeriesWinsByUserId", () => {
 		await seedPlayedEvent({
 			organizationId: org.id,
 			name: "Low Ink February",
-			startTime: FIRST_EVENT_STARTED_AT + DAY_IN_SECONDS,
+			startTime: FIRST_EVENT_STARTED_AT.add({ hours: 24 }),
 		});
 		await seedPlayedEvent({
 			organizationId: org.id,
@@ -640,7 +637,7 @@ describe("findAllSeriesWinsByUserId", () => {
 			"Low Ink January",
 			"Low Ink February",
 		]);
-		expect(wins[0].startTime).toBe(FIRST_EVENT_STARTED_AT);
+		expect(wins[0].startTime).toEqual(FIRST_EVENT_STARTED_AT);
 	});
 
 	const seedReportedEvent = async ({
@@ -651,7 +648,7 @@ describe("findAllSeriesWinsByUserId", () => {
 	}: {
 		organizationId: number;
 		name: string;
-		startTime: number;
+		startTime: Temporal.Instant;
 		winnerUserId?: number;
 	}) => {
 		const event = await CalendarEventFactory.create({
@@ -687,7 +684,7 @@ describe("findAllSeriesWinsByUserId", () => {
 		await seedReportedEvent({
 			organizationId: org.id,
 			name: "Low Ink February",
-			startTime: FIRST_EVENT_STARTED_AT + DAY_IN_SECONDS,
+			startTime: FIRST_EVENT_STARTED_AT.add({ hours: 24 }),
 			winnerUserId: loserId(),
 		});
 

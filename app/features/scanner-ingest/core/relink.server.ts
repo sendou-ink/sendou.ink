@@ -1,5 +1,4 @@
 import * as R from "remeda";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import { assertUnreachable } from "~/utils/types";
 import * as ScannerIngestRepository from "../ScannerIngestRepository.server";
@@ -26,9 +25,9 @@ export async function linkStoredMatches(reported: ReportedMatch) {
 		]);
 		const stored = await ScannerIngestRepository.findUnlinkedMatchesByHint({
 			context: reportedContext(reported),
-			playedSince: dateToDatabaseTimestamp(
-				new Date(Date.now() - Scoreboards.PLAYED_AT_TOLERANCE_MS),
-			),
+			playedSince: Temporal.Now.instant().subtract({
+				milliseconds: Scoreboards.PLAYED_AT_TOLERANCE_MS,
+			}),
 			povUserIds: R.unique(players),
 		});
 

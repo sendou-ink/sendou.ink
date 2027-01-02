@@ -75,7 +75,7 @@ describe("TeamEligibility.ineligibleReason", () => {
 		const tournament = await createTournament();
 		const user = await UserFactory.create(
 			{},
-			{ ban: { banned: 1, bannedReason: null, bannedByUserId: null } },
+			{ ban: { bannedUntil: null, bannedReason: null, bannedByUserId: null } },
 		);
 		await Bans.refresh();
 

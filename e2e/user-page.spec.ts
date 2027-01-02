@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import { NZAP_TEST_DISCORD_ID, NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_DISCORD_ID, ADMIN_ID } from "~/features/admin/admin-constants";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/leaderboards-constants";
@@ -467,7 +466,7 @@ async function playFinishedSeason(factories: Factories, userId: number) {
 				alphaUserIds: userWon ? ownGroup : opposingGroup,
 				bravoUserIds: userWon ? opposingGroup : ownGroup,
 			},
-			{ isConcluded: true, createdAt: addDays(starts, index) },
+			{ isConcluded: true, createdAt: starts.add({ hours: 24 * index }) },
 		);
 	}
 

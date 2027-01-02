@@ -8,6 +8,7 @@ import { scrimsSearchParams } from "~/features/scrims/scrims-search-params";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
+import { epochMilliseconds, type PointInTime } from "~/utils/dates";
 import {
 	LOBBIES_ICON_URL,
 	lobbyPage,
@@ -24,14 +25,14 @@ type OtherActivitiesData = SendouQLookingData["otherActivities"];
 /** Compact links to lobbies, scrims and tournament LFGs the player could join instead of (or while) queueing. */
 export function OtherActivities(props: {
 	activities: OtherActivitiesData;
-	/** Database timestamp the activities were loaded at, deciding which have started. */
-	now: number;
+	/** When the activities were loaded, deciding which have started. */
+	now: PointInTime;
 	onDismiss: () => void;
 }) {
 	const { t } = useTranslation(["q", "common"]);
 
-	const startTime = (startsAt: number) =>
-		startsAt <= props.now ? (
+	const startTime = (startsAt: PointInTime) =>
+		epochMilliseconds(startsAt) <= epochMilliseconds(props.now) ? (
 			<span class={`${styles.time} ${styles.now}`}>
 				{t("q:looking.otherActivities.now")}
 			</span>

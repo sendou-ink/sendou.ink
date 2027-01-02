@@ -3,7 +3,7 @@ import * as Seasons from "~/features/mmr/core/Seasons";
 import { invariant } from "~/utils/invariant";
 
 const startedSeasons = Seasons.list.filter(
-	(season) => season.starts.getTime() <= Date.now(),
+	(season) => season.starts.epochMilliseconds <= Date.now(),
 );
 const latestStartedSeason = startedSeasons[startedSeasons.length - 1];
 invariant(latestStartedSeason, "Expected at least one started season");
@@ -12,8 +12,8 @@ invariant(latestStartedSeason, "Expected at least one started season");
 // future would make every one of them look long expired
 const insideASeason = new Date(
 	Math.min(
-		(latestStartedSeason.starts.getTime() +
-			latestStartedSeason.ends.getTime()) /
+		(latestStartedSeason.starts.epochMilliseconds +
+			latestStartedSeason.ends.epochMilliseconds) /
 			2,
 		Date.now(),
 	),

@@ -5,6 +5,7 @@ import * as PlanDocument from "~/features/map-planner/core/PlanDocument";
 import type { PlanPlayback } from "~/features/map-planner/core/PlanPlayback";
 import { planLinkPath } from "~/features/map-planner/plans-urls";
 import { planOf, typicalPlan } from "~/features/map-planner/tests/fixtures";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import { render } from "~/utils/test-render";
 import type * as queries from "../api/map-notes-queries";
 import * as MapNote from "../core/MapNote";
@@ -77,7 +78,7 @@ const tabOf = (overrides: Partial<MapNoteTab> = {}): MapNoteTab => ({
 
 const noteOf = (id: number, ...tabs: MapNoteTab[]): ListedNote => ({
 	id,
-	createdAt: 0,
+	createdAt: databaseTimestampToInstant(0),
 	visibility: "PRIVATE",
 	teamName: null,
 	author: VIEWER,

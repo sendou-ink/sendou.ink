@@ -2,7 +2,6 @@ import { addDays, subDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { readQuery } from "~/utils/Test";
 import * as queries from "./tournament-search-queries";
 
@@ -14,7 +13,7 @@ const createCup = (name: string, startsAt: Date) =>
 	TournamentFactory.create({
 		authorId: searcherId(),
 		name,
-		startTimes: [dateToDatabaseTimestamp(startsAt)],
+		startTimes: [startsAt.toTemporalInstant()],
 	});
 
 const search = (

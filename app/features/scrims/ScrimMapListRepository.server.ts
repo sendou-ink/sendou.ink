@@ -6,7 +6,6 @@ import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import * as TeamPick from "~/features/tournament/core/TeamPick";
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
-import { databaseTimestampNow } from "~/utils/dates";
 import { jsonArrayFrom } from "~/utils/kysely.server";
 import * as ScrimMapRepository from "./ScrimMapRepository.server";
 import type { ScrimSide } from "./scrims-types";
@@ -21,7 +20,7 @@ export async function submitMapListAndGenerateIfNeeded(
 		source: args.source,
 		tournamentId: args.tournamentId ?? null,
 		serializedPool: args.serializedPool ?? null,
-		updatedAt: databaseTimestampNow(),
+		updatedAt: Temporal.Now.instant(),
 	};
 
 	await db.transaction().execute(async (trx) => {
@@ -56,7 +55,7 @@ export type ResolvedScrimMapList = {
 	side: ScrimSide;
 	mapList: Array<{ mode: ModeShort; stageId: StageId }>;
 	tournament?: { id: number; name: string };
-	updatedAt: number;
+	updatedAt: Temporal.Instant;
 };
 
 /** The scrim's submitted map lists with pools resolved to `(mode, stageId)` pairs; tournament-sourced rows carry the tournament's id and name. */

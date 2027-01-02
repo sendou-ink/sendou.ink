@@ -31,7 +31,6 @@ const DATE_FORMAT_OPTIONS = {
 const MONTH_FORMAT_OPTIONS = {
 	month: "long",
 	year: "numeric",
-	timeZone: "UTC",
 } as const;
 
 const TYPE_LABELS: Record<ModActionLogType, string> = {
@@ -136,19 +135,13 @@ function PeriodSelect(props: { months: string[] }) {
 				<For each={options()}>
 					{(value) => (
 						<option value={value} selected={month() === value}>
-							{formatter().format(monthMidpoint(value))}
+							{formatter().format(Temporal.PlainYearMonth.from(value))}
 						</option>
 					)}
 				</For>
 			</select>
 		</div>
 	);
-}
-
-function monthMidpoint(yearMonth: string) {
-	const [year, monthNumber] = yearMonth.split("-").map(Number);
-
-	return new Date(Date.UTC(year, monthNumber - 1, 15));
 }
 
 function ModLogRow(props: { entry: ModLogEntry }) {

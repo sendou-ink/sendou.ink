@@ -7,7 +7,7 @@ import type { AssociationVisibility } from "~/features/associations/associations
 import * as Visibility from "~/features/associations/core/Visibility";
 import { actorIdOrNull } from "~/features/auth/core/user.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
-import { databaseTimestampNow } from "~/utils/dates";
+import { isAfter } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
 import {
 	commonUserSelect,
@@ -56,7 +56,7 @@ export async function findById(
 	{ shareKey = null }: { shareKey?: string | null } = {},
 ) {
 	const viewerId = actorIdOrNull();
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
 
 	const row = await db
 		.selectFrom("Lobby")
@@ -233,7 +233,7 @@ export async function findAllVisible({
 }) {
 	if (lobbyIds.length === 0) return [];
 
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
 	const rows = await db
 		.selectFrom("Lobby")
 		.select((eb) => [
@@ -370,7 +370,7 @@ function listQuery({
 	now,
 }: {
 	viewerId: number | null;
-	now: number;
+	now: Temporal.Instant;
 }) {
 	return db
 		.selectFrom("Lobby")
@@ -491,7 +491,7 @@ function isPlaying(eb: ExpressionBuilder<DB, "Lobby">, userId: number) {
  */
 export async function findAllForIndex() {
 	const viewerId = actorIdOrNull();
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
 	const visible = visibleTo({ entity: "Lobby", viewerId, now });
 	const mapRow = ({
 		isViewerPlaying,
@@ -567,7 +567,8 @@ export async function findAllForIndex() {
 
 	const ownIds = new Set(own.map((row) => row.id));
 	const notOwn = (row: { id: number }) => !ownIds.has(row.id);
-	const hasStarted = (row: { startsAt: number }) => row.startsAt <= now;
+	const hasStarted = (row: { startsAt: Temporal.Instant }) =>
+		!isAfter(row.startsAt, now);
 
 	return {
 		running: [...own.filter(hasStarted), ...running.filter(notOwn)].map(mapRow),
@@ -581,7 +582,7 @@ export async function findAllForIndex() {
 
 interface UpcomingByUserIdArgs {
 	userId: number;
-	startsBefore: number;
+	startsBefore: Temporal.Instant;
 }
 
 const upcomingByUserIdQuery = precompileSelect(
@@ -612,10 +613,10 @@ export async function findAllJoinableStartingBefore({
 	limit,
 }: {
 	userId: number;
-	startsBefore: number;
+	startsBefore: Temporal.Instant;
 	limit: number;
 }) {
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
 	return db
 		.selectFrom("Lobby")
 		.select((eb) => [
@@ -701,8 +702,8 @@ export function findAllUnconfirmedReadyCheckUsers() {
 
 interface UpcomingOfFriendsParams {
 	viewerId: number;
-	now: number;
-	windowEndsAt: number;
+	now: Temporal.Instant;
+	windowEndsAt: Temporal.Instant;
 }
 
 const upcomingOfFriendsByUserIdQuery = precompileSelect(
@@ -762,23 +763,23 @@ const upcomingOfFriendsByUserIdQuery = precompileSelect(
  * join. One row per friend per lobby.
  */
 export function findAllUpcomingOfFriendsByUserId(viewerId: number) {
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
 
 	return upcomingOfFriendsByUserIdQuery.execute({
 		viewerId,
 		now,
-		windowEndsAt: now + FRIEND_UPCOMING_LOBBY_WINDOW_HOURS * 60 * 60,
+		windowEndsAt: now.add({ hours: FRIEND_UPCOMING_LOBBY_WINDOW_HOURS }),
 	});
 }
 
 export async function findAllUnendedIdsNearStart() {
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
 
 	const rows = await db
 		.selectFrom("Lobby")
 		.select("Lobby.id")
 		.where("Lobby.endedAt", "is", null)
-		.where("Lobby.startsAt", "<=", now + CHECK_IN_LEAD_MINUTES * 60)
+		.where("Lobby.startsAt", "<=", now.add({ minutes: CHECK_IN_LEAD_MINUTES }))
 		.execute();
 
 	return rows.map((row) => row.id);
@@ -885,7 +886,7 @@ export async function deletePendingApplication({ lobbyId, userId }: LobbyUser) {
 export async function denyApplication({ lobbyId, userId }: LobbyUser) {
 	await db
 		.updateTable("LobbyApplication")
-		.set({ deniedAt: databaseTimestampNow() })
+		.set({ deniedAt: Temporal.Now.instant() })
 		.where("LobbyApplication.lobbyId", "=", lobbyId)
 		.where("LobbyApplication.userId", "=", userId)
 		.where("LobbyApplication.deniedAt", "is", null)
@@ -1108,8 +1109,8 @@ export async function update(
 	}: {
 		id: number;
 		hostUserId?: number;
-		pendingSince?: number | null;
-		checkInOpenedAt?: number;
+		pendingSince?: Temporal.Instant | null;
+		checkInOpenedAt?: Temporal.Instant;
 	},
 	trx?: Transaction<DB>,
 ) {
@@ -1133,7 +1134,7 @@ export function end(id: number) {
 	return db.transaction().execute(async (trx) => {
 		await trx
 			.updateTable("Lobby")
-			.set({ endedAt: databaseTimestampNow() })
+			.set({ endedAt: Temporal.Now.instant() })
 			.where("Lobby.id", "=", id)
 			.where("Lobby.endedAt", "is", null)
 			.execute();
@@ -1294,11 +1295,14 @@ function visibilityRows({
 	visibility: InsertArgs["visibility"];
 	lobbyId: number;
 	ownerId: number;
-	createdAt: number;
+	createdAt: Temporal.Instant;
 }) {
 	if (visibility === "LINK_ONLY") return [];
 
-	return Visibility.toRows(visibility, { createdAt, ownerId }).map((row) => ({
+	return Visibility.toRows(visibility, {
+		createdAt,
+		ownerId,
+	}).map((row) => ({
 		...row,
 		lobbyId,
 	}));

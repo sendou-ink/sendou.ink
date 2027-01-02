@@ -23,7 +23,6 @@ import * as TournamentMatchRepository from "~/features/tournament-match/Tourname
 import type { StreamQueuePair } from "~/features/tournament-stream-queue/core/StreamQueue";
 import * as StreamQueueBoard from "~/features/tournament-stream-queue/core/StreamQueueBoard";
 import * as TournamentStreamQueueRepository from "~/features/tournament-stream-queue/TournamentStreamQueueRepository.server";
-import { databaseTimestampNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { actAs } from "../core/actAs";
 import { backdate } from "../core/backdate";
@@ -83,7 +82,7 @@ type Options = {
 type StartBracketArgs = {
 	bracketIdx?: number;
 	maps?: RoundMaps | ((round: { number: number }) => RoundMaps);
-	isPlayableAt?: (roundNumber: number) => number | null;
+	isPlayableAt?: (roundNumber: number) => Temporal.Instant | null;
 	/** Leagues: the bracket is played in real time, its sets are not scheduled. */
 	isRealtime?: boolean;
 };
@@ -764,7 +763,7 @@ async function agreeOnTimeOfLeagueSet(
 
 	await TournamentMatchScheduleFactory.schedule({
 		matchId,
-		scheduledAt: databaseTimestampNow(),
+		scheduledAt: Temporal.Now.instant(),
 	});
 }
 

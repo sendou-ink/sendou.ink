@@ -18,6 +18,7 @@ import {
 import type { BracketData } from "~/features/tournament-bracket/core/engine/types";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import { render, renderByNavigation } from "~/utils/test-render";
 import type { Bracket as BracketType } from "../../core/Bracket";
 import * as Tiebreakers from "../../core/Bracket/Tiebreakers";
@@ -1778,7 +1779,7 @@ describe("Cast badge", () => {
 		startedAt,
 	}: {
 		entry: Pick<QueueEntryStub, "isOnStream" | "isHeld">;
-		startedAt: number | null;
+		startedAt: Temporal.Instant | null;
 	}) => {
 		mockTournament.publicStreamQueueEntryByMatchId.mockImplementation(
 			(matchId) =>
@@ -1804,7 +1805,7 @@ describe("Cast badge", () => {
 		{
 			why: "a queued match",
 			entry: { isOnStream: false, isHeld: false },
-			startedAt: 1,
+			startedAt: databaseTimestampToInstant(1),
 			expected: "📺 Cast",
 		},
 		{
@@ -1847,7 +1848,7 @@ describe("Cast badge", () => {
 	test("gives way to the live badge once the on-stream match has started", async () => {
 		const screen = await renderFinals({
 			entry: { isOnStream: true, isHeld: false },
-			startedAt: 1,
+			startedAt: databaseTimestampToInstant(1),
 		});
 
 		await expect.element(screen.getByText("Finals")).toBeVisible();

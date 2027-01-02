@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import * as Visibility from "./Visibility";
 
-const CREATED_AT = 100;
+const CREATED_AT = Temporal.Instant.fromEpochMilliseconds(0);
+const WIDENS_AT = CREATED_AT.add({ hours: 1 });
 const OWNER_ID = 7;
 
 const row = (
@@ -37,11 +38,11 @@ describe("Visibility.toRows", () => {
 			why: "staged, then public",
 			visibility: {
 				forAssociation: 3,
-				notFoundInstructions: [{ at: 500, forAssociation: null }],
+				notFoundInstructions: [{ at: WIDENS_AT, forAssociation: null }],
 			},
 			expected: [
 				row({ associationId: 3 }),
-				row({ visibleFrom: 500, isPublic: 1 }),
+				row({ visibleFrom: WIDENS_AT, isPublic: 1 }),
 			],
 		},
 	])("$why", ({ visibility, expected }) => {
@@ -55,7 +56,7 @@ describe("Visibility.toRows", () => {
 });
 
 describe("Visibility.fromForm", () => {
-	const at = Temporal.Instant.fromEpochMilliseconds(1_000_000);
+	const at = WIDENS_AT;
 
 	test.each([
 		{
@@ -82,7 +83,7 @@ describe("Visibility.fromForm", () => {
 			},
 			expected: {
 				forAssociation: 3,
-				notFoundInstructions: [{ at: 1000, forAssociation: null }],
+				notFoundInstructions: [{ at, forAssociation: null }],
 			},
 		},
 		{
@@ -93,7 +94,7 @@ describe("Visibility.fromForm", () => {
 			},
 			expected: {
 				forAssociation: "FRIENDS",
-				notFoundInstructions: [{ at: 1000, forAssociation: "+2" }],
+				notFoundInstructions: [{ at, forAssociation: "+2" }],
 			},
 		},
 	])("$why", ({ form, expected }) => {
@@ -121,10 +122,13 @@ describe("Visibility.toForm", () => {
 		},
 		{
 			why: "association widening to a plus tier",
-			rows: [row({ associationId: 3 }), row({ visibleFrom: 500, plusTier: 2 })],
+			rows: [
+				row({ associationId: 3 }),
+				row({ visibleFrom: WIDENS_AT, plusTier: 2 }),
+			],
 			expected: {
 				baseVisibility: 3,
-				notFoundVisibility: { at: 500, forAssociation: "+2" },
+				notFoundVisibility: { at: WIDENS_AT, forAssociation: "+2" },
 			},
 		},
 	])("$why", ({ rows, expected }) => {
@@ -134,7 +138,7 @@ describe("Visibility.toForm", () => {
 	test("round-trips toRows", () => {
 		const visibility = {
 			forAssociation: "+1" as const,
-			notFoundInstructions: [{ at: 500, forAssociation: 4 }],
+			notFoundInstructions: [{ at: WIDENS_AT, forAssociation: 4 }],
 		};
 
 		const form = Visibility.toForm(
@@ -144,15 +148,7 @@ describe("Visibility.toForm", () => {
 			}),
 		);
 
-		expect(
-			Visibility.fromForm({
-				...form,
-				notFoundVisibility: {
-					...form.notFoundVisibility,
-					at: Temporal.Instant.fromEpochMilliseconds(500_000),
-				},
-			}),
-		).toEqual(visibility);
+		expect(Visibility.fromForm(form)).toEqual(visibility);
 	});
 });
 
@@ -166,7 +162,10 @@ describe("Visibility.withAudiencesOf", () => {
 		expect(
 			Visibility.withAudiencesOf(
 				{ virtual: ["FRIENDS"], actual: [{ id: 1, name: "Early birds" }] },
-				[named({ associationId: 3 }), named({ visibleFrom: 500, plusTier: 1 })],
+				[
+					named({ associationId: 3 }),
+					named({ visibleFrom: WIDENS_AT, plusTier: 1 }),
+				],
 			),
 		).toEqual({
 			virtual: ["FRIENDS", "+1"],
@@ -186,7 +185,7 @@ describe("Visibility.withAudiencesOf", () => {
 		expect(
 			Visibility.withAudiencesOf(associations, [
 				named({ associationId: 3 }),
-				named({ visibleFrom: 500, friendsOfUserId: OWNER_ID }),
+				named({ visibleFrom: WIDENS_AT, friendsOfUserId: OWNER_ID }),
 			]),
 		).toEqual(associations);
 	});

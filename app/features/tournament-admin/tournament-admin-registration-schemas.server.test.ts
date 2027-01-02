@@ -8,7 +8,11 @@ import * as Bans from "~/features/ban/core/Bans.server";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
 import { adminRegistrationFormSchemaServer } from "./tournament-admin-registration-schemas.server";
 
-const BAN = { banned: 1, bannedReason: null, bannedByUserId: null } as const;
+const BAN = {
+	bannedUntil: null,
+	bannedReason: null,
+	bannedByUserId: null,
+} as const;
 
 const users = UserFactory.pool();
 const organizerId = () => users.id(1);

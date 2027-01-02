@@ -15,7 +15,7 @@ const users = UserFactory.pool();
 const TIMEZONE = "Europe/Helsinki";
 
 const at = (date: string, time: string) =>
-	Availability.localToTimestamp({ date, time, timezone: TIMEZONE });
+	Availability.localToInstant({ date, time, timezone: TIMEZONE });
 
 const WEEK_STARTS_AT = at("2026-08-24", "00:00");
 const NEXT_WEEK_STARTS_AT = at("2026-08-31", "00:00");
@@ -128,7 +128,7 @@ describe("AvailabilityRepository.upsertOwnWeek", () => {
 			],
 		});
 
-		const newYorkWeekStartsAt = Availability.localToTimestamp({
+		const newYorkWeekStartsAt = Availability.localToInstant({
 			date: "2026-08-24",
 			time: "00:00",
 			timezone: "America/New_York",
@@ -150,7 +150,7 @@ describe("AvailabilityRepository.upsertOwnWeek", () => {
 		const weeks = await weeksOf(users.id(1));
 
 		expect(weeks).toHaveLength(1);
-		expect(weeks[0].weekStartsAt).toBe(newYorkWeekStartsAt);
+		expect(weeks[0].weekStartsAt).toEqual(newYorkWeekStartsAt);
 		expect(weeks[0].timezone).toBe("America/New_York");
 		expect(weeks[0].slots).toEqual([
 			{
@@ -199,7 +199,7 @@ describe("AvailabilityRepository.findAllWeeksByUserIds", () => {
 		await AvailabilityWeekFactory.create({
 			userId: users.id(1),
 			weekStartsAt: Availability.weekStartsAt(
-				new Date(at("2026-08-26", "12:00") * 1000),
+				at("2026-08-26", "12:00"),
 				"Asia/Tokyo",
 			),
 			timezone: "Asia/Tokyo",
@@ -252,7 +252,7 @@ describe("AvailabilityRepository.hasReportedWeek", () => {
 		await AvailabilityWeekFactory.create({
 			userId: users.id(1),
 			weekStartsAt: Availability.weekStartsAt(
-				new Date(WEEK_STARTS_AT * 1000 + 3 * 24 * 60 * 60 * 1000),
+				WEEK_STARTS_AT.add({ hours: 3 * 24 }),
 				"Asia/Tokyo",
 			),
 			timezone: "Asia/Tokyo",

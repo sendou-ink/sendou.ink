@@ -16,6 +16,7 @@ import * as R from "remeda";
 import { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentData } from "~/features/tournament-bracket/core/Tournament.server";
 import * as EtaSimulation from "~/features/tournament-stations/core/EtaSimulation";
+import { earliest, isAfter, isBefore, latest } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import { seededRandom } from "~/utils/random";
 import { bracketDataAt } from "./backtest-etas/bracket-data-at";
@@ -136,16 +137,24 @@ async function backtestTournament({
 	if (!raw) throw new Error(`Tournament ${tournamentId} not found`);
 
 	const games = await ReplayQueries.gameResults(tournamentId);
-	const stageStarts = raw.data.stage.flatMap((stage) =>
-		typeof stage.createdAt === "number" ? [stage.createdAt] : [],
+	const [firstStageStart, ...otherStageStarts] = raw.data.stage.flatMap(
+		(stage) => stage.createdAt ?? [],
 	);
+	const [firstGame, ...otherGames] = games;
 	const result = constantSets.map((): Sample[] => []);
-	if (stageStarts.length === 0 || games.length === 0) return result;
+	if (!firstStageStart || !firstGame) return result;
 
-	const firstAt = Math.min(...stageStarts);
-	const lastAt = Math.max(...games.map((game) => game.createdAt));
+	const firstAt = earliest(firstStageStart, ...otherStageStarts);
+	const lastAt = latest(
+		firstGame.createdAt,
+		...otherGames.map((game) => game.createdAt),
+	);
 
-	for (let at = firstAt; at < lastAt; at += stepMinutes * 60) {
+	for (
+		let at = firstAt;
+		isBefore(at, lastAt);
+		at = at.add({ minutes: stepMinutes })
+	) {
 		const data = bracketDataAt({ data: raw.data, games, at });
 		if (!data) continue;
 
@@ -154,7 +163,7 @@ async function backtestTournament({
 				(candidate) => candidate.id === match.id,
 			)?.startedAt;
 			const isBye = !match.opponent1 || !match.opponent2;
-			return !isBye && typeof actual === "number" && actual > at
+			return !isBye && actual && isAfter(actual, at)
 				? [{ matchId: match.id, actual }]
 				: [];
 		});
@@ -171,16 +180,16 @@ async function backtestTournament({
 				tournament,
 				stationIds: [],
 				placements: [],
-				now: at * 1000,
+				now: at.epochMilliseconds,
 				onlineConstants,
 			});
 
 			for (const { matchId, actual } of targets) {
 				const range = matchStarts.get(matchId);
-				const actualMs = actual * 1000;
+				const actualMs = actual.epochMilliseconds;
 
 				result[setIdx].push({
-					horizonMinutes: (actual - at) / 60,
+					horizonMinutes: at.until(actual).total("minutes"),
 					prediction: range
 						? {
 								errorMinutes:

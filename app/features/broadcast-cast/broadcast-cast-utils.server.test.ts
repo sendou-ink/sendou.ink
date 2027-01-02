@@ -6,7 +6,6 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
 import { createStartedLanTournament } from "~/features/tournament-stations/tests/fixtures";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	findCastProgram,
 	findScannerBroadcast,
@@ -95,7 +94,7 @@ function createTournament(startsAt = new Date()) {
 	return TournamentFactory.create(
 		{
 			authorId: users.id(1),
-			startTimes: [dateToDatabaseTimestamp(startsAt)],
+			startTimes: [startsAt.toTemporalInstant()],
 		},
 		{ castAccounts: [CAST_ACCOUNT] },
 	);

@@ -13,6 +13,7 @@ import type { Params } from "~/utils/http";
 import { badRequest, parseParams } from "~/utils/http-errors.server";
 import { logger } from "~/utils/logger";
 import type { AnySchema, AnySyncSchema } from "~/utils/schema";
+import { stringifyWithTemporal } from "~/utils/temporal-json";
 
 export interface HandlerArgs {
 	request: Request;
@@ -22,7 +23,7 @@ export interface HandlerArgs {
 	params: Params;
 }
 
-/** Answers a request: a `Response` as it is, a string as text, anything else as JSON. */
+/** Answers a request: a `Response` as it is, a string as text, anything else as JSON (Temporal objects as in `temporal-json.ts`). */
 export type Handler = (args: HandlerArgs) => unknown;
 
 /** The exports of a resource route's module that answer requests. */
@@ -118,5 +119,7 @@ export async function responseOf(
 	if (answer instanceof Response) return answer;
 	if (typeof answer === "string") return new Response(answer);
 
-	return Response.json(answer);
+	return new Response(stringifyWithTemporal(answer), {
+		headers: { "Content-Type": "application/json" },
+	});
 }

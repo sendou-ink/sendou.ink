@@ -13,7 +13,10 @@ import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamR
 import { RunningTournaments } from "~/features/tournament-bracket/core/RunningTournaments.server";
 import { testTournament } from "~/features/tournament-bracket/core/tests/test-utils";
 import { cache } from "~/utils/cache.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import {
+	databaseTimestampNow,
+	databaseTimestampToInstant,
+} from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import { SyncLiveStreamsRoutine } from "./syncLiveStreams";
 
@@ -355,7 +358,7 @@ describe("syncLiveStreams tournament stream viewer counts", () => {
 
 		await SyncLiveStreamsRoutine.run();
 
-		const timestamp = dateToDatabaseTimestamp(new Date());
+		const timestamp = databaseTimestampToInstant(databaseTimestampNow());
 		expect(
 			sortByAccount(await findAllViewerCounts()).map(R.omit(["id"])),
 		).toEqual([

@@ -235,7 +235,7 @@ function groupMatchOutcome(match: SeasonGroupMatch, userId: number) {
 
 function GroupMatchResult(props: {
 	match: SeasonGroupMatch;
-	createdAt: number;
+	createdAt: Temporal.Instant;
 	userId: number;
 }) {
 	const { t } = useTranslation(["user"]);

@@ -108,7 +108,11 @@ describe("sse presence of a user banned from the site", () => {
 
 	test("never shows the user online, while connected or after", async () => {
 		await UserFactory.grant(users.id(2), {
-			ban: { banned: 1, bannedReason: null, bannedByUserId: users.id(1) },
+			ban: {
+				bannedUntil: null,
+				bannedReason: null,
+				bannedByUserId: users.id(1),
+			},
 		});
 		await Bans.refresh();
 		const published = vi.spyOn(PresenceEvents, "publish");

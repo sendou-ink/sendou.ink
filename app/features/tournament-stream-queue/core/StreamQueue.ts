@@ -199,7 +199,11 @@ export function isPublic(entry: StreamQueueEntryWithStatus) {
 /** Cast history with the match gone on stream on the channel appended, replacing an earlier entry of the same match. */
 export function historyWith(
 	current: CastedMatchesInfo | null,
-	args: { matchId: number; channel: StreamAccount; timestamp: number },
+	args: {
+		matchId: number;
+		channel: StreamAccount;
+		timestamp: Temporal.Instant;
+	},
 ): CastedMatchesInfo {
 	const { matchId, channel, timestamp } = args;
 

@@ -1,10 +1,10 @@
-import { addDays, subDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as ChatMessageFactory from "~/db/seed/factories/ChatMessageFactory";
 import * as ChatRoomFactory from "~/db/seed/factories/ChatRoomFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
+import { daysAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import * as ChatRepository from "./ChatRepository.server";
 
@@ -300,15 +300,13 @@ describe("ChatRepository.updateRoomsInactive", () => {
 describe("ChatRepository.closeExpiredRooms", () => {
 	test("closes only rooms expired before the cutoff", async () => {
 		const expiredRoom = await ChatRoomFactory.create({
-			expiresAt: subDays(new Date(), 60),
+			expiresAt: daysAgo(60),
 		});
 		const openRoom = await ChatRoomFactory.create({
-			expiresAt: addDays(new Date(), 1),
+			expiresAt: daysAgo(-1),
 		});
 
-		const closedCount = await ChatRepository.closeExpiredRooms(
-			subDays(new Date(), 30),
-		);
+		const closedCount = await ChatRepository.closeExpiredRooms(daysAgo(30));
 
 		expect(closedCount).toBe(1);
 		expect((await roomById(expiredRoom.id)).closedAt).not.toBeNull();
@@ -316,11 +314,11 @@ describe("ChatRepository.closeExpiredRooms", () => {
 	});
 
 	test("leaves already-closed rooms untouched", async () => {
-		await ChatRoomFactory.create({ expiresAt: subDays(new Date(), 60) });
-		await ChatRepository.closeExpiredRooms(subDays(new Date(), 30));
+		await ChatRoomFactory.create({ expiresAt: daysAgo(60) });
+		await ChatRepository.closeExpiredRooms(daysAgo(30));
 
 		const closedAgainCount = await ChatRepository.closeExpiredRooms(
-			subDays(new Date(), 30),
+			daysAgo(30),
 		);
 
 		expect(closedAgainCount).toBe(0);

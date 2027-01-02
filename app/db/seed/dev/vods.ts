@@ -13,7 +13,7 @@ export async function seedVods(users: SeededUsers) {
 	await VodFactory.create({
 		type: "TOURNAMENT",
 		youtubeUrl: youtubeIdToYoutubeUrl(REAL_YOUTUBE_ID),
-		date: { day: 2, month: 2, year: 2023 },
+		date: Temporal.PlainDate.from("2023-03-02"),
 		submitterUserId: users.nzapId,
 		title: "LUTI Division X Tournament - ABBF (THRONE) vs. Ascension",
 		pov: { type: "USER", userId: users.nzapId },
@@ -30,11 +30,11 @@ export async function seedVods(users: SeededUsers) {
 				i % 4 === 0
 					? users.nzapId
 					: faker.helpers.arrayElement(users.showcaseIds),
-			date: {
+			date: Temporal.PlainDate.from({
 				day: faker.number.int({ min: 1, max: 28 }),
-				month: faker.number.int({ min: 0, max: 11 }),
+				month: faker.number.int({ min: 1, max: 12 }),
 				year: faker.helpers.arrayElement([2023, 2024, 2025]),
-			},
+			}),
 			pov:
 				type === "CAST"
 					? undefined

@@ -32,7 +32,7 @@ export interface ScrimRosterFit {
 export function useRosterFit(options: {
 	post: Accessor<ScrimPost>;
 	teamId?: Accessor<number | undefined>;
-	at?: Accessor<number | null>;
+	at?: Accessor<Temporal.Instant | null>;
 }): Accessor<ScrimRosterFit | null> {
 	const data = useScrimPosts();
 

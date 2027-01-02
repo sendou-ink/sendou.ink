@@ -5,7 +5,6 @@ import * as ResultHighlightFactory from "~/db/seed/factories/ResultHighlightFact
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as BroadcastCastRepository from "./BroadcastCastRepository.server";
 
 const users = UserFactory.pool();
@@ -126,7 +125,7 @@ function playedTournament({
 			name,
 			organizationId,
 			authorId: playerId(),
-			startTimes: [dateToDatabaseTimestamp(SERIES_START)],
+			startTimes: [SERIES_START.toTemporalInstant()],
 			minMembersPerTeam: 1,
 		},
 		{ teamRosters: [[playerId()], [opponentId()]], playedOut: "all", tier },
@@ -146,7 +145,7 @@ function reportedEvent({
 		name,
 		organizationId,
 		authorId: playerId(),
-		startTimes: [dateToDatabaseTimestamp(SERIES_START)],
+		startTimes: [SERIES_START.toTemporalInstant()],
 	}).then(({ id: eventId }) =>
 		CalendarEventResultFactory.create({
 			eventId,

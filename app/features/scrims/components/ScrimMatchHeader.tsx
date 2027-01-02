@@ -4,7 +4,7 @@ import { MatchPageHeader } from "~/components/match-page/MatchPageHeader";
 import { SendouForm } from "~/form/SendouForm";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { isPast } from "~/utils/dates";
 import * as mutations from "../api/scrim-match-mutations";
 import * as Scrim from "../core/Scrim";
 import { useScrimMapByMap, useScrimMatch } from "../scrims-hooks";
@@ -19,7 +19,7 @@ export function ScrimMatchHeader() {
 	const canCancel = () =>
 		allowedToCancel() &&
 		!scrim().post.canceled &&
-		databaseTimestampToDate(scrim().post.startsAt) > new Date();
+		!isPast(scrim().post.startsAt);
 
 	const opponentSide = () => {
 		const acceptedRequest = scrim().post.requests.find((r) => r.isAccepted);

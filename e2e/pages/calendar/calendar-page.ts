@@ -3,7 +3,6 @@ import {
 	calendarIcalFeed,
 	calendarPage,
 } from "~/features/calendar/calendar-urls";
-import type { DayMonthYear } from "~/utils/schema";
 import {
 	expect,
 	expectIsHydrated,
@@ -41,8 +40,8 @@ export class CalendarPage {
 	}
 
 	/** Given a date, opens the calendar at that week instead of the current one. */
-	async goto(dayMonthYear?: DayMonthYear) {
-		await navigate({ page: this.page, url: calendarPage({ dayMonthYear }) });
+	async goto(dayViewed?: Temporal.PlainDate) {
+		await navigate({ page: this.page, url: calendarPage({ dayViewed }) });
 	}
 
 	/** The card of an event, calendar events and tournaments alike. */

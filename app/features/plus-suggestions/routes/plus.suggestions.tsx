@@ -31,7 +31,6 @@ import {
 	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
-import { databaseTimestampToDate } from "~/utils/dates";
 import { ogPageImage } from "~/utils/meta-tags";
 import * as mutations from "../api/plus-suggestion-mutations";
 import * as queries from "../api/plus-suggestion-queries";
@@ -90,7 +89,7 @@ export default function PlusSuggestionsPage(props: { children?: JSX.Element }) {
 
 	return (
 		<Show
-			when={nextNonCompletedVoting(new Date())}
+			when={nextNonCompletedVoting()}
 			fallback={
 				<div class="text-center text-lighter text-sm">
 					Suggestions can't be made till next voting date is announced
@@ -310,22 +309,14 @@ export function PlusSuggestionComments(props: {
 							{entry().text}
 							<div class="stack horizontal xs items-center">
 								<span class={styles.commentTime}>
-									<RelativeTime
-										timestamp={databaseTimestampToDate(
-											entry().createdAt,
-										).getTime()}
-									>
+									<RelativeTime time={entry().createdAt}>
 										{entry().createdAtRelative}
 									</RelativeTime>
 								</span>
 								{entry().updatedAt ? (
 									<span>
 										(
-										<RelativeTime
-											timestamp={databaseTimestampToDate(
-												entry().updatedAt!,
-											).getTime()}
-										>
+										<RelativeTime time={entry().updatedAt!}>
 											edited
 										</RelativeTime>
 										)

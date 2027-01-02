@@ -11,7 +11,7 @@ import * as ScannerIngestRepository from "~/features/scanner-ingest/ScannerInges
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
-import { databaseTimestampNow } from "~/utils/dates";
+import { isPast } from "~/utils/dates";
 import { redirect } from "~/utils/http";
 import {
 	forbidden,
@@ -103,7 +103,7 @@ export const lobbyView = query(
 			sets,
 			viewer,
 			hasFriendCode: Boolean(user?.friendCode),
-			now: databaseTimestampNow(),
+			now: Temporal.Now.instant(),
 		});
 
 		return {
@@ -218,7 +218,7 @@ export const lobbyChatRooms = query(async (lobbyId: string) => {
 		sets,
 		viewer,
 		hasFriendCode: Boolean(user.friendCode),
-		now: databaseTimestampNow(),
+		now: Temporal.Now.instant(),
 	});
 
 	return RouteChatRooms.resolve(
@@ -272,7 +272,7 @@ export const lobbyForm = query(async (lobbyId: number | null) => {
 			maps: mapsFormValues(lobby),
 			weaponRandomizer: lobby.weaponRandomizer,
 			isApplicationRequired: lobby.isApplicationRequired,
-			hasStarted: databaseTimestampNow() >= lobby.startsAt,
+			hasStarted: isPast(lobby.startsAt),
 			visibility: lobby.isLinkOnly
 				? {
 						baseVisibility: "LINK_ONLY" as const,

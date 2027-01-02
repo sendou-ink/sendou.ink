@@ -1,7 +1,6 @@
 import { addDays, subDays } from "date-fns";
 import { describe, expect, test } from "vitest";
 import type { TournamentSettings } from "~/db/tables-json";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as Engine from "../engine";
 import type { BracketData } from "../engine/types";
 import { Tournament } from "../Tournament";
@@ -46,13 +45,13 @@ describe("Bracket.canBeStarted", () => {
 	}) =>
 		testTournament({
 			ctx: {
-				startsAt: dateToDatabaseTimestamp(startsAt),
+				startsAt: startsAt.toTemporalInstant(),
 				settings: {
 					bracketProgression: [
 						{
 							...SINGLE_ELIMINATION,
 							startTime: bracketStartTime
-								? dateToDatabaseTimestamp(bracketStartTime)
+								? bracketStartTime.toTemporalInstant()
 								: undefined,
 						},
 					],

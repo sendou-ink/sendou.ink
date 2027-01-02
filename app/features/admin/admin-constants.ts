@@ -51,14 +51,14 @@ interface ModActionLogMetadataByType {
 	BAN_USER: {
 		reason: string | null;
 		/** Timestamp, `null` = permanent. */
-		expiresAt: number | null;
+		expiresAt: Temporal.Instant | null;
 	};
 	UNBAN_USER: null;
 	ADD_MOD_NOTE: { text: string };
 	DELETE_MOD_NOTE: { text: string };
 	UPDATE_FRIEND_CODE: { friendCode: string };
 	GIVE_ROLE: { role: ModActionRole };
-	FORCE_PATRON: { patronTier: number; expiresAt: number };
+	FORCE_PATRON: { patronTier: number; expiresAt: Temporal.Instant };
 	/** Target is the account kept, `mergedUsername` the one merged into it and deleted. */
 	MIGRATE_ACCOUNT: { mergedUsername: string };
 	/** Target is the user who claimed, `mergedUsername` the placeholder. */
@@ -87,7 +87,7 @@ export type ModActionLogEntry = {
 /** The `ModActionLog.metadata` column: every field any entry type stores. `text` alone on entries backfilled from older logs. */
 export type ModActionLogMetadata = {
 	reason?: string | null;
-	expiresAt?: number | null;
+	expiresAt?: Temporal.Instant | null;
 	text?: string;
 	friendCode?: string;
 	role?: ModActionRole;

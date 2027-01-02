@@ -79,7 +79,9 @@ async function resolveUpcomingLobbiesOfFriends(viewerId: number) {
 	const rows = await LobbyRepository.findAllUpcomingOfFriendsByUserId(viewerId);
 
 	const result = new Map<number, (typeof rows)[number]>();
-	for (const row of rows.toSorted((a, b) => a.startsAt - b.startsAt)) {
+	for (const row of rows.toSorted((a, b) =>
+		Temporal.Instant.compare(a.startsAt, b.startsAt),
+	)) {
 		if (!result.has(row.friendId)) result.set(row.friendId, row);
 	}
 

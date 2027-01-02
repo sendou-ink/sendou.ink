@@ -3,7 +3,7 @@ import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 
 export function RelativeTime(props: {
 	children: JSX.Element;
-	timestamp: number;
+	time: Temporal.Instant;
 }) {
 	const { formatter } = useDateTimeFormat({
 		hour: "numeric",
@@ -14,7 +14,7 @@ export function RelativeTime(props: {
 	});
 
 	return (
-		<abbr title={formatter().format(new Date(props.timestamp)) ?? undefined}>
+		<abbr title={formatter().format(props.time) ?? undefined}>
 			{props.children}
 		</abbr>
 	);

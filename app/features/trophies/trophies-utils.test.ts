@@ -1,7 +1,7 @@
-import { addWeeks, subDays } from "date-fns";
+import { addWeeks } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { decompressFromBase64 } from "~/utils/compression";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { daysAgo } from "~/utils/dates";
 import {
 	decompressTrophyModel,
 	hasUpcomingTournamentSoon,
@@ -68,25 +68,17 @@ describe("hasUpcomingTournamentSoon", () => {
 
 	test("true for a start time within the window", () => {
 		expect(
-			hasUpcomingTournamentSoon(
-				dateToDatabaseTimestamp(addWeeks(new Date(), 2)),
-			),
+			hasUpcomingTournamentSoon(addWeeks(new Date(), 2).toTemporalInstant()),
 		).toBe(true);
 	});
 
 	test("false for a start time in the past", () => {
-		expect(
-			hasUpcomingTournamentSoon(
-				dateToDatabaseTimestamp(subDays(new Date(), 1)),
-			),
-		).toBe(false);
+		expect(hasUpcomingTournamentSoon(daysAgo(1))).toBe(false);
 	});
 
 	test("false for a start time beyond the window", () => {
 		expect(
-			hasUpcomingTournamentSoon(
-				dateToDatabaseTimestamp(addWeeks(new Date(), 5)),
-			),
+			hasUpcomingTournamentSoon(addWeeks(new Date(), 5).toTemporalInstant()),
 		).toBe(false);
 	});
 });

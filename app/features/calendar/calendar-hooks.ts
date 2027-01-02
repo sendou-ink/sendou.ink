@@ -8,6 +8,7 @@ import {
 import type { EventFormData } from "~/features/calendar/api/calendar-event-queries";
 import type { CalendarWeekData } from "~/features/calendar/api/calendar-queries";
 import * as CalendarEvent from "~/features/calendar/core/CalendarEvent";
+import { isAfter, isBefore } from "~/utils/dates";
 
 /** The event form of `/calendar/new` (`queries.eventForm`), for the page's fields and steps. */
 export const EventFormContext = createContext<Accessor<EventFormData>>();
@@ -19,8 +20,8 @@ export function useEventForm() {
 interface CollapsedEvents {
 	eventsShown: CalendarWeekData["eventTimes"][number]["events"]["shown"];
 	date: {
-		from: Date;
-		to?: Date;
+		from: Temporal.Instant;
+		to?: Temporal.Instant;
 	};
 	hiddenShown: boolean;
 	hiddenCount: number;
@@ -40,16 +41,18 @@ export function useCollapsableEvents(
 		const hiddenTimes: Set<number> = new Set();
 
 		for (const [i, eventTime] of times.entries()) {
-			if (hiddenTimes.has(eventTime.at)) {
+			if (hiddenTimes.has(eventTime.at.epochMilliseconds)) {
 				continue;
 			}
 
 			const { containedTimes, date } = !collapsingDisabled()
 				? resolveCollapsedDateRange(times, i)
 				: {
-						containedTimes: new Set<number>().add(eventTime.at),
+						containedTimes: new Set<number>().add(
+							eventTime.at.epochMilliseconds,
+						),
 						date: {
-							from: new Date(eventTime.at),
+							from: eventTime.at,
 							to: undefined,
 						},
 					};
@@ -58,7 +61,7 @@ export function useCollapsableEvents(
 				hiddenTimes.add(time);
 			}
 
-			const hiddenShown = shownEventTimes().has(eventTime.at);
+			const hiddenShown = shownEventTimes().has(eventTime.at.epochMilliseconds);
 
 			eventsResult.push({
 				eventsShown: hiddenShown
@@ -75,7 +78,7 @@ export function useCollapsableEvents(
 					}
 					setShownEventTimes((prev) => {
 						const newSet = new Set(prev);
-						if (newSet.has(eventTime.at)) {
+						if (newSet.has(eventTime.at.epochMilliseconds)) {
 							for (const time of containedTimes) {
 								newSet.delete(time);
 							}
@@ -90,7 +93,7 @@ export function useCollapsableEvents(
 				hiddenCount: !date.to
 					? eventTime.events.hidden.length
 					: times.reduce((acc, cur) => {
-							if (cur.at < eventTime.at || cur.at > date.to.getTime()) {
+							if (isBefore(cur.at, eventTime.at) || isAfter(cur.at, date.to)) {
 								return acc;
 							}
 							return acc + cur.events.hidden.length;
@@ -108,16 +111,18 @@ function resolveCollapsedDateRange(
 ) {
 	if (eventTimes[forIndex].events.shown.length > 0) {
 		return {
-			containedTimes: new Set<number>().add(eventTimes[forIndex].at),
+			containedTimes: new Set<number>().add(
+				eventTimes[forIndex].at.epochMilliseconds,
+			),
 			date: {
-				from: new Date(eventTimes[forIndex].at),
+				from: eventTimes[forIndex].at,
 				to: undefined,
 			},
 		};
 	}
 
 	const containedTimes: Set<number> = new Set();
-	let to: Date | undefined;
+	let to: Temporal.Instant | undefined;
 
 	for (let j = forIndex + 1; j < eventTimes.length; j++) {
 		const eventTime = eventTimes[j];
@@ -126,17 +131,17 @@ function resolveCollapsedDateRange(
 			break;
 		}
 
-		to = new Date(eventTime.at);
-		containedTimes.add(eventTime.at);
+		to = eventTime.at;
+		containedTimes.add(eventTime.at.epochMilliseconds);
 	}
 
-	containedTimes.add(eventTimes[forIndex].at);
+	containedTimes.add(eventTimes[forIndex].at.epochMilliseconds);
 
 	if (!to) {
 		return {
 			containedTimes,
 			date: {
-				from: new Date(eventTimes[forIndex].at),
+				from: eventTimes[forIndex].at,
 				to: undefined,
 			},
 		};
@@ -145,7 +150,7 @@ function resolveCollapsedDateRange(
 	return {
 		containedTimes,
 		date: {
-			from: new Date(eventTimes[forIndex].at),
+			from: eventTimes[forIndex].at,
 			to,
 		},
 	};

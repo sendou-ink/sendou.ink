@@ -4,7 +4,6 @@ import type { DB } from "~/db/tables";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
 import * as TournamentAuditLogRepository from "~/features/tournament/TournamentAuditLogRepository.server";
-import { databaseTimestampNow } from "~/utils/dates";
 import { DuplicateEntryError } from "~/utils/errors";
 import { toDBBoolean } from "~/utils/sql";
 import * as StreamQueue from "./core/StreamQueue";
@@ -640,7 +639,7 @@ export function putOnStreamById(
 				castedMatchesInfo: StreamQueue.historyWith(castedMatchesInfo, {
 					matchId: entry.matchId,
 					channel: entry,
-					timestamp: databaseTimestampNow(),
+					timestamp: Temporal.Now.instant(),
 				}),
 			})
 			.where("Tournament.id", "=", entry.tournamentId)
@@ -668,7 +667,7 @@ async function releaseHeld(trx: Transaction<DB>, entryIds: number[]) {
 
 	await trx
 		.updateTable("TournamentMatch")
-		.set({ startedAt: databaseTimestampNow() })
+		.set({ startedAt: Temporal.Now.instant() })
 		.where(
 			"TournamentMatch.id",
 			"in",

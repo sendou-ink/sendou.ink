@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import type { ClientChatMessage } from "../chat-types";
 import * as LogLayout from "./LogLayout";
 
@@ -11,7 +12,7 @@ const message = (
 	type: null,
 	contents: "hello",
 	publicId: "public-1",
-	createdAt: 1_700_000_000,
+	createdAt: databaseTimestampToInstant(1_700_000_000),
 	author: null,
 	...overrides,
 });
@@ -21,19 +22,19 @@ describe("LogLayout.continuesBatch", () => {
 		{
 			why: "the same author right after continues",
 			previous: message(),
-			next: message({ createdAt: 1_700_000_060 }),
+			next: message({ createdAt: databaseTimestampToInstant(1_700_000_060) }),
 			expected: true,
 		},
 		{
 			why: "the same author exactly three minutes after continues",
 			previous: message(),
-			next: message({ createdAt: 1_700_000_180 }),
+			next: message({ createdAt: databaseTimestampToInstant(1_700_000_180) }),
 			expected: true,
 		},
 		{
 			why: "the same author over three minutes after starts a new batch",
 			previous: message(),
-			next: message({ createdAt: 1_700_000_181 }),
+			next: message({ createdAt: databaseTimestampToInstant(1_700_000_181) }),
 			expected: false,
 		},
 		{
@@ -85,7 +86,7 @@ const messageWithId = (
 	type: null,
 	contents: "hello",
 	publicId: `public-${id}`,
-	createdAt: 1_700_000_000 + id,
+	createdAt: databaseTimestampToInstant(1_700_000_000 + id),
 	author: null,
 	pending,
 });

@@ -8,7 +8,7 @@ import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { isPast } from "~/utils/dates";
 import { smallImageUrl } from "~/utils/urls";
 import styles from "./TournamentSummaryRow.module.css";
 
@@ -21,7 +21,7 @@ export function TournamentSummaryRow(props: {
 		teamsCount: number | null;
 		tier?: number | null;
 		tentativeTier?: number | null;
-		startTime?: number | null;
+		startTime?: Temporal.Instant | null;
 	};
 	class?: string;
 }) {
@@ -35,10 +35,7 @@ export function TournamentSummaryRow(props: {
 	});
 
 	const isUpcoming = () =>
-		Boolean(
-			props.tournament.startTime &&
-				databaseTimestampToDate(props.tournament.startTime) > new Date(),
-		);
+		Boolean(props.tournament.startTime && !isPast(props.tournament.startTime));
 
 	return (
 		<a
@@ -78,9 +75,7 @@ export function TournamentSummaryRow(props: {
 						isUpcoming() ? (
 							<time
 								class={[styles.metaItem, { invisible: !isHydrated() }]}
-								datetime={databaseTimestampToDate(
-									props.tournament.startTime,
-								).toISOString()}
+								datetime={props.tournament.startTime.toString()}
 							>
 								{isHydrated()
 									? formatDistanceToNow(props.tournament.startTime, {

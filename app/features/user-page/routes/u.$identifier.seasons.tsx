@@ -129,7 +129,7 @@ export default function UserSeasonsPage(
 									<SeasonActivityCalendar
 										seasonDateRange={Seasons.nthToDateRange(data().season)}
 										activeDays={data().activeDays}
-										today={new Date()}
+										today={Temporal.Now.instant()}
 										monthNames="short"
 										class={styles.activityCalendar}
 									/>
@@ -164,8 +164,8 @@ function SeasonDates(props: { season: number }) {
 	return (
 		<span>
 			<LocaleTimeRange
-				from={new Date(dateRange().starts)}
-				to={new Date(dateRange().ends)}
+				from={dateRange().starts}
+				to={dateRange().ends}
 				options={{
 					day: "numeric",
 					month: "short",
@@ -175,7 +175,7 @@ function SeasonDates(props: { season: number }) {
 			/>
 			{isCurrent()
 				? ` · ${t("user:seasons.ends", {
-						time: formatDistanceToNow(new Date(dateRange().ends), {
+						time: formatDistanceToNow(dateRange().ends, {
 							addSuffix: true,
 						}),
 					})}`

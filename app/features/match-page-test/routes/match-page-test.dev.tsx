@@ -25,6 +25,7 @@ import type { ObjectiveTimelineEvent } from "~/components/ObjectiveTimeline";
 import { matchScoresFromObjective } from "~/components/objective-timeline-utils";
 import type { PlayerStatusTimelineSample } from "~/components/PlayerStatusTimeline";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 
 /** Counter reads of a made-up Rainmaker game, for previewing the timeline charts. */
@@ -484,7 +485,7 @@ export default function MatchPageTestRoute() {
 							{
 								stageId: 1,
 								mode: "SZ",
-								timestamp: 1712855000,
+								timestamp: databaseTimestampToInstant(1712855000),
 								winner: "ALPHA",
 								weapons: {
 									alpha: [40, 10, 1100, 3040],
@@ -548,7 +549,7 @@ export default function MatchPageTestRoute() {
 							{
 								stageId: 4,
 								mode: "TC",
-								timestamp: 1712855600,
+								timestamp: databaseTimestampToInstant(1712855600),
 								winner: "ALPHA",
 								weapons: {
 									alpha: [40, 10, 1100, 3040],
@@ -612,7 +613,7 @@ export default function MatchPageTestRoute() {
 							{
 								stageId: 2,
 								mode: "RM",
-								timestamp: 1712856200,
+								timestamp: databaseTimestampToInstant(1712856200),
 								winner: "ALPHA",
 								ko: true,
 								weapons: {

@@ -261,8 +261,8 @@ describe("topWeaponUsages", () => {
 });
 
 // season 11 ended 2026-05-17, season 12 started 2026-06-01
-const OFF_SEASON_DATE = new Date("2026-05-20T12:00:00Z");
-const MID_SEASON_12_DATE = new Date("2026-06-10T12:00:00Z");
+const OFF_SEASON_DATE = Temporal.Instant.from("2026-05-20T12:00:00Z");
+const MID_SEASON_12_DATE = Temporal.Instant.from("2026-06-10T12:00:00Z");
 
 describe("isSeasonExportableByAll", () => {
 	test("latest finished season is exportable during off-season", () => {
@@ -291,7 +291,7 @@ describe("canExportSeasonSummary", () => {
 		season: 11,
 		seasonsParticipatedIn: [11, 10],
 		hasCalculatedSkill: true,
-		date: OFF_SEASON_DATE,
+		now: OFF_SEASON_DATE,
 	};
 
 	test("allows the profile owner to export the latest finished season during off-season", () => {
@@ -343,7 +343,7 @@ describe("canExportSeasonSummary", () => {
 				...baseArgs,
 				loggedInUser: { id: 1, roles: ["SUPPORTER" as const] },
 				season: 10,
-				date: MID_SEASON_12_DATE,
+				now: MID_SEASON_12_DATE,
 			}),
 		).toBe(true);
 	});
@@ -354,7 +354,7 @@ describe("canExportSeasonSummary", () => {
 				...baseArgs,
 				season: 12,
 				seasonsParticipatedIn: [12, 11, 10],
-				date: MID_SEASON_12_DATE,
+				now: MID_SEASON_12_DATE,
 			}),
 		).toBe(false);
 	});
@@ -366,7 +366,7 @@ describe("canExportSeasonSummary", () => {
 				loggedInUser: { id: 1, roles: ["SUPPORTER" as const] },
 				season: 12,
 				seasonsParticipatedIn: [12, 11, 10],
-				date: MID_SEASON_12_DATE,
+				now: MID_SEASON_12_DATE,
 			}),
 		).toBe(false);
 	});

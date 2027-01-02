@@ -9,7 +9,6 @@ import { MatchBannerScheduledTime } from "~/components/match-page/MatchBannerSch
 import { MatchBannerTopRow } from "~/components/match-page/MatchBannerTopRow";
 import { resolveRoomPass } from "~/components/match-page/utils";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToDate } from "~/utils/dates";
 import * as Scrim from "../core/Scrim";
 import { useScrimMapByMap, useScrimMatch } from "../scrims-hooks";
 
@@ -74,9 +73,7 @@ function ScrimMatchBannerTopRow() {
 
 	return (
 		<MatchBannerTopRow>
-			<MatchBannerScheduledTime
-				time={databaseTimestampToDate(scrim().post.startsAt)}
-			/>
+			<MatchBannerScheduledTime time={scrim().post.startsAt} />
 		</MatchBannerTopRow>
 	);
 }

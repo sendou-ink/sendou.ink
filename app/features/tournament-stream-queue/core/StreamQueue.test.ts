@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { MatchStatus } from "~/features/tournament-bracket/core/engine/status";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import * as StreamQueue from "./StreamQueue";
 
 const channel = { platform: "TWITCH" as const, account: "sendouink" };
@@ -295,9 +296,15 @@ describe("StreamQueue.isPublic", () => {
 describe("StreamQueue.historyWith", () => {
 	test("appends the match", () => {
 		expect(
-			StreamQueue.historyWith(null, { matchId: 1, channel, timestamp: 100 }),
+			StreamQueue.historyWith(null, {
+				matchId: 1,
+				channel,
+				timestamp: databaseTimestampToInstant(100),
+			}),
 		).toEqual({
-			castedMatchHistory: [{ ...channel, matchId: 1, timestamp: 100 }],
+			castedMatchHistory: [
+				{ ...channel, matchId: 1, timestamp: databaseTimestampToInstant(100) },
+			],
 		});
 	});
 
@@ -308,18 +315,22 @@ describe("StreamQueue.historyWith", () => {
 					platform: "TWITCH" as const,
 					account: "other",
 					matchId: 1,
-					timestamp: 50,
+					timestamp: databaseTimestampToInstant(50),
 				},
-				{ ...channel, matchId: 2, timestamp: 60 },
+				{ ...channel, matchId: 2, timestamp: databaseTimestampToInstant(60) },
 			],
 		};
 
 		expect(
-			StreamQueue.historyWith(current, { matchId: 1, channel, timestamp: 100 }),
+			StreamQueue.historyWith(current, {
+				matchId: 1,
+				channel,
+				timestamp: databaseTimestampToInstant(100),
+			}),
 		).toEqual({
 			castedMatchHistory: [
-				{ ...channel, matchId: 2, timestamp: 60 },
-				{ ...channel, matchId: 1, timestamp: 100 },
+				{ ...channel, matchId: 2, timestamp: databaseTimestampToInstant(60) },
+				{ ...channel, matchId: 1, timestamp: databaseTimestampToInstant(100) },
 			],
 		});
 	});

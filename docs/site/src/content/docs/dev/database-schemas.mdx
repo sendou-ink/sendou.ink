@@ -25,7 +25,7 @@ Converting to one:
 
 Reading is just truthiness (`if (build.isPrivate)`); convert to a real boolean with `Boolean()` when the value crosses into a domain type.
 
-Counter-examples that look like booleans but aren't: `User.banned` (`1` = permaban, otherwise a timestamp), `TournamentTeam.abDivision` (0 = A, 1 = B).
+Counter-examples that look like booleans but aren't: `TournamentTeam.abDivision` (0 = A, 1 = B).
 
 ## Generated vs. GeneratedAlways
 
@@ -67,7 +67,7 @@ Every delete of a parent row looks up its children by the foreign key column (al
 
 Stored as text, typed with `JSONColumnType<T>` (not null, from `kysely`) or `JSONColumnTypeNullable<T>` (nullable, from `~/utils/kysely.server`). Both serialize to `string` on insert, so pass `JSON.stringify(...)`.
 
-Register every JSON column in `JSON_COLUMNS` of `app/db/json-columns.ts`, it is what makes the dialect parse the column on read. `json-columns.test.ts` keeps it in sync with `tables.ts`.
+Register every JSON column in `JSON_COLUMNS` of `app/db/json-columns.ts`, it is what makes the dialect parse the column on read. The type checker keeps it in sync with `tables.ts`: a missing or extra column is a type error.
 
 The payload type lives with its feature and is imported by `tables.ts`. Only payloads with no natural feature home go in `app/db/tables-json.ts`.
 

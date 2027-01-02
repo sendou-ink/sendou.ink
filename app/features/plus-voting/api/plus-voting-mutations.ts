@@ -3,11 +3,10 @@
 import { reload } from "@solidjs/web";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import { defineMutation } from "~/form/mutation.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { badRequest, badRequestIfFalsy } from "~/utils/http-errors.server";
 import { invariant } from "~/utils/invariant";
 import type { PlusVoteFromFE } from "../core";
-import { nextNonCompletedVoting, rangeToMonthYear } from "../core";
+import { nextNonCompletedVoting, votingMonthOf } from "../core";
 import { isVotingOpen } from "../core/voting-time";
 import * as PlusVotingRepository from "../PlusVotingRepository.server";
 import { PLUS_UPVOTE } from "../plus-voting-constants";
@@ -48,16 +47,15 @@ export const submitVotes = defineMutation(
 			score: PLUS_UPVOTE,
 		});
 
-		const votingRange = badRequestIfFalsy(nextNonCompletedVoting(new Date()));
-		const { month, year } = rangeToMonthYear(votingRange);
+		const votingRange = badRequestIfFalsy(nextNonCompletedVoting());
+		const votingMonth = votingMonthOf(votingRange);
 		await PlusVotingRepository.upsertMany(
 			votesForDb.map((vote) => ({
 				...vote,
 				authorId: user.id,
-				month,
-				year,
+				votingMonth,
 				tier,
-				becomesValidAt: dateToDatabaseTimestamp(votingRange.endDate),
+				becomesValidAt: votingRange.endsAt,
 			})),
 		);
 

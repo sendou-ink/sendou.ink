@@ -2,6 +2,7 @@
  * Lobby status over time (upcoming, check-in, pending, active, ended), when check-in opens, when an idle lobby closes,
  * who takes over as host and what the viewer may do on the lobby page.
  */
+import { isAfter, isBefore } from "~/utils/dates";
 import {
 	AUTO_CLOSE_MINUTES,
 	CHECK_IN_LEAD_MINUTES,
@@ -25,8 +26,6 @@ export type LobbyStatus =
 	| "ACTIVE"
 	| "ENDED";
 
-const SECONDS_PER_MINUTE = 60;
-
 /**
  * Current status of the lobby, see {@link LobbyStatus}. Callers go through {@link statusAndCheckIn}.
  * @internal
@@ -37,15 +36,16 @@ export function status({
 	isCheckInOpen: checkInOpen,
 	now,
 }: {
-	lobby: { startsAt: number; endedAt: number | null };
+	lobby: { startsAt: Temporal.Instant; endedAt: Temporal.Instant | null };
 	/** The room's latest set is unfinished */
 	isPlaying: boolean;
 	/** See {@link isCheckInOpen} */
 	isCheckInOpen: boolean;
-	now: number;
+	now: Temporal.Instant;
 }): LobbyStatus {
 	if (lobby.endedAt !== null) return "ENDED";
-	if (now < lobby.startsAt) return checkInOpen ? "CHECK_IN" : "UPCOMING";
+	if (isBefore(now, lobby.startsAt))
+		return checkInOpen ? "CHECK_IN" : "UPCOMING";
 
 	return isPlaying ? "ACTIVE" : "PENDING";
 }
@@ -59,14 +59,17 @@ export function isCheckInOpen({
 	participants,
 	now,
 }: {
-	lobby: { startsAt: number; checkInOpenedAt: number | null };
+	lobby: {
+		startsAt: Temporal.Instant;
+		checkInOpenedAt: Temporal.Instant | null;
+	};
 	participants: Array<{ status: LobbyParticipantStatus }>;
-	now: number;
+	now: Temporal.Instant;
 }) {
 	if (lobby.checkInOpenedAt !== null) return true;
 
 	return (
-		now >= checkInOpensAt(lobby.startsAt) &&
+		!isBefore(now, checkInOpensAt(lobby.startsAt)) &&
 		signedUpCount(participants) >= PLAYERS_PER_SET
 	);
 }
@@ -79,14 +82,14 @@ export function statusAndCheckIn({
 	now,
 }: {
 	lobby: {
-		startsAt: number;
-		endedAt: number | null;
-		checkInOpenedAt: number | null;
+		startsAt: Temporal.Instant;
+		endedAt: Temporal.Instant | null;
+		checkInOpenedAt: Temporal.Instant | null;
 	};
 	participants: Array<{ status: LobbyParticipantStatus }>;
 	/** The room's latest set is unfinished */
 	isPlaying: boolean;
-	now: number;
+	now: Temporal.Instant;
 }) {
 	const checkInOpen = isCheckInOpen({ lobby, participants, now });
 
@@ -97,8 +100,8 @@ export function statusAndCheckIn({
 }
 
 /** Earliest check-in can open: some minutes before the start, if enough have signed up by then. */
-export function checkInOpensAt(startsAt: number) {
-	return startsAt - CHECK_IN_LEAD_MINUTES * SECONDS_PER_MINUTE;
+export function checkInOpensAt(startsAt: Temporal.Instant) {
+	return startsAt.subtract({ minutes: CHECK_IN_LEAD_MINUTES });
 }
 
 /**
@@ -111,7 +114,7 @@ export function nextStatusChangeAt({
 	participants,
 }: {
 	status: LobbyStatus;
-	startsAt: number;
+	startsAt: Temporal.Instant;
 	participants: Array<{ status: LobbyParticipantStatus }>;
 }) {
 	if (
@@ -134,27 +137,28 @@ export function isAutoCloseDue({
 }: {
 	status: LobbyStatus;
 	/** Latest map reported or set started */
-	lastActivityAt: number | null;
-	pendingSince: number | null;
-	now: number;
+	lastActivityAt: Temporal.Instant | null;
+	pendingSince: Temporal.Instant | null;
+	now: Temporal.Instant;
 }) {
-	const limit = AUTO_CLOSE_MINUTES * SECONDS_PER_MINUTE;
+	const closesIdleSince = now.subtract({ minutes: AUTO_CLOSE_MINUTES });
 
 	if (lobbyStatus === "ACTIVE") {
-		return lastActivityAt !== null && now - lastActivityAt >= limit;
+		return lastActivityAt !== null && !isAfter(lastActivityAt, closesIdleSince);
 	}
 	if (lobbyStatus === "PENDING") {
-		return pendingSince !== null && now - pendingSince >= limit;
+		return pendingSince !== null && !isAfter(pendingSince, closesIdleSince);
 	}
 
 	return false;
 }
 
-export function nextHost<T extends { userId: number; joinedAt: number }>(
-	participants: T[],
-): number | null {
+export function nextHost<
+	T extends { userId: number; joinedAt: Temporal.Instant },
+>(participants: T[]): number | null {
 	const [first] = participants.toSorted(
-		(a, b) => a.joinedAt - b.joinedAt || a.userId - b.userId,
+		(a, b) =>
+			Temporal.Instant.compare(a.joinedAt, b.joinedAt) || a.userId - b.userId,
 	);
 
 	return first?.userId ?? null;
@@ -183,9 +187,9 @@ export function viewerState({
 	now,
 }: {
 	lobby: {
-		startsAt: number;
-		endedAt: number | null;
-		checkInOpenedAt: number | null;
+		startsAt: Temporal.Instant;
+		endedAt: Temporal.Instant | null;
+		checkInOpenedAt: Temporal.Instant | null;
 		roomSize: number;
 		participants: Array<{ status: LobbyParticipantStatus }>;
 		isViewerKicked: boolean;
@@ -197,7 +201,7 @@ export function viewerState({
 	/** The viewer as a participant of the lobby, `null` if they aren't one */
 	viewer: { id: number; status: LobbyParticipantStatus } | null;
 	hasFriendCode: boolean;
-	now: number;
+	now: Temporal.Instant;
 }) {
 	const latestSet = sets.at(-1) ?? null;
 	const isPlaying = latestSet !== null && !LobbySet.isFinished(latestSet);
@@ -264,8 +268,8 @@ export function viewerActions({
 	/** Participants present (checked in or in the room) */
 	activeCount: number;
 	roomSize: number;
-	now: number;
-	startsAt: number;
+	now: Temporal.Instant;
+	startsAt: Temporal.Instant;
 }): ViewerActions {
 	if (lobbyStatus === "ENDED") {
 		return {
@@ -285,7 +289,7 @@ export function viewerActions({
 		};
 	}
 
-	const hasStarted = now >= startsAt;
+	const hasStarted = !isBefore(now, startsAt);
 	const canCheckIn =
 		checkInOpen &&
 		(hasStarted

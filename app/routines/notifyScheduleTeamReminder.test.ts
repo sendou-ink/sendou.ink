@@ -21,7 +21,7 @@ const WEDNESDAY = new Date("2026-08-26T09:00:00Z");
 const reportCurrentWeek = (userId: number) =>
 	AvailabilityWeekFactory.create({
 		userId,
-		weekStartsAt: Availability.weekStartsAt(MONDAY, "UTC"),
+		weekStartsAt: Availability.weekStartsAt(MONDAY.toTemporalInstant(), "UTC"),
 		timezone: "UTC",
 	});
 

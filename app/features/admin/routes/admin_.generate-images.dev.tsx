@@ -27,13 +27,13 @@ function SendouQSeason() {
 			<div>
 				<h2 style={{ "font-size": "2rem" }}>Season {season.nth}</h2>
 				<div class="font-semi-bold text-md italic">
-					{season.starts.toLocaleDateString("en-US", {
+					{season.starts.toLocaleString("en-US", {
 						month: "long",
 						day: "numeric",
 						year: "numeric",
 					})}{" "}
 					-{" "}
-					{season.ends.toLocaleDateString("en-US", {
+					{season.ends.toLocaleString("en-US", {
 						month: "long",
 						day: "numeric",
 						year: "numeric",
@@ -133,7 +133,7 @@ function EventSchedule(props: { name: string; date: Date; imgId: string }) {
 			<div class="stack items-start">
 				<div class="font-semi-bold text-lg">{props.name}</div>
 				<div class="text-sm">
-					{props.date.toLocaleDateString("en-US", {
+					{props.date.toLocaleString("en-US", {
 						month: "long",
 						day: "numeric",
 						year: "numeric",

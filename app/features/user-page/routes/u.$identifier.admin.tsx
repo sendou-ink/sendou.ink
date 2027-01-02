@@ -15,6 +15,7 @@ import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Plus } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { useUser } from "~/features/auth/core/user";
+import * as BanStatus from "~/features/ban/core/BanStatus";
 import { addModNoteSchema } from "~/features/user-page/user-page-schemas";
 import { ReportsBarChart } from "~/features/user-report/components/ReportsBarChart";
 import { USER_REPORT_CATEGORY_LABELS } from "~/features/user-report/user-report-constants";
@@ -124,7 +125,7 @@ function AccountInfos() {
 			<dd>
 				{data().discordAccountCreatedAt ? (
 					<LocaleTime
-						date={new Date(data().discordAccountCreatedAt!)}
+						date={data().discordAccountCreatedAt!}
 						options={{
 							year: "numeric",
 							month: "numeric",
@@ -298,7 +299,10 @@ function BanLog() {
 			fallback={<p class="text-center text-lighter italic">No bans</p>}
 		>
 			<div class="stack lg" data-testid="ban-log">
-				<For each={data().banLogs} keyed={(ban) => ban.createdAt}>
+				<For
+					each={data().banLogs}
+					keyed={(ban) => ban.createdAt.epochMilliseconds}
+				>
 					{(ban) => (
 						<div>
 							<LocaleTime
@@ -306,18 +310,18 @@ function BanLog() {
 								options={DATE_TIME_OPTIONS}
 								class="font-bold"
 							/>
-							{ban().banned === 0 ? (
+							{BanStatus.isUnban(ban()) ? (
 								<p class="text-success ml-2">Unbanned</p>
 							) : (
 								<p class="text-warning ml-2">Banned</p>
 							)}
 							<p class="ml-2">By: {ban().username}</p>
-							{typeof ban().banned === "number" && ban().banned !== 0 ? (
+							{!BanStatus.isUnban(ban()) ? (
 								<p class="ml-2">
 									Banned till:{" "}
-									{ban().banned !== 1 ? (
+									{ban().bannedUntil ? (
 										<LocaleTime
-											date={ban().banned as number}
+											date={ban().bannedUntil!}
 											options={DATE_TIME_OPTIONS}
 											inline
 										/>
@@ -326,7 +330,7 @@ function BanLog() {
 									)}
 								</p>
 							) : null}
-							{ban().banned !== 0 ? (
+							{!BanStatus.isUnban(ban()) ? (
 								<p class="ml-2">
 									Reason:{" "}
 									{ban().bannedReason || (
@@ -351,7 +355,10 @@ function FriendCodes() {
 			fallback={<p class="text-center text-lighter italic">No friend codes</p>}
 		>
 			<div class="stack lg">
-				<For each={data().friendCodes} keyed={(fc) => fc.createdAt}>
+				<For
+					each={data().friendCodes}
+					keyed={(fc) => fc.createdAt.epochMilliseconds}
+				>
 					{(fc, index) => (
 						<div>
 							<p class="font-bold">{fc().friendCode}</p>

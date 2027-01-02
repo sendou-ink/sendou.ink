@@ -49,7 +49,7 @@ function createGroup(
 		teamMapModePreferences: undefined,
 		status: "ACTIVE",
 		matchId: null,
-		latestActionAt: Date.now(),
+		latestActionAt: Temporal.Now.instant(),
 		members: members ?? [createMember()],
 		...rest,
 	};
@@ -109,7 +109,7 @@ function createOwnGroup(
 		status: "ACTIVE",
 		matchId: null,
 		inviteCode: "test123",
-		latestActionAt: Date.now(),
+		latestActionAt: Temporal.Now.instant(),
 		members: members ?? [createOwnGroupMember()],
 		...rest,
 	};

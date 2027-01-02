@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import * as Progression from "~/features/tournament-bracket/core/Progression";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import type { ValidationCtx } from "~/utils/schema";
 import {
 	defaultBracketsFormValues,
@@ -235,7 +236,10 @@ describe("progressionToFormValues + formValuesToInputBrackets", () => {
 	test("round-trips bracket start time", () => {
 		const progression: Progression.ParsedBracket[] = [
 			RR_TO_SE_WITH_UNDERGROUND[0],
-			{ ...RR_TO_SE_WITH_UNDERGROUND[1], startTime: 1735689600 },
+			{
+				...RR_TO_SE_WITH_UNDERGROUND[1],
+				startTime: databaseTimestampToInstant(1735689600),
+			},
 			RR_TO_SE_WITH_UNDERGROUND[2],
 		];
 
@@ -438,7 +442,10 @@ describe("shiftBracketStartTimes", () => {
 	test("moves start times by the duration leaving brackets without one as is", () => {
 		const { brackets } = progressionToFormValues([
 			RR_TO_SE_WITH_UNDERGROUND[0],
-			{ ...RR_TO_SE_WITH_UNDERGROUND[1], startTime: 1735689600 },
+			{
+				...RR_TO_SE_WITH_UNDERGROUND[1],
+				startTime: databaseTimestampToInstant(1735689600),
+			},
 			RR_TO_SE_WITH_UNDERGROUND[2],
 		]);
 

@@ -1,8 +1,7 @@
-import { subDays, subHours } from "date-fns";
 import { sql } from "kysely";
 import { db } from "~/db/sql";
 import type { Tables } from "~/db/tables";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import { daysAgo } from "~/utils/dates";
 import {
 	commonUserSelect,
 	jsonArrayFrom,
@@ -132,7 +131,7 @@ export async function findTwitchVideoIdsDueCheck(limit: number) {
 		.selectFrom("TournamentMatchVod")
 		.select("platformVideoId")
 		.where("platform", "=", "TWITCH")
-		.where("checkAfter", "<=", databaseTimestampNow())
+		.where("checkAfter", "<=", Temporal.Now.instant())
 		.groupBy("platformVideoId")
 		.orderBy((eb) => eb.fn.min("checkAfter"), "asc")
 		.limit(limit)
@@ -152,7 +151,7 @@ export function saveTwitchVideoCheck({
 }: {
 	removedVideoIds: string[];
 	foundVideos: Array<{ videoId: string; viewCount: number }>;
-	nextCheckAfter: number;
+	nextCheckAfter: Temporal.Instant;
 }) {
 	return db.transaction().execute(async (trx) => {
 		await trx
@@ -177,11 +176,9 @@ export function saveTwitchVideoCheck({
  * finalize well after their start), or synced once 3-6 hours ago to catch VoDs published late.
  */
 export function findTournamentsNeedingVodSync() {
-	const vodVisibilityCutoff = dateToDatabaseTimestamp(
-		subDays(new Date(), TOURNAMENT.VOD_VISIBILITY_DAYS),
-	);
-	const threeHoursAgo = dateToDatabaseTimestamp(subHours(new Date(), 3));
-	const sixHoursAgo = dateToDatabaseTimestamp(subHours(new Date(), 6));
+	const vodVisibilityCutoff = daysAgo(TOURNAMENT.VOD_VISIBILITY_DAYS);
+	const threeHoursAgo = Temporal.Now.instant().subtract({ hours: 3 });
+	const sixHoursAgo = Temporal.Now.instant().subtract({ hours: 6 });
 
 	return db
 		.selectFrom("Tournament")
@@ -213,7 +210,7 @@ export function markVodSyncCompleted(tournamentId: number) {
 	return db
 		.updateTable("Tournament")
 		.set((eb) => ({
-			vodsLastSyncAt: databaseTimestampNow(),
+			vodsLastSyncAt: Temporal.Now.instant(),
 			vodsSyncCount: eb("vodsSyncCount", "+", 1),
 		}))
 		.where("id", "=", tournamentId)
@@ -221,9 +218,7 @@ export function markVodSyncCompleted(tournamentId: number) {
 }
 
 export function deleteObsolete() {
-	const cutoff = dateToDatabaseTimestamp(
-		subDays(new Date(), TOURNAMENT.VOD_VISIBILITY_DAYS),
-	);
+	const cutoff = daysAgo(TOURNAMENT.VOD_VISIBILITY_DAYS);
 
 	return db
 		.deleteFrom("TournamentMatchVod")

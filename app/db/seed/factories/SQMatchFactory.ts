@@ -2,7 +2,6 @@ import { db } from "~/db/sql";
 import { CANCELED_MATCH_SEASON } from "~/features/mmr/mmr-constants";
 import { SENDOUQ_BEST_OF } from "~/features/sendouq/q-constants";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { actAs } from "../core/actAs";
 import { backdate } from "../core/backdate";
@@ -46,11 +45,11 @@ type Options = {
 	/** Alpha wins and reports this many maps, short of ending the set, so the match is mid-way. */
 	reportedMapCount?: number;
 	/** When the match was made, for one that should look older than now. */
-	createdAt?: Date;
+	createdAt?: Date | Temporal.Instant;
 	/** When the two groups had agreed on the score. Needs `isConcluded`. */
-	confirmedAt?: Date;
+	confirmedAt?: Date | Temporal.Instant;
 	/** When the match was canceled, if not at `createdAt`. Needs `cancel` or `canceledByStaffUserId`. */
-	canceledAt?: Date;
+	canceledAt?: Date | Temporal.Instant;
 };
 
 /** Creates the two full groups with the match, like the matchmaking UI does. Both are returned with the match. */
@@ -152,7 +151,10 @@ function memberTiers(userIds: number[]) {
 }
 
 /** Concluding stamps skill rows *now*; backdating spreads the season progression chart over days. */
-async function backdateSkills(matchId: number, createdAt: Date) {
+async function backdateSkills(
+	matchId: number,
+	createdAt: Date | Temporal.Instant,
+) {
 	const skills = await db
 		.selectFrom("Skill")
 		.select("id")
@@ -165,19 +167,28 @@ async function backdateSkills(matchId: number, createdAt: Date) {
 }
 
 /** Season queries find a match through its members' `GroupMember.createdAt`, so the groups move with the match. */
-async function backdateGroups(groupIds: number[], createdAt: Date) {
+async function backdateGroups(
+	groupIds: number[],
+	createdAt: Date | Temporal.Instant,
+) {
 	for (const groupId of groupIds) {
 		await backdate("Group", groupId, { createdAt });
 	}
 
 	await db
 		.updateTable("GroupMember")
-		.set({ createdAt: dateToDatabaseTimestamp(createdAt) })
+		.set({
+			createdAt:
+				createdAt instanceof Date ? createdAt.toTemporalInstant() : createdAt,
+		})
 		.where("groupId", "in", groupIds)
 		.execute();
 }
 
-async function backdateCancellation(matchId: number, canceledAt: Date) {
+async function backdateCancellation(
+	matchId: number,
+	canceledAt: Date | Temporal.Instant,
+) {
 	const cancellationSkill = await db
 		.selectFrom("Skill")
 		.select("id")

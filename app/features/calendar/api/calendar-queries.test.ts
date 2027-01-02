@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import * as CalendarEventFactory from "~/db/seed/factories/CalendarEventFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { readQuery } from "~/utils/Test";
 import { calendarSearchParams } from "../calendar-search-params";
 import * as queries from "./calendar-queries";
@@ -34,7 +33,7 @@ describe("calendarWeek", () => {
 			authorId: author.id,
 			name: "Midweek Cup",
 			tags: null,
-			startTimes: [dateToDatabaseTimestamp(new Date("2026-01-14T06:00:00Z"))],
+			startTimes: [Temporal.Instant.from("2026-01-14T06:00:00Z")],
 		});
 
 		const data = await defaultWeek();
@@ -51,7 +50,7 @@ describe("calendarWeek", () => {
 			authorId: author.id,
 			name: "Midweek Cup",
 			tags: null,
-			startTimes: [dateToDatabaseTimestamp(new Date("2026-01-14T06:00:00Z"))],
+			startTimes: [Temporal.Instant.from("2026-01-14T06:00:00Z")],
 		});
 
 		const data = await defaultWeek();
@@ -72,7 +71,7 @@ describe("calendarWeek", () => {
 				authorId: author.id,
 				name,
 				tags: null,
-				startTimes: [dateToDatabaseTimestamp(new Date(startTime))],
+				startTimes: [new Date(startTime).toTemporalInstant()],
 			});
 		}
 

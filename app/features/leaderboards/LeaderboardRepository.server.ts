@@ -15,7 +15,6 @@ import {
 	skillCountsAsSeasonSet,
 	submittedImageUrl,
 } from "~/utils/kysely.server";
-import { dateToDatabaseTimestamp } from "../../utils/dates";
 import * as Seasons from "../mmr/core/Seasons";
 import {
 	competitionRanks,
@@ -441,8 +440,8 @@ export async function findSeasonPopularUsersWeapon(
 	season: number,
 ): Promise<SeasonPopularUsersWeapon> {
 	const { starts, ends } = Seasons.nthToReportingDateRange(season);
-	const startsTs = dateToDatabaseTimestamp(starts);
-	const endsTs = dateToDatabaseTimestamp(ends);
+	const startsTs = starts;
+	const endsTs = ends;
 
 	// grouping the ~quarter million rows a season has by one packed integer is
 	// measurably faster than by the (userId, weaponSplId) pair; the packed key

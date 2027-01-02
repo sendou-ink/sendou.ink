@@ -12,7 +12,7 @@ export async function propose({
 	matchId: number;
 	tournamentTeamId: number;
 	authorId: number;
-	proposedAts: Array<number>;
+	proposedAts: Array<Temporal.Instant>;
 	/** When the candidates were put up, for a board that should look older than now. */
 	createdAt?: Date;
 }) {
@@ -37,7 +37,7 @@ export function schedule({
 	byOrganizer = false,
 }: {
 	matchId: number;
-	scheduledAt: number;
+	scheduledAt: Temporal.Instant;
 	byOrganizer?: boolean;
 }) {
 	return TournamentMatchRepository.scheduleMatch({

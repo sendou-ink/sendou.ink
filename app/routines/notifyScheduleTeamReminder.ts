@@ -9,7 +9,7 @@ import { Routine } from "./routine.server";
 export const NotifyScheduleTeamReminderRoutine = new Routine({
 	name: "NotifyScheduleTeamReminder",
 	func: async () => {
-		const now = new Date();
+		const now = Temporal.Now.instant();
 
 		// runs whatever the day is when triggered by hand in development
 		if (

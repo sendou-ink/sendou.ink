@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import * as v from "valibot";
 import { ServerConfig } from "~/config.server";
+import { instantToSeconds } from "~/db/database-time";
 import { isSameSecret } from "~/utils/crypto.server";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { logger } from "~/utils/logger";
@@ -45,7 +46,7 @@ export async function ensureRoom({
 	expiresAt,
 }: {
 	chatRoomId: number;
-	expiresAt: number;
+	expiresAt: Temporal.Instant;
 }) {
 	if (IS_E2E_TEST_RUN) return;
 
@@ -55,7 +56,7 @@ export async function ensureRoom({
 			name: roomName(chatRoomId),
 			privacy: "private",
 			properties: {
-				exp: expiresAt,
+				exp: instantToSeconds(expiresAt),
 				eject_at_room_exp: true,
 				start_video_off: true,
 				enable_screenshare: false,
@@ -76,7 +77,7 @@ export async function ensureRoom({
 	// Extend the expiry in case the group decides to re-enter Q
 	await request(`/rooms/${roomName(chatRoomId)}`, {
 		method: "POST",
-		body: { properties: { exp: expiresAt } },
+		body: { properties: { exp: instantToSeconds(expiresAt) } },
 	});
 }
 
@@ -89,7 +90,7 @@ export async function createMeetingToken({
 	chatRoomId: number;
 	userId: number;
 	userName: string;
-	expiresAt: number;
+	expiresAt: Temporal.Instant;
 }) {
 	if (IS_E2E_TEST_RUN) {
 		return FakeDaily.createMeetingToken({ chatRoomId, userId });
@@ -102,7 +103,7 @@ export async function createMeetingToken({
 				room_name: roomName(chatRoomId),
 				user_id: String(userId),
 				user_name: userName,
-				exp: expiresAt,
+				exp: instantToSeconds(expiresAt),
 				eject_at_token_exp: true,
 				start_video_off: true,
 				permissions: { canSend: ["audio"], hasPresence: true },

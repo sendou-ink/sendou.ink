@@ -2,7 +2,6 @@
 
 import { reload, respond } from "@solidjs/web";
 import * as R from "remeda";
-import { instantToSeconds } from "~/db/database-time";
 import { db } from "~/db/sql";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
 import { OWN_EVENTS_KEYS } from "~/features/availability/api/schedule-queries";
@@ -41,7 +40,6 @@ import {
 import { autoAssignStations } from "~/features/tournament-stations/core/autoAssignStations.server";
 import { requeueReopenedMatch } from "~/features/tournament-stations/core/requeueReopenedMatch.server";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import { notFound, notFoundIfNullish } from "~/utils/http-errors.server";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
@@ -758,7 +756,7 @@ export const reportWeapon = defineMutation(
 				tournamentMatchId: match.id,
 				mapIndex: input.mapIndex,
 				weaponSplId: input.weaponSplId,
-				createdAt: dateToDatabaseTimestamp(tournament.ctx.startsAt),
+				createdAt: tournament.ctx.startsAt,
 			});
 
 			broadcastReportedWeapons(match.id);
@@ -800,7 +798,10 @@ export const proposeTimes = defineFormMutation(
 				await TournamentMatchRepository.findScheduleProposalsByMatchId(
 					match.id,
 				);
-			const proposedAts = R.unique(values.times.map(instantToSeconds));
+			const proposedAts = R.uniqueBy(
+				values.times,
+				(time) => time.epochMilliseconds,
+			);
 			const error = LeagueScheduling.validateProposals({
 				proposedAts,
 				existingProposedAts: proposals
@@ -964,7 +965,7 @@ export const organizerSetTime = defineFormMutation(
 
 			await TournamentMatchRepository.scheduleMatch({
 				matchId: match.id,
-				scheduledAt: instantToSeconds(values.scheduledAt),
+				scheduledAt: values.scheduledAt,
 				setByOrganizer: true,
 			});
 
@@ -1232,7 +1233,7 @@ function leagueSchedule(
 	tournament: Tournament,
 	match: NonNullable<FindMatchById>,
 ) {
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
 
 	return {
 		now,

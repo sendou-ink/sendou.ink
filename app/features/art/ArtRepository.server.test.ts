@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import * as ArtFactory from "~/db/seed/factories/ArtFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { databaseTimestampNow } from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import * as ArtRepository from "./ArtRepository.server";
 
@@ -324,7 +323,7 @@ describe("insert", () => {
 		const art = await withUserId(users.id(1), () =>
 			ArtRepository.insert({
 				url: "https://example.com/image-1.png",
-				validatedAt: databaseTimestampNow(),
+				validatedAt: Temporal.Now.instant(),
 				description: "Test description",
 				linkedUsers: [users.id(2)],
 				tags: [{ name: "Character" }],
@@ -344,7 +343,7 @@ describe("insert", () => {
 		await withUserId(users.id(1), () =>
 			ArtRepository.insert({
 				url: "https://example.com/image-1.png",
-				validatedAt: databaseTimestampNow(),
+				validatedAt: Temporal.Now.instant(),
 				description: null,
 				linkedUsers: [],
 				tags: [],

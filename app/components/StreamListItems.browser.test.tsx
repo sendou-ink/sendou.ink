@@ -2,7 +2,6 @@ import { addMinutes } from "date-fns";
 import { flush } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { SidebarStream } from "~/features/core/streams/streams.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { render } from "~/utils/test-render";
 import { StreamListItems } from "./StreamListItems";
 
@@ -60,7 +59,7 @@ function stream({
 		imageUrl: "",
 		url: "/",
 		subtitle: "",
-		startsAt: dateToDatabaseTimestamp(startsAt),
+		startsAt: startsAt.toTemporalInstant(),
 		tier: null,
 	};
 }

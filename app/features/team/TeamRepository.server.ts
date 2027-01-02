@@ -8,7 +8,6 @@ import * as LFGRepository from "~/features/lfg/LFGRepository.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import { NON_PLAYER_TEAM_ROLES } from "~/features/team/team-constants";
 import { subsOfResult, teamCustomUrl } from "~/features/team/team-utils";
-import { databaseTimestampNow } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
 import { invariant } from "~/utils/invariant";
 import {
@@ -578,7 +577,7 @@ export function deleteById(teamId: number) {
 
 		await trx
 			.updateTable("AllTeam")
-			.set({ deletedAt: databaseTimestampNow() })
+			.set({ deletedAt: Temporal.Now.instant() })
 			.where("id", "=", teamId)
 			.execute();
 	});
@@ -640,7 +639,7 @@ export function insertOwnMembership({
 			.values({ userId, teamId, isMainTeam, order })
 			.onConflict((oc) =>
 				oc.columns(["userId", "teamId"]).doUpdateSet({
-					createdAt: databaseTimestampNow(),
+					createdAt: Temporal.Now.instant(),
 					leftAt: null,
 					role: null,
 					customRole: null,
@@ -768,7 +767,7 @@ async function memberLeave(
 	await updateMembership(
 		{ userId, teamId },
 		{
-			leftAt: databaseTimestampNow(),
+			leftAt: Temporal.Now.instant(),
 			isMainTeam: 0,
 			isOwner: 0,
 			isManager: 0,

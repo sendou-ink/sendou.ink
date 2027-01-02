@@ -1,5 +1,5 @@
 import type { ResolvedRoom } from "~/features/chat/ChatRoomResolver.server";
-import { databaseTimestampNow } from "~/utils/dates";
+import { isPast } from "~/utils/dates";
 import type { VoiceFeature } from "../voice-constants";
 
 type VoiceRoom = Pick<
@@ -44,7 +44,7 @@ export function canJoin(room: VoiceRoom, userId: number) {
 	return (
 		room.permissions.OBSERVE.includes(userId) &&
 		room.closedAt === null &&
-		room.expiresAt > databaseTimestampNow()
+		!isPast(room.expiresAt)
 	);
 }
 

@@ -26,7 +26,7 @@ import {
 	userSeasonsStatsSearchParams,
 } from "./user-page-search-params";
 
-const startedSeasons = Seasons.allStarted(new Date());
+const startedSeasons = Seasons.allStarted(Temporal.Now.instant());
 const newestSeason = startedSeasons[0];
 const oldestSeason = startedSeasons.at(-1)!;
 const notStartedSeason = newestSeason + 1000;

@@ -1,72 +1,73 @@
 import { describe, expect, test } from "vitest";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as BanStatus from "./BanStatus";
 
-const NOW = new Date("2025-01-01T12:00:00Z");
-const NOW_TIMESTAMP = dateToDatabaseTimestamp(NOW);
+const NOW = Temporal.Instant.from("2025-01-01T12:00:00Z");
+const NONE: BanStatus.Ban = { isBannedPermanently: 0, bannedUntil: null };
+const PERMANENT: BanStatus.Ban = { isBannedPermanently: 1, bannedUntil: null };
+const until = (bannedUntil: Temporal.Instant): BanStatus.Ban => ({
+	isBannedPermanently: 0,
+	bannedUntil,
+});
 
 describe("BanStatus.isActive", () => {
 	test.each([
-		{ why: "null", banned: null, expected: false },
-		{ why: "undefined", banned: undefined, expected: false },
-		{ why: "0, no ban", banned: 0, expected: false },
-		{ why: "1, a ban without an end", banned: 1, expected: true },
-		{ why: "ends in an hour", banned: NOW_TIMESTAMP + 3600, expected: true },
-		{ why: "ends in a second", banned: NOW_TIMESTAMP + 1, expected: true },
-		{ why: "ends exactly now", banned: NOW_TIMESTAMP, expected: false },
-		{ why: "ended a second ago", banned: NOW_TIMESTAMP - 1, expected: false },
-		{ why: "ended an hour ago", banned: NOW_TIMESTAMP - 3600, expected: false },
-	])("$why", ({ banned, expected }) => {
-		expect(BanStatus.isActive(banned, NOW)).toBe(expected);
-	});
-});
-
-describe("BanStatus.endsAt", () => {
-	test.each([
-		{ why: "null", banned: null },
-		{ why: "0, no ban", banned: 0 },
-		{ why: "1, a ban without an end", banned: 1 },
-	])("is null for $why", ({ banned }) => {
-		expect(BanStatus.endsAt(banned)).toBeNull();
-	});
-
-	test("is the date a timed ban lifts at", () => {
-		expect(BanStatus.endsAt(NOW_TIMESTAMP)).toEqual(NOW);
+		{ why: "undefined", ban: undefined, expected: false },
+		{ why: "no ban", ban: NONE, expected: false },
+		{ why: "a ban without an end", ban: PERMANENT, expected: true },
+		{
+			why: "ends in a second",
+			ban: until(NOW.add({ seconds: 1 })),
+			expected: true,
+		},
+		{ why: "ends exactly now", ban: until(NOW), expected: false },
+		{
+			why: "ended a second ago",
+			ban: until(NOW.subtract({ seconds: 1 })),
+			expected: false,
+		},
+	])("$why", ({ ban, expected }) => {
+		expect(BanStatus.isActive(ban, NOW)).toBe(expected);
 	});
 });
 
 describe("BanStatus.sourceLogOf", () => {
-	const log = (banned: number | null) => ({ banned, createdAt: 100 });
+	const log = (ban: BanStatus.Ban) => ({ ...ban, bannedByUserId: 1 });
 
 	test.each([
 		{
 			why: "the log set the current ban",
-			banned: 1,
-			latestLog: log(1),
+			ban: PERMANENT,
+			latestLog: log(PERMANENT),
 			isSource: true,
 		},
 		{
 			why: "the log set the current timed ban",
-			banned: NOW_TIMESTAMP,
-			latestLog: log(NOW_TIMESTAMP),
+			ban: until(NOW),
+			latestLog: log(until(Temporal.Instant.from(NOW.toString()))),
 			isSource: true,
 		},
-		{ why: "no ban", banned: 0, latestLog: log(0), isSource: false },
-		{ why: "no log", banned: 1, latestLog: null, isSource: false },
+		{ why: "no ban", ban: NONE, latestLog: log(NONE), isSource: false },
+		{ why: "no log", ban: PERMANENT, latestLog: null, isSource: false },
 		{
 			why: "an automatic ban after a logged unban",
-			banned: 1,
-			latestLog: log(0),
+			ban: PERMANENT,
+			latestLog: log(NONE),
 			isSource: false,
 		},
 		{
 			why: "an automatic ban after a logged timed ban",
-			banned: 1,
-			latestLog: log(NOW_TIMESTAMP),
+			ban: PERMANENT,
+			latestLog: log(until(NOW)),
 			isSource: false,
 		},
-	])("$why", ({ banned, latestLog, isSource }) => {
-		expect(BanStatus.sourceLogOf(banned, latestLog)).toBe(
+		{
+			why: "the log set an earlier timed ban",
+			ban: until(NOW),
+			latestLog: log(until(NOW.subtract({ hours: 1 }))),
+			isSource: false,
+		},
+	])("$why", ({ ban, latestLog, isSource }) => {
+		expect(BanStatus.sourceLogOf(ban, latestLog)).toBe(
 			isSource ? latestLog : null,
 		);
 	});

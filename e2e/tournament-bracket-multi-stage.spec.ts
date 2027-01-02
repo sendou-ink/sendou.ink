@@ -1,7 +1,6 @@
-import { addHours, subMinutes } from "date-fns";
+import { subMinutes } from "date-fns";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import {
@@ -380,7 +379,7 @@ test.describe("Tournament bracket multi stage", () => {
 				division1,
 				{
 					...division2,
-					startTime: dateToDatabaseTimestamp(addHours(new Date(), 1)),
+					startTime: Temporal.Now.instant().add({ hours: 1 }),
 				},
 			],
 			mapPoolMaps: TO_MAP_POOL,

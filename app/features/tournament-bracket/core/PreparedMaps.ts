@@ -383,7 +383,8 @@ function registeredTeamCount({
 		return { count: fullTeams.length, isExact: true };
 	}
 
-	const closesIn = tournament.registrationClosesAt.getTime() - Date.now();
+	const closesIn =
+		tournament.registrationClosesAt.epochMilliseconds - Date.now();
 	if (closesIn > REGISTRATION_CLOSING_SOON_MS) return null;
 
 	return { count: teams.length, isExact: false };

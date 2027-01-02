@@ -1,4 +1,3 @@
-import { formatDistance } from "date-fns";
 import type {
 	ExpressionBuilder,
 	Insertable,
@@ -8,8 +7,11 @@ import type {
 import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { DB } from "~/db/tables";
-import { isVotingActive, type MonthYear } from "~/features/plus-voting/core";
-import { databaseTimestampNow, databaseTimestampToDate } from "~/utils/dates";
+import {
+	isVotingActive,
+	votingMonthColumns,
+} from "~/features/plus-voting/core";
+import { formatDistanceToNow } from "~/utils/dates";
 import { commonUserSelect, jsonObjectFrom } from "~/utils/kysely.server";
 import type { Unwrapped } from "~/utils/types";
 import {
@@ -20,7 +22,15 @@ import {
 
 export type FindAllByMonthItem = Unwrapped<typeof findAllByMonth>;
 
-export async function findAllByMonth(args: MonthYear & { tier?: number }) {
+export async function findAllByMonth({
+	votingMonth,
+	tier,
+}: {
+	votingMonth: Temporal.PlainYearMonth;
+	tier?: number;
+}) {
+	const { month, year } = votingMonthColumns(votingMonth);
+
 	let query = db
 		.selectFrom("PlusSuggestion")
 		.select(({ eb }) => [
@@ -43,11 +53,11 @@ export async function findAllByMonth(args: MonthYear & { tier?: number }) {
 					.whereRef("PlusSuggestion.suggestedId", "=", "User.id"),
 			).as("suggested"),
 		])
-		.where("PlusSuggestion.month", "=", args.month)
-		.where("PlusSuggestion.year", "=", args.year);
+		.where("PlusSuggestion.month", "=", month)
+		.where("PlusSuggestion.year", "=", year);
 
-	if (typeof args.tier === "number") {
-		query = query.where("PlusSuggestion.tier", "=", args.tier);
+	if (typeof tier === "number") {
+		query = query.where("PlusSuggestion.tier", "=", tier);
 	}
 
 	const allRows = await query
@@ -73,10 +83,10 @@ export async function findAllByMonth(args: MonthYear & { tier?: number }) {
 			entries: suggestionRows.map((row, index) => ({
 				id: row.id,
 				text: row.text,
-				createdAtRelative: distanceToNow(row.createdAt),
+				createdAtRelative: relativeTime(row.createdAt),
 				createdAt: row.createdAt,
 				updatedAt: row.updatedAt,
-				updatedAtRelative: row.updatedAt ? distanceToNow(row.updatedAt) : null,
+				updatedAtRelative: row.updatedAt ? relativeTime(row.updatedAt) : null,
 				author: row.author,
 				permissions: entryPermissions({
 					authorId: row.author.id,
@@ -86,7 +96,9 @@ export async function findAllByMonth(args: MonthYear & { tier?: number }) {
 				}),
 			})),
 		}))
-		.sort((a, b) => b.entries[0].createdAt - a.entries[0].createdAt);
+		.sort((a, b) =>
+			Temporal.Instant.compare(b.entries[0].createdAt, a.entries[0].createdAt),
+		);
 }
 
 export interface MonthSummary {
@@ -98,9 +110,15 @@ export interface MonthSummary {
 	hasSuggested: boolean;
 }
 
-export async function findMonthSummary(
-	args: MonthYear & { userId: number | null },
-): Promise<MonthSummary> {
+export async function findMonthSummary({
+	votingMonth,
+	userId,
+}: {
+	votingMonth: Temporal.PlainYearMonth;
+	userId: number | null;
+}): Promise<MonthSummary> {
+	const { month, year } = votingMonthColumns(votingMonth);
+
 	const rows = await db
 		.selectFrom("PlusSuggestion")
 		.select(({ eb }) => [
@@ -109,8 +127,8 @@ export async function findMonthSummary(
 			"PlusSuggestion.authorId",
 			suggestedPlusTier(eb),
 		])
-		.where("PlusSuggestion.month", "=", args.month)
-		.where("PlusSuggestion.year", "=", args.year)
+		.where("PlusSuggestion.month", "=", month)
+		.where("PlusSuggestion.year", "=", year)
 		.orderBy("PlusSuggestion.createdAt", "asc")
 		.orderBy("PlusSuggestion.id", "asc")
 		.execute();
@@ -130,17 +148,22 @@ export async function findMonthSummary(
 		seenSuggestions.add(key);
 
 		suggestionCountsByTier[row.tier]++;
-		if (row.suggestedId === args.userId) suggestedForTiers.push(row.tier);
-		if (row.authorId === args.userId) hasSuggested = true;
+		if (row.suggestedId === userId) suggestedForTiers.push(row.tier);
+		if (row.authorId === userId) hasSuggested = true;
 	}
 
 	return { suggestionCountsByTier, suggestedForTiers, hasSuggested };
 }
 
-export function insert(args: Insertable<DB["PlusSuggestion"]>) {
+export function insert({
+	votingMonth,
+	...args
+}: Omit<Insertable<DB["PlusSuggestion"]>, "month" | "year"> & {
+	votingMonth: Temporal.PlainYearMonth;
+}) {
 	return db
 		.insertInto("PlusSuggestion")
-		.values(args)
+		.values({ ...args, ...votingMonthColumns(votingMonth) })
 		.returning("id")
 		.executeTakeFirstOrThrow();
 }
@@ -148,7 +171,7 @@ export function insert(args: Insertable<DB["PlusSuggestion"]>) {
 export function updateTextById(id: number, text: string) {
 	return db
 		.updateTable("PlusSuggestion")
-		.set({ text, updatedAt: databaseTimestampNow() })
+		.set({ text, updatedAt: Temporal.Now.instant() })
 		.where("id", "=", id)
 		.execute();
 }
@@ -160,14 +183,14 @@ export function deleteById(id: number) {
 export function deleteWithCommentsBySuggestedUserId({
 	tier,
 	userId,
-	month,
-	year,
+	votingMonth,
 }: {
 	tier: number;
 	userId: number;
-	month: number;
-	year: number;
+	votingMonth: Temporal.PlainYearMonth;
 }) {
+	const { month, year } = votingMonthColumns(votingMonth);
+
 	return db
 		.deleteFrom("PlusSuggestion")
 		.where("PlusSuggestion.suggestedId", "=", userId)
@@ -206,10 +229,9 @@ export function deleteAllOfMembersBeforeVoting(trx?: Transaction<DB>) {
 		.execute();
 }
 
-function distanceToNow(timestamp: number) {
-	return formatDistance(databaseTimestampToDate(timestamp), new Date(), {
-		addSuffix: true,
-	});
+// the plus pages' own texts are in English only
+function relativeTime(time: Temporal.Instant) {
+	return formatDistanceToNow(time, { language: "en", addSuffix: true });
 }
 
 // the first entry is the suggestion itself; deleting it deletes the whole

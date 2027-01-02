@@ -411,7 +411,7 @@ function chatRoomListItem(roomId: number): ChatRoomListItem {
 		participants: [],
 		noteSentimentByUserId: {},
 		labelByUserId: {},
-		expiresAt: Math.floor(Date.now() / 1000) + 3600,
+		expiresAt: Temporal.Now.instant().add({ hours: 1 }),
 		inactive: false,
 		canPost: true,
 		unreadCount: 0,

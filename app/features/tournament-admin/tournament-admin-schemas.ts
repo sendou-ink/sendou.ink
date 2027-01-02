@@ -108,7 +108,7 @@ const bracketProgressionSchema = preprocess(
 					}),
 				),
 				requiresCheckIn: v.boolean(),
-				startTime: v.optional(v.number()),
+				startTime: v.optional(v.instance(Temporal.Instant)),
 				sources: v.optional(
 					v.array(
 						v.object({

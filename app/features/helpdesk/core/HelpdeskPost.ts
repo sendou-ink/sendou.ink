@@ -22,7 +22,7 @@ export type NewPostBlockReason =
 	| "ORG_BANNED";
 
 export function statusOf(post: {
-	resolvedAt: number | null;
+	resolvedAt: Temporal.Instant | null;
 	assignedUserId: number | null;
 }): HelpdeskPostStatus {
 	if (post.resolvedAt !== null) return "RESOLVED";
@@ -80,7 +80,7 @@ export function answererIdsOf(
  */
 export function handlerActionsOf(
 	post: AdminAnsweredInput & {
-		resolvedAt: number | null;
+		resolvedAt: Temporal.Instant | null;
 		assignedUserId: number | null;
 		isEscalated: number | boolean;
 		authorBanStatus?: HelpdeskAuthorBanStatus;
@@ -122,13 +122,13 @@ export function handlerActionsOf(
 export function sortUnresolvedForViewer<
 	T extends AdminAnsweredInput & {
 		id: number;
-		createdAt: number;
+		createdAt: Temporal.Instant;
 		isEscalated: number | boolean;
 		authorPatronTier: number | null;
 	},
 >(posts: T[], viewer: { isAdmin: boolean }): T[] {
 	const oldestFirst = [
-		(post: T) => post.createdAt,
+		(post: T) => post.createdAt.epochMilliseconds,
 		(post: T) => post.id,
 	] as const;
 

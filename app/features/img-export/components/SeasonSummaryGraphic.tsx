@@ -102,7 +102,7 @@ export function SeasonSummaryGraphic(props: {
 		avatarUrl?: string;
 	};
 	season: number;
-	seasonDateRange: { starts: Date; ends: Date };
+	seasonDateRange: { starts: Temporal.Instant; ends: Temporal.Instant };
 	stats: SeasonSummaryGraphicStats;
 }) {
 	const { t } = useTranslation(["user", "calendar", "game-misc"]);

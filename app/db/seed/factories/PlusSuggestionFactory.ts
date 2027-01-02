@@ -1,8 +1,8 @@
 import * as PlusSuggestionRepository from "~/features/plus-suggestions/PlusSuggestionRepository.server";
 import {
-	lastCompletedVoting,
+	lastCompletedVotingMonth,
 	nextNonCompletedVoting,
-	rangeToMonthYear,
+	votingMonthOf,
 } from "~/features/plus-voting/core";
 import { defineFactory } from "../core/defineFactory";
 import { faker } from "../core/faker";
@@ -13,16 +13,15 @@ import { faker } from "../core/faker";
  */
 export const { create } = defineFactory({
 	defaults: () => ({
-		...upcomingVotingMonthYear(),
+		votingMonth: upcomingVotingMonth(),
 		tier: 1,
 		text: faker.lorem.lines(),
 	}),
 	insert: PlusSuggestionRepository.insert,
 });
 
-function upcomingVotingMonthYear() {
-	const now = new Date();
-	const range = nextNonCompletedVoting(now);
+function upcomingVotingMonth() {
+	const range = nextNonCompletedVoting();
 
-	return range ? rangeToMonthYear(range) : lastCompletedVoting(now);
+	return range ? votingMonthOf(range) : lastCompletedVotingMonth();
 }

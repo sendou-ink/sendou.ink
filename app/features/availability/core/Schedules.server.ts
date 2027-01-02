@@ -73,10 +73,8 @@ export async function busyBlocksByUserIds({
 	startsAt,
 	endsAt,
 	excludeTournamentId,
-}: {
+}: TimeRange & {
 	userIds: Array<number>;
-	startsAt: number;
-	endsAt: number;
 	excludeTournamentId?: number;
 }): Promise<Map<number, Array<BusyBlock>>> {
 	if (userIds.length === 0) return new Map();
@@ -84,13 +82,17 @@ export async function busyBlocksByUserIds({
 	const registrations =
 		await TournamentTeamRepository.findAllRegistrationsByUserIds({
 			userIds,
-			startsAt: startsAt - TournamentDuration.MAX_ESTIMATE_SECONDS,
+			startsAt: startsAt.subtract({
+				seconds: TournamentDuration.MAX_ESTIMATE_SECONDS,
+			}),
 			endsAt,
 			excludeTournamentId,
 		});
 	const scrims = await ScrimPostRepository.findAllAcceptedByUserIds({
 		userIds,
-		startsAt: startsAt - AVAILABILITY.SCRIM_COMMITMENT_SECONDS,
+		startsAt: startsAt.subtract({
+			seconds: AVAILABILITY.SCRIM_COMMITMENT_SECONDS,
+		}),
 		endsAt,
 	});
 	const teamEvents = await AvailabilityRepository.findAllTeamEventsByUserIds({
@@ -100,8 +102,9 @@ export async function busyBlocksByUserIds({
 	});
 	const leagueSets = await TournamentMatchRepository.findScheduledByUserIds({
 		userIds,
-		startsAt:
-			startsAt - LeagueScheduling.LEAGUE_SCHEDULING.SET_DURATION_SECONDS,
+		startsAt: startsAt.subtract({
+			seconds: LeagueScheduling.LEAGUE_SCHEDULING.SET_DURATION_SECONDS,
+		}),
 		endsAt,
 	});
 	const expectedTeamCount = await SeriesTeamCount.lookup();
@@ -130,7 +133,9 @@ export async function busyBlocksByUserIds({
 			type: "scrim" as const,
 			name: null,
 			startsAt: scrim.startsAt,
-			endsAt: scrim.startsAt + AVAILABILITY.SCRIM_COMMITMENT_SECONDS,
+			endsAt: scrim.startsAt.add({
+				seconds: AVAILABILITY.SCRIM_COMMITMENT_SECONDS,
+			}),
 		})),
 		...teamEvents.map((event) => ({
 			userId: event.userId,
@@ -155,7 +160,7 @@ export async function busyBlocksByUserIds({
 				Number(userId),
 				R.sortBy(
 					userBlocks.map((block) => R.omit(block, ["userId"])),
-					(block) => block.startsAt,
+					(block) => block.startsAt.epochMilliseconds,
 				),
 			],
 		),

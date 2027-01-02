@@ -41,7 +41,7 @@ const SSR_FORMATTER: DateTimeFormatter = {
  * format them in the zone they were built in, the server's own on the server.
  *
  * `timeZone` is the zone instants are formatted in (`undefined` = the browser's own), for deciding e.g. whether
- * two of them fall on the same day the same way on the server: `isSameDay(a, b, { in: tz(timeZone) })`.
+ * two of them fall on the same day the same way on the server: `time.toZonedDateTimeISO(timeZone ?? Temporal.Now.timeZoneId())`.
  *
  * `options` and `wallClock` may be accessors; `formatter`, `isLoaded` and `timeZone` are accessors.
  */

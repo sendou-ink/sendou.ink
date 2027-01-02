@@ -76,7 +76,7 @@ export const GET = async ({ params }: HandlerArgs) => {
 
 	const badges = await BadgeRepository.findByOwnerUserId(user.id, []);
 
-	const season = Seasons.currentOrPrevious(new Date())!.nth;
+	const season = Seasons.currentOrPrevious()!.nth;
 
 	const { isAccurateTiers, userSkills } = await _userSkills(season);
 	const skill =

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import * as Seasons from "../mmr/core/Seasons";
 import type { ParsedBracket } from "../tournament-bracket/core/Progression";
 import { testTournament } from "../tournament-bracket/core/tests/test-utils";
@@ -20,7 +21,7 @@ const teamForOrdering = (
 		seed?: number | null;
 		members?: number;
 		avgSeedingSkillOrdinal?: number | null;
-		createdAt?: number;
+		createdAt?: Temporal.Instant;
 		startingBracketIdx?: number | null;
 	} = {},
 ): TeamForOrdering => ({
@@ -31,7 +32,7 @@ const teamForOrdering = (
 		options.avgSeedingSkillOrdinal === undefined
 			? 100
 			: options.avgSeedingSkillOrdinal,
-	createdAt: options.createdAt ?? id,
+	createdAt: options.createdAt ?? databaseTimestampToInstant(id),
 	startingBracketIdx: options.startingBracketIdx ?? null,
 });
 
@@ -131,16 +132,22 @@ const ORDERING_RULES: {
 	{
 		rule: "a rated team goes before an unrated one that registered earlier",
 		teams: [
-			teamForOrdering(2, { avgSeedingSkillOrdinal: null, createdAt: 100 }),
-			teamForOrdering(1, { avgSeedingSkillOrdinal: 100, createdAt: 200 }),
+			teamForOrdering(2, {
+				avgSeedingSkillOrdinal: null,
+				createdAt: databaseTimestampToInstant(100),
+			}),
+			teamForOrdering(1, {
+				avgSeedingSkillOrdinal: 100,
+				createdAt: databaseTimestampToInstant(200),
+			}),
 		],
 		expectedIds: [1, 2],
 	},
 	{
 		rule: "registration time breaks a tie",
 		teams: [
-			teamForOrdering(1, { createdAt: 100 }),
-			teamForOrdering(2, { createdAt: 200 }),
+			teamForOrdering(1, { createdAt: databaseTimestampToInstant(100) }),
+			teamForOrdering(2, { createdAt: databaseTimestampToInstant(200) }),
 		],
 		expectedIds: [1, 2],
 	},
@@ -439,13 +446,17 @@ describe("tournamentInWeaponReportingWindow", () => {
 	const anchorSeason = Seasons.list[2]!;
 	const previousSeason = Seasons.list[1]!;
 
-	const dateInside = (range: { starts: Date; ends: Date }) =>
-		new Date((range.starts.getTime() + range.ends.getTime()) / 2);
+	const middleOf = (from: Temporal.Instant, to: Temporal.Instant) =>
+		from.add({
+			milliseconds: Math.floor(from.until(to).total("milliseconds") / 2),
+		});
 
-	const inSeasonNow = dateInside(anchorSeason);
-	const offSeasonNow = new Date(
-		(previousSeason.ends.getTime() + anchorSeason.starts.getTime()) / 2,
+	const inSeasonNow = middleOf(anchorSeason.starts, anchorSeason.ends);
+	const duringPreviousSeason = middleOf(
+		previousSeason.starts,
+		previousSeason.ends,
 	);
+	const offSeasonNow = middleOf(previousSeason.ends, anchorSeason.starts);
 
 	test("allows tournaments started in the off-season before current season (in-season)", () => {
 		expect(
@@ -459,7 +470,7 @@ describe("tournamentInWeaponReportingWindow", () => {
 	test("rejects tournaments started before the previous season ended (in-season)", () => {
 		expect(
 			tournamentInWeaponReportingWindow({
-				tournamentStartTime: dateInside(previousSeason),
+				tournamentStartTime: duringPreviousSeason,
 				now: inSeasonNow,
 			}),
 		).toBe(false);
@@ -468,7 +479,7 @@ describe("tournamentInWeaponReportingWindow", () => {
 	test("allows tournaments started during the previous season (off-season)", () => {
 		expect(
 			tournamentInWeaponReportingWindow({
-				tournamentStartTime: dateInside(previousSeason),
+				tournamentStartTime: duringPreviousSeason,
 				now: offSeasonNow,
 			}),
 		).toBe(true);

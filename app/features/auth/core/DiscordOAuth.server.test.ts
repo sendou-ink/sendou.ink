@@ -113,7 +113,7 @@ describe("DiscordOAuth.exchangeCode", () => {
 		expect(tokens).toEqual({
 			accessToken: "access",
 			refreshToken: "refresh",
-			expiresAt: expect.any(Date),
+			expiresAt: expect.any(Temporal.Instant),
 		});
 		expect(tokenRequests[0].body).toEqual({
 			grant_type: "authorization_code",

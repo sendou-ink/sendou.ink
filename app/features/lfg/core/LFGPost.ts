@@ -5,7 +5,6 @@
  * `LFG.POST_FRESHNESS_DAYS`.
  */
 
-import { add, sub } from "date-fns";
 import type { TierName } from "~/features/mmr/mmr-constants";
 import { compareTwoTiers } from "~/features/mmr/mmr-utils";
 import { LFG, type LFGType } from "../lfg-constants";
@@ -15,7 +14,8 @@ const TEAM_TYPES: LFGType[] = [
 	"TEAM_FOR_PLAYER",
 	"TEAM_FOR_SCRIM",
 ];
-const BUMP_REMINDER_DAYS = 7;
+const FRESHNESS = { hours: 24 * LFG.POST_FRESHNESS_DAYS };
+const BUMP_REMINDER_AFTER = { hours: 24 * (LFG.POST_FRESHNESS_DAYS - 7) };
 
 /** Whether a post of the type is made for the author's main team, which is attached to it and shown with its members. */
 export function isTeamType(type: LFGType) {
@@ -77,15 +77,20 @@ export function plusTierVisibility({
 	return Math.max(requested, authorPlusTier);
 }
 
-export function needsBump(updatedAt: Date, now = new Date()) {
-	const expiresAt = add(updatedAt, { days: LFG.POST_FRESHNESS_DAYS });
-
-	return now >= sub(expiresAt, { days: BUMP_REMINDER_DAYS });
+/** From a week before the post expires. */
+export function needsBump(
+	updatedAt: Temporal.Instant,
+	now = Temporal.Now.instant(),
+) {
+	return Temporal.Instant.compare(now, updatedAt.add(BUMP_REMINDER_AFTER)) >= 0;
 }
 
 /** Whether the post has gone unbumped for so long that it is hidden from everyone but its author. */
-export function isExpired(updatedAt: Date, now = new Date()) {
-	return now >= add(updatedAt, { days: LFG.POST_FRESHNESS_DAYS });
+export function isExpired(
+	updatedAt: Temporal.Instant,
+	now = Temporal.Now.instant(),
+) {
+	return Temporal.Instant.compare(now, updatedAt.add(FRESHNESS)) >= 0;
 }
 
 /**

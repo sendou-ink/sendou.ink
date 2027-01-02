@@ -513,7 +513,7 @@ describe("StreamQueueBoard.build, matches not created yet", () => {
 		});
 
 		const tournament = await tournamentFromDB(id);
-		const startsAt = tournament.ctx.startsAt.getTime();
+		const startsAt = tournament.ctx.startsAt.epochMilliseconds;
 		const [channel] = StreamQueueBoard.build(tournament, {
 			now: startsAt - 2 * 60 * 60 * 1000,
 		}).channels;

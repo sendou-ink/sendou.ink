@@ -7,7 +7,7 @@ import * as plusVotingQueries from "~/features/plus-voting/api/plus-voting-queri
 import {
 	isVotingActive,
 	nextNonCompletedVoting,
-	rangeToMonthYear,
+	votingMonthOf,
 } from "~/features/plus-voting/core";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
@@ -57,9 +57,9 @@ export const suggestUser = defineFormMutation(
 			await UserRepository.findLeanById(values.userId),
 		);
 
-		const votingMonthYear = nextVotingMonthYear();
+		const votingMonth = nextVotingMonth();
 		const summary = await PlusSuggestionRepository.findMonthSummary({
-			...votingMonthYear,
+			votingMonth,
 			userId: user.id,
 		});
 
@@ -76,7 +76,7 @@ export const suggestUser = defineFormMutation(
 			suggestedId: suggested.id,
 			tier,
 			text: values.comment,
-			...votingMonthYear,
+			votingMonth,
 		});
 
 		notify({
@@ -99,10 +99,11 @@ export const suggestUser = defineFormMutation(
 export const commentOnSuggestion = defineFormMutation(
 	followUpCommentFormSchema,
 	async (values, { user }) => {
-		const votingMonthYear = nextVotingMonthYear();
+		const votingMonth = nextVotingMonth();
 
-		const suggestions =
-			await PlusSuggestionRepository.findAllByMonth(votingMonthYear);
+		const suggestions = await PlusSuggestionRepository.findAllByMonth({
+			votingMonth,
+		});
 
 		errorToastIfFalsy(
 			canAddCommentToSuggestionBE({
@@ -119,7 +120,7 @@ export const commentOnSuggestion = defineFormMutation(
 			suggestedId: values.suggestedId,
 			text: values.comment,
 			tier: values.tier,
-			...votingMonthYear,
+			votingMonth,
 		});
 
 		return redirect(plusSuggestionPage({ tier: values.tier }), {
@@ -159,7 +160,7 @@ export const deleteSuggestionEntry = defineMutation(
 			await PlusSuggestionRepository.deleteWithCommentsBySuggestedUserId({
 				tier: suggestion.tier,
 				userId: suggestion.suggested.id,
-				...nextVotingMonthYear(),
+				votingMonth: nextVotingMonth(),
 			});
 		} else {
 			await PlusSuggestionRepository.deleteById(suggestionId);
@@ -172,29 +173,27 @@ export const deleteSuggestionEntry = defineMutation(
 export const deleteSuggestionOfSelf = defineMutation(
 	v.picklist(PLUS_TIERS),
 	async (tier, { user }) => {
-		const votingMonthYear = nextVotingMonthYear();
+		const votingMonth = nextVotingMonth();
 		invariant(!isVotingActive(), "Voting is active");
 
 		await PlusSuggestionRepository.deleteWithCommentsBySuggestedUserId({
 			tier,
 			userId: user.id,
-			...votingMonthYear,
+			votingMonth,
 		});
 
 		return reload({ revalidate: DELETED_SUGGESTION_KEYS });
 	},
 );
 
-function nextVotingMonthYear() {
-	return rangeToMonthYear(
-		badRequestIfFalsy(nextNonCompletedVoting(new Date())),
-	);
+function nextVotingMonth() {
+	return votingMonthOf(badRequestIfFalsy(nextNonCompletedVoting()));
 }
 
 async function findSuggestionEntry(suggestionId: number) {
-	const suggestions = await PlusSuggestionRepository.findAllByMonth(
-		nextVotingMonthYear(),
-	);
+	const suggestions = await PlusSuggestionRepository.findAllByMonth({
+		votingMonth: nextVotingMonth(),
+	});
 
 	const suggestion = suggestions.find((candidate) =>
 		candidate.entries.some(({ id: entryId }) => entryId === suggestionId),

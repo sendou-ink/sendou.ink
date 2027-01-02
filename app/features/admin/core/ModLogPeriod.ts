@@ -3,9 +3,6 @@
  * the viewer's time zone, identified by a `YYYY-MM` string.
  */
 
-import { TZDate } from "@date-fns/tz";
-import { addMonths, startOfMonth, subDays } from "date-fns";
-
 const LAST_DAYS = 30;
 
 /** `YYYY-MM`, e.g. `2026-12`. */
@@ -18,19 +15,18 @@ export function range({
 	timezone,
 }: {
 	month: string | null;
-	now: Date;
+	now: Temporal.Instant;
 	timezone: string;
-}): { start: Date; end: Date | null } {
+}): { start: Temporal.Instant; end: Temporal.Instant | null } {
 	if (month === null) {
-		return { start: subDays(now, LAST_DAYS), end: null };
+		return { start: now.subtract({ hours: 24 * LAST_DAYS }), end: null };
 	}
 
-	const [year, monthNumber] = month.split("-").map(Number);
-	const start = new TZDate(year, monthNumber - 1, 1, timezone);
+	const firstDay = Temporal.PlainYearMonth.from(month).toPlainDate({ day: 1 });
 
 	return {
-		start: new Date(start.getTime()),
-		end: new Date(addMonths(start, 1).getTime()),
+		start: firstDay.toZonedDateTime(timezone).toInstant(),
+		end: firstDay.add({ months: 1 }).toZonedDateTime(timezone).toInstant(),
 	};
 }
 
@@ -40,27 +36,25 @@ export function months({
 	now,
 	timezone,
 }: {
-	earliest: Date | null;
-	now: Date;
+	earliest: Temporal.Instant | null;
+	now: Temporal.Instant;
 	timezone: string;
 }): string[] {
-	const current = startOfMonth(new TZDate(now, timezone));
-	const first = earliest
-		? startOfMonth(new TZDate(earliest, timezone))
-		: current;
+	const current = monthOf(now, timezone);
+	const first = earliest ? monthOf(earliest, timezone) : current;
 
 	const result: string[] = [];
 	for (
 		let month = current;
-		month.getTime() >= first.getTime();
-		month = addMonths(month, -1)
+		Temporal.PlainYearMonth.compare(month, first) >= 0;
+		month = month.subtract({ months: 1 })
 	) {
-		result.push(toMonthString(month));
+		result.push(month.toString());
 	}
 
 	return result;
 }
 
-function toMonthString(date: TZDate) {
-	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+function monthOf(time: Temporal.Instant, timezone: string) {
+	return time.toZonedDateTimeISO(timezone).toPlainDate().toPlainYearMonth();
 }

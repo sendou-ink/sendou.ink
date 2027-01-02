@@ -411,8 +411,8 @@ describe("ChatCustomImageRepository.removeByModerator", () => {
 			sticker.id,
 		);
 		expect(fileName).toBe(removed?.fileName);
-		expect(removed?.moderatorRemovedAt).toEqual(expect.any(Number));
-		expect(removed?.deletedAt).toEqual(expect.any(Number));
+		expect(removed?.moderatorRemovedAt).toEqual(expect.any(Temporal.Instant));
+		expect(removed?.deletedAt).toEqual(expect.any(Temporal.Instant));
 		expect(
 			await ChatCustomImageRepository.countByUserId({
 				userId: ownerId(),
@@ -448,7 +448,7 @@ describe("ChatCustomImageRepository.removeByModerator", () => {
 		);
 
 		const after = await ChatCustomImageRepository.findByIdWithOwner(sticker.id);
-		expect(after?.deletedAt).toBe(before?.deletedAt);
+		expect(after?.deletedAt).toEqual(before?.deletedAt);
 	});
 
 	test("returns null for a sticker already removed or unknown", async () => {

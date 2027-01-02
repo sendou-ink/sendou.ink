@@ -8,7 +8,6 @@ import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server"
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
-import { databaseTimestampNow } from "~/utils/dates";
 import { isDeepEqual } from "~/utils/deep-equal";
 import { notFound } from "~/utils/http-errors.server";
 import type { NoArgsQueryData } from "~/utils/types";
@@ -173,7 +172,7 @@ async function rosterAvailability({
 			Scrim.teamPlayers(team.members).map((member) => member.id),
 		),
 	);
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
 
 	return {
 		/** Server clock, so that the shown fit does not change on hydration. */

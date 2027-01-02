@@ -1,3 +1,4 @@
+import { databaseTimestampToInstant } from "~/utils/dates";
 import {
 	expandBracketData,
 	roundMaps,
@@ -220,7 +221,7 @@ const DATA = expandBracketData({
 			number: 1,
 			settings: { groupCount: 2, roundCount: 6 },
 			type: "swiss",
-			createdAt: 1734199362,
+			createdAt: databaseTimestampToInstant(1734199362),
 		},
 		{
 			id: 1429,
@@ -228,7 +229,7 @@ const DATA = expandBracketData({
 			number: 2,
 			settings: {},
 			type: "double_elimination",
-			createdAt: 1734286247,
+			createdAt: databaseTimestampToInstant(1734286247),
 		},
 		{
 			id: 1430,
@@ -236,7 +237,7 @@ const DATA = expandBracketData({
 			number: 3,
 			settings: {},
 			type: "double_elimination",
-			createdAt: 1734286249,
+			createdAt: databaseTimestampToInstant(1734286249),
 		},
 		{
 			id: 1431,
@@ -244,7 +245,7 @@ const DATA = expandBracketData({
 			number: 4,
 			settings: {},
 			type: "double_elimination",
-			createdAt: 1734286340,
+			createdAt: databaseTimestampToInstant(1734286340),
 		},
 	],
 	group: [

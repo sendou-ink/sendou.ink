@@ -1,7 +1,6 @@
 import cachified from "@epic-web/cachified";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { cache, ttl } from "~/utils/cache.server";
-import { databaseTimestampToDate } from "~/utils/dates";
 import { TOURNAMENT } from "../tournament-constants";
 
 const CACHE_KEY = "pending-check-ins";
@@ -40,12 +39,12 @@ function cachedByUserId() {
 }
 
 async function resolveByUserId() {
-	const now = new Date();
+	const now = Temporal.Now.instant();
 	const rows = await TournamentRepository.findPendingCheckInsStartingBetween({
 		startsAfter: now,
-		startsBefore: new Date(
-			now.getTime() + TOURNAMENT.REGULAR_CHECK_IN_WINDOW_MS,
-		),
+		startsBefore: now.add({
+			milliseconds: TOURNAMENT.REGULAR_CHECK_IN_WINDOW_MS,
+		}),
 	});
 
 	const result = new Map<number, PendingCheckIn>();
@@ -57,7 +56,7 @@ async function resolveByUserId() {
 			tournamentId: row.tournamentId,
 			tournamentName: row.tournamentName,
 			logoUrl: row.logoUrl,
-			checkInClosesAt: databaseTimestampToDate(row.startsAt).getTime(),
+			checkInClosesAt: row.startsAt.epochMilliseconds,
 		});
 	}
 

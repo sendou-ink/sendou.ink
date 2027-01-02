@@ -11,12 +11,15 @@ const BANNED_USER: OrganizationBannedUsers[number] = {
 	customUrl: null,
 	privateNote: null,
 	expiresAt: null,
-	updatedAt: 1_700_000_000,
+	updatedAt: Temporal.Instant.from("2023-11-14T22:13:20Z"),
 };
 
 describe("BannedUsersList", () => {
 	test.each([
-		{ why: "a new expiry", change: { expiresAt: 1_800_000_000 } },
+		{
+			why: "a new expiry",
+			change: { expiresAt: Temporal.Instant.from("2027-01-15T08:00:00Z") },
+		},
 		{ why: "a new note", change: { privateNote: "Toxic" } },
 		{ why: "nothing else changed", change: {} },
 	])(
@@ -30,7 +33,11 @@ describe("BannedUsersList", () => {
 			await expect.element(screen.getByRole("dialog")).toBeVisible();
 
 			setBannedUsers([
-				{ ...BANNED_USER, ...change, updatedAt: BANNED_USER.updatedAt + 60 },
+				{
+					...BANNED_USER,
+					...change,
+					updatedAt: BANNED_USER.updatedAt.add({ minutes: 1 }),
+				},
 			]);
 
 			await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();

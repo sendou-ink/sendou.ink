@@ -8,9 +8,9 @@ export type ScrimSide = "ALPHA" | "BRAVO";
 export interface ScrimPost {
 	id: number;
 	/** When the scrim starts. For an accepted post this is the booked time, not the window start. */
-	startsAt: number;
-	rangeEndsAt: number | null;
-	createdAt: number;
+	startsAt: Temporal.Instant;
+	rangeEndsAt: Temporal.Instant | null;
+	createdAt: Temporal.Instant;
 	text: string | null;
 	divs: {
 		/** the highest div is "X", the lowest "11" */
@@ -39,7 +39,7 @@ export interface ScrimPost {
 	/** When the post was made was it scheduled for a future time slot (as opposed to looking now) */
 	isScheduledForFuture: boolean;
 	canceled: {
-		at: number;
+		at: Temporal.Instant;
 		byUser: ScrimPostUser;
 		reason: string;
 	} | null;
@@ -51,11 +51,11 @@ export interface ScrimPostRequest {
 	users: Array<ScrimPostUser>;
 	team: ScrimPostTeam | null;
 	message: string | null;
-	startsAt: number | null;
+	startsAt: Temporal.Instant | null;
 	permissions: {
 		CANCEL: number[];
 	};
-	createdAt: number;
+	createdAt: Temporal.Instant;
 }
 
 export interface ScrimPostUser extends CommonUser {

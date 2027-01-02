@@ -8,7 +8,6 @@ import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
 import { hasPermission } from "~/modules/permissions/utils";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import { notFound } from "~/utils/http-errors.server";
 import { eventLeaderboards } from "../core/leaderboards.server";
 import * as Series from "../core/Series";
@@ -141,7 +140,7 @@ export const organizationEvents = query(
 			page,
 			month,
 			year,
-			now: databaseTimestampNow(),
+			now: Temporal.Now.instant(),
 		};
 	},
 	"organizationEvents",
@@ -228,8 +227,8 @@ export const organizationStats = query(async (slug: string) => {
 			month: format(month, MONTH_PARAM_FORMAT),
 			count: await TournamentOrganizationRepository.countActiveParticipants({
 				organizationId: org.id,
-				startTime: dateToDatabaseTimestamp(month),
-				endTime: dateToDatabaseTimestamp(addMonths(month, 1)),
+				startTime: month.toTemporalInstant(),
+				endTime: addMonths(month, 1).toTemporalInstant(),
 			}),
 		});
 	}

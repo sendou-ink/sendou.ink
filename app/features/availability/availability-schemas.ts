@@ -41,7 +41,11 @@ const dayTimeRangeSchema = v.pipe(
 );
 
 const editorDaySchema = v.object({
-	date: v.pipe(v.string(), v.isoDate()),
+	date: v.pipe(
+		v.string(),
+		v.isoDate(),
+		v.check(isInCalendar, "No such day in the calendar"),
+	),
 	ranges: v.pipe(v.array(dayTimeRangeSchema), v.maxLength(MAX_RANGES_PER_DAY)),
 	note: v.pipe(
 		v.string(),
@@ -155,3 +159,13 @@ export const deleteTeamEventSchema = v.object({
 	customUrl: teamCustomUrlSchema,
 	eventId: id,
 });
+
+/** `v.isoDate()` lets through days like `2027-02-31`. */
+function isInCalendar(date: string) {
+	try {
+		Temporal.PlainDate.from(date);
+		return true;
+	} catch {
+		return false;
+	}
+}

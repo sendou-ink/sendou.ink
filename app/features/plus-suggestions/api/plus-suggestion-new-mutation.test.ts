@@ -3,7 +3,7 @@ import * as PlusSuggestionFactory from "~/db/seed/factories/PlusSuggestionFactor
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import {
 	nextNonCompletedVoting,
-	rangeToMonthYear,
+	votingMonthOf,
 } from "~/features/plus-voting/core";
 import { invariant } from "~/utils/invariant";
 import { assertResponseErrored, callMutationAnswer } from "~/utils/Test";
@@ -33,12 +33,12 @@ describe("suggestUser", () => {
 		) as Promise<Response>;
 
 	const suggestionsNow = async () => {
-		const voting = nextNonCompletedVoting(new Date());
+		const voting = nextNonCompletedVoting();
 		invariant(voting, "No upcoming voting");
 
-		const suggestions = await PlusSuggestionRepository.findAllByMonth(
-			rangeToMonthYear(voting),
-		);
+		const suggestions = await PlusSuggestionRepository.findAllByMonth({
+			votingMonth: votingMonthOf(voting),
+		});
 
 		return suggestions.map((suggestion) => ({
 			tier: suggestion.tier,

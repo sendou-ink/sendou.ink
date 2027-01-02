@@ -1,14 +1,14 @@
 import { describe, expect, test } from "vitest";
 import * as ModLogPeriod from "./ModLogPeriod";
 
-const NOW = new Date("2026-12-13T12:00:00Z");
+const NOW = Temporal.Instant.from("2026-12-13T12:00:00Z");
 
 describe("ModLogPeriod.range", () => {
 	test("covers the last 30 days without a month", () => {
 		expect(
 			ModLogPeriod.range({ month: null, now: NOW, timezone: "UTC" }),
 		).toEqual({
-			start: new Date("2026-11-13T12:00:00Z"),
+			start: Temporal.Instant.from("2026-11-13T12:00:00Z"),
 			end: null,
 		});
 	});
@@ -37,8 +37,8 @@ describe("ModLogPeriod.range", () => {
 		},
 	])("covers a whole month in $why", ({ month, timezone, start, end }) => {
 		expect(ModLogPeriod.range({ month, now: NOW, timezone })).toEqual({
-			start: new Date(start),
-			end: new Date(end),
+			start: Temporal.Instant.from(start),
+			end: Temporal.Instant.from(end),
 		});
 	});
 });
@@ -47,7 +47,7 @@ describe("ModLogPeriod.months", () => {
 	test("lists months back to the earliest entry, newest first", () => {
 		expect(
 			ModLogPeriod.months({
-				earliest: new Date("2025-10-20T00:00:00Z"),
+				earliest: Temporal.Instant.from("2025-10-20T00:00:00Z"),
 				now: NOW,
 				timezone: "UTC",
 			}),
@@ -79,8 +79,8 @@ describe("ModLogPeriod.months", () => {
 	test("goes by the viewer's time zone", () => {
 		expect(
 			ModLogPeriod.months({
-				earliest: new Date("2026-11-30T23:00:00Z"),
-				now: new Date("2026-12-31T23:00:00Z"),
+				earliest: Temporal.Instant.from("2026-11-30T23:00:00Z"),
+				now: Temporal.Instant.from("2026-12-31T23:00:00Z"),
 				timezone: "Europe/Helsinki",
 			}),
 		).toEqual(["2027-01", "2026-12"]);

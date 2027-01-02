@@ -6,6 +6,7 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import {
 	databaseTimestampToInstant,
 	dateToDatabaseTimestamp,
+	daysAgo,
 } from "~/utils/dates";
 import {
 	assertResponseErrored,
@@ -44,8 +45,8 @@ describe("team schedule", () => {
 	const eventsOfTeam = (id = teamId) =>
 		AvailabilityRepository.findTeamEventsByTeamId({
 			teamId: id,
-			startsAt: 0,
-			endsAt: dateToDatabaseTimestamp(addDays(new Date(), 30)),
+			startsAt: Temporal.Instant.fromEpochMilliseconds(0),
+			endsAt: daysAgo(-30),
 		});
 
 	beforeEach(async () => {
@@ -105,8 +106,8 @@ describe("team schedule", () => {
 		const { id: eventId } = await TeamEventFactory.create({
 			authorId: outsiderId(),
 			teamId: otherTeam.id,
-			startsAt: dateToDatabaseTimestamp(tomorrow()),
-			endsAt: dateToDatabaseTimestamp(tomorrow()) + 3600,
+			startsAt: tomorrow().toTemporalInstant(),
+			endsAt: tomorrow().toTemporalInstant().add({ hours: 1 }),
 		});
 
 		const response = await as(ownerId(), () =>

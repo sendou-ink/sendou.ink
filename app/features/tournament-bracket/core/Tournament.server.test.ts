@@ -6,7 +6,6 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { resolveMatchMapList } from "~/features/tournament-match/core/mapList.server";
 import { reportScore } from "~/features/tournament-match/core/reportScore.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { readQuery } from "~/utils/Test";
 import * as Engine from "./engine";
 import { RunningTournaments } from "./RunningTournaments.server";
@@ -116,11 +115,11 @@ describe("evictStaleRunningTournaments", () => {
 				...data,
 				stage: data.stage.map((stage) => ({
 					...stage,
-					createdAt: dateToDatabaseTimestamp(bracketStartedAt),
+					createdAt: bracketStartedAt.toTemporalInstant(),
 				})),
 			},
 			ctx: {
-				startsAt: dateToDatabaseTimestamp(startsAt),
+				startsAt: startsAt.toTemporalInstant(),
 				settings: {
 					isTest,
 					bracketProgression: nextBracketStartsAt
@@ -128,7 +127,7 @@ describe("evictStaleRunningTournaments", () => {
 								...progressions.swissOneGroup,
 								{
 									...progressions.roundRobinToSingleElimination[1],
-									startTime: dateToDatabaseTimestamp(nextBracketStartsAt),
+									startTime: nextBracketStartsAt.toTemporalInstant(),
 								},
 							]
 						: progressions.swissOneGroup,

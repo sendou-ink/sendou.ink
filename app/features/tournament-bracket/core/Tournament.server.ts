@@ -1,4 +1,4 @@
-import { isAfter, minutesToMilliseconds, sub, subDays } from "date-fns";
+import { minutesToMilliseconds } from "date-fns";
 import { ServerConfig } from "~/config.server";
 import {
 	type AuthenticatedUser,
@@ -17,8 +17,12 @@ import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueu
 import { LRUCache } from "~/modules/cache";
 import { hasPermission } from "~/modules/permissions/utils";
 import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
+	daysAgo,
+	epochMilliseconds,
+	isAfter,
+	isBefore,
+	isPast,
+	type PointInTime,
 } from "~/utils/dates";
 import { type Params, redirect } from "~/utils/http";
 import {
@@ -233,7 +237,7 @@ type TournamentFriendCodeCtx = Pick<
 	TournamentData["ctx"],
 	"permissions" | "settings"
 > & {
-	startsAt: number | Date;
+	startsAt: PointInTime;
 };
 
 /** Organizers see the participants' friend codes only for a while after the start. Leagues run for many weeks, so theirs stay visible for longer. */
@@ -245,14 +249,9 @@ export function canSeeTournamentFriendCodes({
 	user: OptionalIdObject;
 }) {
 	const friendCodeVisibilityDays = ctx.settings.isLeague ? 120 : 30;
-	const startsAt =
-		ctx.startsAt instanceof Date
-			? ctx.startsAt
-			: databaseTimestampToDate(ctx.startsAt);
-	const tournamentStartedRecently = isAfter(
-		startsAt,
-		subDays(new Date(), friendCodeVisibilityDays),
-	);
+	const tournamentStartedRecently =
+		epochMilliseconds(ctx.startsAt) >
+		daysAgo(friendCodeVisibilityDays).epochMilliseconds;
 
 	return tournamentStartedRecently && hasPermission(ctx, "ORGANIZE", user);
 }
@@ -461,9 +460,7 @@ export function serializeBracket(
 		previewSeeding: bracket.previewSeeding,
 		settings: bracket.settings,
 		requiresCheckIn: bracket.requiresCheckIn,
-		startTime: bracket.startTime
-			? dateToDatabaseTimestamp(bracket.startTime)
-			: null,
+		startTime: bracket.startTime,
 	};
 }
 
@@ -686,15 +683,15 @@ export function clearAllTournamentDataCache() {
 const RUNNING_TOURNAMENT_MAX_AGE_HOURS = 6;
 
 function mostRecentStartTime(tournament: Tournament) {
-	const bracketStartTimes = tournament.ctx.settings.bracketProgression
-		.filter((b) => b.startTime)
-		.map((b) => databaseTimestampToDate(b.startTime!));
+	const bracketStartTimes = tournament.ctx.settings.bracketProgression.flatMap(
+		(bracket) => bracket.startTime ?? [],
+	);
 
 	// a bracket actually starting keeps the tournament live even when it was
 	// never scheduled, or the schedule has long slipped
 	const actualBracketStartTimes = tournament.brackets
-		.filter((bracket) => !bracket.preview && bracket.createdAt)
-		.map((bracket) => databaseTimestampToDate(bracket.createdAt!));
+		.filter((bracket) => !bracket.preview)
+		.flatMap((bracket) => bracket.createdAt ?? []);
 
 	const allStartTimes = [
 		tournament.ctx.startsAt,
@@ -703,21 +700,21 @@ function mostRecentStartTime(tournament: Tournament) {
 	];
 
 	return allStartTimes
-		.filter((t) => t <= new Date())
-		.sort((a, b) => b.getTime() - a.getTime())[0];
+		.filter(isPast)
+		.sort((a, b) => Temporal.Instant.compare(b, a))[0];
 }
 
 /** A scheduled bracket the tournament is about to resume with, e.g. day 2 of a two day event once its check-in opens. */
 function hasImminentBracket(tournament: Tournament) {
-	const opensAt = new Date(Date.now() + TOURNAMENT.BRACKET_CHECK_IN_WINDOW_MS);
-
-	return tournament.ctx.settings.bracketProgression.some((bracket) => {
-		if (!bracket.startTime) return false;
-
-		const startTime = databaseTimestampToDate(bracket.startTime);
-
-		return startTime > new Date() && startTime <= opensAt;
+	const now = Temporal.Now.instant();
+	const opensAt = now.add({
+		milliseconds: TOURNAMENT.BRACKET_CHECK_IN_WINDOW_MS,
 	});
+
+	return tournament.ctx.settings.bracketProgression.some(
+		({ startTime }) =>
+			startTime && isAfter(startTime, now) && !isAfter(startTime, opensAt),
+	);
 }
 
 function isTournamentLive(tournament: Tournament) {
@@ -725,10 +722,12 @@ function isTournamentLive(tournament: Tournament) {
 	if (!tournament.hasStarted || tournament.everyBracketOver) return false;
 	if (hasImminentBracket(tournament)) return true;
 
-	const cutoff = sub(new Date(), { hours: RUNNING_TOURNAMENT_MAX_AGE_HOURS });
+	const cutoff = Temporal.Now.instant().subtract({
+		hours: RUNNING_TOURNAMENT_MAX_AGE_HOURS,
+	});
 	const latestStartTime = mostRecentStartTime(tournament);
 
-	return Boolean(latestStartTime && latestStartTime >= cutoff);
+	return Boolean(latestStartTime && !isBefore(latestStartTime, cutoff));
 }
 
 /** Evicts no longer live tournaments (e.g. abandoned ones whose latest day started over 6 hours ago). */

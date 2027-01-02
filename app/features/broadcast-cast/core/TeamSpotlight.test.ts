@@ -2,6 +2,7 @@ import * as R from "remeda";
 import { describe, expect, test } from "vitest";
 import * as Engine from "~/features/tournament-bracket/core/engine";
 import type { BracketData } from "~/features/tournament-bracket/core/engine/types";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import * as TeamSpotlight from "./TeamSpotlight";
 
 describe("TeamSpotlight.build", () => {
@@ -322,9 +323,15 @@ function game(
 	matchId: number,
 	winnerTeamId: number,
 	mode: "SZ" | "TC" | "RM" | "CB",
-	createdAt = 0,
+	reportedAfterSeconds = 0,
 ) {
-	return { matchId, winnerTeamId, mode, stageId: 1 as const, createdAt };
+	return {
+		matchId,
+		winnerTeamId,
+		mode,
+		stageId: 1 as const,
+		createdAt: databaseTimestampToInstant(reportedAfterSeconds),
+	};
 }
 
 function doubleElimination(teamCount: number) {

@@ -46,6 +46,16 @@ describe("saveWeekSchema", () => {
 	});
 
 	test.each([
+		{ why: "a day that is not in the calendar", date: "2027-02-31" },
+		{ why: "text that is not a date", date: "tomorrow" },
+	])("rejects $why", ({ date }) => {
+		const week = weekWith([]);
+		week.days[0].date = date;
+
+		expect(v.safeParse(saveWeekSchema, week).success).toBe(false);
+	});
+
+	test.each([
 		{ why: "an unknown timezone", timezone: "Not/AZone" },
 		{ why: "an empty timezone", timezone: "" },
 	])("rejects $why", ({ timezone }) => {

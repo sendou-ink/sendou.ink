@@ -22,7 +22,6 @@ import * as UserReportRepository from "~/features/user-report/UserReportReposito
 import { requireRole } from "~/modules/permissions/guards.server";
 import { isAdmin, isDev, isStaff } from "~/modules/permissions/utils";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
-import { databaseTimestampToDate } from "~/utils/dates";
 import { forbidden, notFound } from "~/utils/http-errors.server";
 import { paginate } from "~/utils/pagination.server";
 import { id, normalizeFriendCode } from "~/utils/schema";
@@ -189,15 +188,13 @@ export const modLog = query(
 
 		if (!getStaffUser()) return null;
 
-		const now = new Date();
+		const now = Temporal.Now.instant();
 		const timezone = getViewerTimezone() ?? "UTC";
 		const period = ModLogPeriod.range({
 			month: parsedParams.output.month,
 			now,
 			timezone,
 		});
-		const earliestCreatedAt =
-			await ModActionLogRepository.findEarliestCreatedAt();
 
 		const pagination = paginate({
 			page: parsedParams.output.page,
@@ -213,9 +210,7 @@ export const modLog = query(
 
 		return {
 			months: ModLogPeriod.months({
-				earliest: earliestCreatedAt
-					? databaseTimestampToDate(earliestCreatedAt)
-					: null,
+				earliest: await ModActionLogRepository.findEarliestCreatedAt(),
 				now,
 				timezone,
 			}),

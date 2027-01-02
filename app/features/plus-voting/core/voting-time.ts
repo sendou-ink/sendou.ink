@@ -1,19 +1,28 @@
 import { Config } from "~/config";
 import * as Seasons from "../../mmr/core/Seasons";
-import type { MonthYear } from "./types";
+
+const SUNDAY = 7;
 
 /** Lets the voting page be tested outside a voting window. */
 const VOTING_ALWAYS_OPEN =
 	process.env.NODE_ENV === "development" && !Config.prodMode;
 
-export function lastCompletedVoting(now: Date): MonthYear {
-	let match: { startDate: Date; endDate: Date } | null = null;
+interface VotingRange {
+	startsAt: Temporal.Instant;
+	endsAt: Temporal.Instant;
+}
+
+export function lastCompletedVotingMonth(
+	now = Temporal.Now.instant(),
+): Temporal.PlainYearMonth {
+	let match: VotingRange | null = null;
 	for (const season of Seasons.list) {
 		const range = seasonToVotingRange(season);
 
-		if (now.getTime() > range.endDate.getTime()) {
+		const nowToEnd = Temporal.Instant.compare(now, range.endsAt);
+		if (nowToEnd > 0) {
 			match = range;
-		} else if (now.getTime() < range.endDate.getTime()) {
+		} else if (nowToEnd < 0) {
 			break;
 		}
 	}
@@ -22,14 +31,16 @@ export function lastCompletedVoting(now: Date): MonthYear {
 		throw new Error("No previous voting found.");
 	}
 
-	return rangeToMonthYear(match);
+	return votingMonthOf(match);
 }
 
-export function nextNonCompletedVoting(now: Date) {
+export function nextNonCompletedVoting(
+	now = Temporal.Now.instant(),
+): VotingRange | null {
 	for (const season of Seasons.list) {
 		const range = seasonToVotingRange(season);
 
-		if (now.getTime() < range.endDate.getTime()) {
+		if (Temporal.Instant.compare(now, range.endsAt) < 0) {
 			return range;
 		}
 	}
@@ -37,28 +48,32 @@ export function nextNonCompletedVoting(now: Date) {
 	return null;
 }
 
-export function rangeToMonthYear(range: { startDate: Date; endDate: Date }) {
-	return {
-		month: range.startDate.getMonth(),
-		year: range.startDate.getFullYear(),
-	};
+/** The month a voting, its votes and its suggestions go by. */
+export function votingMonthOf(range: VotingRange) {
+	return range.startsAt
+		.toZonedDateTimeISO("UTC")
+		.toPlainDate()
+		.toPlainYearMonth();
 }
 
-export function seasonToVotingRange(season: Seasons.ListItem) {
-	const { ends: date } = season;
+/** The voting month as `PlusVote` and `PlusSuggestion` store it, their months counted from 0. */
+export function votingMonthColumns(votingMonth: Temporal.PlainYearMonth) {
+	return { month: votingMonth.month - 1, year: votingMonth.year };
+}
 
-	if (date.getUTCDay() !== 0) {
+export function seasonToVotingRange(season: Seasons.ListItem): VotingRange {
+	const seasonEndsOn = season.ends.toZonedDateTimeISO("UTC").toPlainDate();
+
+	if (seasonEndsOn.dayOfWeek !== SUNDAY) {
 		throw new Error("End date is not a Sunday.");
 	}
 
-	const endDate = new Date(date);
-	endDate.setUTCDate(endDate.getUTCDate() - 7);
-	endDate.setUTCHours(18, 0, 0, 0);
+	const endsAt = seasonEndsOn
+		.subtract({ weeks: 1 })
+		.toZonedDateTime({ timeZone: "UTC", plainTime: "18:00" })
+		.toInstant();
 
-	const startDate = new Date(endDate);
-	startDate.setUTCDate(startDate.getUTCDate() - 2);
-
-	return { startDate, endDate };
+	return { startsAt: endsAt.subtract({ hours: 48 }), endsAt };
 }
 
 /** Whether votes can be cast; unlike {@link isVotingActive} (which also locks suggesting) always true in local dev. */
@@ -81,18 +96,14 @@ export function isVotingActiveOverridden() {
 export function isVotingActive() {
 	if (votingActiveOverride) return true;
 
-	const now = new Date();
+	const now = Temporal.Now.instant();
 
-	for (const season of Seasons.list) {
-		const { startDate, endDate } = seasonToVotingRange(season);
+	return Seasons.list.some((season) => {
+		const { startsAt, endsAt } = seasonToVotingRange(season);
 
-		if (
-			now.getTime() > startDate.getTime() &&
-			now.getTime() < endDate.getTime()
-		) {
-			return true;
-		}
-	}
-
-	return false;
+		return (
+			Temporal.Instant.compare(now, startsAt) > 0 &&
+			Temporal.Instant.compare(now, endsAt) < 0
+		);
+	});
 }

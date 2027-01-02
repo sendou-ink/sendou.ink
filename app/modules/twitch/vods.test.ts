@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { archiveVideoCheckAfter, parseTwitchDuration } from "./vods";
 
 describe("parseTwitchDuration()", () => {
@@ -60,8 +59,8 @@ describe("archiveVideoCheckAfter()", () => {
 			expected: "2026-11-08T12:00:00Z",
 		},
 	])("$why -> $expected", ({ broadcasterType, expected }) => {
-		expect(archiveVideoCheckAfter({ createdAt, broadcasterType })).toBe(
-			dateToDatabaseTimestamp(new Date(expected)),
+		expect(archiveVideoCheckAfter({ createdAt, broadcasterType })).toEqual(
+			Temporal.Instant.from(expected),
 		);
 	});
 });

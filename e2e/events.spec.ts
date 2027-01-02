@@ -1,5 +1,4 @@
 import type { Page } from "@playwright/test";
-import { addHours, addWeeks, subWeeks } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import {
@@ -7,7 +6,7 @@ import {
 	editTeamEventSchema,
 } from "~/features/availability/availability-schemas";
 import * as Availability from "~/features/availability/core/Availability";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { daysAgo, instantToDate } from "~/utils/dates";
 import { weekDates, weekRange } from "./helpers/availability";
 import type { Factories } from "./helpers/factories";
 import {
@@ -44,7 +43,7 @@ test.describe("My events", () => {
 		page,
 		factories,
 	}) => {
-		const startsAt = dateToDatabaseTimestamp(addHours(new Date(), 2));
+		const startsAt = Temporal.Now.instant().add({ hours: 2 });
 
 		const joinedTournament = await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
@@ -179,7 +178,7 @@ test.describe("My schedule", () => {
 			page,
 			factories,
 		}) => {
-			const lastWeek = subWeeks(new Date(), 1);
+			const lastWeek = daysAgo(7);
 			await factories.AvailabilityWeekFactory.create({
 				userId: ADMIN_ID,
 				weekStartsAt: weekRange(lastWeek).startsAt,
@@ -289,7 +288,7 @@ test.describe("My schedule", () => {
 			page,
 			factories,
 		}) => {
-			const nextWeek = addWeeks(new Date(), 1);
+			const nextWeek = daysAgo(-7);
 			const tournament = await factories.TournamentFactory.create({
 				authorId: NZAP_TEST_ID,
 				name: JOINED_TOURNAMENT_NAME,
@@ -698,7 +697,7 @@ test.describe("Team schedule", () => {
 				teamId: team.id,
 				authorId: ADMIN_ID,
 				name: TEAM_EVENT_NAME,
-				...daySlot(WEDNESDAY, "20:00", "21:30", addWeeks(new Date(), 1)),
+				...daySlot(WEDNESDAY, "20:00", "21:30", daysAgo(-7)),
 			});
 
 			await impersonate(page, ADMIN_ID);
@@ -728,7 +727,7 @@ test.describe("Team schedule", () => {
 				teamId: team.id,
 				authorId: ADMIN_ID,
 				name: TEAM_EVENT_NAME,
-				...daySlot(WEDNESDAY, "20:00", "21:30", addWeeks(new Date(), 1)),
+				...daySlot(WEDNESDAY, "20:00", "21:30", daysAgo(-7)),
 			});
 
 			await impersonate(page, ADMIN_ID);
@@ -805,17 +804,17 @@ function daySlot(
 	dayIndex: number,
 	start: string,
 	end: string,
-	date = new Date(),
+	date = Temporal.Now.instant(),
 ) {
 	const day = weekDates(date)[dayIndex];
 
 	return {
-		startsAt: Availability.localToTimestamp({
+		startsAt: Availability.localToInstant({
 			date: day,
 			time: start,
 			timezone: MACHINE_TIMEZONE,
 		}),
-		endsAt: Availability.localToTimestamp({
+		endsAt: Availability.localToInstant({
 			date: day,
 			time: end,
 			timezone: MACHINE_TIMEZONE,
@@ -825,7 +824,5 @@ function daySlot(
 
 /** Wall-clock time on a day of next week, always ahead of "now" so the add-event form accepts it. */
 function nextWeekTime(dayIndex: number, time: string) {
-	return new Date(
-		daySlot(dayIndex, time, time, addWeeks(new Date(), 1)).startsAt * 1000,
-	);
+	return instantToDate(daySlot(dayIndex, time, time, daysAgo(-7)).startsAt);
 }

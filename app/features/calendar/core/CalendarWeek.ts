@@ -1,30 +1,22 @@
 /**
- * The week the calendar page shows, Monday first, and the weeks its previous and next buttons move to. Days are
- * `DayMonthYear`s of the viewer's own calendar, so a week starts on their Monday wherever they are.
+ * The week the calendar page shows, Monday first, and the weeks its previous and next buttons move to. Days are of
+ * the viewer's own calendar, so a week starts on their Monday wherever they are.
  */
 
-import { addDays, addWeeks, startOfWeek, subWeeks } from "date-fns";
-import {
-	dayMonthYearToLocalDate,
-	localDateToDayMonthYear,
-} from "~/utils/dates";
-import type { DayMonthYear } from "~/utils/schema";
 import { DAYS_SHOWN_AT_A_TIME } from "../calendar-constants";
 
-export function around(date: DayMonthYear) {
-	const anchor = dayMonthYearToLocalDate(date);
-	const weekStart = startOfWeek(anchor, { weekStartsOn: 1 });
+export function around(date: Temporal.PlainDate) {
+	const monday = date.subtract({ days: date.dayOfWeek - 1 });
 
 	return {
-		previous: weekDays(subWeeks(weekStart, 1)),
-		shown: weekDays(weekStart),
-		next: weekDays(addWeeks(weekStart, 1)),
-		current: localDateToDayMonthYear(anchor),
+		previous: weekDays(monday.subtract({ weeks: 1 })),
+		shown: weekDays(monday),
+		next: weekDays(monday.add({ weeks: 1 })),
 	};
 }
 
-function weekDays(weekStart: Date): Array<DayMonthYear> {
+function weekDays(monday: Temporal.PlainDate) {
 	return Array.from({ length: DAYS_SHOWN_AT_A_TIME }, (_, i) =>
-		localDateToDayMonthYear(addDays(weekStart, i)),
+		monday.add({ days: i }),
 	);
 }

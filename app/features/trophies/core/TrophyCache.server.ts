@@ -1,6 +1,5 @@
 /** The tournament trophies of `/trophies`, cached for everyone for two hours. */
 import { cachified } from "@epic-web/cachified";
-import { hoursToMilliseconds } from "date-fns";
 import { cache, ttl } from "~/utils/cache.server";
 import * as TrophyRepository from "../TrophyRepository.server";
 
@@ -11,7 +10,7 @@ export function all() {
 	return cachified({
 		key: CACHE_KEY,
 		cache,
-		ttl: ttl(hoursToMilliseconds(2)),
+		ttl: ttl(2 * 60 * 60 * 1000),
 		getFreshValue: () => TrophyRepository.all(),
 	});
 }

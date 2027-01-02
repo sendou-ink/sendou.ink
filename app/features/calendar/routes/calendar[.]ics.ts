@@ -1,6 +1,7 @@
 import * as R from "remeda";
 import * as v from "valibot";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
+import { daysAgo } from "~/utils/dates";
 import { safeJSONParse } from "~/utils/schema";
 import * as CalendarRepository from "../CalendarRepository.server";
 import { calendarFiltersSearchParamsSchema } from "../calendar-schemas";
@@ -8,22 +9,17 @@ import { calendarSearchParams } from "../calendar-search-params";
 import * as CalendarEvent from "../core/CalendarEvent";
 import * as ICal from "../core/ICal.server";
 
+/** Could be a parameter in the future. */
+const FEED_DAYS = 14;
+/** Handles timezone mismatch between server and client. */
+const SLACK_DAYS = 0.5;
+
 export const GET = async ({ request }: HandlerArgs) => {
 	const filters = resolveFilters(request);
 
-	const startTime = new Date();
-	const endTime = new Date(startTime);
-
-	// two weeks of events, could be a parameter in the future
-	endTime.setDate(startTime.getDate() + 14);
-
-	// handle timezone mismatch between server and client
-	startTime.setHours(startTime.getHours() - 12);
-	endTime.setHours(endTime.getHours() + 12);
-
 	const events = await CalendarRepository.findAllBetweenTwoTimestamps({
-		startTime,
-		endTime,
+		startTime: daysAgo(SLACK_DAYS),
+		endTime: daysAgo(-(FEED_DAYS + SLACK_DAYS)),
 	});
 
 	const filtered = CalendarEvent.applyFilters(events, filters);

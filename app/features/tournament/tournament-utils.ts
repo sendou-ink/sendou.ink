@@ -2,6 +2,7 @@ import * as R from "remeda";
 import type { TeamPickSettings } from "~/db/tables-json";
 import { modesShort, rankedModesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort } from "~/modules/in-game-lists/types";
+import { isAfter } from "~/utils/dates";
 import { SHORT_NANOID_LENGTH } from "~/utils/id";
 import type { Tables } from "../../db/tables";
 import * as Seasons from "../mmr/core/Seasons";
@@ -42,7 +43,7 @@ export function tournamentIsRanked({
 	isTest,
 }: {
 	isSetAsRanked?: boolean;
-	startsAt: Date;
+	startsAt: Temporal.Instant;
 	minMembersPerTeam: number;
 	isTest: boolean;
 }) {
@@ -63,10 +64,10 @@ export function tournamentIsRanked({
  */
 export function tournamentInWeaponReportingWindow({
 	tournamentStartTime,
-	now = new Date(),
+	now = Temporal.Now.instant(),
 }: {
-	tournamentStartTime: Date;
-	now?: Date;
+	tournamentStartTime: Temporal.Instant;
+	now?: Temporal.Instant;
 }) {
 	const previousSeason = Seasons.previous(now);
 	if (!previousSeason) return true;
@@ -76,7 +77,7 @@ export function tournamentInWeaponReportingWindow({
 		? previousSeason.ends
 		: previousSeason.starts;
 
-	return tournamentStartTime > windowStart;
+	return isAfter(tournamentStartTime, windowStart);
 }
 
 /** Day the league round's sets are playable from, or null when the round has no such time (or the tournament is no league). */
@@ -141,7 +142,7 @@ export type TeamForOrdering = {
 	seed: number | null;
 	memberUserIds: { length: number };
 	avgSeedingSkillOrdinal: number | null;
-	createdAt: number;
+	createdAt: Temporal.Instant;
 	startingBracketIdx: number | null;
 };
 
@@ -189,7 +190,7 @@ export function compareTeamsForOrdering(
 		return b.avgSeedingSkillOrdinal - a.avgSeedingSkillOrdinal;
 	}
 
-	return a.createdAt !== b.createdAt ? a.createdAt - b.createdAt : a.id - b.id;
+	return Temporal.Instant.compare(a.createdAt, b.createdAt) || a.id - b.id;
 }
 
 /**

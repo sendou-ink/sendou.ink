@@ -1,4 +1,4 @@
-import { addWeeks, sub } from "date-fns";
+import { addWeeks } from "date-fns";
 import { sql } from "kysely";
 import { db } from "~/db/sql";
 import type { Tables } from "~/db/tables";
@@ -13,11 +13,7 @@ import type {
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
-import {
-	databaseTimestampNow,
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
+import { daysAgo, instantToDate } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 
 export interface Fixtures {
@@ -69,13 +65,19 @@ export interface Fixtures {
 	openChatRoomIdsByType: Partial<Record<ChatRoomType, number[]>> | null;
 	resultsEventId: number | null;
 	calendarAuthorId: number | null;
-	calendarWindow: { startTime: Date; endTime: Date } | null;
-	scrimWindow: { startTime: Date; endTime: Date } | null;
+	calendarWindow: {
+		startTime: Temporal.Instant;
+		endTime: Temporal.Instant;
+	} | null;
+	scrimWindow: {
+		startTime: Temporal.Instant;
+		endTime: Temporal.Instant;
+	} | null;
 	/** The horizon availability reads cover: the current week's start, and the current-plus-next week as a range. */
 	availabilityWindow: {
-		weekStartsAt: number;
-		startsAt: number;
-		endsAt: number;
+		weekStartsAt: Temporal.Instant;
+		startsAt: Temporal.Instant;
+		endsAt: Temporal.Instant;
 	} | null;
 	teamEventId: number | null;
 	heavyScrimPostId: number | null;
@@ -87,11 +89,11 @@ export interface Fixtures {
 		seriesSubstring: string;
 		eventMonth: number;
 		eventYear: number;
-		windowStart: number;
-		windowEnd: number;
+		windowStart: Temporal.Instant;
+		windowEnd: Temporal.Instant;
 	} | null;
-	plusVoting: { month: number; year: number; voterId: number } | null;
-	plusSuggestionMonthYear: { month: number; year: number } | null;
+	plusVoting: { votingMonth: Temporal.PlainYearMonth; voterId: number } | null;
+	plusSuggestionMonth: Temporal.PlainYearMonth | null;
 	plusTierOneUser: { id: number; plusTier: number } | null;
 	heavyFriendPair: { userId: number; otherUserId: number } | null;
 	friendRequest: { id: number; receiverId: number } | null;
@@ -103,7 +105,7 @@ export interface Fixtures {
 		id: number;
 		tournamentId: number | null;
 		category: Tables["HelpdeskPost"]["category"];
-		resolvedAt: number;
+		resolvedAt: Temporal.Instant;
 	} | null;
 	badgeOwnerUserId: number | null;
 	badgeAuthorId: number | null;
@@ -129,7 +131,7 @@ export interface Fixtures {
 		setId: number;
 		userId: number;
 		atMs: number;
-		sinceTimestamp: number;
+		since: Temporal.Instant;
 	} | null;
 	/** The map the benchmark's actor (`heavyUser`) has the most map note tabs of. */
 	heavyMapNoteStageId: StageId | null;
@@ -160,12 +162,12 @@ export interface Fixtures {
 		povUserId: number;
 		tournamentId: number;
 		atMs: number;
-		sinceTimestamp: number;
+		since: Temporal.Instant;
 	} | null;
 	scannerIngestSendouq: {
 		userId: number;
 		atMs: number;
-		sinceTimestamp: number;
+		since: Temporal.Instant;
 	} | null;
 	castedTournamentId: number | null;
 	/** Leaderboard series of the organization with the most events. */
@@ -244,7 +246,7 @@ export async function resolveFixtures(): Promise<Fixtures> {
 		scrimUserIds: await resolveScrimUserIds(heavyScrimPostId, heavyUser),
 		heavyOrg: await resolveHeavyOrg(),
 		plusVoting: await resolvePlusVoting(),
-		plusSuggestionMonthYear: await resolvePlusSuggestionMonthYear(),
+		plusSuggestionMonth: await resolvePlusSuggestionMonth(),
 		plusTierOneUser: await resolvePlusTierOneUser(),
 		heavyFriendPair: await resolveHeavyFriendPair(),
 		friendRequest: await resolveFriendRequest(),
@@ -758,7 +760,7 @@ async function resolveHeavyChatUsers() {
 		db
 			.selectFrom("ChatRoom")
 			.where("ChatRoom.closedAt", "is", null)
-			.where("ChatRoom.expiresAt", ">", databaseTimestampNow());
+			.where("ChatRoom.expiresAt", ">", Temporal.Now.instant());
 
 	const participations = [
 		await openRooms()
@@ -858,7 +860,7 @@ async function resolveOpenChatRoomIdsByType() {
 		.selectFrom("ChatRoom")
 		.select(["ChatRoom.id", "ChatRoom.type"])
 		.where("ChatRoom.closedAt", "is", null)
-		.where("ChatRoom.expiresAt", ">", databaseTimestampNow())
+		.where("ChatRoom.expiresAt", ">", Temporal.Now.instant())
 		.execute();
 	if (rows.length === 0) return null;
 
@@ -899,11 +901,12 @@ async function resolveCalendarWindow() {
 		.selectFrom("CalendarEventDate")
 		.select(({ fn }) => fn.max("startsAt").as("maxStartTime"))
 		.executeTakeFirst();
-	if (typeof row?.maxStartTime !== "number") return null;
+	if (!row?.maxStartTime) return null;
 
-	const endTime = databaseTimestampToDate(row.maxStartTime);
-
-	return { startTime: sub(endTime, { days: 7 }), endTime };
+	return {
+		startTime: row.maxStartTime.subtract({ hours: 7 * 24 }),
+		endTime: row.maxStartTime,
+	};
 }
 
 async function resolveScrimWindow() {
@@ -911,11 +914,12 @@ async function resolveScrimWindow() {
 		.selectFrom("ScrimPost")
 		.select(({ fn }) => fn.max("startsAt").as("maxAt"))
 		.executeTakeFirst();
-	if (typeof row?.maxAt !== "number") return null;
+	if (!row?.maxAt) return null;
 
-	const endTime = databaseTimestampToDate(row.maxAt);
-
-	return { startTime: sub(endTime, { days: 14 }), endTime };
+	return {
+		startTime: row.maxAt.subtract({ hours: 14 * 24 }),
+		endTime: row.maxAt,
+	};
 }
 
 async function resolveHeavyScrimPostId() {
@@ -995,8 +999,8 @@ async function resolveHeavyOrg() {
 		.executeTakeFirst();
 	if (!latestEvent) return null;
 
-	const latestEventDate = databaseTimestampToDate(latestEvent.startsAt);
-	const windowStart = latestEvent.startsAt - 90 * 24 * 60 * 60;
+	const latestEventDate = instantToDate(latestEvent.startsAt);
+	const windowStart = latestEvent.startsAt.subtract({ hours: 90 * 24 });
 
 	return {
 		id: orgRow.id,
@@ -1020,10 +1024,10 @@ async function resolvePlusVoting() {
 		.executeTakeFirst();
 	if (!row) return null;
 
-	return { month: row.month, year: row.year, voterId: row.authorId };
+	return { votingMonth: votingMonthFromColumns(row), voterId: row.authorId };
 }
 
-async function resolvePlusSuggestionMonthYear() {
+async function resolvePlusSuggestionMonth() {
 	const row = await db
 		.selectFrom("PlusSuggestion")
 		.select(["month", "year"])
@@ -1033,7 +1037,17 @@ async function resolvePlusSuggestionMonthYear() {
 		.executeTakeFirst();
 	if (!row) return null;
 
-	return { month: row.month, year: row.year };
+	return votingMonthFromColumns(row);
+}
+
+function votingMonthFromColumns({
+	month,
+	year,
+}: {
+	month: number;
+	year: number;
+}) {
+	return Temporal.PlainYearMonth.from({ year, month: month + 1 });
 }
 
 async function resolvePlusTierOneUser() {
@@ -1306,13 +1320,7 @@ async function resolveLfgPostId() {
 	const row = await db
 		.selectFrom("LFGPost")
 		.select("id")
-		.where(
-			"updatedAt",
-			">",
-			dateToDatabaseTimestamp(
-				sub(new Date(), { days: LFG.POST_FRESHNESS_DAYS }),
-			),
-		)
+		.where("updatedAt", ">", daysAgo(LFG.POST_FRESHNESS_DAYS))
 		.where("plusTierVisibility", "is", null)
 		.orderBy("updatedAt", "asc")
 		.limit(1)
@@ -1574,8 +1582,10 @@ async function resolveScannerIngest() {
 	return {
 		povUserId: participantRow.userId,
 		tournamentId: latestGame.tournamentId,
-		atMs: latestGame.createdAt * 1000,
-		sinceTimestamp: latestGame.createdAt - SCANNER_INGEST_SINCE_WINDOW_SECONDS,
+		atMs: latestGame.createdAt.epochMilliseconds,
+		since: latestGame.createdAt.subtract({
+			seconds: SCANNER_INGEST_SINCE_WINDOW_SECONDS,
+		}),
 	};
 }
 
@@ -1621,18 +1631,23 @@ async function resolveScannerIngestSendouq() {
 
 	return {
 		userId: memberRow.userId,
-		atMs: latestMatch.createdAt * 1000,
-		sinceTimestamp: latestMatch.createdAt - SCANNER_INGEST_SINCE_WINDOW_SECONDS,
+		atMs: latestMatch.createdAt.epochMilliseconds,
+		since: latestMatch.createdAt.subtract({
+			seconds: SCANNER_INGEST_SINCE_WINDOW_SECONDS,
+		}),
 	};
 }
 
 function resolveAvailabilityWindow() {
-	const current = Availability.weekRange(new Date(), "UTC");
+	const current = Availability.weekRange(Temporal.Now.instant(), "UTC");
 
 	return {
 		weekStartsAt: current.startsAt,
 		startsAt: current.startsAt,
-		endsAt: Availability.weekRange(addWeeks(new Date(), 1), "UTC").endsAt,
+		endsAt: Availability.weekRange(
+			addWeeks(new Date(), 1).toTemporalInstant(),
+			"UTC",
+		).endsAt,
 	};
 }
 
@@ -1687,8 +1702,8 @@ async function resolveHeavyLobby() {
 		id: row.lobbyId,
 		setId: row.setId,
 		userId: player.userId,
-		atMs: row.createdAt * 1000,
-		sinceTimestamp: row.createdAt - 7 * 24 * 60 * 60,
+		atMs: row.createdAt.epochMilliseconds,
+		since: row.createdAt.subtract({ hours: 24 * 7 }),
 	};
 }
 

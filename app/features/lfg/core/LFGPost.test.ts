@@ -139,9 +139,8 @@ describe("LFGPost.plusTierVisibility", () => {
 });
 
 describe("LFGPost.needsBump", () => {
-	const now = new Date("2026-06-30T12:00:00Z");
-	const daysAgo = (days: number) =>
-		new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+	const now = Temporal.Instant.from("2026-06-30T12:00:00Z");
+	const daysAgo = (days: number) => now.subtract({ hours: 24 * days });
 
 	test.each([
 		{ why: "just bumped", updatedAt: daysAgo(0), expected: false },
@@ -154,9 +153,8 @@ describe("LFGPost.needsBump", () => {
 });
 
 describe("LFGPost.isExpired", () => {
-	const now = new Date("2026-06-30T12:00:00Z");
-	const daysAgo = (days: number) =>
-		new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+	const now = Temporal.Instant.from("2026-06-30T12:00:00Z");
+	const daysAgo = (days: number) => now.subtract({ hours: 24 * days });
 
 	test.each([
 		{ why: "a day left", updatedAt: daysAgo(29), expected: false },

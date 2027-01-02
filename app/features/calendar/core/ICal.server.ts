@@ -2,7 +2,6 @@
  * iCalendar (.ics) feeds calendar apps subscribe to: the public feed of the
  * calendar page and each user's personal feed of their own events.
  */
-import { addHours } from "date-fns";
 import * as ics from "ics";
 import type { CalendarEvent } from "~/features/calendar/calendar-types";
 import type { SidebarEvent } from "~/features/calendar/core/UserEvents.server";
@@ -22,10 +21,8 @@ export interface Event {
 	/** Stable across fetches so calendar apps update the event instead of duplicating it. */
 	uid: string;
 	title: string;
-	/** Timestamp in milliseconds */
-	startsAt: number;
-	/** Timestamp in milliseconds */
-	endsAt: number;
+	startsAt: Temporal.Instant;
+	endsAt: Temporal.Instant;
 	/** Relative URL of the event's page, for a tournament one right at any time as calendar apps keep it */
 	url: string;
 	categories?: string[];
@@ -58,10 +55,10 @@ export function feed({
 /** One day of a calendar page event as a feed event. */
 export function fromCalendarEvent(event: CalendarEvent): Event {
 	return {
-		uid: `event-${event.id}-${event.at}@sendou.ink`,
+		uid: `event-${event.id}-${event.at.epochMilliseconds}@sendou.ink`,
 		title: event.name,
 		startsAt: event.at,
-		endsAt: addHours(event.at, DURATION_HOURS.tournament).getTime(),
+		endsAt: event.at.add({ hours: DURATION_HOURS.tournament }),
 		url:
 			event.tournamentId === null
 				? event.url
@@ -72,15 +69,12 @@ export function fromCalendarEvent(event: CalendarEvent): Event {
 
 /** An event of the user's events page as a feed event. */
 export function fromSidebarEvent(event: SidebarEvent): Event {
-	const startsAt = event.startsAt * 1000;
-
 	return {
 		uid: `${event.type}-${event.id}@sendou.ink`,
 		title: event.type === "scrim" ? `Scrim vs. ${event.name}` : event.name,
-		startsAt,
-		endsAt: event.endsAt
-			? event.endsAt * 1000
-			: addHours(startsAt, DURATION_HOURS[event.type]).getTime(),
+		startsAt: event.startsAt,
+		endsAt:
+			event.endsAt ?? event.startsAt.add({ hours: DURATION_HOURS[event.type] }),
 		url: event.type === "tournament" ? tournamentPage(event.id) : event.url,
 	};
 }
@@ -89,8 +83,8 @@ function toICalEventAttributes(event: Event): ics.EventAttributes {
 	return {
 		uid: event.uid,
 		title: event.title,
-		start: event.startsAt,
-		end: event.endsAt,
+		start: event.startsAt.epochMilliseconds,
+		end: event.endsAt.epochMilliseconds,
 		url: `${SENDOU_INK_BASE_URL}${event.url}`,
 		categories: event.categories,
 	};

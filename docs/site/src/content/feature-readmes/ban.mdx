@@ -6,7 +6,7 @@ This is the ban from the whole site. A tournament organization banning a player 
 
 ## Vocabulary
 
-- **Ban** (`User.banned`): `0` (or `null`) for none, `1` for a ban without an end, otherwise the timestamp the ban ends at. Nothing runs when a timed ban ends, the column keeps its value and the ban just stops holding from then on (`BanStatus.isActive`). `User.bannedReason` is shown to the banned user.
+- **Ban**: `User.isBannedPermanently` for a ban without an end, `User.bannedUntil` for one that ends, never both. Nothing runs when a timed ban ends, the column keeps its value and the ban just stops holding from then on (`BanStatus.isActive`). `User.bannedReason` is shown to the banned user.
 - **Ban log** (`BanLog`): every ban and unban made by staff, with who made it, shown on the user's admin page (`/u/:identifier/admin`).
 - **Automatic ban**: one the site lays down itself, without anyone in the ban log. The only one so far is submitting a friend code another account already has, which usually means a second account and is sorted out on the Discord helpdesk.
 
@@ -30,4 +30,4 @@ Banning also deletes the user's API tokens. Being sent to `/suspended` is checke
 
 ## Where to start reading
 
-`core/Bans.server.ts` keeps who is banned in memory, so the check on every request costs no query, and everything writing `User.banned` refreshes it: the `banUser`, `unbanUser` and `migrateUser` mutations of `admin/api/admin-mutations.ts` and the automatic ban of the `addFriendCode` mutation in `sendouq/api/q-mutations.ts`. `core/BanStatus.ts` reads a `User.banned` value. The writes themselves are `banUser` and `unbanUser` of `admin/AdminRepository.server.ts`, the admin mutations also adding them to the mod log and syncing the user's linked roles on Discord.
+`core/Bans.server.ts` keeps who is banned in memory, so the check on every request costs no query, and everything writing a ban refreshes it: the `banUser`, `unbanUser` and `migrateUser` mutations of `admin/api/admin-mutations.ts` and the automatic ban of the `addFriendCode` mutation in `sendouq/api/q-mutations.ts`. `core/BanStatus.ts` reads a ban's columns. The writes themselves are `banUser` and `unbanUser` of `admin/AdminRepository.server.ts`, the admin mutations also adding them to the mod log and syncing the user's linked roles on Discord.

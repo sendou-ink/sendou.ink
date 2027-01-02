@@ -8,6 +8,7 @@ import * as scrimPostQueries from "~/features/scrims/api/scrim-post-queries";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { getMemberRoleType, isTeamMember } from "~/features/team/team-utils";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
+import { isBefore } from "~/utils/dates";
 import { notFoundIfNullish } from "~/utils/http-errors.server";
 import * as AvailabilityRepository from "../AvailabilityRepository.server";
 import { AVAILABILITY } from "../availability-constants";
@@ -60,7 +61,7 @@ export const teamSchedule = query(async (customUrl: string) => {
 
 	const members = team.members;
 	const timezone = getViewerTimezone() ?? "UTC";
-	const now = new Date();
+	const now = Temporal.Now.instant();
 
 	const horizon = {
 		startsAt: Availability.weekRange(now, timezone).startsAt,
@@ -140,7 +141,7 @@ function weekView({
 	const days = ScheduleWeek.days(range, timezone).map((day) => ({
 		...day,
 		/** Local midnight starting the day. */
-		startsAt: Availability.localToTimestamp({
+		startsAt: Availability.localToInstant({
 			date: day.date,
 			time: "00:00",
 			timezone,
@@ -174,7 +175,8 @@ function weekView({
 		minPlayers,
 		teamEvents: teamEvents.filter(
 			(event) =>
-				event.startsAt >= range.startsAt && event.startsAt < range.endsAt,
+				!isBefore(event.startsAt, range.startsAt) &&
+				isBefore(event.startsAt, range.endsAt),
 		),
 	};
 }

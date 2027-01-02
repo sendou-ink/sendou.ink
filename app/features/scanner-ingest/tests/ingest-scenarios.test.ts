@@ -16,7 +16,6 @@ import * as sendouqMatchQueries from "~/features/sendouq-match/api/q-match-queri
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import * as tournamentMatchQueries from "~/features/tournament-match/api/tournament-match-queries";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
-import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
 import { callHandler, readQuery } from "~/utils/Test";
 import { linkStoredMatches } from "../core/relink.server";
 import {
@@ -525,7 +524,7 @@ describe("SendouQ flow", () => {
 
 		const res = await ingest(w.povUser, [
 			w.scanned(replay, {
-				playedAt: databaseTimestampToJavascriptTimestamp(replay.reportedAt!),
+				playedAt: replay.reportedAt!.epochMilliseconds,
 			}),
 		]);
 

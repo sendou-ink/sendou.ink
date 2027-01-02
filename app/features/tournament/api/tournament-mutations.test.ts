@@ -1,4 +1,4 @@
-import { addDays, addMinutes, subDays, subMinutes } from "date-fns";
+import { addDays, subDays } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { REGULAR_USER_TEST_ID } from "~/db/seed/constants";
 import * as FriendshipFactory from "~/db/seed/factories/FriendshipFactory";
@@ -21,7 +21,7 @@ import {
 } from "~/features/tournament-bracket/tournament-bracket-utils";
 import * as TournamentLFGRepository from "~/features/tournament-lfg/TournamentLFGRepository.server";
 import { tournamentLFGChannel } from "~/features/tournament-lfg/tournament-lfg-utils";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { daysAgo } from "~/utils/dates";
 import { callMutation, callMutationAnswer } from "~/utils/Test";
 import { errorToastMessageOf } from "~/utils/toasts.server";
 import * as SavedCalendarEventRepository from "../SavedCalendarEventRepository.server";
@@ -89,7 +89,7 @@ describe("saveTournament", () => {
 function createTournamentStartingAt(startTime: Date) {
 	return TournamentFactory.create({
 		authorId: saverId(),
-		startTimes: [dateToDatabaseTimestamp(startTime)],
+		startTimes: [startTime.toTemporalInstant()],
 	});
 }
 
@@ -145,7 +145,7 @@ describe("joinTeam", () => {
 	test("joining a team unsaves the tournament", async () => {
 		const tournament = await TournamentFactory.create({
 			authorId: users.id(1),
-			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 7))],
+			startTimes: [daysAgo(-7)],
 		});
 		const team = await TournamentTeamFactory.create({
 			tournamentId: tournament.id,
@@ -257,7 +257,7 @@ describe("joinTeam", () => {
 		async ({ memberCount, isLooking }) => {
 			const tournament = await TournamentFactory.create({
 				authorId: users.id(1),
-				startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 7))],
+				startTimes: [daysAgo(-7)],
 			});
 			const team = await TournamentTeamFactory.create(
 				{ tournamentId: tournament.id, memberUserIds: users.ids(memberCount) },
@@ -317,7 +317,7 @@ const scenario = async ({
 
 	const tournament = await TournamentFactory.create({
 		authorId: captain.id,
-		startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 7))],
+		startTimes: [daysAgo(-7)],
 		requireInGameNames,
 	});
 
@@ -399,7 +399,7 @@ describe("checkIn", () => {
 		const teammates = await UserFactory.createMany(3);
 		const tournament = await TournamentFactory.create({
 			authorId: captain.id,
-			startTimes: [dateToDatabaseTimestamp(addMinutes(new Date(), 30))],
+			startTimes: [Temporal.Now.instant().add({ minutes: 30 })],
 		});
 		const team = await TournamentTeamFactory.create({
 			tournamentId: tournament.id,
@@ -408,7 +408,7 @@ describe("checkIn", () => {
 		await LobbyFactory.create(
 			{
 				hostUserId: captain.id,
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			},
 			{ checkedInUserIds: [captain.id] },
 		);
@@ -432,7 +432,7 @@ describe("checkIn", () => {
 		const teammates = await UserFactory.createMany(3);
 		const tournament = await TournamentFactory.create({
 			authorId: captain.id,
-			startTimes: [dateToDatabaseTimestamp(addMinutes(new Date(), 30))],
+			startTimes: [Temporal.Now.instant().add({ minutes: 30 })],
 		});
 		await TournamentTeamFactory.create({
 			tournamentId: tournament.id,
@@ -469,7 +469,7 @@ describe("leaveTeam", () => {
 		const [captain, ...teammates] = await UserFactory.createMany(3);
 		const tournament = await TournamentFactory.create({
 			authorId: captain.id,
-			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 7))],
+			startTimes: [daysAgo(-7)],
 			isTest,
 		});
 		await TournamentTeamFactory.create({
@@ -572,7 +572,7 @@ describe("upsertTeam", () => {
 		const [owner] = await UserFactory.createMany(1);
 		const tournament = await TournamentFactory.create({
 			authorId: owner.id,
-			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 7))],
+			startTimes: [daysAgo(-7)],
 		});
 		await TournamentTeamFactory.create({
 			tournamentId: tournament.id,

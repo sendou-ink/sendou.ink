@@ -19,7 +19,6 @@ import type {
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
-import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
 import { assertUnreachable } from "~/utils/types";
 import * as Matches from "./Matches";
 import * as ReplayCodes from "./ReplayCodes";
@@ -79,8 +78,8 @@ export interface IngestableGame {
 	loserUserIds: number[];
 	/** both teams' known in-game names by user id, tells whose seat a POV read marks */
 	inGameNameByUserId: Map<number, string>;
-	/** timestamp of the game's report: the chronological key and what a scan's play time is measured against */
-	playedAt: number;
+	/** When the game was reported: the chronological key and what a scan's play time is measured against */
+	playedAt: Temporal.Instant;
 	/** winner-first row-order names of the game's earliest linked ingest that read enough names to recognize a re-detection, null when none; lets matching skip taken games yet recognize re-detections */
 	linkedPlayerNames: string[] | null;
 }
@@ -185,7 +184,9 @@ export function matchedGames({
 			.sort((a, b) => a.playedAt - b.playedAt),
 	);
 	const orderedGames = games.toSorted(
-		(a, b) => a.playedAt - b.playedAt || a.mapIndex - b.mapIndex,
+		(a, b) =>
+			Temporal.Instant.compare(a.playedAt, b.playedAt) ||
+			a.mapIndex - b.mapIndex,
 	);
 
 	const result: MatchedGame[] = [];
@@ -252,8 +253,7 @@ export function consoleClockOffset({
 		for (const [gameIndex, game] of games.entries()) {
 			if (!canLink(view, game, povUserId)) continue;
 
-			const offset =
-				databaseTimestampToJavascriptTimestamp(game.playedAt) - view.playedAt;
+			const offset = game.playedAt.epochMilliseconds - view.playedAt;
 			if (Math.abs(offset) > MAX_CONSOLE_CLOCK_OFFSET_MS) continue;
 
 			pairs.push({ read: matchIndex, game: gameIndex, offset });
@@ -372,12 +372,12 @@ export function deriveScoreboardData({
 	linked: Array<{
 		data: ScannerMatch;
 		povUserId: number | null;
-		/** database timestamp the match was ingested at */
-		createdAt: number;
+		/** When the match was ingested. */
+		createdAt: Temporal.Instant;
 	}>;
 	winnerTeamId: number;
 	loserTeamId: number | null;
-	now: Date;
+	now: Temporal.Instant;
 }): IngestedScoreboardData | null {
 	const [first, ...rest] = linked;
 	if (!first) return null;
@@ -592,9 +592,9 @@ function viewableReplays({
 	linked: Array<{
 		data: ScannerMatch;
 		povUserId: number | null;
-		createdAt: number;
+		createdAt: Temporal.Instant;
 	}>;
-	now: Date;
+	now: Temporal.Instant;
 }): IngestedReplay[] {
 	const result: IngestedReplay[] = [];
 
@@ -674,9 +674,7 @@ function pickGame(
 		const game = orderedGames[i]!;
 		if (!canLink(view, game, povUserId)) continue;
 
-		const distance = Math.abs(
-			view.playedAt - databaseTimestampToJavascriptTimestamp(game.playedAt),
-		);
+		const distance = Math.abs(view.playedAt - game.playedAt.epochMilliseconds);
 		if (distance > PLAYED_AT_TOLERANCE_MS) continue;
 		if (!best || distance < best.distance) best = { index: i, distance };
 	}

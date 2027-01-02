@@ -7,6 +7,7 @@ import { db } from "~/db/sql";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as NotificationRepository from "~/features/notifications/NotificationRepository.server";
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
+import { daysAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	FULL_GROUP_SIZE,
@@ -343,7 +344,9 @@ describe("SendouQ ready check", () => {
 	test("a ready check that ran its course is found as expired", async () => {
 		expect(
 			await SQGroupRepository.findAllReadyChecksStartedBefore(
-				subMinutes(new Date(), SENDOUQ.READY_CHECK_MINUTES),
+				Temporal.Now.instant().subtract({
+					minutes: SENDOUQ.READY_CHECK_MINUTES,
+				}),
 			),
 		).toHaveLength(0);
 
@@ -356,9 +359,13 @@ describe("SendouQ ready check", () => {
 
 		expect(
 			await SQGroupRepository.findAllReadyChecksStartedBefore(
-				subMinutes(new Date(), SENDOUQ.READY_CHECK_MINUTES),
+				Temporal.Now.instant().subtract({
+					minutes: SENDOUQ.READY_CHECK_MINUTES,
+				}),
 			),
 		).toHaveLength(1);
-		expect(ReadyCheck.hasExpired({ ...readyCheck, createdAt: 0 })).toBe(true);
+		expect(
+			ReadyCheck.hasExpired({ ...readyCheck, createdAt: daysAgo(1) }),
+		).toBe(true);
 	});
 });

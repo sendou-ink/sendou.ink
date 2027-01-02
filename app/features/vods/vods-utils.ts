@@ -1,5 +1,4 @@
 import { formatDuration } from "~/utils/duration";
-import { databaseTimestampToDate } from "../../utils/dates";
 import { HOURS_MINUTES_SECONDS_REGEX } from "./vods-schemas";
 import type { VideoBeingAdded, Vod } from "./vods-types";
 
@@ -9,16 +8,10 @@ const YOUTUBE_VIDEO_ID_PATH_PREFIXES = ["live", "embed"];
 export function vodToVideoBeingAdded(
 	vod: Vod,
 ): VideoBeingAdded & { teamSize?: number } {
-	const dateObj = databaseTimestampToDate(vod.youtubePublishedAt);
-
 	return {
 		title: vod.title,
 		youtubeUrl: youtubeIdToYoutubeUrl(vod.youtubeId),
-		date: {
-			day: dateObj.getUTCDate(),
-			month: dateObj.getUTCMonth(),
-			year: dateObj.getUTCFullYear(),
-		},
+		date: dateFromPublishedAt(vod.youtubePublishedAt),
 		matches: vod.matches.map((match) => ({
 			...match,
 			startsAt: formatDuration(match.startsAt),
@@ -35,6 +28,17 @@ export function vodToVideoBeingAdded(
 						}
 					: undefined,
 	};
+}
+
+/** A video's publishing day as `Video.youtubePublishedAt` has it, noon UTC. */
+export function publishedAtFromDate(date: Temporal.PlainDate) {
+	return date
+		.toZonedDateTime({ timeZone: "UTC", plainTime: "12:00" })
+		.toInstant();
+}
+
+function dateFromPublishedAt(publishedAt: Temporal.Instant) {
+	return publishedAt.toZonedDateTimeISO("UTC").toPlainDate();
 }
 
 export function extractYoutubeIdFromVideoUrl(url: string): string | null {

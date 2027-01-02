@@ -1,4 +1,3 @@
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { faker } from "../core/faker";
 import * as showcaseNames from "../core/showcaseNames";
@@ -229,15 +228,12 @@ function fakeStartTime(index: number) {
 
 function fakeStartTimes(startTime: Date) {
 	const isTwoDayEvent = faker.number.float(1) < 0.1;
-	if (!isTwoDayEvent) return [dateToDatabaseTimestamp(startTime)];
+	if (!isTwoDayEvent) return [startTime.toTemporalInstant()];
 
 	const secondDay = new Date(startTime);
 	secondDay.setDate(secondDay.getDate() + 1);
 
-	return [
-		dateToDatabaseTimestamp(startTime),
-		dateToDatabaseTimestamp(secondDay),
-	];
+	return [startTime.toTemporalInstant(), secondDay.toTemporalInstant()];
 }
 
 function fakeResults(users: SeededUsers, nzapId: number | null) {

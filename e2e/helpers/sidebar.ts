@@ -1,7 +1,6 @@
 import type { Locator } from "@playwright/test";
-import { addDays, addHours } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { daysAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import type { Factories } from "./factories";
 import { expect } from "./playwright";
@@ -13,11 +12,11 @@ export const LOGGED_OUT_FRIENDS_TEXT =
 	"Log in to follow your friends' activity";
 
 export function inHours(hours: number) {
-	return dateToDatabaseTimestamp(addHours(new Date(), hours));
+	return Temporal.Now.instant().add({ hours });
 }
 
 export function inDays(days: number) {
-	return dateToDatabaseTimestamp(addDays(new Date(), days));
+	return daysAgo(-days);
 }
 
 /** The Twitch account `LiveStreamFactory` gives a user's stream. */

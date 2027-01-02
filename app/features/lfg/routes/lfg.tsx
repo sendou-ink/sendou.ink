@@ -26,7 +26,6 @@ import {
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import type { RouteBreadcrumb } from "~/utils/breadcrumb";
-import { databaseTimestampToDate } from "~/utils/dates";
 import { ogPageImage } from "~/utils/meta-tags";
 import type { Unpacked } from "~/utils/types";
 import { LFG_PAGE, navIconUrl } from "~/utils/urls";
@@ -124,8 +123,7 @@ function PostsList(props: {
 	const user = useUser();
 
 	const showExpiryAlert = (post: Unpacked<queries.LfgPostsData["posts"]>) =>
-		post.author.id === user()?.id &&
-		LFGPost.needsBump(databaseTimestampToDate(post.updatedAt));
+		post.author.id === user()?.id && LFGPost.needsBump(post.updatedAt);
 
 	return (
 		<For each={props.posts} keyed={(post) => post.id}>
@@ -133,9 +131,7 @@ function PostsList(props: {
 				<>
 					{showExpiryAlert(post()) ? (
 						<PostExpiryAlert
-							isExpired={LFGPost.isExpired(
-								databaseTimestampToDate(post().updatedAt),
-							)}
+							isExpired={LFGPost.isExpired(post().updatedAt)}
 							onBump={() => props.onBump(post().id)}
 							isBumpPending={props.isBumpPending(post().id)}
 						/>

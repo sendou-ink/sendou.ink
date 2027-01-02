@@ -45,7 +45,7 @@ import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import type { TournamentMaplistSource } from "~/modules/tournament-map-list-generator/types";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { instantToDate } from "~/utils/dates";
 import * as LeagueScheduling from "../core/LeagueScheduling";
 import * as MatchMapPreview from "../core/MatchMapPreview";
 import { type TournamentMatchData, useMatch } from "../match-page-context";
@@ -234,22 +234,28 @@ export function TournamentMatchBanner(props: { data: TournamentMatchData }) {
 							</Match>
 						</Switch>
 					</Match>
-					<Match when={props.data.schedule.phase === "NOT_OPEN"}>
-						<IconBanner
-							station={joinInfo().station}
-							startsIn={joinInfo().startsIn}
-							joinPool={joinInfo().joinPool}
-							joinPass={joinInfo().joinPass}
-							host={joinInfo().host}
-							icon={<CalendarClock size={32} />}
-							header={t("tournament:match.schedule.notOpen.header")}
-							subtitle={t("tournament:match.schedule.notOpen.subtitle", {
-								date: scheduleFormatter().format(
-									databaseTimestampToDate(props.data.schedule.opensAt),
-								),
-							})}
-							testId="league-not-open-banner"
-						/>
+					<Match
+						when={
+							props.data.schedule.phase === "NOT_OPEN"
+								? props.data.schedule.opensAt
+								: null
+						}
+					>
+						{(opensAt) => (
+							<IconBanner
+								station={joinInfo().station}
+								startsIn={joinInfo().startsIn}
+								joinPool={joinInfo().joinPool}
+								joinPass={joinInfo().joinPass}
+								host={joinInfo().host}
+								icon={<CalendarClock size={32} />}
+								header={t("tournament:match.schedule.notOpen.header")}
+								subtitle={t("tournament:match.schedule.notOpen.subtitle", {
+									date: scheduleFormatter().format(opensAt()),
+								})}
+								testId="league-not-open-banner"
+							/>
+						)}
 					</Match>
 					<Match when={props.data.schedule.phase === "UNSCHEDULED"}>
 						<IconBanner
@@ -279,9 +285,7 @@ export function TournamentMatchBanner(props: { data: TournamentMatchData }) {
 								joinPass={joinInfo().joinPass}
 								host={joinInfo().host}
 								icon={<Lock size={32} />}
-								header={scheduleFormatter().format(
-									databaseTimestampToDate(scheduledAt()),
-								)}
+								header={scheduleFormatter().format(scheduledAt())}
 								subtitle={
 									leagueRoundStartDate()
 										? t("tournament:match.leagueLocked.subtitle", {
@@ -424,15 +428,13 @@ function TournamentMatchBannerTopRow(props: { data: TournamentMatchData }) {
 
 	const startedAt = () =>
 		props.data.match.startedAt
-			? databaseTimestampToDate(props.data.match.startedAt)
+			? instantToDate(props.data.match.startedAt)
 			: null;
 
 	const endedAt = () => {
 		const lastResultCreatedAt = props.data.results.at(-1)?.createdAt;
 
-		return typeof lastResultCreatedAt === "number"
-			? databaseTimestampToDate(lastResultCreatedAt)
-			: null;
+		return lastResultCreatedAt ? instantToDate(lastResultCreatedAt) : null;
 	};
 
 	return (
@@ -443,9 +445,7 @@ function TournamentMatchBannerTopRow(props: { data: TournamentMatchData }) {
 					<MatchBannerTopRow score={score()}>
 						<Show when={props.data.schedule.scheduledAt}>
 							{(scheduledAt) => (
-								<MatchBannerScheduledTime
-									time={databaseTimestampToDate(scheduledAt())}
-								/>
+								<MatchBannerScheduledTime time={scheduledAt()} />
 							)}
 						</Show>
 					</MatchBannerTopRow>
@@ -595,11 +595,11 @@ function resolveCurrentMinutes({
 	if (data.matchIsOver) return 0;
 
 	const sessionStart = resolveCurrentSessionStartedAt({ data, tournament });
-	if (typeof sessionStart !== "number") return 0;
+	if (!sessionStart) return 0;
 
 	return Math.max(
 		0,
-		differenceInMinutes(currentTime, databaseTimestampToDate(sessionStart)),
+		differenceInMinutes(currentTime, instantToDate(sessionStart)),
 	);
 }
 
@@ -610,7 +610,7 @@ function resolveCurrentSessionStartedAt({
 }: {
 	data: TournamentMatchData;
 	tournament: Tournament;
-}): number | null {
+}): Temporal.Instant | null {
 	const lastGameStartedAt =
 		data.results.at(-1)?.createdAt ?? data.match.startedAt;
 

@@ -8,7 +8,6 @@ import {
 import { db } from "~/db/sql";
 import type { DB } from "~/db/tables";
 import type { EventNameFilter } from "~/features/tournament-organization/core/Series";
-import { databaseTimestampToDate } from "~/utils/dates";
 import {
 	calendarEventNameMatchesSeries,
 	isStartingDivisionTier,
@@ -231,6 +230,6 @@ async function memberResults({
 
 	return [...hostedRows, ...reportedRows].map(({ startsAt, ...row }) => ({
 		...row,
-		startTime: databaseTimestampToDate(startsAt).getTime(),
+		startTime: startsAt.epochMilliseconds,
 	}));
 }

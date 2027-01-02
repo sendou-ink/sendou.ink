@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { clearAllTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	NotifyCheckInStartRoutine,
 	resetCheckInsNotifiedUntil,
@@ -40,7 +39,7 @@ describe("NotifyCheckInStartRoutine", () => {
 		await TournamentFactory.create({
 			name: "Tournament 1 Hour Away",
 			authorId: users.id(1),
-			startTimes: [dateToDatabaseTimestamp(oneHourFromNow)],
+			startTimes: [oneHourFromNow.toTemporalInstant()],
 		});
 
 		await NotifyCheckInStartRoutine.run();
@@ -62,7 +61,7 @@ describe("NotifyCheckInStartRoutine", () => {
 		await TournamentFactory.create({
 			name: "Late Run",
 			authorId: users.id(1),
-			startTimes: [dateToDatabaseTimestamp(new Date("2025-01-15T13:00:00Z"))],
+			startTimes: [Temporal.Instant.from("2025-01-15T13:00:00Z")],
 		});
 		vi.setSystemTime(new Date("2025-01-15T12:01:30Z"));
 
@@ -75,7 +74,7 @@ describe("NotifyCheckInStartRoutine", () => {
 		await TournamentFactory.create({
 			name: "Repeat Run",
 			authorId: users.id(1),
-			startTimes: [dateToDatabaseTimestamp(new Date("2025-01-15T13:00:00Z"))],
+			startTimes: [Temporal.Instant.from("2025-01-15T13:00:00Z")],
 		});
 
 		await NotifyCheckInStartRoutine.run();
@@ -90,7 +89,7 @@ describe("NotifyCheckInStartRoutine", () => {
 		await TournamentFactory.create({
 			name: "Skipped Slot",
 			authorId: users.id(1),
-			startTimes: [dateToDatabaseTimestamp(new Date("2025-01-15T13:02:00Z"))],
+			startTimes: [Temporal.Instant.from("2025-01-15T13:02:00Z")],
 		});
 		vi.setSystemTime(new Date("2025-01-15T12:04:10Z"));
 
@@ -111,7 +110,7 @@ describe("NotifyCheckInStartRoutine", () => {
 		await TournamentFactory.create({
 			name: "Out Of Window",
 			authorId: users.id(1),
-			startTimes: [dateToDatabaseTimestamp(new Date(startsAt))],
+			startTimes: [new Date(startsAt).toTemporalInstant()],
 		});
 
 		await NotifyCheckInStartRoutine.run();
@@ -123,13 +122,13 @@ describe("NotifyCheckInStartRoutine", () => {
 		await TournamentFactory.create({
 			name: "Tournament A",
 			authorId: users.id(1),
-			startTimes: [dateToDatabaseTimestamp(new Date("2025-01-15T12:59:00Z"))],
+			startTimes: [Temporal.Instant.from("2025-01-15T12:59:00Z")],
 		});
 
 		await TournamentFactory.create({
 			name: "Tournament B",
 			authorId: users.id(2),
-			startTimes: [dateToDatabaseTimestamp(new Date("2025-01-15T13:00:00Z"))],
+			startTimes: [Temporal.Instant.from("2025-01-15T13:00:00Z")],
 		});
 
 		await NotifyCheckInStartRoutine.run();

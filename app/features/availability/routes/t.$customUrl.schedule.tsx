@@ -1,7 +1,5 @@
-import { tz } from "@date-fns/tz";
 import type { RouteProps } from "@solidjs/router";
 import { defineFileRoute } from "@solidjs/router/fs";
-import { isSameDay } from "date-fns";
 import * as R from "remeda";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import type * as v from "valibot";
@@ -37,10 +35,7 @@ import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
-import {
-	databaseTimestampToDate,
-	databaseTimestampToInstant,
-} from "~/utils/dates";
+import { isAfter } from "~/utils/dates";
 import { EVENTS_PAGE } from "~/utils/urls";
 import * as mutations from "../api/schedule-mutations";
 import type { TeamScheduleData } from "../api/schedule-queries";
@@ -54,9 +49,10 @@ import {
 	PlayableWindowsSummary,
 	TierDot,
 } from "../components/PlayableWindowsSummary";
-import { ScheduleDayCell } from "../components/ScheduleDayCell";
+import { ScheduleDayCell, useRangeText } from "../components/ScheduleDayCell";
 import { ScheduleHeatmap } from "../components/ScheduleHeatmap";
 import { WeekToggle } from "../components/WeekToggle";
+import * as Availability from "../core/Availability";
 import styles from "./t.$customUrl.schedule.module.css";
 
 export const route = defineFileRoute("/t/:customUrl/schedule", {
@@ -311,10 +307,7 @@ function TeamEvents(props: { week: WeekData }) {
 		weekday: "short",
 		day: "numeric",
 	});
-	const { formatter: timeFormatter, timeZone } = useDateTimeFormat({
-		hour: "numeric",
-		minute: "2-digit",
-	});
+	const rangeText = useRangeText();
 
 	const participantNames = (event: TeamEventData) =>
 		event.participants
@@ -328,17 +321,7 @@ function TeamEvents(props: { week: WeekData }) {
 
 	// an event that already started can no longer pass the form's start time validation
 	const canEditEvent = (event: TeamEventData) =>
-		canEdit() && databaseTimestampToDate(event.startsAt) > new Date();
-
-	const eventTimeText = (event: TeamEventData) => {
-		const zone = timeZone();
-		const startsAt = databaseTimestampToDate(event.startsAt);
-		const endsAt = databaseTimestampToDate(event.endsAt);
-
-		return isSameDay(startsAt, endsAt, { in: zone ? tz(zone) : undefined })
-			? timeFormatter().formatRange(startsAt, endsAt)
-			: `${timeFormatter().format(startsAt)} – ${timeFormatter().format(endsAt)}`;
-	};
+		canEdit() && isAfter(event.startsAt, Temporal.Now.instant());
 
 	return (
 		<Show when={props.week.teamEvents.length > 0 || canEdit()}>
@@ -365,11 +348,9 @@ function TeamEvents(props: { week: WeekData }) {
 							{(event) => (
 								<li class={styles.event} data-testid="schedule-team-event">
 									<span class={styles.eventDay}>
-										{dayFormatter().format(
-											databaseTimestampToDate(event().startsAt),
-										)}
+										{dayFormatter().format(event().startsAt)}
 									</span>
-									<span class={styles.eventTime}>{eventTimeText(event())}</span>
+									<span class={styles.eventTime}>{rangeText(event())}</span>
 									<span class="truncate">{event().name}</span>
 									{event().participants.length > 0 ? (
 										<span class="truncate text-lighter text-xs">
@@ -471,9 +452,9 @@ function EditTeamEventDialog(props: {
 					customUrl: team().customUrl,
 					eventId: props.event.id,
 					name: props.event.name,
-					startsAt: databaseTimestampToInstant(props.event.startsAt),
+					startsAt: props.event.startsAt,
 					duration: String(
-						(props.event.endsAt - props.event.startsAt) / 60,
+						Availability.durationMinutes(props.event),
 					) as TeamEventDuration,
 					participants:
 						props.event.participants.length > 0 ? "SELECTED" : "ALL",

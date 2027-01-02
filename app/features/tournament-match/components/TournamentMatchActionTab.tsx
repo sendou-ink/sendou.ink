@@ -16,7 +16,6 @@ import { isSetOverByScore } from "~/features/tournament-bracket/core/engine";
 import { tournamentTeamToActiveRosterUserIds } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
 import type { CommonUser } from "~/utils/kysely.server";
 import * as mutations from "../api/tournament-match-mutations";
 import {
@@ -339,7 +338,7 @@ function buildSetEndingData({
 		return {
 			stageId: result.stageId,
 			mode: result.mode,
-			timestamp: databaseTimestampToJavascriptTimestamp(result.createdAt),
+			timestamp: result.createdAt,
 			winner:
 				result.winnerTeamId === opponentOneId
 					? ("ALPHA" as const)

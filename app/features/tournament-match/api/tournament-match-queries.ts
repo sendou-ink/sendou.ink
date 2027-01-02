@@ -1,7 +1,10 @@
 import { query } from "@solidjs/router";
 import * as R from "remeda";
 import * as v from "valibot";
-import type { WindowSchedule } from "~/features/availability/availability-types";
+import type {
+	TimeRange,
+	WindowSchedule,
+} from "~/features/availability/availability-types";
 import * as Availability from "~/features/availability/core/Availability";
 import * as Schedules from "~/features/availability/core/Schedules.server";
 import type { RouteChatRoomInput } from "~/features/chat/chat-types";
@@ -29,7 +32,7 @@ import { showsOneGroupAtATime } from "~/features/tournament-bracket/tournament-b
 import { tournamentStationsState } from "~/features/tournament-stations/core/tournamentStationsState.server";
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
-import { databaseTimestampNow } from "~/utils/dates";
+import { isAfter, isBefore } from "~/utils/dates";
 import { redirect } from "~/utils/http";
 import { notFound, notFoundIfNullish } from "~/utils/http-errors.server";
 import { executeRoll } from "../core/executeRoll.server";
@@ -57,8 +60,6 @@ export type TournamentMatchReportedWeapons = Awaited<
 type TournamentMatchesData = Awaited<ReturnType<typeof tournamentMatches>>;
 
 export type TournamentMatchesMatch = TournamentMatchesData["matches"][number];
-
-const WEEK_SECONDS = 7 * 24 * 60 * 60;
 
 /**
  * The set of the `/to/:id/matches/:mid` page as the viewer sees it: its map list (rolling the next map first when a
@@ -427,7 +428,7 @@ export const tournamentMatches = query(
 				)
 			).map((row) => [row.id, row.lastResultAt]),
 		);
-		const now = databaseTimestampNow();
+		const now = Temporal.Now.instant();
 		const streamingParticipantIds = tournament.streamingParticipantIds;
 
 		const matches = tournament.brackets.flatMap((bracket, bracketIdx) => {
@@ -511,7 +512,8 @@ export const tournamentMatches = query(
 			divisionIdx,
 			matches: R.sortBy(
 				matches,
-				(match) => match.scheduledAt ?? Number.POSITIVE_INFINITY,
+				(match) =>
+					match.scheduledAt?.epochMilliseconds ?? Number.POSITIVE_INFINITY,
 			),
 		};
 	},
@@ -565,7 +567,7 @@ async function resolveLeagueSchedule({
 	user: { id: number } | undefined;
 	isParticipant: boolean;
 }) {
-	const now = databaseTimestampNow();
+	const now = Temporal.Now.instant();
 	const hasScheduling = bracket?.hasScheduling ?? false;
 	const isPlayableAt = hasScheduling ? match.roundIsPlayableAt : null;
 	const phase = LeagueScheduling.phaseOfMatch({ match, hasScheduling, now });
@@ -649,7 +651,7 @@ async function ownTeamAvailability({
 	tournament: Tournament;
 	viewerId: number;
 	ownTeamId: number;
-	window: { startsAt: number; endsAt: number };
+	window: TimeRange;
 }) {
 	const memberUserIds = tournament.teamById(ownTeamId)?.memberUserIds ?? [];
 
@@ -674,8 +676,8 @@ async function ownTeamAvailability({
 				userId,
 				reported: memberWeeks.some(
 					(week) =>
-						week.weekStartsAt < window.endsAt &&
-						week.weekStartsAt + WEEK_SECONDS > window.startsAt,
+						isBefore(week.weekStartsAt, window.endsAt) &&
+						isAfter(week.weekStartsAt.add({ hours: 7 * 24 }), window.startsAt),
 				),
 				ranges: Availability.subtract(
 					Availability.clip(

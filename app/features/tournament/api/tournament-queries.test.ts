@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import * as R from "remeda";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
@@ -13,7 +12,7 @@ import {
 	CAST_ACCOUNT,
 	createUnstartedTournament,
 } from "~/features/tournament-stream-queue/tests/fixtures";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { daysAgo } from "~/utils/dates";
 import { readQuery } from "~/utils/Test";
 import * as queries from "./tournament-queries";
 
@@ -305,7 +304,7 @@ describe("tournamentTeamPage subInviteCode", () => {
 	});
 
 	/** Two checked in teams of a tournament, the first the player's. */
-	const createTournamentWithTeams = async (startTimes?: number[]) => {
+	const createTournamentWithTeams = async (startTimes?: Temporal.Instant[]) => {
 		const { id: tournamentId } = await TournamentFactory.create({
 			authorId: organizerId(),
 			...(startTimes ? { startTimes } : {}),
@@ -357,9 +356,7 @@ describe("tournamentTeamPage subInviteCode", () => {
 	);
 
 	test("is left out before the start, even while registration is open", async () => {
-		const teams = await createTournamentWithTeams([
-			dateToDatabaseTimestamp(addDays(new Date(), 7)),
-		]);
+		const teams = await createTournamentWithTeams([daysAgo(-7)]);
 
 		expect(await subInviteCodeOf(teams, playerId())).toBeNull();
 	});

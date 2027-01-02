@@ -1,6 +1,5 @@
 import { db } from "~/db/sql";
 import * as Seasons from "~/features/mmr/core/Seasons";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
 
@@ -34,16 +33,8 @@ async function main() {
 		)
 		.innerJoin("GroupMatchMap", "GroupMatchMap.matchId", "GroupMatch.id")
 		.select(["GroupMatchMap.matchId", "GroupMatchMap.index"])
-		.where(
-			"GroupMatch.createdAt",
-			">",
-			dateToDatabaseTimestamp(currentSeason.starts),
-		)
-		.where(
-			"GroupMatch.createdAt",
-			"<",
-			dateToDatabaseTimestamp(currentSeason.ends),
-		)
+		.where("GroupMatch.createdAt", ">", currentSeason.starts)
+		.where("GroupMatch.createdAt", "<", currentSeason.ends)
 		.where("GroupMember.userId", "=", user.id)
 		.where("GroupMatchMap.winnerGroupId", "is not", null)
 		.execute();

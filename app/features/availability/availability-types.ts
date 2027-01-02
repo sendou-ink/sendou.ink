@@ -1,7 +1,7 @@
-/** A span of absolute time. Both ends are database timestamps (unix seconds), `endsAt` exclusive. */
+/** A span of absolute time, `endsAt` exclusive. */
 export interface TimeRange {
-	startsAt: number;
-	endsAt: number;
+	startsAt: Temporal.Instant;
+	endsAt: Temporal.Instant;
 }
 
 /** Availability of one member of a team, as effective availability (reported minus commitments). */
@@ -97,5 +97,5 @@ export interface ScheduleWeekView {
 	weekNumber: number;
 	/** Whether they filled the week in at all. */
 	reported: boolean;
-	days: Array<{ noonAt: number; ranges: Array<TimeRange> }>;
+	days: Array<{ noonAt: Temporal.Instant; ranges: Array<TimeRange> }>;
 }

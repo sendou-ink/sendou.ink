@@ -31,7 +31,6 @@ import {
 	canonicalWeaponSplId,
 	weaponIdToBaseWeaponId,
 } from "~/modules/in-game-lists/weapon-ids";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import { LimitReachedError } from "~/utils/errors";
 import { invariant } from "~/utils/invariant";
 import { commonUserJsonObject, jsonArrayFrom } from "~/utils/kysely.server";
@@ -82,7 +81,7 @@ interface CreateArgs {
 export async function insert(args: CreateArgs) {
 	return db.transaction().execute(async (trx) => {
 		const computed = await computeBuildData(args, trx);
-		const updatedAt = databaseTimestampNow();
+		const updatedAt = Temporal.Now.instant();
 
 		const { id: buildId } = await trx
 			.insertInto("Build")
@@ -113,7 +112,7 @@ export async function insert(args: CreateArgs) {
 export async function update(args: CreateArgs & { id: number }) {
 	return db.transaction().execute(async (trx) => {
 		const computed = await computeBuildData(args, trx);
-		const updatedAt = databaseTimestampNow();
+		const updatedAt = Temporal.Now.instant();
 
 		await trx
 			.updateTable("Build")
@@ -162,7 +161,7 @@ export async function findAllAbilityPointSums(updatedSince: string | null) {
 		.where("Build.isPrivate", "=", 0)
 		.where("Build.abilitiesSignature", "is not", null)
 		.$if(updatedSince !== null, (qb) =>
-			qb.where("Build.updatedAt", ">", toTimestamp(updatedSince!)),
+			qb.where("Build.updatedAt", ">", startOfUtcDay(updatedSince!)),
 		)
 		.$narrowType<{ abilitiesSignature: NotNull }>()
 		.execute();
@@ -215,7 +214,7 @@ export async function findAbilityPointCountsByWeaponIds({
 							"=",
 							"BuildWeaponAbility.canonicalWeaponSplId",
 						)
-						.where("BuildWeapon.updatedAt", ">", toTimestamp(updatedSince!)),
+						.where("BuildWeapon.updatedAt", ">", startOfUtcDay(updatedSince!)),
 				),
 			),
 		);
@@ -285,7 +284,7 @@ export async function findNewestBuildPerOwnerByWeaponId({
 		.where("Build.isPrivate", "=", 0)
 		.where("Build.abilitiesSignature", "is not", null)
 		.$if(updatedSince !== null, (qb) =>
-			qb.where("Build.updatedAt", ">", toTimestamp(updatedSince!)),
+			qb.where("Build.updatedAt", ">", startOfUtcDay(updatedSince!)),
 		)
 		.groupBy("Build.ownerId")
 		.$narrowType<{ abilitiesSignature: NotNull }>()
@@ -630,7 +629,7 @@ function filterConditions(
 		),
 		...(mode !== null ? [onBuild(isBuildOfMode(mode))] : []),
 		...(date !== null
-			? [sql<SqlBool>`${sql.ref(updatedAt)} > ${toTimestamp(date)}`]
+			? [sql<SqlBool>`${sql.ref(updatedAt)} > ${startOfUtcDay(date)}`]
 			: []),
 	];
 }
@@ -640,8 +639,8 @@ function isBuildOfMode(mode: ModeShort) {
 	return sql<SqlBool>`instr("Build"."modes", ${JSON.stringify(mode)}) > 0`;
 }
 
-function toTimestamp(date: string) {
-	return dateToDatabaseTimestamp(new Date(date));
+function startOfUtcDay(date: string) {
+	return Temporal.PlainDate.from(date).toZonedDateTime("UTC").toInstant();
 }
 
 function abilityFilterCondition(
@@ -878,7 +877,7 @@ function buildColumns({
 }: {
 	args: CreateArgs;
 	computed: ComputedBuildData;
-	updatedAt: number;
+	updatedAt: Temporal.Instant;
 }) {
 	return {
 		title: args.title,
@@ -957,7 +956,7 @@ async function insertBuildChildren(
 		buildId: number;
 		args: CreateArgs;
 		computed: ComputedBuildData;
-		updatedAt: number;
+		updatedAt: Temporal.Instant;
 	},
 	trx: Transaction<DB>,
 ) {

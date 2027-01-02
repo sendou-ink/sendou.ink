@@ -3,10 +3,16 @@ import type { SidebarEvent } from "~/features/calendar/core/UserEvents.server";
 import type { CalendarEvent } from "../calendar-types";
 import * as ICal from "./ICal.server";
 
+const STARTS_AT = Temporal.Instant.from("2027-01-15T08:00Z");
+
 describe("ICal.feed", () => {
 	test("gives each day of a multi-day event its own UID", () => {
-		const saturday = makeCalendarEvent({ at: Date.UTC(2026, 9, 24, 16) });
-		const sunday = makeCalendarEvent({ at: Date.UTC(2026, 9, 25, 16) });
+		const saturday = makeCalendarEvent({
+			at: Temporal.Instant.from("2026-10-24T16:00Z"),
+		});
+		const sunday = makeCalendarEvent({
+			at: Temporal.Instant.from("2026-10-25T16:00Z"),
+		});
 
 		const ical = ICal.feed({
 			productId: "test",
@@ -48,21 +54,21 @@ describe("ICal.fromSidebarEvent", () => {
 		const event = ICal.fromSidebarEvent(
 			makeSidebarEvent({
 				type: "teamEvent",
-				startsAt: 1_800_000_000,
-				endsAt: 1_800_000_000 + 30 * 60,
+				startsAt: STARTS_AT,
+				endsAt: STARTS_AT.add({ minutes: 30 }),
 			}),
 		);
 
-		expect(event.endsAt - event.startsAt).toBe(30 * 60 * 1000);
+		expect(event.startsAt.until(event.endsAt).total("minutes")).toBe(30);
 	});
 
 	test("gives an event without an end a length by its type", () => {
 		const event = ICal.fromSidebarEvent(
-			makeSidebarEvent({ type: "leagueMatch", startsAt: 1_800_000_000 }),
+			makeSidebarEvent({ type: "leagueMatch", startsAt: STARTS_AT }),
 		);
 
-		expect(event.startsAt).toBe(1_800_000_000 * 1000);
-		expect(event.endsAt - event.startsAt).toBe(60 * 60 * 1000);
+		expect(event.startsAt).toEqual(STARTS_AT);
+		expect(event.startsAt.until(event.endsAt).total("minutes")).toBe(60);
 	});
 
 	test("titles a scrim by its opponent", () => {
@@ -95,12 +101,12 @@ describe("ICal.fromSidebarEvent", () => {
 
 describe("ICal.fromCalendarEvent", () => {
 	test("lasts three hours from the day's start", () => {
-		const at = Date.UTC(2026, 9, 24, 16);
+		const at = Temporal.Instant.from("2026-10-24T16:00Z");
 
 		const event = ICal.fromCalendarEvent(makeCalendarEvent({ at }));
 
-		expect(event.startsAt).toBe(at);
-		expect(event.endsAt).toBe(Date.UTC(2026, 9, 24, 19));
+		expect(event.startsAt).toEqual(at);
+		expect(event.endsAt).toEqual(Temporal.Instant.from("2026-10-24T19:00Z"));
 	});
 
 	test("categorizes the event by its tags", () => {
@@ -128,7 +134,7 @@ function makeSidebarEvent(overrides: Partial<SidebarEvent> = {}): SidebarEvent {
 		url: "/to/1",
 		logoUrl: null,
 		user: null,
-		startsAt: 1_800_000_000,
+		startsAt: STARTS_AT,
 		type: "tournament",
 		...overrides,
 	};
@@ -138,7 +144,7 @@ function makeCalendarEvent(
 	overrides: Partial<CalendarEvent> = {},
 ): CalendarEvent {
 	return {
-		at: Date.now(),
+		at: Temporal.Now.instant(),
 		id: 1,
 		isRanked: null,
 		tier: null,

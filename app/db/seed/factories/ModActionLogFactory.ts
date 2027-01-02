@@ -12,7 +12,7 @@ type InsertArgs = {
 
 type Options = {
 	/** When the action was taken, for one that should look older than now. */
-	createdAt?: Date;
+	createdAt?: Date | Temporal.Instant;
 };
 
 export const { create } = defineFactory({

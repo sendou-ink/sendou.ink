@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import * as CheckIn from "./CheckIn";
 import type { ParsedBracket } from "./Progression";
 
-const DAY_2_START = 1_790_528_400;
+const DAY_2_START = databaseTimestampToInstant(1_790_528_400);
 
 const bracket = (partial: Partial<ParsedBracket>): ParsedBracket => ({
 	name: "Bracket",
@@ -17,7 +18,7 @@ const progression: ParsedBracket[] = [
 	bracket({ type: "swiss", requiresCheckIn: false, sources: undefined }),
 	bracket({ startTime: DAY_2_START }),
 	bracket({ startTime: DAY_2_START }),
-	bracket({ startTime: DAY_2_START + 3600 }),
+	bracket({ startTime: DAY_2_START.add({ hours: 1 }) }),
 	bracket({ startTime: DAY_2_START, requiresCheckIn: false }),
 	bracket({}),
 ];
@@ -39,32 +40,66 @@ describe("CheckIn.isCheckedInToBrackets", () => {
 		{ why: "no check-ins", checkIns: [], expected: false },
 		{
 			why: "event check-in only",
-			checkIns: [{ bracketIdx: null, checkedInAt: 1, isCheckOut: 0 }],
+			checkIns: [
+				{
+					bracketIdx: null,
+					checkedInAt: databaseTimestampToInstant(1),
+					isCheckOut: 0,
+				},
+			],
 			expected: false,
 		},
 		{
 			why: "checked in to a shared bracket",
-			checkIns: [{ bracketIdx: 2, checkedInAt: 1, isCheckOut: 0 }],
+			checkIns: [
+				{
+					bracketIdx: 2,
+					checkedInAt: databaseTimestampToInstant(1),
+					isCheckOut: 0,
+				},
+			],
 			expected: true,
 		},
 		{
 			why: "checked in to a bracket not shared",
-			checkIns: [{ bracketIdx: 3, checkedInAt: 1, isCheckOut: 0 }],
+			checkIns: [
+				{
+					bracketIdx: 3,
+					checkedInAt: databaseTimestampToInstant(1),
+					isCheckOut: 0,
+				},
+			],
 			expected: false,
 		},
 		{
 			why: "checked out after checking in to a shared bracket",
 			checkIns: [
-				{ bracketIdx: 2, checkedInAt: 1, isCheckOut: 0 },
-				{ bracketIdx: 1, checkedInAt: 2, isCheckOut: 1 },
+				{
+					bracketIdx: 2,
+					checkedInAt: databaseTimestampToInstant(1),
+					isCheckOut: 0,
+				},
+				{
+					bracketIdx: 1,
+					checkedInAt: databaseTimestampToInstant(2),
+					isCheckOut: 1,
+				},
 			],
 			expected: false,
 		},
 		{
 			why: "checked in again after checking out",
 			checkIns: [
-				{ bracketIdx: 1, checkedInAt: 1, isCheckOut: 1 },
-				{ bracketIdx: 2, checkedInAt: 2, isCheckOut: 0 },
+				{
+					bracketIdx: 1,
+					checkedInAt: databaseTimestampToInstant(1),
+					isCheckOut: 1,
+				},
+				{
+					bracketIdx: 2,
+					checkedInAt: databaseTimestampToInstant(2),
+					isCheckOut: 0,
+				},
 			],
 			expected: true,
 		},

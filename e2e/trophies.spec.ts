@@ -1,9 +1,8 @@
-import { addDays, subDays } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { TROPHY_APPROVALS_REQUIRED } from "~/features/trophies/trophies-constants";
 import { decompressFromBase64 } from "~/utils/compression";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { daysAgo } from "~/utils/dates";
 import type { Factories } from "./helpers/factories";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import { createRosters } from "./helpers/rosters";
@@ -108,9 +107,7 @@ test.describe("Trophies", () => {
 			name: `${TROPHY_NAME} 2`,
 			authorId: ADMIN_ID,
 			organizationId: organization.id,
-			startTimes: [
-				dateToDatabaseTimestamp(addDays(new Date(), UPCOMING_IN_DAYS)),
-			],
+			startTimes: [daysAgo(-UPCOMING_IN_DAYS)],
 			trophyId: trophy.id,
 		});
 
@@ -366,7 +363,7 @@ async function playTrophyTournament(
 			name,
 			authorId: ADMIN_ID,
 			organizationId,
-			startTimes: [dateToDatabaseTimestamp(subDays(new Date(), 21))],
+			startTimes: [daysAgo(21)],
 			trophyId,
 		},
 		{ teamRosters, playedOut: "all", tier: 3 },

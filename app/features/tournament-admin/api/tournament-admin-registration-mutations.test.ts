@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import sharp from "sharp";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as CalendarEventVenueFactory from "~/db/seed/factories/CalendarEventVenueFactory";
@@ -11,7 +10,7 @@ import { db } from "~/db/sql";
 import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalendarEventRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import * as TournamentLFGRepository from "~/features/tournament-lfg/TournamentLFGRepository.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { daysAgo } from "~/utils/dates";
 import { callMutationAnswer } from "~/utils/Test";
 import { errorToastMessageOf } from "~/utils/toasts.server";
 import { newPlaceholderOwnerId } from "../tournament-admin-registration-schemas";
@@ -346,7 +345,7 @@ describe("upsertRegistration", () => {
 	test("adding a queued solo player to a looking team removes the solo entry and keeps the team looking", async () => {
 		const tournament = await TournamentFactory.create({
 			authorId: organizerId(),
-			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 7))],
+			startTimes: [daysAgo(-7)],
 		});
 		const team = await TournamentTeamFactory.create(
 			{
@@ -404,7 +403,7 @@ describe("upsertRegistration", () => {
 	test("adding a member unsaves the tournament for them", async () => {
 		const tournament = await TournamentFactory.create({
 			authorId: organizerId(),
-			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 7))],
+			startTimes: [daysAgo(-7)],
 		});
 		const team = await TournamentTeamFactory.create({
 			tournamentId: tournament.id,
@@ -442,7 +441,7 @@ describe("upsertRegistration", () => {
 	test("shows a pickup team logo the organizer uploads", async () => {
 		const tournament = await TournamentFactory.create({
 			authorId: organizerId(),
-			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 7))],
+			startTimes: [daysAgo(-7)],
 		});
 		const team = await TournamentTeamFactory.create({
 			tournamentId: tournament.id,

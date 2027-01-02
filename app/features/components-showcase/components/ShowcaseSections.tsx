@@ -2118,8 +2118,8 @@ function SeasonSummaryGraphicSection() {
 						}}
 						season={8}
 						seasonDateRange={{
-							starts: new Date("2026-03-02T17:00:00.000Z"),
-							ends: new Date("2026-05-17T20:59:59.999Z"),
+							starts: Temporal.Instant.from("2026-03-02T17:00:00.000Z"),
+							ends: Temporal.Instant.from("2026-05-17T20:59:59.999Z"),
 						}}
 						stats={SEASON_SUMMARY_STATS}
 					/>
@@ -2146,7 +2146,7 @@ const LFG_GRAPHIC_USER_POST: LFGPostGraphicPost = {
 	id: 1234,
 	type: "PLAYER_FOR_TEAM",
 	text: "Looking for a competitive team aiming for top 8 in LUTI Div 1 next season. Available most evenings EU time, can also do late-night NA scrims on weekends.\n\nMain slayer with Splattershot Jr. as a flex pick. Comfortable calling if needed. DM me on Discord or reply here!",
-	updatedAt: 1781974800,
+	updatedAt: Temporal.Instant.from("2026-06-20T17:00:00Z"),
 	timezone: "Europe/Helsinki",
 	languages: ["en", "de"],
 	author: LFG_GRAPHIC_AUTHOR,
@@ -2157,7 +2157,7 @@ const LFG_GRAPHIC_TEAM_POST: LFGPostGraphicPost = {
 	id: 1235,
 	type: "TEAM_FOR_PLAYER",
 	text: "Besto Friendo is looking for a 4th! We're a Div 2 team playing 3-4 scrims a week plus weekend tournaments. Ideal pick-up would be a backline or a flexible support player.",
-	updatedAt: 1781974800,
+	updatedAt: Temporal.Instant.from("2026-06-20T17:00:00Z"),
 	timezone: "America/New_York",
 	languages: ["en"],
 	author: LFG_GRAPHIC_AUTHOR,
@@ -2947,7 +2947,7 @@ function FormFieldsSection() {
 							<FormField name="optionalDatetime" />
 						</ComponentRow>
 
-						<ComponentRow label="dayMonthYear">
+						<ComponentRow label="plainDate">
 							<FormField name="birthDate" />
 						</ComponentRow>
 
@@ -3689,7 +3689,7 @@ function MiscSection() {
 				</ComponentRow>
 
 				<ComponentRow label="RelativeTime">
-					<RelativeTime timestamp={Date.now() - 3600000}>
+					<RelativeTime time={Temporal.Now.instant().subtract({ hours: 1 })}>
 						1 hour ago
 					</RelativeTime>
 				</ComponentRow>

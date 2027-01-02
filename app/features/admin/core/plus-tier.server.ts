@@ -25,7 +25,6 @@ export async function plusTiersFromVotingAndLeaderboard() {
 async function fromLeaderboard(
 	newMembersFromVoting: Array<{ userId: number; plusTier: number }>,
 ) {
-	const now = new Date();
 	const lastCompletedSeason = Seasons.previous();
 	invariant(lastCompletedSeason, "No previous season found");
 
@@ -34,7 +33,9 @@ async function fromLeaderboard(
 		const range = seasonToVotingRange(currSeason);
 
 		// voting has ended but the latest leaderboard isn't in yet, so last season's results are stale
-		if (range.endDate < now) return [];
+		if (Temporal.Instant.compare(range.endsAt, Temporal.Now.instant()) < 0) {
+			return [];
+		}
 	}
 
 	const leaderboard = addPendingPlusTiers(

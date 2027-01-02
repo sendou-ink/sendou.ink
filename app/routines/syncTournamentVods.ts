@@ -17,7 +17,7 @@ import {
 } from "~/modules/twitch/vods";
 import { hasYoutubeEnvVars } from "~/modules/youtube/utils.server";
 import { findRecentLiveStreams } from "~/modules/youtube/vods";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import { isAfter, isBefore } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import { Routine } from "./routine.server";
 
@@ -26,10 +26,10 @@ const BRACKET_RESET_OFFSET_SECONDS = 0;
 
 interface ArchivedStream {
 	videoId: string;
-	startSeconds: number;
-	endSeconds: number;
+	startsAt: Temporal.Instant;
+	endsAt: Temporal.Instant;
 	viewCount: number;
-	checkAfter: number | null;
+	checkAfter: Temporal.Instant | null;
 }
 
 interface VodMatchRound {
@@ -194,12 +194,14 @@ async function fetchAccountArchivedStreams(
 
 			return (await getArchiveVideos(twitchUser.id)).map((video) => {
 				const createdAt = new Date(video.created_at);
-				const startSeconds = dateToDatabaseTimestamp(createdAt);
+				const startsAt = createdAt.toTemporalInstant();
 
 				return {
 					videoId: video.id,
-					startSeconds,
-					endSeconds: startSeconds + parseTwitchDuration(video.duration),
+					startsAt,
+					endsAt: startsAt.add({
+						seconds: parseTwitchDuration(video.duration),
+					}),
 					viewCount: video.view_count,
 					checkAfter: archiveVideoCheckAfter({
 						createdAt,
@@ -209,14 +211,10 @@ async function fetchAccountArchivedStreams(
 			});
 		}
 		case "YOUTUBE": {
-			const nowSeconds = databaseTimestampNow();
-
 			return (await findRecentLiveStreams(account)).map((stream) => ({
 				videoId: stream.videoId,
-				startSeconds: dateToDatabaseTimestamp(stream.startedAt),
-				endSeconds: stream.endedAt
-					? dateToDatabaseTimestamp(stream.endedAt)
-					: nowSeconds,
+				startsAt: stream.startedAt.toTemporalInstant(),
+				endsAt: stream.endedAt?.toTemporalInstant() ?? Temporal.Now.instant(),
 				viewCount: stream.viewCount,
 				checkAfter: null,
 			}));
@@ -237,23 +235,23 @@ export function vodTimestampOffsetSeconds(match: VodMatchRound) {
 }
 
 function findMatchingVod(
-	matchStartSeconds: number,
+	matchStartedAt: Temporal.Instant,
 	match: VodMatchRound,
 	archivedStreams: ArchivedStream[],
 ) {
 	const archivedStream = archivedStreams.find(
 		(stream) =>
-			matchStartSeconds >= stream.startSeconds &&
-			matchStartSeconds <= stream.endSeconds,
+			!isBefore(matchStartedAt, stream.startsAt) &&
+			!isAfter(matchStartedAt, stream.endsAt),
 	);
 	if (!archivedStream) return null;
 
 	return {
 		platformVideoId: archivedStream.videoId,
 		timestampSeconds:
-			matchStartSeconds -
-			archivedStream.startSeconds +
-			vodTimestampOffsetSeconds(match),
+			Math.round(
+				archivedStream.startsAt.until(matchStartedAt).total("seconds"),
+			) + vodTimestampOffsetSeconds(match),
 		viewCount: archivedStream.viewCount,
 		checkAfter: archivedStream.checkAfter,
 	};

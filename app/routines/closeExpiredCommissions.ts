@@ -1,5 +1,4 @@
-import { sub } from "date-fns";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { monthsAgo } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import { db } from "../db/sql";
 import { notify } from "../features/notifications/core/notify.server";
@@ -13,11 +12,7 @@ export const CloseExpiredCommissionsRoutine = new Routine({
 			.select("id")
 			.where("commissionsOpen", "=", 1)
 			.where("commissionsOpenedAt", "is not", null)
-			.where(
-				"commissionsOpenedAt",
-				"<=",
-				dateToDatabaseTimestamp(sub(new Date(), { months: 1 })),
-			)
+			.where("commissionsOpenedAt", "<=", monthsAgo(1))
 			.execute();
 
 		if (usersWithExpiredCommissions.length === 0) {

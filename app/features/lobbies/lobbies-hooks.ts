@@ -6,7 +6,6 @@ import {
 	useContext,
 } from "solid-js";
 import { resolveRoomPass } from "~/components/match-page/utils";
-import { databaseTimestampToDate } from "~/utils/dates";
 import type { LobbyData, LobbyWeaponsData } from "./api/lobby-queries";
 import * as queries from "./api/lobby-queries";
 import * as LobbyState from "./core/LobbyState";
@@ -86,8 +85,7 @@ export function useRevalidateOnStatusChange() {
 		({ changesAt }) => {
 			if (changesAt === null) return;
 
-			const remainingMs =
-				databaseTimestampToDate(changesAt).getTime() - Date.now();
+			const remainingMs = changesAt.epochMilliseconds - Date.now();
 			if (remainingMs > MAX_STATUS_CHANGE_WAIT_MS) return;
 
 			const timeout = setTimeout(

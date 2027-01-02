@@ -1,5 +1,4 @@
 import type { JSX } from "@solidjs/web";
-import { startOfMinute } from "date-fns";
 import { createMemo, For } from "solid-js";
 import { Bookmark, BookmarkCheck } from "~/components/icons/lucide";
 import type { SidebarStream } from "~/features/core/streams/streams.server";
@@ -10,7 +9,6 @@ import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToDate } from "~/utils/dates";
 import { navIconUrl } from "~/utils/urls";
 import { Image } from "./Image";
 import { ListLink } from "./ListItem";
@@ -32,12 +30,12 @@ export function StreamListItems(props: {
 	const now = useAutoRerender("minute", WHOLE_MINUTES);
 	// to the minute, as a live stream's start can be the moment it was read
 	const hasStarted = (stream: SidebarStream) =>
-		startOfMinute(databaseTimestampToDate(stream.startsAt)) <= now();
+		stream.startsAt.round({ smallestUnit: "minute", roundingMode: "floor" })
+			.epochMilliseconds <= now().getTime();
 
 	return (
 		<For each={props.streams} keyed={(stream) => stream.id}>
 			{(stream, i) => {
-				const startsAtDate = () => databaseTimestampToDate(stream().startsAt);
 				const isUpcoming = createMemo(() => !hasStarted(stream()));
 				const showUpcomingDivider = () => {
 					const prevStream = props.streams.at(i() - 1);
@@ -77,7 +75,7 @@ export function StreamListItems(props: {
 								) : isUpcoming() || !isHydrated() ? (
 									<span class="invisible">Placeholder</span>
 								) : (
-									formatDistanceToNow(startsAtDate(), {
+									formatDistanceToNow(stream().startsAt, {
 										addSuffix: true,
 									})
 								)

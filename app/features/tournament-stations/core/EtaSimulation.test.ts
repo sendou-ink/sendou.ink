@@ -14,7 +14,6 @@ import {
 	roundMaps,
 	testTournament,
 } from "~/features/tournament-bracket/core/tests/test-utils";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as EtaSimulation from "./EtaSimulation";
 
 const NOW = Date.UTC(2026, 10, 14, 12);
@@ -83,7 +82,7 @@ const simulate = ({
 							startTime:
 								startTime === undefined
 									? undefined
-									: dateToDatabaseTimestamp(new Date(startTime)),
+									: new Date(startTime).toTemporalInstant(),
 						},
 					],
 				},
@@ -376,7 +375,7 @@ describe("EtaSimulation.simulate", () => {
 								type: "single_elimination",
 								requiresCheckIn: false,
 								settings: {},
-								startTime: dateToDatabaseTimestamp(new Date(NOW + startsIn)),
+								startTime: new Date(NOW + startsIn).toTemporalInstant(),
 							},
 						],
 					},
@@ -483,7 +482,10 @@ describe("EtaSimulation.simulate bracketStarts", () => {
 			settings: null,
 		});
 
-	const topCutStartsIn = (data: BracketData, startTime: number | null) =>
+	const topCutStartsIn = (
+		data: BracketData,
+		startTime: Temporal.Instant | null,
+	) =>
 		EtaSimulation.simulate({
 			tournament: testTournament({
 				data,
@@ -506,7 +508,7 @@ describe("EtaSimulation.simulate bracketStarts", () => {
 		}).bracketStarts.get(1);
 
 	test("starts a bracket yet to start once its source bracket ends", () => {
-		const startTime = dateToDatabaseTimestamp(new Date(NOW));
+		const startTime = new Date(NOW).toTemporalInstant();
 
 		// three rounds of best of 3
 		expect(topCutStartsIn(groups(), startTime)).toEqual(
@@ -518,7 +520,7 @@ describe("EtaSimulation.simulate bracketStarts", () => {
 		const startsAt = NOW + minutesToMilliseconds(120);
 
 		expect(
-			topCutStartsIn(groups(), dateToDatabaseTimestamp(new Date(startsAt))),
+			topCutStartsIn(groups(), new Date(startsAt).toTemporalInstant()),
 		).toEqual(range(minutesToMilliseconds(120)));
 	});
 
@@ -527,7 +529,7 @@ describe("EtaSimulation.simulate bracketStarts", () => {
 	});
 
 	test("estimates no start for a bracket whose source bracket hasn't started", () => {
-		const startTime = dateToDatabaseTimestamp(new Date(NOW));
+		const startTime = new Date(NOW).toTemporalInstant();
 		const [groupsStage, topCut] = progressions.roundRobinToSingleElimination;
 
 		const { bracketStarts } = EtaSimulation.simulate({
@@ -659,7 +661,12 @@ describe("EtaSimulation.simulate online", () => {
 			...data,
 			match: data.match.map((match) =>
 				match.id === first
-					? { ...match, startedAt: (NOW - minutesToMilliseconds(1)) / 1000 }
+					? {
+							...match,
+							startedAt: new Date(
+								NOW - minutesToMilliseconds(1),
+							).toTemporalInstant(),
+						}
 					: match,
 			),
 		};
@@ -680,7 +687,12 @@ describe("EtaSimulation.simulate online", () => {
 			...data,
 			match: data.match.map((match) =>
 				match.id === first
-					? { ...match, startedAt: (NOW - minutesToMilliseconds(60)) / 1000 }
+					? {
+							...match,
+							startedAt: new Date(
+								NOW - minutesToMilliseconds(60),
+							).toTemporalInstant(),
+						}
 					: match,
 			),
 		};
@@ -823,7 +835,7 @@ describe("EtaSimulation.simulate online", () => {
 			seeding: teamIds(4),
 			settings: null,
 		});
-		const startTime = dateToDatabaseTimestamp(new Date(NOW));
+		const startTime = new Date(NOW).toTemporalInstant();
 		const [groupsStage, topCut] = progressions.roundRobinToSingleElimination;
 
 		const { pairStarts, bracketStarts } = EtaSimulation.simulate({

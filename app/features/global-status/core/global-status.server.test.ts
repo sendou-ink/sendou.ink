@@ -1,6 +1,7 @@
-import { addHours, addMinutes, subHours, subMinutes } from "date-fns";
+import { addHours, subHours, subMinutes } from "date-fns";
 import * as R from "remeda";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { instantToSeconds } from "~/db/database-time";
 import { backdate } from "~/db/seed/core/backdate";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
@@ -67,7 +68,7 @@ const runningTournamentWithOpenCheckIn = ({
 	testTournament({
 		ctx: {
 			id: tournamentId,
-			startsAt: dateToDatabaseTimestamp(new Date(Date.now() + 30 * 60 * 1000)),
+			startsAt: new Date(Date.now() + 30 * 60 * 1000).toTemporalInstant(),
 			teams: [
 				tournamentCtxTeam(1, { memberUserIds: teamUserIds, checkIns: [] }),
 			],
@@ -88,7 +89,7 @@ describe("resolveGlobalStatus", () => {
 	}: {
 		isCheckedIn?: boolean;
 	} = {}) => {
-		const startsAt = dateToDatabaseTimestamp(addMinutes(new Date(), 30));
+		const startsAt = Temporal.Now.instant().add({ minutes: 30 });
 		const { id: tournamentId } = await TournamentFactory.create({
 			authorId: users.id(8),
 			name: "Pending Cup",
@@ -252,7 +253,7 @@ describe("resolveGlobalStatus", () => {
 			url: tournamentRegisterPage(tournamentId),
 			logoUrl: expect.any(String),
 			tournamentName: "Pending Cup",
-			checkInClosesAt: databaseTimestampToDate(startsAt).getTime(),
+			checkInClosesAt: instantToSeconds(startsAt) * 1000,
 		});
 	});
 
@@ -265,7 +266,7 @@ describe("resolveGlobalStatus", () => {
 	test("resolves nothing for a solo player looking for a team", async () => {
 		const { id: tournamentId } = await TournamentFactory.create({
 			authorId: users.id(8),
-			startTimes: [dateToDatabaseTimestamp(addMinutes(new Date(), 30))],
+			startTimes: [Temporal.Now.instant().add({ minutes: 30 })],
 		});
 		await TournamentLFGTeamFactory.create({
 			tournamentId,
@@ -279,7 +280,7 @@ describe("resolveGlobalStatus", () => {
 		const { id: tournamentId } = await TournamentFactory.create(
 			{
 				authorId: users.id(8),
-				startTimes: [dateToDatabaseTimestamp(addMinutes(new Date(), 30))],
+				startTimes: [Temporal.Now.instant().add({ minutes: 30 })],
 			},
 			{ isLeague: true },
 		);
@@ -294,7 +295,7 @@ describe("resolveGlobalStatus", () => {
 	test("resolves nothing while check-in has yet to open", async () => {
 		const { id: tournamentId } = await TournamentFactory.create({
 			authorId: users.id(8),
-			startTimes: [dateToDatabaseTimestamp(addHours(new Date(), 5))],
+			startTimes: [Temporal.Now.instant().add({ hours: 5 })],
 		});
 		await TournamentTeamFactory.create({
 			tournamentId,
@@ -405,7 +406,9 @@ describe("resolveGlobalStatus", () => {
 		expect(status?.state).toBe("TO_CHECKIN");
 		expect(status?.url).toBe(tournamentRegisterPage(1));
 		expect(status?.tournamentName).toBe("test");
-		expect(status?.checkInClosesAt).toBe(tournament.ctx.startsAt.getTime());
+		expect(status?.checkInClosesAt).toBe(
+			tournament.ctx.startsAt.epochMilliseconds,
+		);
 	});
 
 	test("ignores leagues", async () => {
@@ -444,7 +447,7 @@ describe("resolveGlobalStatus", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: users.id(1),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			},
 			{
 				signedUpUserIds: userIds([2, 3, 4, 5, 6, 7, 8]),
@@ -629,7 +632,7 @@ describe("resolveGlobalStatus waiting for a follow-up bracket", () => {
 		const { id: tournamentId } = await TournamentFactory.create({
 			authorId: followUpUsers.id(1),
 			name: "Groups Cup",
-			startTimes: [dateToDatabaseTimestamp(subHours(new Date(), 1))],
+			startTimes: [Temporal.Now.instant().subtract({ hours: 1 })],
 			bracketProgression: [
 				{
 					name: "Groups",
@@ -644,7 +647,7 @@ describe("resolveGlobalStatus waiting for a follow-up bracket", () => {
 					settings: {},
 					sources: [{ bracketIdx: 0, placements: [1, 2] }],
 					startTime: topCutStartsAt
-						? dateToDatabaseTimestamp(topCutStartsAt)
+						? topCutStartsAt.toTemporalInstant()
 						: undefined,
 				},
 			],

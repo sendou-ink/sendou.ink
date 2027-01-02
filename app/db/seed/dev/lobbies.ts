@@ -1,5 +1,3 @@
-import { add, sub } from "date-fns";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as LobbyFactory from "../factories/LobbyFactory";
 import type { SeededUsers } from "./users";
 
@@ -19,7 +17,7 @@ export async function seedLobbies(users: SeededUsers) {
 			hostUserId: runningUserIds[0],
 			name: "Evening 8s",
 			label: "FOCUSED",
-			startsAt: dateToDatabaseTimestamp(sub(new Date(), { minutes: 40 })),
+			startsAt: Temporal.Now.instant().subtract({ minutes: 40 }),
 			roomSize: 10,
 		},
 		{
@@ -34,7 +32,7 @@ export async function seedLobbies(users: SeededUsers) {
 		{
 			hostUserId: users.adminId,
 			name: "Sendou's 8s",
-			startsAt: dateToDatabaseTimestamp(add(new Date(), { hours: 3 })),
+			startsAt: Temporal.Now.instant().add({ hours: 3 }),
 		},
 		{ signedUpUserIds: pool.slice(10, 17) },
 	);
@@ -45,7 +43,7 @@ export async function seedLobbies(users: SeededUsers) {
 			hostUserId: endedUserIds[0],
 			name: "Tryhard 8s",
 			label: "TRYHARD",
-			startsAt: dateToDatabaseTimestamp(sub(new Date(), { hours: 5 })),
+			startsAt: Temporal.Now.instant().subtract({ hours: 5 }),
 			bestOf: 5,
 		},
 		{

@@ -155,7 +155,7 @@ export async function findSeasonSetScoresByUserId(
 		.execute();
 
 	return [...sqSets, ...tournamentSets]
-		.sort((a, b) => a.playedAt - b.playedAt)
+		.sort((a, b) => Temporal.Instant.compare(a.playedAt, b.playedAt))
 		.map((set) => R.omit(set, ["playedAt"]));
 }
 
@@ -163,7 +163,11 @@ export async function findSeasonSetScoresByUserId(
 export async function findSeasonSetParticipantsByUserId(
 	args: UserSeason,
 ): Promise<
-	Array<{ otherUserId: number; type: "MATE" | "ENEMY"; playedAt: number }>
+	Array<{
+		otherUserId: number;
+		type: "MATE" | "ENEMY";
+		playedAt: Temporal.Instant;
+	}>
 > {
 	const sqParticipants = await sqSeasonMatchesQuery(args)
 		.innerJoin("GroupMember as OtherMember", (join) =>
@@ -689,7 +693,7 @@ interface SeasonTournamentSet {
 	tournamentMatchId: number;
 	tournamentId: number;
 	ownTeamId: number;
-	playedAt: number;
+	playedAt: Temporal.Instant;
 }
 
 /** One row per set the user played in the season's ranked tournaments (those they have a `Skill` row for). */

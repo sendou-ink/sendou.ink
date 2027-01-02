@@ -1,7 +1,6 @@
 "use server";
 
 import { reload } from "@solidjs/web";
-import { instantToSeconds } from "~/db/database-time";
 import { clearCombinedStreamsCache } from "~/features/core/streams/streams.server";
 import * as rootQueries from "~/features/layout/api/root-queries";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
@@ -27,7 +26,7 @@ export const createExternalStream = defineFormMutation(
 			name: data.name,
 			url: data.url,
 			avatarImgId: data.avatar,
-			startsAt: instantToSeconds(data.startTime),
+			startsAt: data.startTime,
 		});
 
 		return streamsChanged();

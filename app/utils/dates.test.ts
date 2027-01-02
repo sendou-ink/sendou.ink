@@ -8,6 +8,7 @@ import {
 	test,
 	vi,
 } from "vitest";
+import { instantToSeconds } from "~/db/database-time";
 import {
 	calendarDaysFrom,
 	dateToYYYYMMDDInTimeZone,
@@ -270,8 +271,8 @@ describe("calendarDaysFrom", () => {
 
 describe("utcOffsetPeriods", () => {
 	const range = {
-		starts: new Date("2026-10-15T00:00:00.000Z"),
-		ends: new Date("2026-11-15T00:00:00.000Z"),
+		starts: Temporal.Instant.from("2026-10-15T00:00:00.000Z"),
+		ends: Temporal.Instant.from("2026-11-15T00:00:00.000Z"),
 	};
 
 	test.each([
@@ -285,13 +286,16 @@ describe("utcOffsetPeriods", () => {
 			timeZone: "America/Los_Angeles",
 			expected: [
 				{ startsAt: range.starts, offsetHours: -7 },
-				{ startsAt: new Date("2026-11-01T09:00:00.000Z"), offsetHours: -8 },
+				{
+					startsAt: Temporal.Instant.from("2026-11-01T09:00:00.000Z"),
+					offsetHours: -8,
+				},
 			],
 		},
 	])("$why", ({ timeZone, expected }) => {
 		expect(utcOffsetPeriods(timeZone, range)).toEqual(
 			expected.map(({ startsAt, offsetHours }) => ({
-				startsAt: startsAt.getTime() / 1000,
+				startsAt: instantToSeconds(startsAt),
 				offsetSeconds: offsetHours * 60 * 60,
 			})),
 		);

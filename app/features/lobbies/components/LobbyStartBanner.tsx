@@ -8,7 +8,7 @@ import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { instantToDate } from "~/utils/dates";
 import { formatDuration } from "~/utils/duration";
 import * as LobbyState from "../core/LobbyState";
 import { PLAYERS_PER_SET } from "../lobbies-constants";
@@ -37,7 +37,7 @@ export function LobbyStartBanner() {
 	});
 
 	const secondsLeft = () =>
-		differenceInSeconds(databaseTimestampToDate(data().lobby.startsAt), now());
+		differenceInSeconds(instantToDate(data().lobby.startsAt), now());
 	const checkedInCount = () =>
 		data().lobby.participants.filter(
 			(participant) => participant.status === "CHECKED_IN",

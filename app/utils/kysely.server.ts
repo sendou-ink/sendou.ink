@@ -29,7 +29,7 @@ import * as AvatarAccessory from "~/features/avatar-accessory/core/AvatarAccesso
 import * as Seasons from "~/features/mmr/core/Seasons";
 import type { TournamentStatus } from "~/features/tournament/tournament-urls";
 import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
-import { dateToDatabaseTimestamp, utcOffsetPeriods } from "./dates";
+import { utcOffsetPeriods } from "./dates";
 import { safeNumberParse } from "./number";
 import { errorIsSqliteForeignKeyConstraintFailure } from "./sql";
 import { USER_SUBMITTED_IMAGE_ROOT } from "./urls";
@@ -40,11 +40,14 @@ const NON_ASCII_REGEX = /\P{ASCII}/u;
 
 /** The `yyyy-MM-dd` date a database timestamp falls on in `timeZone`, exact for timestamps `during` the given range. */
 export function dateInTimeZoneSql(
-	timestamp: Expression<number | null>,
+	timestamp: Expression<Temporal.Instant | number | null>,
 	{
 		timeZone,
 		during,
-	}: { timeZone: string; during: { starts: Date; ends: Date } },
+	}: {
+		timeZone: string;
+		during: { starts: Temporal.Instant; ends: Temporal.Instant };
+	},
 ) {
 	const periods = utcOffsetPeriods(timeZone, during);
 	const lastPeriod = periods[periods.length - 1];
@@ -61,7 +64,9 @@ export function dateInTimeZoneSql(
 					sql` `,
 				)} else ${lastPeriod.offsetSeconds} end`;
 
-	return sql<string>`date(${timestamp} + ${offsetSeconds}, 'unixepoch')`;
+	return notTimestamp(
+		sql<string>`date(${timestamp} + ${offsetSeconds}, 'unixepoch')`,
+	);
 }
 
 /** The values of a list given as one JSON parameter, for an `in` whose SQL doesn't change with the length of the list (see `precompileSelect`). An empty list matches nothing. */
@@ -108,7 +113,7 @@ export function peakXpOverallSql<T extends number | null = number | null>() {
 export function groupMemberOfSeasonSql(nth: number) {
 	const { starts, ends } = Seasons.nthToGroupMembershipDateRange(nth);
 
-	return sql<SqlBool>`"GroupMember"."createdAt" between ${dateToDatabaseTimestamp(starts)} and ${dateToDatabaseTimestamp(ends)}`;
+	return sql<SqlBool>`"GroupMember"."createdAt" between ${starts} and ${ends}`;
 }
 
 type CommonUserSelectOptions = {
@@ -203,7 +208,11 @@ export function userAvatar(
 		)
 		.select("UserSubmittedImage.url")
 		.whereRef("UserAvatarAccessory.userId", "=", sql.ref(`${alias}.id`))
-		.where("UserAvatarAccessory.expiresAt", ">", sql<number>`unixepoch()`)
+		.where(
+			"UserAvatarAccessory.expiresAt",
+			">",
+			sql<Temporal.Instant>`unixepoch()`,
+		)
 		.where((inner) =>
 			inner("UserAvatarAccessory.baseImgId", "=", userAvatarImgId(eb, alias)),
 		)
@@ -220,7 +229,7 @@ let avatarAccessorySeasonWhileBuilding: boolean | undefined;
 export function isAvatarAccessorySeason() {
 	return (
 		avatarAccessorySeasonWhileBuilding ??
-		AvatarAccessory.availableAt(new Date()).length > 0
+		AvatarAccessory.availableAt(Temporal.Now.instant()).length > 0
 	);
 }
 
@@ -387,7 +396,7 @@ export function calendarEventStartTime(
 ) {
 	return eb
 		.selectFrom("CalendarEventDate")
-		.select((eb2) => eb2.fn.min<number>("startsAt").as("startsAt"))
+		.select((eb2) => eb2.fn.min("startsAt").as("startsAt"))
 		.whereRef("CalendarEventDate.eventId", "=", "CalendarEvent.id");
 }
 
@@ -748,7 +757,7 @@ export function visibleTo({
 }: {
 	entity: VisibilityEntity;
 	viewerId: number | null;
-	now: number;
+	now: Temporal.Instant;
 }) {
 	const visibilityRows = visibilityRowsOf(entity, now);
 
@@ -784,7 +793,7 @@ export function isPublicNow({
 	now,
 }: {
 	entity: VisibilityEntity;
-	now: number;
+	now: Temporal.Instant;
 }) {
 	return visibleTo({ entity, viewerId: null, now });
 }
@@ -805,7 +814,7 @@ export function mentionsAssociation({
 }
 
 /** `"ContentVisibility" where ...` of the entity's rows in effect at `now`, to be continued with `and`. */
-function visibilityRowsOf(entity: VisibilityEntity, now: number) {
+function visibilityRowsOf(entity: VisibilityEntity, now: Temporal.Instant) {
 	return sql`"ContentVisibility"
 		where "ContentVisibility".${sql.ref(VISIBILITY_ENTITY_COLUMN[entity])} = ${sql.ref(`${entity}.id`)}
 			and "ContentVisibility"."visibleFrom" <= ${now}`;
@@ -936,8 +945,6 @@ function asJson<T>(expr: Expression<T>): RawBuilder<T> {
  *
  * @example
  * asTimestamp(sql<Temporal.Instant>`coalesce("A"."startsAt", "B"."startsAt")`).as("startsAt")
- *
- * @internal
  */
 export function asTimestamp<T extends Temporal.Instant | null>(
 	expr: Expression<T>,
@@ -947,8 +954,6 @@ export function asTimestamp<T extends Temporal.Instant | null>(
 
 /**
  * Marks an expression over a time as not being one itself, e.g. a length of time or a `date()`. See {@link asTimestamp}.
- *
- * @internal
  */
 export function notTimestamp<T>(expr: Expression<T>): RawBuilder<T> {
 	return sql<T>`${expr}${sql.raw(NOT_TIMESTAMP_MARKER)}`;

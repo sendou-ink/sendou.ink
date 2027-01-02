@@ -122,18 +122,12 @@ function fittedWindow(ranges?: Array<DayTimeRange>) {
 export function ClockAxis(props: {
 	clockWindow: ClockWindow;
 	/** Midnight of any of the shown days, the hour labels are read off it. */
-	dayStartsAt: Date;
-	/** `dayStartsAt` is built from local date parts, see `useDateTimeFormat` */
-	wallClock?: boolean;
+	dayStartsAt: Temporal.Instant | Temporal.PlainDateTime;
 }) {
 	const { t } = useTranslation(["schedule"]);
-	const { formatter } = useDateTimeFormat(
-		{ hour: "numeric" },
-		{ wallClock: () => props.wallClock },
-	);
+	const { formatter } = useDateTimeFormat({ hour: "numeric" });
 
-	const hourAt = (hour: number) =>
-		new Date(props.dayStartsAt.getTime() + hour * MINUTES_IN_HOUR * 60 * 1000);
+	const hourAt = (hour: number) => props.dayStartsAt.add({ hours: hour });
 
 	return (
 		<>

@@ -17,7 +17,7 @@ import { useUserIntlPreference } from "~/hooks/intl/useUserIntlPreference";
 import { useVenueTimeFormat } from "~/hooks/intl/useVenueTimeFormat";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { instantToDate } from "~/utils/dates";
 import { SENDOU_INK_BASE_URL, tournamentPage } from "~/utils/urls";
 import * as mutations from "../api/tournament-mutations";
 import { tournamentNameParts } from "../tournament-utils";
@@ -26,7 +26,7 @@ import styles from "./TournamentHeader.module.css";
 export function TournamentHeader(props: {
 	tournament: Tournament;
 	/** `null` when the tournament has no estimate. */
-	estimatedEndsAt: number | null;
+	estimatedEndsAt: Temporal.Instant | null;
 }) {
 	const nameParts = () => tournamentNameParts(props.tournament);
 
@@ -34,11 +34,11 @@ export function TournamentHeader(props: {
 		R.uniqueBy(
 			[
 				props.tournament.ctx.startsAt,
-				...props.tournament.ctx.settings.bracketProgression
-					.filter((b) => b.startTime)
-					.map((b) => databaseTimestampToDate(b.startTime!)),
+				...props.tournament.ctx.settings.bracketProgression.flatMap(
+					(bracket) => bracket.startTime ?? [],
+				),
 			],
-			(date) => date.getTime(),
+			(date) => date.epochMilliseconds,
 		);
 
 	return (
@@ -62,7 +62,7 @@ export function TournamentHeader(props: {
 				</div>
 			</div>
 			<div class={styles.dates}>
-				<For each={startTimes()} keyed={(date) => date.getTime()}>
+				<For each={startTimes()} keyed={(date) => date.epochMilliseconds}>
 					{(date) => (
 						<StartTime
 							date={date()}
@@ -77,8 +77,8 @@ export function TournamentHeader(props: {
 }
 
 function StartTime(props: {
-	date: Date;
-	estimatedEndsAt: number | null;
+	date: Temporal.Instant;
+	estimatedEndsAt: Temporal.Instant | null;
 	venueTimezone: string | null;
 }) {
 	const { timeZone } = useUserIntlPreference();
@@ -89,7 +89,9 @@ function StartTime(props: {
 			weekday: "long",
 			day: "numeric",
 			month: "long",
-			year: isThisYear(props.date, { in: zone ? tz(zone) : undefined })
+			year: isThisYear(instantToDate(props.date), {
+				in: zone ? tz(zone) : undefined,
+			})
 				? undefined
 				: "numeric",
 			hour: "numeric",

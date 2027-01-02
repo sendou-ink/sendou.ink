@@ -10,7 +10,6 @@ import {
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import * as SplatoonRotationRepository from "~/features/splatoon-rotations/SplatoonRotationRepository.server";
-import { databaseTimestampNow } from "~/utils/dates";
 import type { NoArgsQueryData } from "~/utils/types";
 import { avatarUrl, teamPage, userPage } from "~/utils/urls";
 import * as ShowcaseTournaments from "../core/ShowcaseTournaments.server";
@@ -47,7 +46,7 @@ export const splatoonRotations = query(async () => {
 
 	return {
 		rotations: await SplatoonRotationRepository.findAll(),
-		now: databaseTimestampNow(),
+		now: Temporal.Now.instant(),
 	};
 }, "splatoonRotations");
 

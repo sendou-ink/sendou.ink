@@ -1,7 +1,6 @@
 import type { RouteProps } from "@solidjs/router";
 import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
-import { differenceInDays } from "date-fns";
 import { createMemo, For, Match, Show, Switch } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
@@ -19,6 +18,7 @@ import { Table } from "~/components/Table";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useSpoilerFree } from "~/hooks/useSpoilerFree";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { daysAgo, isAfter } from "~/utils/dates";
 import {
 	SPR_INFO_URL,
 	tournamentMatchPage,
@@ -57,9 +57,10 @@ export default function TournamentResultsPage(
 	const { isCensored, reveal } = useSpoilerFree();
 
 	const censored = () => {
-		const withinSpoilerWindow =
-			differenceInDays(new Date(), tournament().ctx.startsAt) <
-			TOURNAMENT.VOD_VISIBILITY_DAYS;
+		const withinSpoilerWindow = isAfter(
+			tournament().ctx.startsAt,
+			daysAgo(TOURNAMENT.VOD_VISIBILITY_DAYS),
+		);
 
 		return withinSpoilerWindow && isCensored(tournament().ctx.id);
 	};

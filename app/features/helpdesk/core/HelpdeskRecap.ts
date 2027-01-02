@@ -4,10 +4,9 @@
  * waiting for validation, how many users were reported and which SendouQ matches were canceled in
  * the last 24 hours. Posted also when nothing is waiting. Escalations notify nobody, this lists them.
  */
-import { formatDistanceStrict } from "date-fns";
 import * as R from "remeda";
 import { escapeMarkdown } from "~/modules/discord-webhook.server";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { formatDistanceToNow, type PointInTime } from "~/utils/dates";
 import { SENDOU_INK_BASE_URL, sendouQMatchPage } from "~/utils/urls";
 import type { HelpdeskCategory } from "../helpdesk-constants";
 import { helpdeskPostPage } from "../helpdesk-urls";
@@ -23,10 +22,12 @@ export interface RecapPost {
 	category: HelpdeskCategory;
 	assignedUserId: number | null;
 	isEscalated: boolean;
-	/** databaseTimestamp */
-	createdAt: number;
-	/** The latest message a user wrote in the thread, `createdAt` a databaseTimestamp. */
-	lastMessage: { authorUserId: number | null; createdAt: number } | null;
+	createdAt: Temporal.Instant;
+	/** The latest message a user wrote in the thread. */
+	lastMessage: {
+		authorUserId: number | null;
+		createdAt: Temporal.Instant;
+	} | null;
 }
 
 export interface RecapCanceledMatch {
@@ -47,14 +48,12 @@ export function build({
 	unvalidatedImageCount,
 	lastDayUserReportCount,
 	lastDayCanceledMatches,
-	now,
 	categoryName,
 }: {
 	posts: RecapPost[];
 	unvalidatedImageCount: number;
 	lastDayUserReportCount: number;
 	lastDayCanceledMatches: RecapCanceledMatch[];
-	now: Date;
 	categoryName: (category: HelpdeskCategory) => string;
 }) {
 	const unassignedCount = posts.filter(
@@ -68,8 +67,8 @@ export function build({
 			: [],
 	);
 
-	const ageOf = (timestamp: number) =>
-		formatDistanceStrict(databaseTimestampToDate(timestamp), now);
+	const ageOf = (time: PointInTime) =>
+		formatDistanceToNow(time, { language: "en" });
 	const postLink = (post: RecapPost) =>
 		`[${categoryName(post.category)} #${post.id}](${SENDOU_INK_BASE_URL}${helpdeskPostPage(post.id)})`;
 

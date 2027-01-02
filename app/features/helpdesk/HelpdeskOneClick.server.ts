@@ -227,7 +227,7 @@ const ACTIONS: Record<HelpdeskOneClickAction, OneClickDefinition> = {
  * none, it is resolved or the handler lacks the role the action needs.
  */
 export function actionFor(
-	post: OneClickPost & { resolvedAt: number | null },
+	post: OneClickPost & { resolvedAt: Temporal.Instant | null },
 	handler: { roles: Role[] },
 ): HelpdeskOneClickAction | null {
 	if (post.resolvedAt !== null) return null;

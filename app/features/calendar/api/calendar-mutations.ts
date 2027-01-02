@@ -4,7 +4,6 @@ import { redirect } from "@solidjs/web";
 import * as v from "valibot";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineMutation } from "~/form/mutation.server";
-import { dayMonthYear } from "~/utils/schema";
 import { calendarFiltersSearchParamsSchema } from "../calendar-schemas";
 import { calendarPage } from "../calendar-urls";
 import * as queries from "./calendar-queries";
@@ -13,14 +12,14 @@ import * as queries from "./calendar-queries";
 export const saveFiltersAsDefault = defineMutation(
 	v.object({
 		filters: calendarFiltersSearchParamsSchema,
-		viewed: v.nullable(dayMonthYear),
+		dayViewed: v.nullable(v.instance(Temporal.PlainDate)),
 	}),
-	async ({ filters, viewed }) => {
+	async ({ filters, dayViewed }) => {
 		await UserRepository.updateOwnPreferences({
 			defaultCalendarFilters: filters,
 		});
 
-		return redirect(calendarPage({ dayMonthYear: viewed ?? undefined }), {
+		return redirect(calendarPage({ dayViewed: dayViewed ?? undefined }), {
 			revalidate: [queries.calendarWeek.key],
 		});
 	},

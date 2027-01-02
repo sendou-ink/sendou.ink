@@ -12,11 +12,9 @@ import type {
 	SubWeaponId,
 } from "~/modules/in-game-lists/types";
 import { canonicalWeaponSplId } from "~/modules/in-game-lists/weapon-ids";
-import { dayMonthYearToPlainDate } from "~/utils/dates";
-import type { AnySyncSchema, DayMonthYear } from "~/utils/schema";
+import type { AnySyncSchema } from "~/utils/schema";
 import {
 	coerceNumber,
-	dayMonthYear as dayMonthYearSchema,
 	falsyToNull,
 	id,
 	preprocess,
@@ -714,25 +712,21 @@ export function datetimeOptional(
 	) as never;
 }
 
-export function dayMonthYear(
+export function plainDate(
 	args: DateArgs<Temporal.PlainDate>,
-): v.GenericSchema<DayMonthYear> {
+): v.GenericSchema<Temporal.PlainDate> {
 	const min = args.min ?? (() => Temporal.PlainDate.from(EARLIEST_DATE));
 	const max = args.max ?? (() => Temporal.PlainDate.from(LATEST_DATE));
 
 	return register(
 		v.pipe(
-			v.object(dayMonthYearSchema.entries, "forms:errors.required"),
+			v.instance(Temporal.PlainDate, "forms:errors.required"),
 			v.check(
-				(value) =>
-					Temporal.PlainDate.compare(dayMonthYearToPlainDate(value), min()) >=
-					0,
+				(value) => Temporal.PlainDate.compare(value, min()) >= 0,
 				tooEarlyMessage(args),
 			),
 			v.check(
-				(value) =>
-					Temporal.PlainDate.compare(dayMonthYearToPlainDate(value), max()) <=
-					0,
+				(value) => Temporal.PlainDate.compare(value, max()) <= 0,
 				tooLateMessage(args),
 			),
 		),

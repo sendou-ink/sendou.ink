@@ -1,9 +1,7 @@
-import { addHours } from "date-fns";
 import { db } from "~/db/sql";
 import * as LobbySet from "~/features/lobbies/core/LobbySet";
 import type * as LobbyMatchRepositoryModule from "~/features/lobbies/LobbyMatchRepository.server";
 import * as LobbyRepository from "~/features/lobbies/LobbyRepository.server";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { actAs } from "../core/actAs";
 import { defineFactory } from "../core/defineFactory";
@@ -49,7 +47,7 @@ export const { create } = defineFactory({
 	defaults: ({ seq }) => ({
 		name: `Lobby ${seq}`,
 		label: "CASUAL" as const,
-		startsAt: dateToDatabaseTimestamp(addHours(new Date(), 1)),
+		startsAt: Temporal.Now.instant().add({ hours: 1 }),
 		bestOf: 3 as const,
 		modes: ["SZ", "TC", "RM", "CB"] satisfies InsertArgs["modes"],
 		mapPool: null as InsertArgs["mapPool"],
@@ -109,7 +107,7 @@ export const { create } = defineFactory({
 		if (checkedInUserIds && checkedInUserIds.length > 0) {
 			await LobbyRepository.update({
 				id: lobby.id,
-				checkInOpenedAt: databaseTimestampNow(),
+				checkInOpenedAt: Temporal.Now.instant(),
 			});
 		}
 		for (const userId of checkedInUserIds ?? []) {
@@ -126,7 +124,7 @@ export const { create } = defineFactory({
 			);
 			await insertReadyCheck({
 				lobbyId: lobby.id,
-				expiresAt: dateToDatabaseTimestamp(addHours(new Date(), 1)),
+				expiresAt: Temporal.Now.instant().add({ hours: 1 }),
 				userIds: readyCheckUserIds,
 			});
 		}
@@ -222,17 +220,15 @@ export async function progress(
 }
 
 /** Moves the start and map reports of the lobby's sets to `at`, as if nothing had happened in the room since. */
-export async function backdateSets(lobbyId: number, at: Date) {
-	const timestamp = dateToDatabaseTimestamp(at);
-
+export async function backdateSets(lobbyId: number, at: Temporal.Instant) {
 	await db
 		.updateTable("LobbySet")
-		.set({ createdAt: timestamp })
+		.set({ createdAt: at })
 		.where("lobbyId", "=", lobbyId)
 		.execute();
 	await db
 		.updateTable("LobbyGame")
-		.set({ reportedAt: timestamp })
+		.set({ reportedAt: at })
 		.where("reportedAt", "is not", null)
 		.where("setId", "in", (eb) =>
 			eb.selectFrom("LobbySet").select("id").where("lobbyId", "=", lobbyId),
@@ -244,7 +240,7 @@ export async function backdateSets(lobbyId: number, at: Date) {
 export async function expireReadyChecks(lobbyId: number) {
 	await db
 		.updateTable("LobbyReadyCheck")
-		.set({ expiresAt: dateToDatabaseTimestamp(new Date()) - 1 })
+		.set({ expiresAt: Temporal.Now.instant().subtract({ seconds: 1 }) })
 		.where("lobbyId", "=", lobbyId)
 		.execute();
 }

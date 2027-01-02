@@ -1,7 +1,6 @@
 import { addDays, addHours, subDays } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import type { Factories } from "./helpers/factories";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import {
@@ -165,7 +164,7 @@ async function createLeagueSet(
 	]);
 	const [match] = await factories.TournamentFactory.startBracket(
 		tournament.id,
-		{ isPlayableAt: () => dateToDatabaseTimestamp(playableAt) },
+		{ isPlayableAt: () => playableAt.toTemporalInstant() },
 	);
 
 	return { tournament, nzapTeam, opponentTeam, matchId: match.id };

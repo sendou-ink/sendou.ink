@@ -10,9 +10,8 @@ import { TIMEZONES } from "~/utils/timezones";
 /** Largest distance, in hours either way, counted as {@link closeness} `NEAR` and `MIDDLE`. */
 const CLOSENESS_MAX_HOURS = { NEAR: 3, MIDDLE: 6 } as const;
 const QUARTER_HOUR_IN_MS = 15 * 60 * 1000;
+const NANOSECONDS_IN_MINUTE = 60 * 1_000_000_000;
 
-// building a formatter is the expensive part of resolving an offset and one stays valid forever
-const formatters = new Map<string, Intl.DateTimeFormat>();
 // offsets change only at DST transitions, which happen on a quarter hour in UTC (e.g. Adelaide at :30)
 const offsetsThisQuarterHour = new Map<
 	string,
@@ -45,51 +44,16 @@ export function closeness(hours: number) {
 }
 
 function getTimezoneOffset(timeZone: string) {
-	const quarterHour = Math.floor(Date.now() / QUARTER_HOUR_IN_MS);
+	const now = Temporal.Now.instant();
+	const quarterHour = Math.floor(now.epochMilliseconds / QUARTER_HOUR_IN_MS);
 
 	const cached = offsetsThisQuarterHour.get(timeZone);
 	if (cached?.quarterHour === quarterHour) return cached.offset;
 
-	const offset = resolveTimezoneOffset(timeZone);
+	// minutes, positive West of GMT (opposite of ISO 8601)
+	const offset =
+		-now.toZonedDateTimeISO(timeZone).offsetNanoseconds / NANOSECONDS_IN_MINUTE;
 	offsetsThisQuarterHour.set(timeZone, { quarterHour, offset });
 
 	return offset;
-}
-
-// https://stackoverflow.com/a/29268535
-function resolveTimezoneOffset(timeZone: string) {
-	const date = new Date();
-
-	let formatter = formatters.get(timeZone);
-	if (!formatter) {
-		formatter = new Intl.DateTimeFormat("en-CA", {
-			timeZone,
-			hourCycle: "h23",
-			year: "numeric",
-			month: "2-digit",
-			day: "2-digit",
-			hour: "2-digit",
-			minute: "2-digit",
-			second: "2-digit",
-		});
-		formatters.set(timeZone, formatter);
-	}
-
-	const parts = Object.fromEntries(
-		formatter.formatToParts(date).map((part) => [part.type, part.value]),
-	);
-
-	// the time zone's local wall clock read as if it was UTC
-	const lie = Date.UTC(
-		Number(parts.year),
-		Number(parts.month) - 1,
-		Number(parts.day),
-		Number(parts.hour),
-		Number(parts.minute),
-		Number(parts.second),
-		date.getMilliseconds(),
-	);
-
-	// minutes, positive West of GMT (opposite of ISO 8601) like `Date.getTimezoneOffset`
-	return -(lie - date.getTime()) / 60 / 1000;
 }

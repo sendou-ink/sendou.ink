@@ -108,7 +108,7 @@ function ReportingTab(props: { set: LobbySetData; viewerSide: LobbySide }) {
 								.map((game) => ({
 									stageId: game.stageId,
 									mode: game.mode,
-									timestamp: Date.now(),
+									timestamp: Temporal.Now.instant(),
 									winner: game.winnerSide!,
 									rosters: rosters(),
 								})),

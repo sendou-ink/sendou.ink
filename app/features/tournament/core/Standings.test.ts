@@ -10,6 +10,7 @@ import {
 	testTournament,
 	tournamentCtxTeam,
 } from "~/features/tournament-bracket/core/tests/test-utils";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	matchesPlayedByTeamId,
@@ -781,7 +782,7 @@ function roundRobinWithRedemptionTournament() {
 		stage: merged.stage.map((stage, stageIdx) => ({
 			...stage,
 			name: stageNames[stageIdx],
-			createdAt: stageIdx + 1,
+			createdAt: databaseTimestampToInstant(stageIdx + 1),
 		})),
 	};
 

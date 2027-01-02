@@ -1,8 +1,9 @@
-import { add, sub } from "date-fns";
+import { sub } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as UserReportFactory from "~/db/seed/factories/UserReportFactory";
 import * as Seasons from "~/features/mmr/core/Seasons";
+import { daysAgo } from "~/utils/dates";
 import * as UserReportRepository from "./UserReportRepository.server";
 
 const users = UserFactory.pool();
@@ -17,7 +18,7 @@ describe("UserReportRepository.findTopReportedUsers", () => {
 
 	test("ranks the season's reported users by report count with their latest report", async () => {
 		const season = Seasons.currentOrPrevious()!;
-		const inSeason = (days: number) => add(season.starts, { days });
+		const inSeason = (days: number) => season.starts.add({ hours: 24 * days });
 
 		await UserReportFactory.create(
 			{
@@ -52,7 +53,7 @@ describe("UserReportRepository.findTopReportedUsers", () => {
 				reportedUserId: onceReportedId(),
 				reporterUserId: reporterId(3),
 			},
-			{ createdAt: sub(season.starts, { days: 1 }) },
+			{ createdAt: season.starts.subtract({ hours: 24 }) },
 		);
 
 		const topUsers = await UserReportRepository.findTopReportedUsers({
@@ -129,8 +130,6 @@ describe("UserReportRepository.countSince", () => {
 			{ createdAt: sub(new Date(), { hours: 2 }) },
 		);
 
-		expect(
-			await UserReportRepository.countSince(sub(new Date(), { days: 1 })),
-		).toBe(1);
+		expect(await UserReportRepository.countSince(daysAgo(1))).toBe(1);
 	});
 });

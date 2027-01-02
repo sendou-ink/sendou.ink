@@ -2,6 +2,7 @@ import { createSignal } from "solid-js";
 import { beforeEach, describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import { render } from "~/utils/test-render";
 import { dismissedOtherActivitiesPersisted } from "../q-persisted";
 import {
@@ -12,7 +13,7 @@ import {
 const lobby = (id: number) => ({
 	id,
 	name: `Lobby ${id}`,
-	startsAt: 0,
+	startsAt: databaseTimestampToInstant(0),
 	roomSize: 8 as const,
 	playerCount: 4,
 });

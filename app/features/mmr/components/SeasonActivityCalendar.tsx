@@ -1,4 +1,3 @@
-import { eachDayOfInterval, format, startOfDay, startOfWeek } from "date-fns";
 import * as R from "remeda";
 import { createMemo, For } from "solid-js";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
@@ -19,31 +18,36 @@ export type SeasonActivity = "sq" | "tournament" | "both";
  * and `--calendar-weeks` is set to the number of week columns for sizing cells to the available width.
  */
 export function SeasonActivityCalendar(props: {
-	seasonDateRange: { starts: Date; ends: Date };
+	seasonDateRange: { starts: Temporal.Instant; ends: Temporal.Instant };
 	/** Days with at least one set played, dates in "yyyy-MM-dd" format */
 	activeDays: Array<{ date: string; activity: SeasonActivity }>;
-	today?: Date;
+	today?: Temporal.Instant;
 	monthNames?: "long" | "short";
 	class?: string;
 }) {
-	const { formatter } = useDateTimeFormat(
-		() => ({ month: props.monthNames ?? "long" }),
-		{ wallClock: true },
-	);
+	const { formatter, timeZone } = useDateTimeFormat(() => ({
+		month: props.monthNames ?? "long",
+	}));
+	const dayOf = (time: Temporal.Instant) =>
+		time
+			.toZonedDateTimeISO(timeZone() ?? Temporal.Now.timeZoneId())
+			.toPlainDate();
 
 	const activityByDay = createMemo(
 		() => new Map(props.activeDays.map((day) => [day.date, day.activity])),
 	);
-	const seasonFirstDay = () => startOfDay(props.seasonDateRange.starts);
+	const seasonFirstDay = () => dayOf(props.seasonDateRange.starts);
 	const weeks = createMemo(() =>
 		seasonWeeks({
 			seasonFirstDay: seasonFirstDay(),
-			seasonLastDay: props.seasonDateRange.ends,
+			seasonLastDay: dayOf(props.seasonDateRange.ends),
 		}),
 	);
 	const months = () => calendarMonths(weeks());
-	const isUpcoming = (day: Date) =>
-		props.today ? day.getTime() > props.today.getTime() : false;
+	const isUpcoming = (day: Temporal.PlainDate) =>
+		props.today
+			? Temporal.PlainDate.compare(day, dayOf(props.today)) > 0
+			: false;
 
 	return (
 		<div
@@ -62,27 +66,24 @@ export function SeasonActivityCalendar(props: {
 								<div class={styles.calendarWeeks}>
 									<For
 										each={month().weeks}
-										keyed={(week) => format(week[0], "yyyy-MM-dd")}
+										keyed={(week) => week[0].toString()}
 									>
 										{(week) => (
 											<div class={styles.calendarWeek}>
-												<For
-													each={week()}
-													keyed={(day) => format(day, "yyyy-MM-dd")}
-												>
+												<For each={week()} keyed={(day) => day.toString()}>
 													{(day) => (
 														<div
 															class={[
 																styles.calendarCell,
 																activityClass(
-																	activityByDay().get(
-																		format(day(), "yyyy-MM-dd"),
-																	),
+																	activityByDay().get(day().toString()),
 																),
 																{
 																	[styles.calendarCellHidden]:
-																		day().getTime() <
-																		seasonFirstDay().getTime(),
+																		Temporal.PlainDate.compare(
+																			day(),
+																			seasonFirstDay(),
+																		) < 0,
 																	[styles.calendarUpcoming]: isUpcoming(day()),
 																},
 															]}
@@ -103,15 +104,12 @@ export function SeasonActivityCalendar(props: {
 	);
 }
 
-function CalendarWeekdays(props: { firstWeek: Date[] }) {
-	const { formatter } = useDateTimeFormat(
-		{ weekday: "short" },
-		{ wallClock: true },
-	);
+function CalendarWeekdays(props: { firstWeek: Temporal.PlainDate[] }) {
+	const { formatter } = useDateTimeFormat({ weekday: "short" });
 
 	return (
 		<div class={[styles.label, styles.calendarWeekdays]}>
-			<For each={props.firstWeek} keyed={(day) => format(day, "yyyy-MM-dd")}>
+			<For each={props.firstWeek} keyed={(day) => day.toString()}>
 				{(day, dayIndex) => (
 					<div class={styles.calendarWeekday}>
 						{CALENDAR_NAMED_WEEKDAY_INDICES.includes(dayIndex())
@@ -129,14 +127,16 @@ function seasonWeeks({
 	seasonFirstDay,
 	seasonLastDay,
 }: {
-	seasonFirstDay: Date;
-	seasonLastDay: Date;
-}): Date[][] {
-	const weeks: Date[][] = R.chunk(
-		eachDayOfInterval({
-			start: startOfWeek(seasonFirstDay, { weekStartsOn: 1 }),
-			end: seasonLastDay,
-		}),
+	seasonFirstDay: Temporal.PlainDate;
+	seasonLastDay: Temporal.PlainDate;
+}): Temporal.PlainDate[][] {
+	const firstMonday = seasonFirstDay.subtract({
+		days: seasonFirstDay.dayOfWeek - 1,
+	});
+	const weeks: Temporal.PlainDate[][] = R.chunk(
+		R.range(0, firstMonday.until(seasonLastDay).days + 1).map((days) =>
+			firstMonday.add({ days }),
+		),
 		CALENDAR_WEEK_LENGTH,
 	);
 
@@ -149,13 +149,17 @@ function seasonWeeks({
 }
 
 /** Groups the week columns under the month that holds most of the week */
-function calendarMonths(weeks: Date[][]) {
-	const months: Array<{ key: string; month: Date; weeks: Date[][] }> = [];
+function calendarMonths(weeks: Temporal.PlainDate[][]) {
+	const months: Array<{
+		key: string;
+		month: Temporal.PlainDate;
+		weeks: Temporal.PlainDate[][];
+	}> = [];
 
 	for (const week of weeks) {
 		const monthDay =
 			week[CALENDAR_WEEK_MONTH_DAY_INDEX] ?? week[week.length - 1];
-		const key = format(monthDay, "yyyy-MM");
+		const key = monthDay.toPlainYearMonth().toString();
 		const latestMonth = months[months.length - 1];
 
 		if (latestMonth?.key === key) {

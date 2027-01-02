@@ -648,11 +648,10 @@ describe("TournamentTeamRepository", () => {
 	});
 
 	describe("findAllRegistrationsByUserIds", () => {
-		const WINDOW_STARTS_AT = 1_700_000_000;
-		const DAY_IN_SECONDS = 60 * 60 * 24;
-		const WINDOW_ENDS_AT = WINDOW_STARTS_AT + 7 * DAY_IN_SECONDS;
+		const WINDOW_STARTS_AT = Temporal.Instant.from("2023-11-14T22:13:20Z");
+		const WINDOW_ENDS_AT = WINDOW_STARTS_AT.add({ hours: 7 * 24 });
 
-		const registerAt = async (startTime: number) => {
+		const registerAt = async (startTime: Temporal.Instant) => {
 			const tournament = await TournamentFactory.create({
 				authorId: organizerId(),
 				startTimes: [startTime],
@@ -674,33 +673,35 @@ describe("TournamentTeamRepository", () => {
 			});
 
 		test("leaves out the registrations starting outside the window", async () => {
-			await registerAt(WINDOW_STARTS_AT + DAY_IN_SECONDS);
-			await registerAt(WINDOW_STARTS_AT - DAY_IN_SECONDS);
-			await registerAt(WINDOW_ENDS_AT + DAY_IN_SECONDS);
+			await registerAt(WINDOW_STARTS_AT.add({ hours: 24 }));
+			await registerAt(WINDOW_STARTS_AT.subtract({ hours: 24 }));
+			await registerAt(WINDOW_ENDS_AT.add({ hours: 24 }));
 
 			const registrations = await registrationsInWindow();
 
 			expect(registrations).toHaveLength(1);
 			expect(registrations[0].userId).toBe(memberId());
-			expect(registrations[0].startsAt).toBe(WINDOW_STARTS_AT + DAY_IN_SECONDS);
+			expect(registrations[0].startsAt).toEqual(
+				WINDOW_STARTS_AT.add({ hours: 24 }),
+			);
 		});
 
 		test("leaves out the excluded tournament", async () => {
 			const excludedTournamentId = await registerAt(
-				WINDOW_STARTS_AT + DAY_IN_SECONDS,
+				WINDOW_STARTS_AT.add({ hours: 24 }),
 			);
-			await registerAt(WINDOW_STARTS_AT + 2 * DAY_IN_SECONDS);
+			await registerAt(WINDOW_STARTS_AT.add({ hours: 2 * 24 }));
 
 			const registrations = await registrationsInWindow(excludedTournamentId);
 
 			expect(registrations).toHaveLength(1);
-			expect(registrations[0].startsAt).toBe(
-				WINDOW_STARTS_AT + 2 * DAY_IN_SECONDS,
+			expect(registrations[0].startsAt).toEqual(
+				WINDOW_STARTS_AT.add({ hours: 2 * 24 }),
 			);
 		});
 
 		test("returns nothing when no user ids are given", async () => {
-			await registerAt(WINDOW_STARTS_AT + DAY_IN_SECONDS);
+			await registerAt(WINDOW_STARTS_AT.add({ hours: 24 }));
 
 			expect(
 				await TournamentTeamRepository.findAllRegistrationsByUserIds({

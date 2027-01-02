@@ -57,7 +57,7 @@ const tournamentRoundMaps = v.object({
 	type: v.picklist(["BEST_OF", "PLAY_ALL"]),
 	pickBan: v.nullish(v.picklist(PickBan.types)),
 	customFlow: customPickBanFlow,
-	isPlayableAt: v.nullish(v.pipe(v.number(), v.integer(), v.minValue(0))),
+	isPlayableAt: v.nullish(v.instance(Temporal.Instant)),
 });
 const tournamentRoundMapsList = v.pipe(
 	v.array(tournamentRoundMaps),

@@ -31,7 +31,6 @@ import { createSeededSignal } from "~/hooks/seeded-signal";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
-import { databaseTimestampToDate } from "~/utils/dates";
 import type { LfgPostsData } from "../api/lfg-queries";
 import * as LFGPost from "../core/LFGPost";
 import * as TimezoneDistance from "../core/TimezoneDistance";
@@ -274,19 +273,20 @@ function PostUserHeader(props: {
 	);
 }
 
-function PostTime(props: { createdAt: number; updatedAt: number }) {
+function PostTime(props: {
+	createdAt: Temporal.Instant;
+	updatedAt: Temporal.Instant;
+}) {
 	const { t } = useTranslation(["lfg"]);
 	const formatDistanceToNow = useFormatDistanceToNow();
 
-	const createdAtDate = () => databaseTimestampToDate(props.createdAt);
-	const updatedAtDate = () => databaseTimestampToDate(props.updatedAt);
 	const overDayDifferenceBetween = () =>
-		updatedAtDate().getTime() - createdAtDate().getTime() > 1000 * 60 * 60 * 24;
+		props.createdAt.until(props.updatedAt).total("hours") > 24;
 
 	return (
 		<div class="text-lighter text-xs font-bold">
 			<LocaleTime
-				date={createdAtDate()}
+				date={props.createdAt}
 				options={{
 					month: "numeric",
 					day: "numeric",
@@ -296,7 +296,7 @@ function PostTime(props: { createdAt: number; updatedAt: number }) {
 				<div class="text-xxs">
 					<i>
 						({t("lfg:post.lastActive")}{" "}
-						{formatDistanceToNow(updatedAtDate(), {
+						{formatDistanceToNow(props.updatedAt, {
 							addSuffix: true,
 						})}
 						)

@@ -1,10 +1,9 @@
-import { sub } from "date-fns";
 import type { Transaction } from "kysely";
 import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import type { TournamentAuditLogMetadata } from "~/db/tables-json";
 import { actorId } from "~/features/auth/core/user.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { monthsAgo } from "~/utils/dates";
 import { commonUserSelect, jsonObjectFrom } from "~/utils/kysely.server";
 
 export const AUDIT_LOG_PAGE_SIZE = 30;
@@ -185,11 +184,7 @@ export async function countByTournamentId(filters: LogFilters) {
 export function deleteOld() {
 	return db
 		.deleteFrom("TournamentAuditLog")
-		.where(
-			"createdAt",
-			"<",
-			dateToDatabaseTimestamp(sub(new Date(), { months: 3 })),
-		)
+		.where("createdAt", "<", monthsAgo(3))
 		.executeTakeFirst();
 }
 

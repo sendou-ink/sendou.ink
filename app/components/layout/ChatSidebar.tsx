@@ -36,7 +36,7 @@ import type { ChatRoomListItem } from "~/features/chat/chat-types";
 import * as LogLayout from "~/features/chat/core/LogLayout";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampNow, databaseTimestampToDate } from "~/utils/dates";
+import { databaseTimestampToDate, isPast } from "~/utils/dates";
 import { APP_ICON_URL, navIconUrl } from "~/utils/urls";
 import {
 	ListItemButton,
@@ -200,7 +200,7 @@ function roomShortLabel(room: ChatRoomListItem, t: TFunction<["common"]>) {
 }
 
 function roomIsInactive(room: ChatRoomListItem) {
-	return room.inactive || room.expiresAt <= databaseTimestampNow();
+	return room.inactive || isPast(room.expiresAt);
 }
 
 function SidebarHeader(props: { onClose?: () => void }) {
@@ -402,9 +402,7 @@ function RoomListItem(props: {
 				<span class={styles.unreadBadge}>{props.room.unreadCount}</span>
 			) : props.room.latestMessageAt !== null ? (
 				<span class={styles.roomTimestamp}>
-					{timestampFormatter().format(
-						databaseTimestampToDate(props.room.latestMessageAt),
-					)}
+					{timestampFormatter().format(props.room.latestMessageAt)}
 				</span>
 			) : null}
 		</ListItemButton>
@@ -705,7 +703,7 @@ function RoomChat(props: { room: ChatRoomListItem }) {
 	const chatContext = useChatContext()!;
 	const user = useUser();
 
-	const expired = () => props.room.expiresAt <= databaseTimestampNow();
+	const expired = () => isPast(props.room.expiresAt);
 	const messages = () => chatContext.messagesForRoom(props.room.id);
 	const firstUnreadMessageId = createMemo(() =>
 		LogLayout.firstUnreadMessageId({
@@ -755,7 +753,9 @@ function ChatLoadError() {
 }
 
 function byRecency(a: ChatRoomListItem, b: ChatRoomListItem) {
-	const recency = (b.latestMessageAt ?? 0) - (a.latestMessageAt ?? 0);
+	const recency =
+		(b.latestMessageAt?.epochMilliseconds ?? 0) -
+		(a.latestMessageAt?.epochMilliseconds ?? 0);
 	if (recency !== 0) return recency;
 
 	return b.id - a.id;

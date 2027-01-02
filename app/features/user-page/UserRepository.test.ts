@@ -11,7 +11,6 @@ import { db } from "~/db/sql";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamRepository.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import * as UserRepository from "./UserRepository.server";
 
@@ -106,7 +105,7 @@ describe("UserRepository", () => {
 
 	describe("findResultsByUserId filters", () => {
 		const startTimeOf = (year: number) =>
-			dateToDatabaseTimestamp(new Date(Date.UTC(year, 5, 1)));
+			new Date(Date.UTC(year, 5, 1)).toTemporalInstant();
 
 		const seedResults = async () => {
 			const user = await UserFactory.create();
@@ -727,7 +726,7 @@ describe("UserRepository", () => {
 		}) => {
 			const tournament = await TournamentFactory.create({
 				authorId: organizerId(),
-				startTimes: [dateToDatabaseTimestamp(startsAt)],
+				startTimes: [startsAt.toTemporalInstant()],
 				requireInGameNames,
 			});
 			await TournamentTeamFactory.create({
@@ -810,7 +809,10 @@ describe("UserRepository", () => {
 		const saveOpenCommissionsADayLater = async () => {
 			vi.useFakeTimers({ toFake: ["Date"] });
 			vi.setSystemTime(addDays(new Date(), 1));
-			const savedAt = dateToDatabaseTimestamp(new Date());
+			const savedAt = Temporal.Now.instant().round({
+				smallestUnit: "second",
+				roundingMode: "floor",
+			});
 			await withUserId(playerId(), () =>
 				UserRepository.updateOwnProfile({ commissionsOpen: 1 }),
 			);
@@ -830,7 +832,7 @@ describe("UserRepository", () => {
 			expect(
 				(await UserRepository.findCommissionsByUserId(playerId()))
 					?.commissionsOpenedAt,
-			).toBe(openedAt);
+			).toEqual(openedAt);
 		});
 
 		test("starts the commissions timer when they are opened", async () => {
@@ -841,7 +843,7 @@ describe("UserRepository", () => {
 			expect(
 				(await UserRepository.findCommissionsByUserId(playerId()))
 					?.commissionsOpenedAt,
-			).toBe(savedAt);
+			).toEqual(savedAt);
 		});
 	});
 
@@ -901,9 +903,7 @@ describe("UserRepository", () => {
 	});
 
 	describe("UserRepository.updatePatronData", () => {
-		const STARTED_AT = dateToDatabaseTimestamp(
-			new Date("2026-01-01T00:00:00Z"),
-		);
+		const STARTED_AT = Temporal.Instant.from("2026-01-01T00:00:00Z");
 
 		afterEach(() => {
 			vi.useRealTimers();

@@ -37,8 +37,7 @@ interface CommonEvent {
 }
 
 export interface CalendarEvent extends CommonEvent {
-	/** The date of the event in UNIX timestamp (JS format) */
-	at: number;
+	at: Temporal.Instant;
 	type: "calendar";
 	/** `null` when not hosted on sendou.ink */
 	tournamentId: number | null;
@@ -51,7 +50,7 @@ export interface CalendarEvent extends CommonEvent {
 
 export interface ShowcaseCalendarEvent extends CommonEvent {
 	type: "showcase";
-	startsAt: number;
+	startsAt: Temporal.Instant;
 	organizationId: number | null;
 	/** Tournament is hidden from the public (test tournament) */
 	hidden: boolean;
@@ -67,8 +66,7 @@ export interface ShowcaseCalendarEvent extends CommonEvent {
 }
 
 export interface GroupedCalendarEvents {
-	/** The date of the event in UNIX timestamp (JS format) */
-	at: number;
+	at: Temporal.Instant;
 	events: {
 		shown: CalendarEvent[];
 		hidden: CalendarEvent[];

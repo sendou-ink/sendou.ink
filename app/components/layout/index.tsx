@@ -541,7 +541,7 @@ function SiteLogoContent(props: { season: LogoSeason }) {
 }
 
 // own component so that only the time updates once the formatter has loaded
-function EventStartTime(props: { startsAt: number }) {
+function EventStartTime(props: { startsAt: Temporal.Instant }) {
 	const { formatRelativeDate, isLoaded } = useRelativeDayFormat();
 
 	return (

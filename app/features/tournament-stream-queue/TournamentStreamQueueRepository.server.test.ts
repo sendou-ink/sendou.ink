@@ -36,7 +36,8 @@ const queue = (tournamentId: number, matchId: number, isHeld = false) =>
 	});
 
 const startedAtOf = async (matchId: number) =>
-	(await TournamentMatchRepository.findMatchById(matchId))?.startedAt;
+	(await TournamentMatchRepository.findMatchById(matchId))?.startedAt
+		?.epochMilliseconds;
 
 describe("TournamentStreamQueueRepository.putOnStreamById", () => {
 	beforeEach(async () => {

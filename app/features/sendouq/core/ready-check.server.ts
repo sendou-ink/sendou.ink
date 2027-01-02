@@ -1,4 +1,3 @@
-import { addMinutes } from "date-fns";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { notify } from "~/features/notifications/core/notify.server";
@@ -10,7 +9,7 @@ import {
 } from "~/features/sendouq-match/core/match.server";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import { refreshStreamsCache } from "~/features/sendouq-streams/core/streams.server";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { isPast } from "~/utils/dates";
 import {
 	SENDOUQ,
 	SENDOUQ_BEST_OF,
@@ -31,15 +30,12 @@ type ReadyCheckGroup = {
 };
 
 /** When the ready check runs out, both groups going back to looking. */
-export function expiresAt(readyCheck: { createdAt: number }) {
-	return addMinutes(
-		databaseTimestampToDate(readyCheck.createdAt),
-		SENDOUQ.READY_CHECK_MINUTES,
-	);
+export function expiresAt(readyCheck: { createdAt: Temporal.Instant }) {
+	return readyCheck.createdAt.add({ minutes: SENDOUQ.READY_CHECK_MINUTES });
 }
 
-export function hasExpired(readyCheck: { createdAt: number }) {
-	return expiresAt(readyCheck) <= new Date();
+export function hasExpired(readyCheck: { createdAt: Temporal.Instant }) {
+	return isPast(expiresAt(readyCheck));
 }
 
 /** Starts a ready check between two matched groups; both leave the looking pool while members confirm. The starter counts as ready right away. */

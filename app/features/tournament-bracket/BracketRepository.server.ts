@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import {
 	sql as kyselySql,
 	type NotNull,
@@ -10,7 +9,7 @@ import type { DB, DBBoolean } from "~/db/tables";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import * as TournamentStreamQueueRepository from "~/features/tournament-stream-queue/TournamentStreamQueueRepository.server";
-import { databaseTimestampNow } from "~/utils/dates";
+import { daysAgo } from "~/utils/dates";
 import {
 	avoidsScreen,
 	opponentOneId,
@@ -346,7 +345,7 @@ async function syncStartedAt(
 	if (startedMatchIds.length > 0) {
 		await trx
 			.updateTable("TournamentMatch")
-			.set({ startedAt: databaseTimestampNow() })
+			.set({ startedAt: Temporal.Now.instant() })
 			.where("id", "in", startedMatchIds)
 			.execute();
 
@@ -437,12 +436,12 @@ async function syncChatRoomInactive(
 
 		await ChatRepository.updateRoomsExpiresAt(
 			await matchChatRoomIds(completedMatchIds.filter(hasScheduling), trx),
-			addDays(new Date(), CHAT_ROOM_LIFESPAN_DAYS),
+			daysAgo(-CHAT_ROOM_LIFESPAN_DAYS),
 			trx,
 		);
 		await ChatRepository.updateRoomsExpiresAt(
 			await matchChatRoomIds(reopenedMatchIds.filter(hasScheduling), trx),
-			addDays(new Date(), LEAGUE_CHAT_ROOM_LIFESPAN_DAYS),
+			daysAgo(-LEAGUE_CHAT_ROOM_LIFESPAN_DAYS),
 			trx,
 		);
 	}
@@ -686,7 +685,7 @@ async function insertMatches(
 				opponentTwo: storedOpponent(match.opponent2),
 				winnerSide: match.winnerSide,
 				chatRoomId: match.isStarted ? chatRoomIds.shift()! : null,
-				startedAt: match.isStarted ? databaseTimestampNow() : null,
+				startedAt: match.isStarted ? Temporal.Now.instant() : null,
 			})),
 		)
 		.returning(["id", "startedAt"])
@@ -724,11 +723,10 @@ function insertMatchChatRooms(
 	return ChatRepository.insertRooms(
 		{
 			type: "TOURNAMENT_MATCH",
-			expiresAt: addDays(
-				new Date(),
+			expiresAt: daysAgo(
 				args.hasScheduling
-					? LEAGUE_CHAT_ROOM_LIFESPAN_DAYS
-					: CHAT_ROOM_LIFESPAN_DAYS,
+					? -LEAGUE_CHAT_ROOM_LIFESPAN_DAYS
+					: -CHAT_ROOM_LIFESPAN_DAYS,
 			),
 			count: args.count,
 		},

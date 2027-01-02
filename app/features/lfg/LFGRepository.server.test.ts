@@ -1,14 +1,15 @@
-import { sub } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as LFGPostFactory from "~/db/seed/factories/LFGPostFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { databaseTimestampNow } from "~/utils/dates";
+import { daysAgo } from "~/utils/dates";
 import { withNoUser, withUserId } from "~/utils/Test";
 import * as LFGRepository from "./LFGRepository.server";
 import { LFG } from "./lfg-constants";
 
-const expired = () => sub(new Date(), { days: LFG.POST_FRESHNESS_DAYS + 1 });
+const expired = () => daysAgo(LFG.POST_FRESHNESS_DAYS + 1);
+const isFromLastMinute = (time: Temporal.Instant) =>
+	time.until(Temporal.Now.instant()).total("minutes") < 1;
 
 const NO_FILTERS = {
 	type: null,
@@ -108,7 +109,7 @@ describe("LFGRepository.findBoardPage", () => {
 			const viewer = await UserFactory.create();
 			const { id: ownPostId } = await LFGPostFactory.create(
 				{ type: "PLAYER_FOR_TEAM", authorId: viewer.id },
-				{ updatedAt: sub(new Date(), { days: 1 }) },
+				{ updatedAt: daysAgo(1) },
 			);
 			const { id: otherPostId } = await LFGPostFactory.create({
 				type: "PLAYER_FOR_TEAM",
@@ -398,7 +399,7 @@ describe("LFGRepository.insertPost", () => {
 			languages: ["fr"],
 			team: null,
 		});
-		expect(post.updatedAt).toBeGreaterThan(databaseTimestampNow() - 60);
+		expect(isFromLastMinute(post.updatedAt)).toBe(true);
 	});
 });
 
@@ -425,7 +426,7 @@ describe("LFGRepository.updatePost", () => {
 			plusTierVisibility: 2,
 			languages: null,
 		});
-		expect(ownPost.updatedAt).toBeGreaterThan(databaseTimestampNow() - 60);
+		expect(isFromLastMinute(ownPost.updatedAt)).toBe(true);
 	});
 });
 

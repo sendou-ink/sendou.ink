@@ -1,7 +1,7 @@
 import { query } from "@solidjs/router";
-import { sub } from "date-fns";
 import * as v from "valibot";
 import { getUser } from "~/features/auth/core/user.server";
+import { daysAgo } from "~/utils/dates";
 import * as TournamentRepository from "../TournamentRepository.server";
 
 const RECENT_WINDOW_DAYS = 7;
@@ -25,14 +25,13 @@ export const tournamentSearch = query(
 
 		if (!getUser() || !text) return null;
 
-		const now = new Date();
 		return {
 			tournaments: await TournamentRepository.searchByName({
 				query: text,
 				limit,
 				...(window === "PAST"
-					? { maxStartTime: now }
-					: { minStartTime: sub(now, { days: RECENT_WINDOW_DAYS }) }),
+					? { maxStartTime: Temporal.Now.instant() }
+					: { minStartTime: daysAgo(RECENT_WINDOW_DAYS) }),
 			}),
 			query: text,
 		};

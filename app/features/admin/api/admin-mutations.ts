@@ -2,7 +2,6 @@
 
 import { REVALIDATE_ALL } from "@solidjs/web";
 import * as R from "remeda";
-import { instantToSeconds } from "~/db/database-time";
 import { refreshApiTokensCache } from "~/features/api-public/api-public-utils.server";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as ChatCustomImageRepository from "~/features/chat/ChatCustomImageRepository.server";
@@ -165,16 +164,16 @@ export const forcePatron = defineFormMutation(
 
 		await AdminRepository.forcePatron({
 			id: userId,
-			patronStartedAt: new Date(),
+			patronStartedAt: Temporal.Now.instant(),
 			patronTier: Number(patronTier),
-			patronExpiresAt: new Date(patronExpiresAt.epochMilliseconds),
+			patronExpiresAt,
 		});
 		await ModActionLogRepository.insert({
 			type: "FORCE_PATRON",
 			targetUserId: userId,
 			metadata: {
 				patronTier: Number(patronTier),
-				expiresAt: instantToSeconds(patronExpiresAt),
+				expiresAt: patronExpiresAt,
 			},
 		});
 
@@ -297,7 +296,7 @@ export const banUser = defineFormMutation(
 		await AdminRepository.banUser({
 			bannedReason: reason ?? null,
 			userId,
-			banned: expiresAt ? new Date(expiresAt.epochMilliseconds) : 1,
+			bannedUntil: expiresAt ?? null,
 			bannedByUserId: user.id,
 		});
 		await ModActionLogRepository.insert({
@@ -305,7 +304,7 @@ export const banUser = defineFormMutation(
 			targetUserId: userId,
 			metadata: {
 				reason: reason ?? null,
-				expiresAt: expiresAt ? instantToSeconds(expiresAt) : null,
+				expiresAt: expiresAt ?? null,
 			},
 		});
 

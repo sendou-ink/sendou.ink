@@ -12,7 +12,7 @@ import styles from "./HelpdeskToRequestCard.module.css";
 export function HelpdeskToRequestCard(props: {
 	request: {
 		matchId: number;
-		createdAt: number;
+		createdAt: Temporal.Instant;
 		requestedBy: CommonUser;
 		teamName: string;
 		match: TeamMatch | null;

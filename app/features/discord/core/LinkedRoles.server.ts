@@ -1,10 +1,5 @@
-import { add } from "date-fns";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import * as DiscordTokenRepository from "../DiscordTokenRepository.server";
 import type { SendouInkDiscordMetadata } from "../discord-types";
@@ -17,7 +12,7 @@ export function saveTokens(userId: number, tokens: DiscordAPI.DiscordTokens) {
 		userId,
 		accessToken: tokens.accessToken,
 		refreshToken: tokens.refreshToken,
-		expiresAt: dateToDatabaseTimestamp(tokens.expiresAt),
+		expiresAt: tokens.expiresAt,
 	});
 }
 
@@ -84,8 +79,10 @@ async function validAccessToken(userId: number) {
 	const tokens = await DiscordTokenRepository.findByUserId(userId);
 	if (!tokens) return null;
 
-	const expiresAt = databaseTimestampToDate(tokens.expiresAt);
-	if (expiresAt > add(new Date(), REFRESH_MARGIN)) return tokens.accessToken;
+	const refreshedFrom = tokens.expiresAt.subtract(REFRESH_MARGIN);
+	if (Temporal.Instant.compare(Temporal.Now.instant(), refreshedFrom) < 0) {
+		return tokens.accessToken;
+	}
 
 	const refreshed = await DiscordAPI.refreshTokens(tokens.refreshToken);
 	if (!refreshed) {

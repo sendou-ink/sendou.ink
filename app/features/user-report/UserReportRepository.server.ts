@@ -1,7 +1,6 @@
 import { db } from "~/db/sql";
 import type { TablesInsertable } from "~/db/tables";
 import * as Seasons from "~/features/mmr/core/Seasons";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import { commonUserSelect, jsonObjectFrom } from "~/utils/kysely.server";
 
 /** Inserts, or overwrites the pair's existing report (bumping `createdAt`). */
@@ -16,7 +15,7 @@ export function upsert(
 				category: args.category,
 				description: args.description,
 				matchId: args.matchId,
-				createdAt: databaseTimestampNow(),
+				createdAt: Temporal.Now.instant(),
 			}),
 		)
 		.returning("id")
@@ -24,11 +23,11 @@ export function upsert(
 }
 
 /** Reports made (or last updated) since the given time. */
-export async function countSince(since: Date) {
+export async function countSince(since: Temporal.Instant) {
 	const row = await db
 		.selectFrom("UserReport")
 		.select((eb) => eb.fn.countAll<number>().as("count"))
-		.where("createdAt", ">=", dateToDatabaseTimestamp(since))
+		.where("createdAt", ">=", since)
 		.executeTakeFirstOrThrow();
 
 	return row.count;
@@ -66,8 +65,8 @@ export function findTopReportedUsers({
 	limit: number;
 }) {
 	const { starts, ends } = Seasons.nthToReportingDateRange(season);
-	const startsAt = dateToDatabaseTimestamp(starts);
-	const endsAt = dateToDatabaseTimestamp(ends);
+	const startsAt = starts;
+	const endsAt = ends;
 
 	return db
 		.selectFrom("UserReport")

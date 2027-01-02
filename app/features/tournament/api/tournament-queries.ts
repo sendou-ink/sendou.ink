@@ -1,5 +1,4 @@
 import { query } from "@solidjs/router";
-import { isAfter, subDays } from "date-fns";
 import * as R from "remeda";
 import * as v from "valibot";
 import { getUser, requireUser } from "~/features/auth/core/user.server";
@@ -42,10 +41,7 @@ import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { hasPermission } from "~/modules/permissions/utils";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
+import { daysAgo, isAfter, isPast } from "~/utils/dates";
 import { redirect } from "~/utils/http";
 import {
 	forbidden,
@@ -109,10 +105,7 @@ export const tournamentLayout = query(async (tournamentId: string) => {
 
 	const showVods =
 		tournament.ctx.isFinalized &&
-		isAfter(
-			databaseTimestampToDate(tournament.ctx.startsAt),
-			subDays(new Date(), TOURNAMENT.VOD_VISIBILITY_DAYS),
-		);
+		isAfter(tournament.ctx.startsAt, daysAgo(TOURNAMENT.VOD_VISIBILITY_DAYS));
 
 	const layoutTournament: TournamentLayoutData = {
 		// queued pairs (e.g. the next swiss round's, before it is published) and flagged entries are for the staff
@@ -717,7 +710,7 @@ function parseTeamParams(tournamentId: string, tournamentTeamId: string) {
 
 function estimatedEnd(tournament: Tournament) {
 	if (tournament.isLeague) return null;
-	if (tournament.ctx.startsAt <= new Date()) return null;
+	if (isPast(tournament.ctx.startsAt)) return null;
 	const isMultiSession = tournament.ctx.settings.bracketProgression.some(
 		(bracket) => bracket.startTime,
 	);
@@ -726,7 +719,7 @@ function estimatedEnd(tournament: Tournament) {
 	return TournamentDuration.estimatedEndsAt({
 		name: tournament.ctx.name,
 		organizationId: tournament.ctx.organization?.id ?? null,
-		startsAt: dateToDatabaseTimestamp(tournament.ctx.startsAt),
+		startsAt: tournament.ctx.startsAt,
 		minMembersPerTeam: tournament.minMembersPerTeam,
 		bracketTypes: tournament.ctx.settings.bracketProgression.map(
 			(bracket) => bracket.type,
@@ -746,15 +739,14 @@ function rosterAvailability({
 }) {
 	if (tournament.isLeague) return null;
 
-	const startsAt = dateToDatabaseTimestamp(tournament.ctx.startsAt);
-	if (tournament.ctx.startsAt <= new Date()) return null;
+	if (isPast(tournament.ctx.startsAt)) return null;
 
 	return ScheduleViews.registrationAvailability({
 		tournament: {
 			id: tournament.ctx.id,
 			name: tournament.ctx.name,
 			organizationId: tournament.ctx.organization?.id ?? null,
-			startsAt,
+			startsAt: tournament.ctx.startsAt,
 			minMembersPerTeam: tournament.minMembersPerTeam,
 			bracketTypes: tournament.ctx.settings.bracketProgression.map(
 				(bracket) => bracket.type,

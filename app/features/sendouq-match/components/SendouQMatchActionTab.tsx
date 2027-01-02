@@ -432,7 +432,7 @@ function ScoreConfirmerSection(props: {
 			matchId: match().id,
 			winnerId: map.winnerGroupId,
 			reportedCount: reportedCount(),
-			confirmingReportedAt: map.reportedAt ?? undefined,
+			confirmingReportedAt: map.reportedAt?.epochMilliseconds,
 		});
 	};
 
@@ -716,7 +716,7 @@ function buildSendouQSetEndingData({
 	const previousMaps = completedMaps.map((map) => ({
 		stageId: map.stageId,
 		mode: map.mode,
-		timestamp: Date.now(),
+		timestamp: Temporal.Now.instant(),
 		winner:
 			map.winnerGroupId === match.groupAlpha.id
 				? ("ALPHA" as const)

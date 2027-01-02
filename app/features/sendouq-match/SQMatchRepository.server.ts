@@ -1,4 +1,3 @@
-import { addHours, sub } from "date-fns";
 import type {
 	Expression,
 	ExpressionBuilder,
@@ -25,11 +24,7 @@ import type { TieredSkill } from "~/features/mmr/tiered.server";
 import * as ScannerIngestRepository from "~/features/scanner-ingest/ScannerIngestRepository.server";
 import { serializeMaplistSource } from "~/modules/tournament-map-list-generator/source";
 import type { TournamentMapListMap } from "~/modules/tournament-map-list-generator/types";
-import {
-	databaseTimestampNow,
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
+import { daysAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	avoidsScreen,
@@ -640,7 +635,7 @@ const seasonSetPlayedAt = (eb: ExpressionBuilder<DB, "Skill">) =>
 				.select(({ fn }) => fn.min("CalendarEventDate.startsAt").as("startsAt"))
 				.whereRef("CalendarEvent.tournamentId", "=", "Skill.tournamentId"),
 		)
-		.$castTo<number>();
+		.$notNull();
 
 /** A page of a user's season results, SendouQ matches, ranked tournaments or both per `source`. */
 export async function findSeasonResultsByUserId({
@@ -918,8 +913,8 @@ export async function findSeasonCanceledMatchesByUserId({
 		])
 		.where("GroupMember.userId", "=", userId)
 		.where(groupMemberOfSeasonSql(season))
-		.where("GroupMatch.createdAt", ">=", dateToDatabaseTimestamp(starts))
-		.where("GroupMatch.createdAt", "<=", dateToDatabaseTimestamp(ends))
+		.where("GroupMatch.createdAt", ">=", starts)
+		.where("GroupMatch.createdAt", "<=", ends)
 		.orderBy("GroupMatch.createdAt", "desc")
 		.execute();
 }
@@ -965,8 +960,8 @@ export function findTopCancelNominatedUsers({
 						.as("cancelCount"),
 					eb.fn.max<number>("GroupMatchCancelReport.id").as("latestReportId"),
 				])
-				.where("GroupMatch.createdAt", ">=", dateToDatabaseTimestamp(starts))
-				.where("GroupMatch.createdAt", "<=", dateToDatabaseTimestamp(ends))
+				.where("GroupMatch.createdAt", ">=", starts)
+				.where("GroupMatch.createdAt", "<=", ends)
 				.groupBy("GroupMatchCancelReportPlayer.userId")
 				.orderBy("cancelCount", "desc")
 				.orderBy("latestReportId", "desc")
@@ -1001,7 +996,7 @@ export function findRecentFinalizedCancels({
 	since,
 }: {
 	limit?: number;
-	since?: Date;
+	since?: Temporal.Instant;
 }) {
 	return db
 		.with("Canceled", (qb) =>
@@ -1019,16 +1014,10 @@ export function findRecentFinalizedCancels({
 				.select((eb) => [
 					"GroupMatchCancelReport.groupMatchId",
 					eb.fn.max<number>("GroupMatchCancelReport.id").as("latestReportId"),
-					eb.fn
-						.max<number>("GroupMatchCancelReport.createdAt")
-						.as("canceledAt"),
+					eb.fn.max("GroupMatchCancelReport.createdAt").as("canceledAt"),
 				])
 				.$if(since !== undefined, (sinceQb) =>
-					sinceQb.where(
-						"GroupMatchCancelReport.createdAt",
-						">=",
-						dateToDatabaseTimestamp(since!),
-					),
+					sinceQb.where("GroupMatchCancelReport.createdAt", ">=", since!),
 				)
 				.groupBy("GroupMatchCancelReport.groupMatchId")
 				.orderBy("latestReportId", "desc")
@@ -1088,7 +1077,9 @@ export function insert({
 		const chatRoom = await ChatRepository.insertRoom(
 			{
 				type: "SQ_MATCH",
-				expiresAt: addHours(new Date(), CHAT_ROOM_LIFESPAN_HOURS),
+				expiresAt: Temporal.Now.instant().add({
+					hours: CHAT_ROOM_LIFESPAN_HOURS,
+				}),
 			},
 			trx,
 		);
@@ -1229,7 +1220,7 @@ export async function lockMatchWithoutSkillChange(
 			ordinal: -1,
 			userId: null,
 			matchesCount: 0,
-			createdAt: databaseTimestampNow(),
+			createdAt: Temporal.Now.instant(),
 		})
 		.execute();
 	await ChatRepository.updateRoomsInactive([match.chatRoomId], true, trx);
@@ -1255,7 +1246,7 @@ export async function staffCancelMatch(
 			.updateTable("GroupMatchMap")
 			.set({
 				winnerGroupId: null,
-				reportedAt: databaseTimestampNow(),
+				reportedAt: Temporal.Now.instant(),
 				reportedByUserId,
 			})
 			.where("matchId", "=", matchId)
@@ -1459,6 +1450,7 @@ export async function reportMapWinner({
 	winnerId: number;
 	reportedByUserId: number;
 	reportedCount: number;
+	/** In milliseconds */
 	confirmingReportedAt?: number;
 	isStaffReport?: boolean;
 }): Promise<ReportMapWinnerResult> {
@@ -1556,6 +1548,7 @@ async function handleMatchConfirmation({
 	match: FoundMatch;
 	winnerId: number;
 	reportedByUserId: number;
+	/** In milliseconds */
 	confirmingReportedAt?: number;
 	isStaffReport?: boolean;
 }): Promise<ReportMapWinnerResult> {
@@ -1563,8 +1556,8 @@ async function handleMatchConfirmation({
 	invariant(decidingMap, "No deciding map found");
 
 	if (
-		typeof confirmingReportedAt === "number" &&
-		confirmingReportedAt !== decidingMap.reportedAt
+		confirmingReportedAt !== undefined &&
+		confirmingReportedAt !== decidingMap.reportedAt?.epochMilliseconds
 	) {
 		return { status: "STALE" };
 	}
@@ -1621,9 +1614,7 @@ async function finalizeMatch({
 }) {
 	// the match belongs to the season it was created in, not to whichever season
 	// is open when it happens to be reported (up to 25h later, see Seasons)
-	const season = Seasons.currentOrPrevious(
-		databaseTimestampToDate(match.createdAt),
-	)?.nth;
+	const season = Seasons.currentOrPrevious(match.createdAt)?.nth;
 	invariant(typeof season === "number", `No season for match ${match.id}`);
 
 	const [winner, loser] =
@@ -1646,7 +1637,7 @@ async function finalizeMatch({
 		await trx
 			.updateTable("GroupMatch")
 			.set({
-				confirmedAt: databaseTimestampNow(),
+				confirmedAt: Temporal.Now.instant(),
 				confirmedByUserId,
 			})
 			.where("id", "=", match.id)
@@ -1673,7 +1664,7 @@ function findLockState(matchId: number, trx: Transaction<DB>) {
 }
 
 /** Matches of the last {@link UNFINISHED_MATCH_LOOKBACK_DAYS} days created before the given cutoff whose score was never confirmed and that no cancellation has locked. */
-export function findUnfinishedMatchesCreatedBefore(cutoff: Date) {
+export function findUnfinishedMatchesCreatedBefore(cutoff: Temporal.Instant) {
 	// the unary `+` keeps the planner off the `confirmedAt` index, which would walk the 100k+ matches
 	// that have none: the canceled ones and all from before the column existed
 	const notConfirmed = sql<SqlBool>`+${sql.ref("GroupMatch.confirmedAt")} is null`;
@@ -1691,13 +1682,11 @@ export function findUnfinishedMatchesCreatedBefore(cutoff: Date) {
 			).as("members"),
 		])
 		.where(notConfirmed)
-		.where("GroupMatch.createdAt", "<", dateToDatabaseTimestamp(cutoff))
+		.where("GroupMatch.createdAt", "<", cutoff)
 		.where(
 			"GroupMatch.createdAt",
 			">=",
-			dateToDatabaseTimestamp(
-				sub(new Date(), { days: UNFINISHED_MATCH_LOOKBACK_DAYS }),
-			),
+			daysAgo(UNFINISHED_MATCH_LOOKBACK_DAYS),
 		)
 		.where((eb) => eb.not(isLockedSubquery(eb, eb.ref("GroupMatch.id"))))
 		.execute();
@@ -1933,7 +1922,7 @@ function updateMapWinner(
 		.updateTable("GroupMatchMap")
 		.set({
 			winnerGroupId,
-			reportedAt: databaseTimestampNow(),
+			reportedAt: Temporal.Now.instant(),
 			reportedByUserId,
 		})
 		.where("id", "=", mapId)

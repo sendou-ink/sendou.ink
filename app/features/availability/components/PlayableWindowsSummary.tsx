@@ -74,7 +74,10 @@ function WindowList(props: { windows: Array<SummaryWindow> }) {
 			}
 		>
 			<span class={styles.windowList}>
-				<For each={props.windows} keyed={(window) => window.startsAt}>
+				<For
+					each={props.windows}
+					keyed={(window) => window.startsAt.epochMilliseconds}
+				>
 					{(window) => (
 						<span class={styles.window} data-testid="schedule-window">
 							{windowFormatter().formatRange(

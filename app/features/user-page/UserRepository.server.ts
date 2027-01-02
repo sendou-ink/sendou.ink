@@ -27,13 +27,10 @@ import type {
 } from "~/features/user-page/user-page-constants";
 import { userRoles } from "~/modules/permissions/mapper.server";
 import { isSupporter } from "~/modules/permissions/utils";
-import {
-	databaseTimestampNow,
-	dateToDatabaseTimestamp,
-	dateToYYYYMMDD,
-} from "~/utils/dates";
+import { dateToYYYYMMDD } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
+	asTimestamp,
 	avoidsScreen,
 	commonUserSelect,
 	containsIgnoringCase,
@@ -524,7 +521,8 @@ export function findModInfoById(id: number) {
 					.selectFrom("BanLog")
 					.innerJoin("User", "User.id", "BanLog.bannedByUserId")
 					.select((banLogEb) => [
-						"BanLog.banned",
+						"BanLog.isBannedPermanently",
+						"BanLog.bannedUntil",
 						"BanLog.bannedReason",
 						"BanLog.createdAt",
 						...commonUserSelect(banLogEb),
@@ -614,7 +612,9 @@ export interface ResultsFilters {
 	minParticipantCount?: number;
 }
 
-const maxEventStartTimeExpr = sql<number>`(select max(${sql.ref("CalendarEventDate.startsAt")}) from ${sql.table("CalendarEventDate")} where ${sql.ref("CalendarEventDate.eventId")} = ${sql.ref("CalendarEvent.id")})`;
+const maxEventStartTimeExpr = asTimestamp(
+	sql<Temporal.Instant>`(select max(${sql.ref("CalendarEventDate.startsAt")}) from ${sql.table("CalendarEventDate")} where ${sql.ref("CalendarEventDate.eventId")} = ${sql.ref("CalendarEvent.id")})`,
+);
 
 const NEVER_MATCHES = sql<boolean>`0`;
 
@@ -632,10 +632,10 @@ const includesTournamentResults = (filters: ResultsFilters) =>
 	filters.source !== "EXTERNAL";
 
 const yearStartsAt = (year: number) =>
-	dateToDatabaseTimestamp(new Date(Date.UTC(year, 0, 1)));
+	Temporal.Instant.from(`${year}-01-01T00:00Z`);
 
 const yearEndsAt = (year: number) =>
-	dateToDatabaseTimestamp(new Date(Date.UTC(year + 1, 0, 1))) - 1;
+	yearStartsAt(year + 1).subtract({ seconds: 1 });
 
 /** Conditions of the filters that work the same for both kinds of results. */
 const sharedResultConditions = (
@@ -1273,7 +1273,7 @@ export function upsert(
 		.insertInto("User")
 		.values((eb) => ({
 			...args,
-			createdAt: databaseTimestampNow(),
+			createdAt: Temporal.Now.instant(),
 			joinOrder: eb
 				.selectFrom("User")
 				.select(
@@ -1325,7 +1325,7 @@ export function replaceSyncedAvatar({
 					{
 						submitterUserId: userId,
 						url: fileName,
-						validatedAt: databaseTimestampNow(),
+						validatedAt: Temporal.Now.instant(),
 					},
 					trx,
 				)
@@ -1386,7 +1386,7 @@ export function updateOwnProfile(args: UpdateProfileArgs) {
 				...args,
 				commissionsOpenedAt:
 					args.commissionsOpen === 1
-						? (current?.commissionsOpenedAt ?? databaseTimestampNow())
+						? (current?.commissionsOpenedAt ?? Temporal.Now.instant())
 						: null,
 				customAvatarImgId: args.customAvatarImgId ?? null,
 			})
@@ -1519,7 +1519,7 @@ export function updatePatronData(users: UpdatePatronDataArgs) {
 			.where("patronTier", ">", 0)
 			.where((eb) =>
 				eb.or([
-					eb("patronExpiresAt", "<", databaseTimestampNow()),
+					eb("patronExpiresAt", "<", Temporal.Now.instant()),
 					eb("patronExpiresAt", "is", null),
 				]),
 			)

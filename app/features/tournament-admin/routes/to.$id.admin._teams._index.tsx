@@ -642,7 +642,7 @@ function sortedMembers(team: TournamentTeamFull) {
 	return team.members.toSorted((a, b) => {
 		if (a.role === "OWNER" && b.role !== "OWNER") return -1;
 		if (b.role === "OWNER" && a.role !== "OWNER") return 1;
-		return a.createdAt - b.createdAt;
+		return Temporal.Instant.compare(a.createdAt, b.createdAt);
 	});
 }
 
@@ -767,7 +767,7 @@ function sortTeams(teams: TournamentTeamFull[], sort: SortState<SortKey>) {
 		const aSeed = a.seed ?? Number.POSITIVE_INFINITY;
 		const bSeed = b.seed ?? Number.POSITIVE_INFINITY;
 		if (aSeed !== bSeed) return aSeed - bSeed;
-		return a.createdAt - b.createdAt;
+		return Temporal.Instant.compare(a.createdAt, b.createdAt);
 	});
 
 	if (!sort) return bySeed;

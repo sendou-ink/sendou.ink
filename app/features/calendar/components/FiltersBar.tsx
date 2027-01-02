@@ -18,7 +18,10 @@ import {
 import { Star, X } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import { calendarFilterTags } from "~/features/calendar/calendar-schemas";
-import { calendarSearchParams } from "~/features/calendar/calendar-search-params";
+import {
+	calendarSearchParams,
+	dayViewed,
+} from "~/features/calendar/calendar-search-params";
 import type { CalendarFilters } from "~/features/calendar/calendar-types";
 import {
 	TIER_NUMBERS,
@@ -58,14 +61,6 @@ export function FiltersBar(props: { data: CalendarWeekData }) {
 		{ equals: isDeepEqual },
 	);
 	const defaults = CalendarEvent.defaultFilters();
-	const viewedDayMonthYear = () => {
-		const { day, month, year } = params();
-
-		return day !== null && month !== null && year !== null
-			? { day, month, year }
-			: null;
-	};
-
 	const tagItems = () =>
 		calendarFilterTags.map((tag) => ({
 			label: t(`forms:options.tag.${tag}`),
@@ -481,7 +476,7 @@ export function FiltersBar(props: { data: CalendarWeekData }) {
 						onClick={() =>
 							void saveFiltersAsDefault({
 								filters: snapshot(filters()),
-								viewed: viewedDayMonthYear(),
+								dayViewed: dayViewed(params()),
 							})
 						}
 						data-testid="save-filters-as-default-button"

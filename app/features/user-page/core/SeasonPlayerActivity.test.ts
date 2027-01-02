@@ -1,12 +1,11 @@
 import { addDays, addWeeks, startOfWeek } from "date-fns";
 import { describe, expect, test } from "vitest";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as SeasonPlayerActivity from "./SeasonPlayerActivity";
 
 const FIRST_WEEK = startOfWeek(new Date(2026, 5, 3), { weekStartsOn: 1 });
 
 const playedAt = ({ week, day = 2 }: { week: number; day?: number }) =>
-	dateToDatabaseTimestamp(addDays(addWeeks(FIRST_WEEK, week), day));
+	addDays(addWeeks(FIRST_WEEK, week), day).toTemporalInstant();
 
 describe("SeasonPlayerActivity.summarize", () => {
 	test("spans the weeks from the first set to the last, including the empty ones", () => {

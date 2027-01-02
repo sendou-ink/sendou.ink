@@ -26,10 +26,10 @@ export const NotifyCheckInStartRoutine = new Routine({
 		checkInsNotifiedUntil = checkInOpenedUntil;
 
 		const tournaments = await TournamentRepository.findAllBetweenTwoTimestamps({
-			startTime: new Date(
+			startTime: Temporal.Instant.fromEpochMilliseconds(
 				checkInOpenedAfter + TOURNAMENT.REGULAR_CHECK_IN_WINDOW_MS,
 			),
-			endTime: new Date(
+			endTime: Temporal.Instant.fromEpochMilliseconds(
 				checkInOpenedUntil + TOURNAMENT.REGULAR_CHECK_IN_WINDOW_MS,
 			),
 		});

@@ -49,7 +49,7 @@ export function FriendMenu(props: {
 	lobbyId: number | null;
 	stream: FriendActivity["stream"];
 	friendshipId?: number;
-	friendshipCreatedAt?: number | null;
+	friendshipCreatedAt?: Temporal.Instant | null;
 	/** Marks the friend as pinned with a pin in the row's top right corner, for lists without a pin button. */
 	showPinBadge?: boolean;
 	/** Ends the friendship, called by the list (which outlives the row that goes with it). */

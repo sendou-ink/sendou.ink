@@ -47,7 +47,7 @@ describe("collectFlightData", () => {
 
 	test("collects nothing for a banned user", async () => {
 		await UserFactory.grant(userId(), {
-			ban: { banned: 1, bannedReason: null, bannedByUserId: staffId() },
+			ban: { bannedUntil: null, bannedReason: null, bannedByUserId: staffId() },
 		});
 		await Bans.refresh();
 

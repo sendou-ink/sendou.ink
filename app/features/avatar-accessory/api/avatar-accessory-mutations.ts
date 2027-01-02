@@ -6,7 +6,6 @@ import * as rootQueries from "~/features/layout/api/root-queries";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import * as userPageQueries from "~/features/user-page/api/user-page-queries";
 import { defineMutation } from "~/form/mutation.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import { errorToastIfFalsy } from "~/utils/toasts.server";
 import * as AvatarAccessoryRepository from "../AvatarAccessoryRepository.server";
@@ -21,7 +20,7 @@ import {
 export const wearAvatarAccessory = defineMutation(
 	wearAvatarAccessorySchema,
 	async (input, { user }) => {
-		const now = new Date();
+		const now = Temporal.Now.instant();
 		errorToastIfFalsy(
 			AvatarAccessory.availableAt(now).includes(input.accessory),
 			"This accessory is not available right now",
@@ -46,9 +45,7 @@ export const wearAvatarAccessory = defineMutation(
 			placement,
 			fileName,
 			baseImgId: avatarImgId,
-			expiresAt: dateToDatabaseTimestamp(
-				AvatarAccessory.expiresAt(input.accessory, now),
-			),
+			expiresAt: AvatarAccessory.expiresAt(input.accessory, now),
 		});
 
 		if (replacedFileName) {

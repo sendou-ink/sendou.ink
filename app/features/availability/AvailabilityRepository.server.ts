@@ -8,7 +8,6 @@ import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB, TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
-import { databaseTimestampNow } from "~/utils/dates";
 import { jsonArrayFrom, submittedImageUrl } from "~/utils/kysely.server";
 import { AVAILABILITY } from "./availability-constants";
 import type { TimeRange } from "./availability-types";
@@ -137,7 +136,7 @@ export function findAllWeeksByUserIds({
 		.where(
 			"AvailabilityWeek.weekStartsAt",
 			">",
-			startsAt - WEEK_SLOTS_MAX_REACH_SECONDS,
+			startsAt.subtract({ seconds: WEEK_SLOTS_MAX_REACH_SECONDS }),
 		)
 		.execute();
 }
@@ -151,7 +150,7 @@ export async function hasReportedWeek({
 	weekStartsAt,
 }: {
 	userId: number;
-	weekStartsAt: number;
+	weekStartsAt: Temporal.Instant;
 }) {
 	const week = await db
 		.selectFrom("AvailabilityWeek")
@@ -167,7 +166,7 @@ export async function hasReportedWeek({
  * Users who have not reported the week starting at `weekStartsAt` while a teammate has (a reminder
  * is only worth sending then).
  */
-export async function findWeekReminderUserIds(weekStartsAt: number) {
+export async function findWeekReminderUserIds(weekStartsAt: Temporal.Instant) {
 	const memberships = await db
 		.selectFrom("TeamMemberWithSecondary")
 		.leftJoin("AvailabilityWeek", (join) =>
@@ -275,7 +274,7 @@ export function findTeamEventById(id: number) {
 }
 
 interface UpsertOwnWeekArgs {
-	weekStartsAt: number;
+	weekStartsAt: Temporal.Instant;
 	timezone: string;
 	slots: Array<TimeRange>;
 	dayNotes: Array<
@@ -305,7 +304,7 @@ export function upsertOwnWeek(args: UpsertOwnWeekArgs) {
 					.set({
 						weekStartsAt: args.weekStartsAt,
 						timezone: args.timezone,
-						updatedAt: databaseTimestampNow(),
+						updatedAt: Temporal.Now.instant(),
 					})
 					.where("AvailabilityWeek.id", "=", existing.id)
 					.returning("id")
@@ -354,15 +353,15 @@ export function upsertOwnWeek(args: UpsertOwnWeekArgs) {
 	});
 }
 
-/** Deletes weeks started before the timestamp; slots and day notes cascade. */
-export function deleteWeeksStartedBefore(weekStartsAt: number) {
+/** Deletes weeks started before the time; slots and day notes cascade. */
+export function deleteWeeksStartedBefore(weekStartsAt: Temporal.Instant) {
 	return db
 		.deleteFrom("AvailabilityWeek")
 		.where("AvailabilityWeek.weekStartsAt", "<", weekStartsAt)
 		.executeTakeFirstOrThrow();
 }
 
-export function deleteTeamEventsEndedBefore(endsAt: number) {
+export function deleteTeamEventsEndedBefore(endsAt: Temporal.Instant) {
 	return db
 		.deleteFrom("TeamEvent")
 		.where("TeamEvent.endsAt", "<", endsAt)
@@ -404,8 +403,8 @@ export function updateTeamEvent({
 }: {
 	id: number;
 	name: string;
-	startsAt: number;
-	endsAt: number;
+	startsAt: Temporal.Instant;
+	endsAt: Temporal.Instant;
 	participantUserIds?: Array<number>;
 }) {
 	return db.transaction().execute(async (trx) => {
@@ -433,19 +432,17 @@ export function deleteTeamEvent(id: number) {
 }
 
 /** Whether the reported week is the one starting at `weekStartsAt`, possibly seen from another timezone. */
-function isSameWeek(weekStartsAt: number) {
+function isSameWeek(weekStartsAt: Temporal.Instant) {
+	const maxDistance = { seconds: AVAILABILITY.WEEK_MATCH_MAX_DISTANCE_SECONDS };
+
 	return (eb: ExpressionBuilder<DB, "AvailabilityWeek">) =>
 		eb.and([
 			eb(
 				"AvailabilityWeek.weekStartsAt",
 				">",
-				weekStartsAt - AVAILABILITY.WEEK_MATCH_MAX_DISTANCE_SECONDS,
+				weekStartsAt.subtract(maxDistance),
 			),
-			eb(
-				"AvailabilityWeek.weekStartsAt",
-				"<",
-				weekStartsAt + AVAILABILITY.WEEK_MATCH_MAX_DISTANCE_SECONDS,
-			),
+			eb("AvailabilityWeek.weekStartsAt", "<", weekStartsAt.add(maxDistance)),
 		]);
 }
 

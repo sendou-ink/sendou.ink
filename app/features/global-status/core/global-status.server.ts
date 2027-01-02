@@ -128,7 +128,7 @@ async function resolveSendouQStatus(
 		groupSize,
 		count: likesReceivedCount,
 		groupId: group.id,
-		expiresAt: groupExpiresAt(group.latestActionAt).getTime(),
+		expiresAt: groupExpiresAt(group.latestActionAt).epochMilliseconds,
 	};
 }
 
@@ -205,7 +205,7 @@ async function resolveTournamentStatus(
 				url: tournamentRegisterPage(tournamentId),
 				logoUrl,
 				tournamentName,
-				checkInClosesAt: tournament.regularCheckInEndsAt.getTime(),
+				checkInClosesAt: tournament.regularCheckInEndsAt.epochMilliseconds,
 			};
 		case "WAITING_FOR_CAST":
 			return {
@@ -237,7 +237,7 @@ async function resolveTournamentStatus(
 				logoUrl,
 				tournamentName,
 				bracketName: bracket?.name,
-				bracketStartsAt: bracket?.startTime?.getTime(),
+				bracketStartsAt: bracket?.startTime?.epochMilliseconds,
 			};
 		}
 		default:

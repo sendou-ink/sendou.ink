@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import type { ServerEvent } from "../events-types";
 import * as EventBus from "./EventBus.server";
 
@@ -12,7 +13,7 @@ const chatMessageEvent = (contents: string): ServerEvent => ({
 		type: null,
 		contents,
 		publicId: contents,
-		createdAt: 0,
+		createdAt: databaseTimestampToInstant(0),
 		author: null,
 	},
 });

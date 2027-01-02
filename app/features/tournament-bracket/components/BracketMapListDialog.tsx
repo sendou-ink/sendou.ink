@@ -224,7 +224,7 @@ export function BracketMapListDialog(props: {
 	const [maps, setMaps] = createSignal<TournamentRoundMapList>(initial.maps);
 	// leagues: when each round's sets become playable, entered next to its maps
 	const [playableAts, setPlayableAts] = createSignal<
-		Map<number, number | null>
+		Map<number, Temporal.Instant | null>
 	>(initial.playableAts);
 	const [isRealtime, setIsRealtime] = createSignal(false);
 	const [isSettingRoundsIndividually, setIsSettingRoundsIndividually] =
@@ -1057,8 +1057,8 @@ function RoundMapList(props: {
 	maps: Omit<TournamentRoundMaps, "type">;
 	/** Leagues: when the round's sets become playable. */
 	playableAt?: {
-		value: number | null;
-		onChange: (value: number | null) => void;
+		value: Temporal.Instant | null;
+		onChange: (value: Temporal.Instant | null) => void;
 	};
 	onHoverMap: (map: string | null) => void;
 	onCountChange: (count: number) => void;

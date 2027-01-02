@@ -421,8 +421,8 @@ function simulatedMatches({
 					scores: [match.opponent1?.score ?? 0, match.opponent2?.score ?? 0],
 					maps: mapsByRoundId.get(match.roundId) ?? null,
 					underwaySince:
-						isUnderway && typeof match.startedAt === "number"
-							? match.startedAt * 1000
+						isUnderway && match.startedAt
+							? match.startedAt.epochMilliseconds
 							: null,
 				}),
 			});
@@ -468,8 +468,8 @@ function simulatedMatches({
 			(source) => source.bracketIdx,
 		);
 		const startTime =
-			bracket.startTime?.getTime() ??
-			(sourceIdxs.length === 0 ? tournament.ctx.startsAt.getTime() : 0);
+			bracket.startTime?.epochMilliseconds ??
+			(sourceIdxs.length === 0 ? tournament.ctx.startsAt.epochMilliseconds : 0);
 		const sourceMatchIds = bracket.preview
 			? Array.from(result.values())
 					.filter(
@@ -915,7 +915,11 @@ function bracketStarts({
 			);
 			if (ends.some((end) => end === undefined)) return null;
 
-			return Math.max(now, bracket.startTime!.getTime(), ...(ends as number[]));
+			return Math.max(
+				now,
+				bracket.startTime!.epochMilliseconds,
+				...(ends as number[]),
+			);
 		};
 
 		const bestStart = startsAt("best");

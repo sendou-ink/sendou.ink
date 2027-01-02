@@ -295,9 +295,7 @@ function BracketProgressionEdit() {
 					values.brackets,
 					values.progression,
 					{
-						tournamentStartTime: Temporal.Instant.fromEpochMilliseconds(
-							tournament().ctx.startsAt.getTime(),
-						),
+						tournamentStartTime: tournament().ctx.startsAt,
 					},
 				);
 

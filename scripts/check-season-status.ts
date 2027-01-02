@@ -1,6 +1,5 @@
 import { db } from "~/db/sql";
 import * as Seasons from "~/features/mmr/core/Seasons";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
 
@@ -20,7 +19,7 @@ invariant(season, "No season found");
 
 logger.info(`Checking status for season ${season.nth}`);
 logger.info(
-	`Season period: ${season.starts.toISOString()} - ${season.ends.toISOString()}`,
+	`Season period: ${season.starts.toString()} - ${season.ends.toString()}`,
 );
 
 const activeMatches = await db
@@ -40,8 +39,8 @@ if (activeMatchIds.length > 0) {
 	logger.info("No active matches found");
 }
 
-const seasonStartTimestamp = dateToDatabaseTimestamp(season.starts);
-const seasonEndTimestamp = dateToDatabaseTimestamp(season.ends);
+const seasonStartTimestamp = season.starts;
+const seasonEndTimestamp = season.ends;
 
 const tournaments = await db
 	.selectFrom("Tournament")
@@ -72,7 +71,7 @@ if (unfinalizedTournaments.length > 0) {
 		`Unfinalized ranked tournaments (${unfinalizedTournaments.length}):`,
 	);
 	for (const tournament of unfinalizedTournaments) {
-		const date = new Date(tournament.startsAt * 1000).toISOString();
+		const date = tournament.startsAt.toString();
 		logger.info(`  - ID ${tournament.id}: "${tournament.name}" (${date})`);
 	}
 } else {

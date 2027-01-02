@@ -441,8 +441,7 @@ function RegistrationProgress(props: {
 		].filter((step) => step !== null);
 
 	const regClosesBeforeStart = () =>
-		tournament().registrationClosesAt.getTime() !==
-		tournament().ctx.startsAt.getTime();
+		!tournament().registrationClosesAt.equals(tournament().ctx.startsAt);
 
 	const registrationClosesAtString = () => {
 		const registrationClosesAt = formatRegistrationCloses(
@@ -507,8 +506,8 @@ function RegistrationProgress(props: {
 
 function CheckIn(props: {
 	canCheckIn: boolean;
-	startDate: Date;
-	endDate: Date;
+	startDate: Temporal.Instant;
+	endDate: Temporal.Instant;
 	checkedIn?: boolean;
 }) {
 	const { t } = useTranslation(["tournament"]);
@@ -527,9 +526,9 @@ function CheckIn(props: {
 
 	const now = useAutoRerender();
 	const status = (): "OVER" | "OPEN" | "UPCOMING" =>
-		now() > props.endDate
+		now().getTime() > props.endDate.epochMilliseconds
 			? "OVER"
-			: now() >= props.startDate
+			: now().getTime() >= props.startDate.epochMilliseconds
 				? "OPEN"
 				: "UPCOMING";
 

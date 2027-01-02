@@ -1,11 +1,14 @@
 /** biome-ignore-all lint/suspicious/noConsole: CLI script output */
 
 // lists the code that compares Temporal values in a way that type checks but is wrong: `<` and sorts (throw, or go by
-// the text), `===`, `includes`, `Map` keys and `Set` members (compare which object it is,
-// not the time), run by `pnpm run checks:push`
+// the text), `===`, `includes`, `Map` keys, `Set` members and keys of `<For>` (compare which object it is,
+// not the time), and the `typeof x === "number"` and `instanceof Date` checks that are never true for them, run by
+// `pnpm run checks:push`
 
 import path from "node:path";
 import {
+	type JsxAttribute,
+	type JsxAttributes,
 	type Node,
 	type SourceFile,
 	SyntaxKind,
@@ -15,8 +18,12 @@ import {
 	isBinaryExpression,
 	isCallExpression,
 	isIdentifier,
+	isJsxAttribute,
+	isJsxExpression,
 	isNewExpression,
 	isPropertyAccessExpression,
+	isStringLiteral,
+	isTypeOfExpression,
 } from "typescript/unstable/ast/is";
 import {
 	API,
@@ -25,6 +32,7 @@ import {
 	SignatureKind,
 	SymbolFlags,
 	type Type,
+	TypeFlags,
 } from "typescript/unstable/sync";
 
 /** Another directory is only given by the test of this script. */
@@ -37,6 +45,7 @@ const COMPARE_ADVICE =
 const EQUALS_ADVICE = "use `a.equals(b)`";
 const SORT_ADVICE =
 	"sort with the type's `compare`, or by `epochMilliseconds` or the like";
+const DEAD_CHECK_ADVICE = "never true, check for null or undefined";
 const KEY_ADVICE = "key by `epochMilliseconds` or the text of the value";
 
 const ORDER_OPERATORS = new Set([
@@ -77,10 +86,9 @@ const REMEDA_SORTS = new Set([
 	"sortedIndexBy",
 	"sortedLastIndexBy",
 ]);
-/** Remeda's functions that compare the items, or what their callbacks return, with `===` or as `Set` members. */
+/** Remeda's functions that compare the items with `===` or as `Set` members. */
 const REMEDA_MATCHES = new Set([
 	"unique",
-	"uniqueBy",
 	"difference",
 	"intersection",
 	"isIncludedIn",
@@ -95,10 +103,12 @@ type Rule =
 	| "every"
 	/** One of the nodes is an array of them. */
 	| "items"
-	/** One of the nodes is an array of them, or a callback returning one. */
-	| "items-or-returned"
+	/** One of the nodes is a callback returning one. */
+	| "returned"
 	/** The node is a collection keyed by them. */
-	| "keys";
+	| "keys"
+	/** The node is a Temporal value, or nothing at all, and never a number or a `Date`. */
+	| "only";
 
 interface Candidate {
 	node: Node;
@@ -179,6 +189,25 @@ function candidateOf(node: Node): Omit<Candidate, "node"> | null {
 	if (isBinaryExpression(node)) {
 		const operator = node.operatorToken.kind;
 		const operands = [node.left, node.right];
+		if (
+			EQUALITY_OPERATORS.has(operator) &&
+			isTypeOfExpression(node.left) &&
+			isStringLiteral(node.right) &&
+			node.right.text === "number"
+		) {
+			return {
+				operands: [node.left.expression],
+				rule: "only",
+				advice: DEAD_CHECK_ADVICE,
+			};
+		}
+		if (
+			operator === SyntaxKind.InstanceOfKeyword &&
+			isIdentifier(node.right) &&
+			node.right.text === "Date"
+		) {
+			return { operands: [node.left], rule: "only", advice: DEAD_CHECK_ADVICE };
+		}
 		if (operands.some((operand) => PLAIN_OPERANDS.has(operand.kind))) {
 			return null;
 		}
@@ -195,6 +224,18 @@ function candidateOf(node: Node): Omit<Candidate, "node"> | null {
 		return isIdentifier(node.expression) &&
 			KEYED_COLLECTIONS.has(node.expression.text)
 			? { operands: [node], rule: "keys", advice: KEY_ADVICE }
+			: null;
+	}
+
+	if (isJsxAttribute(node)) {
+		const value =
+			node.initializer && isJsxExpression(node.initializer)
+				? node.initializer.expression
+				: undefined;
+		const rule = jsxKeyRule(node);
+
+		return value && rule
+			? { operands: [value], rule, advice: KEY_ADVICE }
 			: null;
 	}
 
@@ -224,8 +265,12 @@ function candidateOf(node: Node): Omit<Candidate, "node"> | null {
 		: isIdentifier(callee)
 			? callee.text
 			: "";
+	if (REMEDA_MATCHES.has(name)) {
+		return { operands: [...node.arguments], rule: "items", advice: KEY_ADVICE };
+	}
+
 	const isSort = REMEDA_SORTS.has(name);
-	if (!isSort && !REMEDA_MATCHES.has(name)) return null;
+	if (!isSort && name !== "uniqueBy") return null;
 
 	return {
 		// `sortBy(rows, [(row) => row.createdAt, "desc"])`
@@ -234,9 +279,30 @@ function candidateOf(node: Node): Omit<Candidate, "node"> | null {
 				? [argument, ...argument.elements]
 				: [argument],
 		),
-		rule: "items-or-returned",
+		rule: "returned",
 		advice: isSort ? SORT_ADVICE : KEY_ADVICE,
 	};
+}
+
+/** How the value of an attribute of `<For>` or `<Show>` makes its key a Temporal value. */
+function jsxKeyRule(attribute: JsxAttribute): Rule | null {
+	const isKeyed = (attribute.parent as JsxAttributes).properties.some(
+		(other) => isJsxAttribute(other) && other.name.getText() === "keyed",
+	);
+
+	switch (attribute.name.getText()) {
+		// `<For keyed={(row) => row.createdAt}>`
+		case "keyed":
+			return "returned";
+		// `<For each={[week.startsAt]}>`, keyed by the items themselves
+		case "each":
+			return isKeyed ? null : "items";
+		// `<Show when={week.startsAt} keyed>`
+		case "when":
+			return isKeyed ? "some" : null;
+		default:
+			return null;
+	}
 }
 
 function candidateTester(checker: Checker) {
@@ -258,6 +324,10 @@ function candidateTester(checker: Checker) {
 
 		return result;
 	};
+	const isTemporalOrNothing = (type: Type): boolean =>
+		temporalTypes.has(type.id) ||
+		(type.flags & (TypeFlags.Null | TypeFlags.Undefined)) !== 0 ||
+		(type.isUnionType() && membersOf(type).every(isTemporalOrNothing));
 	const firstArgument = (type: Type) =>
 		type.isTypeReference() ? checker.getTypeArguments(type)[0] : undefined;
 	const hasTemporalItems = (type: Type): boolean =>
@@ -284,12 +354,14 @@ function candidateTester(checker: Checker) {
 				return operandTypes.every(isTemporal);
 			case "items":
 				return types.some(hasTemporalItems);
-			case "items-or-returned":
-				return types.some(
-					(type) => hasTemporalItems(type) || returnsTemporal(type),
-				);
+			case "returned":
+				return types.some(returnsTemporal);
 			case "keys":
 				return types.some((type) => isTemporal(firstArgument(type)));
+			case "only":
+				return types.some(
+					(type) => isTemporal(type) && isTemporalOrNothing(type),
+				);
 		}
 	};
 }

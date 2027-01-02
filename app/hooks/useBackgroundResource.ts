@@ -1,4 +1,5 @@
 import { type Accessor, createSignal } from "solid-js";
+import { parseWithTemporal } from "~/utils/temporal-json";
 
 /**
  * Keeps an app shell resource route's JSON fresh outside the router: an in-flight query is folded
@@ -38,7 +39,7 @@ async function fetchJson(url: string): Promise<{ json: unknown } | null> {
 		const response = await fetch(url);
 		if (!response.ok) return null;
 
-		return { json: await response.json() };
+		return { json: parseWithTemporal(await response.text()) };
 	} catch {
 		return null;
 	}

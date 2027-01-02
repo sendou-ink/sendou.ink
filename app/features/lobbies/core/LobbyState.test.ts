@@ -1,14 +1,14 @@
 import { describe, expect, test } from "vitest";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import * as LobbyState from "./LobbyState";
 
-const STARTS_AT = 10_000;
-const MINUTE = 60;
+const STARTS_AT = Temporal.Instant.from("2026-06-01T18:00:00Z");
 
 describe("LobbyState.status", () => {
 	test.each([
 		{
 			why: "before the start, check-in not open",
-			now: STARTS_AT - 1,
+			now: STARTS_AT.subtract({ seconds: 1 }),
 			isPlaying: false,
 			isCheckInOpen: false,
 			endedAt: null,
@@ -16,7 +16,7 @@ describe("LobbyState.status", () => {
 		},
 		{
 			why: "before the start, check-in open",
-			now: STARTS_AT - 1,
+			now: STARTS_AT.subtract({ seconds: 1 }),
 			isPlaying: false,
 			isCheckInOpen: true,
 			endedAt: null,
@@ -73,21 +73,21 @@ describe("LobbyState.isCheckInOpen", () => {
 	test.each([
 		{
 			why: "8 signed up, 10 minutes before the start",
-			now: STARTS_AT - 10 * MINUTE,
+			now: STARTS_AT.subtract({ minutes: 10 }),
 			signedUp: 8,
 			checkInOpenedAt: null,
 			expected: true,
 		},
 		{
 			why: "8 signed up, 11 minutes before the start",
-			now: STARTS_AT - 11 * MINUTE,
+			now: STARTS_AT.subtract({ minutes: 11 }),
 			signedUp: 8,
 			checkInOpenedAt: null,
 			expected: false,
 		},
 		{
 			why: "7 signed up, past the start",
-			now: STARTS_AT + 60 * MINUTE,
+			now: STARTS_AT.add({ minutes: 60 }),
 			signedUp: 7,
 			checkInOpenedAt: null,
 			expected: false,
@@ -104,7 +104,7 @@ describe("LobbyState.isCheckInOpen", () => {
 			why: "opened already, people left since",
 			now: STARTS_AT,
 			signedUp: 3,
-			checkInOpenedAt: STARTS_AT - 10 * MINUTE,
+			checkInOpenedAt: STARTS_AT.subtract({ minutes: 10 }),
 			expected: true,
 		},
 	])(
@@ -128,7 +128,7 @@ describe("LobbyState.isAutoCloseDue", () => {
 			status: "ACTIVE",
 			lastActivityAt: STARTS_AT,
 			pendingSince: null,
-			now: STARTS_AT + 119 * MINUTE,
+			now: STARTS_AT.add({ minutes: 119 }),
 			expected: false,
 		},
 		{
@@ -136,7 +136,7 @@ describe("LobbyState.isAutoCloseDue", () => {
 			status: "ACTIVE",
 			lastActivityAt: STARTS_AT,
 			pendingSince: null,
-			now: STARTS_AT + 120 * MINUTE,
+			now: STARTS_AT.add({ minutes: 120 }),
 			expected: true,
 		},
 		{
@@ -144,7 +144,7 @@ describe("LobbyState.isAutoCloseDue", () => {
 			status: "PENDING",
 			lastActivityAt: null,
 			pendingSince: STARTS_AT,
-			now: STARTS_AT + 120 * MINUTE,
+			now: STARTS_AT.add({ minutes: 120 }),
 			expected: true,
 		},
 		{
@@ -152,7 +152,7 @@ describe("LobbyState.isAutoCloseDue", () => {
 			status: "UPCOMING",
 			lastActivityAt: null,
 			pendingSince: null,
-			now: STARTS_AT * 2,
+			now: STARTS_AT.add({ hours: 3 }),
 			expected: false,
 		},
 	] as const)("$why", ({ expected, ...args }) => {
@@ -164,8 +164,8 @@ describe("LobbyState.nextHost", () => {
 	test("the earliest to sign up", () => {
 		expect(
 			LobbyState.nextHost([
-				{ userId: 3, joinedAt: 20 },
-				{ userId: 2, joinedAt: 10 },
+				{ userId: 3, joinedAt: databaseTimestampToInstant(20) },
+				{ userId: 2, joinedAt: databaseTimestampToInstant(10) },
 			]),
 		).toBe(2);
 	});
@@ -192,7 +192,7 @@ describe("LobbyState.viewerActions", () => {
 			why: "visitor signs up",
 			status: "UPCOMING",
 			viewer: null,
-			now: 0,
+			now: STARTS_AT.subtract({ hours: 2 }),
 			action: "SIGN_UP",
 			expected: true,
 		},
@@ -200,7 +200,7 @@ describe("LobbyState.viewerActions", () => {
 			why: "no friend code, no sign up",
 			status: "UPCOMING",
 			viewer: null,
-			now: 0,
+			now: STARTS_AT.subtract({ hours: 2 }),
 			action: "SIGN_UP",
 			hasFriendCode: false,
 			expected: false,
@@ -209,7 +209,7 @@ describe("LobbyState.viewerActions", () => {
 			why: "kicked, no sign up",
 			status: "ACTIVE",
 			viewer: null,
-			now: 0,
+			now: STARTS_AT.subtract({ hours: 2 }),
 			action: "SIGN_UP",
 			isKicked: true,
 			expected: false,
@@ -218,7 +218,7 @@ describe("LobbyState.viewerActions", () => {
 			why: "applied, no sign up again",
 			status: "UPCOMING",
 			viewer: null,
-			now: 0,
+			now: STARTS_AT.subtract({ hours: 2 }),
 			action: "SIGN_UP",
 			application: "PENDING",
 			expected: false,
@@ -227,7 +227,7 @@ describe("LobbyState.viewerActions", () => {
 			why: "denied, no sign up",
 			status: "UPCOMING",
 			viewer: null,
-			now: 0,
+			now: STARTS_AT.subtract({ hours: 2 }),
 			action: "SIGN_UP",
 			application: "DENIED",
 			expected: false,
@@ -236,7 +236,7 @@ describe("LobbyState.viewerActions", () => {
 			why: "no check-in before it opens",
 			status: "UPCOMING",
 			viewer: { status: "REGISTERED" },
-			now: 0,
+			now: STARTS_AT.subtract({ hours: 2 }),
 			isCheckInOpen: false,
 			action: "CHECK_IN",
 			expected: false,
@@ -255,7 +255,7 @@ describe("LobbyState.viewerActions", () => {
 			why: "registered checks in",
 			status: "CHECK_IN",
 			viewer: { status: "REGISTERED" },
-			now: STARTS_AT - 1,
+			now: STARTS_AT.subtract({ seconds: 1 }),
 			action: "CHECK_IN",
 			expected: true,
 		},
@@ -263,7 +263,7 @@ describe("LobbyState.viewerActions", () => {
 			why: "waitlisted can't before the start",
 			status: "CHECK_IN",
 			viewer: { status: "WAITLISTED" },
-			now: STARTS_AT - 1,
+			now: STARTS_AT.subtract({ seconds: 1 }),
 			action: "CHECK_IN",
 			expected: false,
 		},
@@ -304,13 +304,13 @@ describe("LobbyState.statusAndCheckIn", () => {
 		{
 			why: "8 signed up near the start opens check-in",
 			signedUp: 8,
-			now: STARTS_AT - 5 * MINUTE,
+			now: STARTS_AT.subtract({ minutes: 5 }),
 			expected: { status: "CHECK_IN", isCheckInOpen: true },
 		},
 		{
 			why: "7 signed up near the start stays upcoming",
 			signedUp: 7,
-			now: STARTS_AT - 5 * MINUTE,
+			now: STARTS_AT.subtract({ minutes: 5 }),
 			expected: { status: "UPCOMING", isCheckInOpen: false },
 		},
 		{
@@ -392,7 +392,7 @@ describe("LobbyState.viewerState", () => {
 			],
 			viewer,
 			hasFriendCode: true,
-			now: STARTS_AT + MINUTE,
+			now: STARTS_AT.add({ minutes: 1 }),
 		});
 
 		expect(state).toMatchObject({
@@ -426,7 +426,9 @@ describe("LobbyState.signedUpCount", () => {
 
 describe("LobbyState.checkInOpensAt", () => {
 	test("opens check-in 10 minutes before the start", () => {
-		expect(LobbyState.checkInOpensAt(STARTS_AT)).toBe(STARTS_AT - 10 * MINUTE);
+		expect(LobbyState.checkInOpensAt(STARTS_AT)).toEqual(
+			STARTS_AT.subtract({ minutes: 10 }),
+		);
 	});
 });
 
@@ -436,7 +438,7 @@ describe("LobbyState.nextStatusChangeAt", () => {
 			why: "upcoming with 8 signed up → check-in opening",
 			status: "UPCOMING",
 			signedUp: 8,
-			expected: STARTS_AT - 10 * MINUTE,
+			expected: STARTS_AT.subtract({ minutes: 10 }),
 		},
 		{
 			why: "upcoming with 7 signed up → the start",
@@ -460,7 +462,7 @@ describe("LobbyState.nextStatusChangeAt", () => {
 				startsAt: STARTS_AT,
 				participants: participantsOf({ signedUp }),
 			}),
-		).toBe(expected);
+		).toEqual(expected);
 	});
 });
 

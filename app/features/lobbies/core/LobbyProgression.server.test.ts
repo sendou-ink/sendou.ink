@@ -1,4 +1,3 @@
-import { addMinutes, subMinutes } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
@@ -6,7 +5,6 @@ import * as NotificationRepository from "~/features/notifications/NotificationRe
 import * as VoiceEject from "~/features/voice/core/VoiceEject.server";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import * as LobbyMatchRepository from "../LobbyMatchRepository.server";
 import * as LobbyRepository from "../LobbyRepository.server";
@@ -37,7 +35,7 @@ const users = UserFactory.pool();
 
 const hostId = () => users.id(1);
 
-const startedAt = () => dateToDatabaseTimestamp(subMinutes(new Date(), 1));
+const startedAt = () => Temporal.Now.instant().subtract({ minutes: 1 });
 
 async function startedLobby({
 	checkedInCount,
@@ -105,7 +103,7 @@ describe("LobbyProgression.advance", () => {
 			const lobby = await LobbyFactory.create(
 				{
 					hostUserId: hostId(),
-					startsAt: dateToDatabaseTimestamp(addMinutes(new Date(), 5)),
+					startsAt: Temporal.Now.instant().add({ minutes: 5 }),
 				},
 				{ signedUpUserIds: users.ids(signedUpCount).slice(1) },
 			);

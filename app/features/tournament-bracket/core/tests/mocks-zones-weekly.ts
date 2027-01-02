@@ -1,3 +1,4 @@
+import { databaseTimestampToInstant } from "~/utils/dates";
 import {
 	expandBracketData,
 	roundMaps,
@@ -40,7 +41,7 @@ const DATA = expandBracketData({
 			number: 1,
 			settings: { groupCount: 1, roundCount: 4 },
 			type: "swiss",
-			createdAt: 1734685232,
+			createdAt: databaseTimestampToInstant(1734685232),
 		},
 	],
 	group: [{ id: 4443, number: 1, stageId: 1457 }],

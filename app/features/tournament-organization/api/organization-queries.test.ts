@@ -3,7 +3,6 @@ import * as CalendarEventFactory from "~/db/seed/factories/CalendarEventFactory"
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as TrophyFactory from "~/db/seed/factories/TrophyFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { readQuery } from "~/utils/Test";
 import { seedOrgEventWithParticipants } from "../test-utils";
 import { ESTABLISHED_ORG } from "../tournament-organization-constants";
@@ -78,13 +77,13 @@ describe("organizationStats", () => {
 		// 3 participants in December 2025 (a finished month)
 		await seedOrgEventWithParticipants({
 			organizationId: org.id,
-			startTime: dateToDatabaseTimestamp(new Date(2025, 11, 10)),
+			startTime: new Date(2025, 11, 10).toTemporalInstant(),
 			participantUserIds: [users.id(1), users.id(2), users.id(3)],
 		});
 		// an event in the current month is ignored
 		await seedOrgEventWithParticipants({
 			organizationId: org.id,
-			startTime: dateToDatabaseTimestamp(new Date(2026, 0, 5)),
+			startTime: new Date(2026, 0, 5).toTemporalInstant(),
 			participantUserIds: users.ids(),
 		});
 
@@ -181,7 +180,7 @@ describe("organizationSeries", () => {
 				authorId: users.id(1),
 				organizationId: org.id,
 				name,
-				startTimes: [dateToDatabaseTimestamp(new Date(2025, 11, 10))],
+				startTimes: [new Date(2025, 11, 10).toTemporalInstant()],
 			});
 		}
 

@@ -13,7 +13,6 @@ import type {
 	StageId,
 } from "~/modules/in-game-lists/types";
 import { weaponIdToArrayWithAlts } from "~/modules/in-game-lists/weapon-ids";
-import { dayMonthYearToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { type CommonUser, commonUserJsonObject } from "~/utils/kysely.server";
 import { VODS_PAGE_BATCH_SIZE } from "./vods-constants";
@@ -21,6 +20,7 @@ import type { VideoBeingAdded, Vod } from "./vods-types";
 import {
 	extractYoutubeIdFromVideoUrl,
 	hoursMinutesSecondsStringToSeconds,
+	publishedAtFromDate,
 } from "./vods-utils";
 
 export async function findByUserId(userId: Tables["User"]["id"], limit = 100) {
@@ -197,7 +197,7 @@ async function save(
 		const video = {
 			title: args.title,
 			type: args.type,
-			youtubePublishedAt: dayMonthYearToDatabaseTimestamp(args.date),
+			youtubePublishedAt: publishedAtFromDate(args.date),
 			youtubeId,
 		};
 		if (args.id) {

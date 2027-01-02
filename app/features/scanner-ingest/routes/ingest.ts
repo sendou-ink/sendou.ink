@@ -1,4 +1,3 @@
-import { subDays, subHours } from "date-fns";
 import * as R from "remeda";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
@@ -12,7 +11,7 @@ import {
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import { tournamentMatchChannel } from "~/features/tournament-match/tournament-match-utils";
 import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { databaseTimestampToInstant, daysAgo } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import * as Matches from "../core/Matches";
 import * as Scoreboards from "../core/Scoreboards";
@@ -169,11 +168,11 @@ async function revalidateLinkedPages(
 }
 
 async function requireIngestQuota(povUserId: number) {
-	const now = new Date();
+	const now = Temporal.Now.instant();
 	const usage = await ScannerIngestRepository.findIngestQuotaUsage({
 		povUserId,
-		hourStart: dateToDatabaseTimestamp(subHours(now, 1)),
-		dayStart: dateToDatabaseTimestamp(subDays(now, 1)),
+		hourStart: now.subtract({ hours: 1 }),
+		dayStart: now.subtract({ hours: 24 }),
 	});
 
 	if (
@@ -357,9 +356,7 @@ async function resolveIngestContext({
 	}
 
 	if (povUserId && hasPovMatches && countAttachableMatches(matches) >= 2) {
-		const since = dateToDatabaseTimestamp(
-			subDays(new Date(), CONTENT_RESOLUTION_WINDOW_DAYS),
-		);
+		const since = daysAgo(CONTENT_RESOLUTION_WINDOW_DAYS);
 		const games = [
 			...(await ScannerIngestRepository.gamesPlayedByUserSince({
 				userId: povUserId,
@@ -416,19 +413,21 @@ async function consoleClockOffsetOf({
 	const capturedMatches =
 		await ScannerIngestRepository.findMatchesCreatedBetween({
 			povUserId,
-			createdFrom: Math.min(...shownAts) - SAME_CAPTURE_WINDOW_SECONDS,
-			createdTo: Math.max(...shownAts) + SAME_CAPTURE_WINDOW_SECONDS,
+			createdFrom: databaseTimestampToInstant(
+				Math.min(...shownAts) - SAME_CAPTURE_WINDOW_SECONDS,
+			),
+			createdTo: databaseTimestampToInstant(
+				Math.max(...shownAts) + SAME_CAPTURE_WINDOW_SECONDS,
+			),
 		});
 	const candidates = [
 		...consoleReads,
 		...capturedMatches.filter(Scoreboards.isConsoleClockRead),
 	];
 
-	const since = dateToDatabaseTimestamp(
-		new Date(
-			Math.min(...candidates.map((match) => match.playedAt!)) -
-				Scoreboards.MAX_CONSOLE_CLOCK_OFFSET_MS,
-		),
+	const since = Temporal.Instant.fromEpochMilliseconds(
+		Math.min(...candidates.map((match) => match.playedAt!)) -
+			Scoreboards.MAX_CONSOLE_CLOCK_OFFSET_MS,
 	);
 	const games = [
 		...(await ScannerIngestRepository.gamesPlayedByUserSince({

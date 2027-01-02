@@ -1,11 +1,9 @@
-import { add, sub } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
 import * as ScrimPostFactory from "~/db/seed/factories/ScrimPostFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { LimitReachedError } from "~/utils/errors";
 import * as AssociationRepository from "./AssociationRepository.server";
 import { ASSOCIATION } from "./associations-constants";
@@ -18,7 +16,7 @@ const posterId = () => users.id(4);
 const bookerId = () => users.id(5);
 
 const hoursFromNow = (hours: number) =>
-	dateToDatabaseTimestamp(add(new Date(), { hours }));
+	Temporal.Now.instant().add({ minutes: hours * 60 });
 
 describe("findById", () => {
 	beforeEach(async () => {
@@ -266,7 +264,7 @@ describe("deleteById", () => {
 			createContent: (associationId) =>
 				ScrimPostFactory.create({
 					users: [{ userId: posterId(), isOwner: 1 }],
-					startsAt: dateToDatabaseTimestamp(sub(new Date(), { hours: 4 })),
+					startsAt: Temporal.Now.instant().subtract({ hours: 4 }),
 					visibility: { forAssociation: associationId },
 				}),
 		},

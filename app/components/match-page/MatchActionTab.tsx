@@ -274,7 +274,7 @@ function SetEndingConfirmation(props: {
 		{
 			stageId: props.stageId,
 			mode: props.mode,
-			timestamp: Date.now(),
+			timestamp: Temporal.Now.instant(),
 			winner: winnerSide(),
 			rosters: props.setEnding.currentRosters,
 			ko: props.withKo ? props.isKo : undefined,

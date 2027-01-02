@@ -175,7 +175,7 @@ describe("refreshPlusTiers", () => {
 		await createUsers(7);
 		await createLeaderboard(users.ids().slice(1));
 		await UserFactory.grant(users.id(2), {
-			ban: { banned: 1, bannedReason: null, bannedByUserId: null },
+			ban: { bannedUntil: null, bannedReason: null, bannedByUserId: null },
 		});
 		await Bans.refresh();
 
@@ -268,16 +268,14 @@ describe("refreshPlusTiers", () => {
 			authorId: users.id(1),
 			votedId: users.id(1),
 			score: 1,
-			month: 11,
-			year: 2023,
+			votingMonth: Temporal.PlainYearMonth.from("2023-12"),
 		});
 
 		await PlusVoteFactory.create({
 			authorId: users.id(1),
 			votedId: users.id(1),
 			score: -1,
-			month: 2,
-			year: 2024,
+			votingMonth: Temporal.PlainYearMonth.from("2024-03"),
 		});
 
 		await refreshPlusTiers();
@@ -711,7 +709,7 @@ describe("removeChatCustomImage", () => {
 			const removed = await ChatCustomImageRepository.findByIdWithOwner(
 				sticker.id,
 			);
-			expect(removed?.moderatorRemovedAt).toEqual(expect.any(Number));
+			expect(removed?.moderatorRemovedAt).toEqual(expect.any(Temporal.Instant));
 			expect(deleteFromS3).toHaveBeenCalledWith([removed?.fileName]);
 		},
 	);

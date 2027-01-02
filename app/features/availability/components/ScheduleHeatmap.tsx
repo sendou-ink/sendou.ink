@@ -5,7 +5,7 @@ import type { TeamData } from "~/features/team/api/team-queries";
 import { getMemberRoleType } from "~/features/team/team-utils";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { isAfter } from "~/utils/dates";
 import type { TeamScheduleData } from "../api/schedule-queries";
 import { AVAILABILITY } from "../availability-constants";
 import type { DayTimeRange, TimeRange } from "../availability-types";
@@ -73,14 +73,14 @@ export function ScheduleHeatmap(props: {
 		range: TimeRange,
 		day: WeekData["days"][number],
 	): DayTimeRange => ({
-		start: DayTrack.timestampToDayMinutes({
+		start: DayTrack.instantToDayMinutes({
 			date: day.date,
-			timestamp: range.startsAt,
+			time: range.startsAt,
 			timezone: props.week.timezone,
 		}),
-		end: DayTrack.timestampToDayMinutes({
+		end: DayTrack.instantToDayMinutes({
 			date: day.date,
-			timestamp: range.endsAt,
+			time: range.endsAt,
 			timezone: props.week.timezone,
 		}),
 	});
@@ -107,12 +107,12 @@ export function ScheduleHeatmap(props: {
 			day,
 			dayIndex,
 			cells: cellStarts().map((startMinutes) => {
-				const startsAt = DayTrack.dayMinutesToTimestamp({
+				const startsAt = DayTrack.dayMinutesToInstant({
 					date: day.date,
 					minutes: startMinutes,
 					timezone: props.week.timezone,
 				});
-				const endsAt = DayTrack.dayMinutesToTimestamp({
+				const endsAt = DayTrack.dayMinutesToInstant({
 					date: day.date,
 					minutes: startMinutes + CELL_MINUTES,
 					timezone: props.week.timezone,
@@ -124,8 +124,8 @@ export function ScheduleHeatmap(props: {
 					endsAt,
 					userIds: selectedRows()
 						.filter((row) =>
-							row.days[dayIndex].ranges.some(
-								(range) => range.startsAt <= startsAt && range.endsAt >= endsAt,
+							row.days[dayIndex].ranges.some((range) =>
+								Availability.contains(range, { startsAt, endsAt }),
 							),
 						)
 						.map((row) => row.userId),
@@ -228,7 +228,7 @@ export function ScheduleHeatmap(props: {
 				<div class={trackStyles.tracks}>
 					<ClockAxis
 						clockWindow={clockWindow}
-						dayStartsAt={databaseTimestampToDate(props.week.days[0].startsAt)}
+						dayStartsAt={props.week.days[0].startsAt}
 					/>
 					<For each={dayViews()} keyed={(view) => view.day.date}>
 						{(view) => (
@@ -280,7 +280,7 @@ export function ScheduleHeatmap(props: {
 									<div class={trackStyles.listDayBody}>
 										<For
 											each={view().segments}
-											keyed={(segment) => segment.startsAt}
+											keyed={(segment) => segment.startsAt.epochMilliseconds}
 										>
 											{(segment) => (
 												<span
@@ -422,7 +422,7 @@ function MemberChip(props: {
 }
 
 interface HoveredCell {
-	cell: { startsAt: number; endsAt: number; userIds: Array<number> };
+	cell: TimeRange & { userIds: Array<number> };
 	anchor: { x: number; y: number; below: boolean };
 }
 
@@ -445,7 +445,10 @@ function tooltipAnchor(element: HTMLElement): HoveredCell["anchor"] {
 	};
 }
 
-/** Index of the day a timestamp falls in, the last day whose midnight is not past it. */
-function dayIndexOf(timestamp: number, days: Array<{ startsAt: number }>) {
-	return R.findLastIndex(days, (day) => day.startsAt <= timestamp);
+/** Index of the day a time falls in, the last day whose midnight is not past it. */
+function dayIndexOf(
+	time: Temporal.Instant,
+	days: Array<{ startsAt: Temporal.Instant }>,
+) {
+	return R.findLastIndex(days, (day) => !isAfter(day.startsAt, time));
 }

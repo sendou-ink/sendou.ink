@@ -1,5 +1,4 @@
 import * as ArtRepository from "~/features/art/ArtRepository.server";
-import { databaseTimestampNow } from "~/utils/dates";
 import { actAs } from "../core/actAs";
 import { defineFactory } from "../core/defineFactory";
 
@@ -11,7 +10,7 @@ type InsertArgs = Parameters<typeof ArtRepository.insert>[0] & {
 export const { create, createMany } = defineFactory({
 	defaults: ({ seq }) => ({
 		url: `art-${seq}.png`,
-		validatedAt: databaseTimestampNow(),
+		validatedAt: Temporal.Now.instant(),
 		description: null,
 		linkedUsers: [] as number[],
 		tags: [] as InsertArgs["tags"],

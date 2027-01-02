@@ -1,4 +1,3 @@
-import { addDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as SavedCalendarEventFactory from "~/db/seed/factories/SavedCalendarEventFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
@@ -6,7 +5,7 @@ import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOr
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { databaseTimestampToInstant, daysAgo } from "~/utils/dates";
 import * as UserEvents from "./UserEvents.server";
 
 type ByCategory = Awaited<ReturnType<typeof UserEvents.byCategory>>;
@@ -20,9 +19,7 @@ describe("UserEvents.byCategory", () => {
 		await users.create(2);
 	});
 
-	const inDays = (days: number) => [
-		dateToDatabaseTimestamp(addDays(new Date(), days)),
-	];
+	const inDays = (days: number) => [daysAgo(-days)];
 
 	const byCategoryOfViewer = () => {
 		// the showcase tournaments are cached across requests
@@ -164,9 +161,19 @@ describe("UserEvents.flatten", () => {
 	test("sorts by start time across views", () => {
 		const events = UserEvents.flatten(
 			byCategory({
-				registered: [makeEvent({ id: 1, startsAt: 300 })],
-				hosting: [makeEvent({ id: 2, startsAt: 100 })],
-				team: [makeEvent({ id: 3, type: "teamEvent", startsAt: 200 })],
+				registered: [
+					makeEvent({ id: 1, startsAt: databaseTimestampToInstant(300) }),
+				],
+				hosting: [
+					makeEvent({ id: 2, startsAt: databaseTimestampToInstant(100) }),
+				],
+				team: [
+					makeEvent({
+						id: 3,
+						type: "teamEvent",
+						startsAt: databaseTimestampToInstant(200),
+					}),
+				],
 			}),
 			{ unbookedScrims: false },
 		);
@@ -196,7 +203,7 @@ function makeEvent(
 		url: "/",
 		logoUrl: null,
 		user: null,
-		startsAt: 100,
+		startsAt: databaseTimestampToInstant(100),
 		type: "tournament",
 		...overrides,
 	};

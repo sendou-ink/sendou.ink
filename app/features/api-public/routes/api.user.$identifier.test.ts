@@ -26,7 +26,7 @@ describe("GET /api/user/:identifier", () => {
 
 	test("gives a current rank only to users ranked in the season, not to those only seeded in it", async () => {
 		cache.clear();
-		const season = Seasons.currentOrPrevious(new Date())!.nth;
+		const season = Seasons.currentOrPrevious(Temporal.Now.instant())!.nth;
 		await users.create(USER_LEADERBOARD_MIN_ENTRIES_FOR_LEVIATHAN + 1);
 		await SkillFactory.createMany(
 			USER_LEADERBOARD_MIN_ENTRIES_FOR_LEVIATHAN,

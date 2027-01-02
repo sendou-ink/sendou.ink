@@ -9,6 +9,7 @@ import type { LoggedInUser } from "~/features/auth/core/user";
 import type { EventsReadyState } from "~/features/events/events-client";
 import type { UserCardData } from "~/features/user-card/user-card-types";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import { render } from "~/utils/test-render";
 import { cooldownsPersisted } from "../chat-persisted";
 import type {
@@ -146,7 +147,7 @@ function createMessage(
 		type: null,
 		contents: "Hello world",
 		publicId: "publicid-1",
-		createdAt: 1700000000,
+		createdAt: databaseTimestampToInstant(1700000000),
 		author: ALICE,
 		...overrides,
 	};
@@ -1829,7 +1830,7 @@ describe("Chat", () => {
 							privateNote: {
 								text: "nice",
 								sentiment: "POSITIVE",
-								updatedAt: 1700000000,
+								updatedAt: Temporal.Instant.from("2023-11-14T22:13:20Z"),
 							},
 						}),
 					],
@@ -1995,7 +1996,7 @@ describe("Chat", () => {
 					type: "tournament",
 					name: "Squid Sprint 19",
 					logoUrl: "/static-assets/img/logo.png",
-					startsAt: 1_900_000_000,
+					startsAt: databaseTimestampToInstant(1_900_000_000),
 					teamsCount: 12,
 					status: "UPCOMING",
 				});
@@ -2440,7 +2441,7 @@ describe("Chat", () => {
 					id: 2,
 					publicId: "p2",
 					contents: "unread",
-					createdAt: 1700000060,
+					createdAt: databaseTimestampToInstant(1700000060),
 				}),
 			],
 			{ firstUnreadMessageId: 2 },
@@ -2460,13 +2461,13 @@ describe("Chat", () => {
 				id: 2,
 				publicId: "p2",
 				contents: "second",
-				createdAt: 1700000060,
+				createdAt: databaseTimestampToInstant(1700000060),
 			}),
 			createMessage({
 				id: 3,
 				publicId: "p3",
 				contents: "after a pause",
-				createdAt: 1700000400,
+				createdAt: databaseTimestampToInstant(1700000400),
 			}),
 			createMessage({
 				id: 4,
@@ -2474,7 +2475,7 @@ describe("Chat", () => {
 				authorUserId: 2,
 				author: bob,
 				contents: "someone else",
-				createdAt: 1700000420,
+				createdAt: databaseTimestampToInstant(1700000420),
 			}),
 		]);
 

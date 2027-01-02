@@ -1,8 +1,7 @@
-import { isAfter, subMonths } from "date-fns";
 import type { DBBoolean } from "~/db/tables";
 import type { TierName } from "~/features/mmr/mmr-constants";
 import { SENDOUQ_BEST_OF } from "~/features/sendouq/q-constants";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { isAfter, monthsAgo } from "~/utils/dates";
 
 export function score(match: {
 	mapList: Array<{ winnerGroupId: number | null }>;
@@ -75,17 +74,14 @@ export function resolveGroupMemberOf(args: {
 
 /** Participants see each other's friend codes for a month after the match was created, staff always. */
 export function canSeeFriendCodes(args: {
-	matchCreatedAt: number;
+	matchCreatedAt: Temporal.Instant;
 	isParticipant: boolean;
 	isStaff: boolean;
 }) {
 	if (args.isStaff) return true;
 	if (!args.isParticipant) return false;
 
-	return isAfter(
-		databaseTimestampToDate(args.matchCreatedAt),
-		subMonths(new Date(), 1),
-	);
+	return isAfter(args.matchCreatedAt, monthsAgo(1));
 }
 
 /** Tier a group held when its match started, from the snapshot taken then (thresholds shift with the season's distribution). `undefined` for matches predating the snapshot. */

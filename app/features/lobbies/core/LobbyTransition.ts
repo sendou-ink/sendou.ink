@@ -4,6 +4,7 @@
  * deleting) from its current state. Pure, applied by `LobbyProgression`.
  */
 import * as R from "remeda";
+import { isAfter, isBefore } from "~/utils/dates";
 import {
 	type LobbyParticipantStatus,
 	PLAYERS_PER_SET,
@@ -15,17 +16,17 @@ import * as LobbyState from "./LobbyState";
 export interface ProgressionState {
 	lobby: {
 		hostUserId: number;
-		startsAt: number;
+		startsAt: Temporal.Instant;
 		roomSize: number;
-		pendingSince: number | null;
-		endedAt: number | null;
-		checkInOpenedAt: number | null;
+		pendingSince: Temporal.Instant | null;
+		endedAt: Temporal.Instant | null;
+		checkInOpenedAt: Temporal.Instant | null;
 	};
 	/** In sign-up order */
 	participants: Array<{
 		userId: number;
 		status: LobbyParticipantStatus;
-		joinedAt: number;
+		joinedAt: Temporal.Instant;
 		isDroppingAfterSet: boolean;
 		/** Set by the host, takes a room slot but plays no sets */
 		isSittingOut: boolean;
@@ -33,13 +34,13 @@ export interface ProgressionState {
 	latestSet:
 		| (LobbySet.SetLike & {
 				/** Latest map report or the set's start */
-				lastActivityAt: number;
+				lastActivityAt: Temporal.Instant;
 		  })
 		| null;
 	readyChecks: Array<{
 		id: number;
-		expiresAt: number;
-		users: Array<{ userId: number; confirmedAt: number | null }>;
+		expiresAt: Temporal.Instant;
+		users: Array<{ userId: number; confirmedAt: Temporal.Instant | null }>;
 	}>;
 }
 
@@ -61,17 +62,20 @@ export type Transition =
 	/** Moves participants into the room's free slots */
 	| { type: "FILL_SLOTS"; userIds: number[] }
 	| { type: "CLOSE_CHECK"; readyCheckId: number }
-	| { type: "SET_PENDING_SINCE"; pendingSince: number | null };
+	| { type: "SET_PENDING_SINCE"; pendingSince: Temporal.Instant | null };
 
 /**
  * The next transition the lobby should go through, `null` when it's settled. Applying the result and asking
  * again eventually settles: every transition moves the lobby closer to a state where nothing is due.
  */
-export function next(state: ProgressionState, now: number): Transition | null {
+export function next(
+	state: ProgressionState,
+	now: Temporal.Instant,
+): Transition | null {
 	if (state.lobby.endedAt !== null) return null;
 
 	const { lobby, participants, latestSet } = state;
-	const hasStarted = now >= lobby.startsAt;
+	const hasStarted = !isBefore(now, lobby.startsAt);
 	const isPlaying = latestSet !== null && !LobbySet.isFinished(latestSet);
 
 	if (participants.length === 0) {
@@ -172,13 +176,13 @@ export function slotWinners({
 }: {
 	slotCount: number;
 	queue: number[];
-	confirmedAtByUserId: Map<number, number>;
-	priorityEndsAt: number;
-	now: number;
+	confirmedAtByUserId: Map<number, Temporal.Instant>;
+	priorityEndsAt: Temporal.Instant;
+	now: Temporal.Instant;
 }): number[] {
 	if (slotCount <= 0) return [];
 
-	if (now < priorityEndsAt) {
+	if (isBefore(now, priorityEndsAt)) {
 		// everyone above could still confirm, so only the top slots are certain
 		return queue
 			.slice(0, slotCount)
@@ -192,12 +196,12 @@ export function slotWinners({
 		confirmers,
 		[
 			(userId) =>
-				confirmedAtByUserId.get(userId)! <= priorityEndsAt
-					? queuePosition(userId)
-					: Number.MAX_SAFE_INTEGER,
+				isAfter(confirmedAtByUserId.get(userId)!, priorityEndsAt)
+					? Number.MAX_SAFE_INTEGER
+					: queuePosition(userId),
 			"asc",
 		],
-		[(userId) => confirmedAtByUserId.get(userId)!, "asc"],
+		[(userId) => confirmedAtByUserId.get(userId)!.epochMilliseconds, "asc"],
 	).slice(0, slotCount);
 }
 
@@ -225,7 +229,7 @@ function promotions(state: ProgressionState): Transition | null {
 function readyCheckTransition(
 	state: ProgressionState,
 	memberIds: number[],
-	now: number,
+	now: Temporal.Instant,
 ): Transition | null {
 	for (const check of state.readyChecks) {
 		const slotCount = state.lobby.roomSize - memberIds.length;
@@ -259,11 +263,12 @@ function readyCheckTransition(
 function placementTransition(
 	state: ProgressionState,
 	memberIds: number[],
-	now: number,
+	now: Temporal.Instant,
 ): Transition | null {
 	const slotCount = state.lobby.roomSize - memberIds.length;
 	if (slotCount <= 0) return null;
-	if (state.readyChecks.some((check) => now < check.expiresAt)) return null;
+	if (state.readyChecks.some((check) => isBefore(now, check.expiresAt)))
+		return null;
 
 	const userIds = state.participants
 		.filter((p) => p.status === "CHECKED_IN")
@@ -305,7 +310,7 @@ function playableMemberCount(state: ProgressionState) {
 function pendingSinceTransition(
 	state: ProgressionState,
 	isPlaying: boolean,
-	now: number,
+	now: Temporal.Instant,
 ): Transition | null {
 	if (isPlaying && state.lobby.pendingSince !== null) {
 		return { type: "SET_PENDING_SINCE", pendingSince: null };

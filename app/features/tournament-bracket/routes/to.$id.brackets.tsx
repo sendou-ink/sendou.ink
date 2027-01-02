@@ -54,6 +54,7 @@ import {
 	useLocationSearchParams,
 	useSearchParam,
 } from "~/modules/search-params/hooks";
+import { isPast } from "~/utils/dates";
 import { whenAttached } from "~/utils/when-attached";
 import type { TournamentBracketData } from "../api/tournament-bracket-queries";
 import * as queries from "../api/tournament-bracket-queries";
@@ -845,7 +846,6 @@ function BracketStartSchedule(props: {
 }) {
 	const tournament = useTournament();
 
-	const now = () => new Date();
 	const startTime = () =>
 		props.bracket.isStartingBracket
 			? tournament().ctx.startsAt
@@ -858,7 +858,7 @@ function BracketStartSchedule(props: {
 
 	return (
 		<Show
-			when={startTime() && startTime()! > now() ? startTime() : null}
+			when={startTime() && !isPast(startTime()!) ? startTime() : null}
 			fallback={
 				<div class={styles.organizerBarSchedule}>
 					Teams pending from the source brackets
@@ -867,7 +867,7 @@ function BracketStartSchedule(props: {
 		>
 			{(shownStartTime) => (
 				<div class={styles.organizerBarSchedule}>
-					{checkInStartsAt() && checkInStartsAt()! > now() ? (
+					{checkInStartsAt() && !isPast(checkInStartsAt()!) ? (
 						<span>
 							Check-in opens{" "}
 							<VenueLocaleTime

@@ -13,7 +13,6 @@ import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useSpoilerFree } from "~/hooks/useSpoilerFree";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToDate } from "~/utils/dates";
 import { navIconUrl, smallImageUrl } from "~/utils/urls";
 import type { CalendarEvent, ShowcaseCalendarEvent } from "../calendar-types";
 import { Tags } from "./Tags";
@@ -45,18 +44,13 @@ export function TournamentCard(props: {
 	};
 	const firstPlacers = () => showcase()?.firstPlacers ?? [];
 
-	const startDate = () => {
-		const tournament = showcase();
-		return tournament ? databaseTimestampToDate(tournament.startsAt) : null;
-	};
+	const startsAt = () => showcase()?.startsAt ?? null;
 	const rankedSeason = () => {
 		const tournament = props.tournament;
 		if (!tournament.isRanked) return null;
 
 		return Seasons.current(
-			tournament.type === "showcase"
-				? databaseTimestampToDate(tournament.startsAt)
-				: new Date(tournament.at),
+			tournament.type === "showcase" ? tournament.startsAt : tournament.at,
 		);
 	};
 	const hasVods = () => {
@@ -127,10 +121,10 @@ export function TournamentCard(props: {
 						<TierPill tier={props.tournament.tentativeTier} isTentative />
 					) : null}
 				</div>
-				{startDate() ? (
+				{startsAt() ? (
 					(props.timeFormat ?? "relative") === "absolute" ? (
 						<LocaleTime
-							date={startDate()!}
+							date={startsAt()!}
 							class={styles.time}
 							options={{
 								month: "short",
@@ -143,10 +137,10 @@ export function TournamentCard(props: {
 					) : (
 						<time
 							class={[styles.time, { invisible: !isHydrated() }]}
-							datetime={startDate()!.toISOString()}
+							datetime={startsAt()!.toString()}
 						>
 							{isHydrated()
-								? formatDistanceToNow(startDate()!, { addSuffix: true })
+								? formatDistanceToNow(startsAt()!, { addSuffix: true })
 								: "Placeholder"}
 						</time>
 					)

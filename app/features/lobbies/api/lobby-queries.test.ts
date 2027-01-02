@@ -1,9 +1,7 @@
-import { subMinutes } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { readQuery, withUserId } from "~/utils/Test";
 import * as LobbySet from "../core/LobbySet";
 import * as LobbyMatchRepository from "../LobbyMatchRepository.server";
@@ -45,7 +43,7 @@ describe("lobbyForm", () => {
 	test("a started lobby is marked as such", async () => {
 		const lobby = await LobbyFactory.create({
 			hostUserId: hostId(),
-			startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 10)),
+			startsAt: Temporal.Now.instant().subtract({ minutes: 10 }),
 		});
 
 		const data = await lobbyFormOf(hostId(), lobby.id);
@@ -207,7 +205,7 @@ describe("lobbyWeapons", () => {
 		const lobby = await LobbyFactory.create(
 			{
 				hostUserId: hostId(),
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 1 }),
 			},
 			{
 				signedUpUserIds: users.ids(8).slice(1),
@@ -293,7 +291,7 @@ describe("lobbyChatRooms", () => {
 		LobbyFactory.create(
 			{
 				hostUserId: playerIds()[0],
-				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 30)),
+				startsAt: Temporal.Now.instant().subtract({ minutes: 30 }),
 			},
 			{
 				signedUpUserIds: playerIds().slice(1),

@@ -1,6 +1,5 @@
-import { subDays } from "date-fns";
+import { daysAgo } from "~/utils/dates";
 import * as ScannerIngestRepository from "../features/scanner-ingest/ScannerIngestRepository.server";
-import { dateToDatabaseTimestamp } from "../utils/dates";
 import { logger } from "../utils/logger";
 import { Routine } from "./routine.server";
 
@@ -12,7 +11,7 @@ export const DeleteOldUnlinkedScannerMatchesRoutine = new Routine({
 	func: async () => {
 		const { numDeletedRows } =
 			await ScannerIngestRepository.deleteUnlinkedMatchesCreatedBefore(
-				dateToDatabaseTimestamp(subDays(new Date(), UNLINKED_RETENTION_DAYS)),
+				daysAgo(UNLINKED_RETENTION_DAYS),
 			);
 
 		logger.info(`Deleted ${numDeletedRows} old unlinked scanner matches`);

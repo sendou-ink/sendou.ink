@@ -1,4 +1,3 @@
-import { addDays, subDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import { REGULAR_USER_TEST_ID } from "~/db/seed/constants";
 import * as BadgeFactory from "~/db/seed/factories/BadgeFactory";
@@ -19,7 +18,7 @@ import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.
 import * as organizationQueries from "~/features/tournament-organization/api/organization-queries";
 import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
 import * as XpTrophy from "~/features/trophies/core/XpTrophy";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { daysAgo } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	assertResponseErrored,
@@ -804,7 +803,7 @@ describe("saveEvent and deleteEvent: the sidebar's events", () => {
 		TournamentFactory.create({
 			authorId: REGULAR_USER_TEST_ID,
 			name: "Low Ink",
-			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 1))],
+			startTimes: [daysAgo(-1)],
 		});
 
 	test("are refreshed with the tournament added", async () => {
@@ -876,7 +875,7 @@ describe("deleteEvent", () => {
 		const regular = await UserFactory.createRegular();
 		const tournament = await TournamentFactory.create({
 			authorId: regular.id,
-			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 7))],
+			startTimes: [daysAgo(-7)],
 		});
 
 		await deleteAs("regular", tournament.eventId);
@@ -890,7 +889,7 @@ describe("deleteEvent", () => {
 		const regular = await UserFactory.createRegular();
 		const tournament = await TournamentFactory.create({
 			authorId: regular.id,
-			startTimes: [dateToDatabaseTimestamp(subDays(new Date(), 2))],
+			startTimes: [daysAgo(2)],
 		});
 
 		await deleteAs("regular", tournament.eventId);
@@ -906,7 +905,7 @@ describe("deleteEvent", () => {
 		const scrimGuest = await UserFactory.create();
 		const tournament = await TournamentFactory.create({
 			authorId: regular.id,
-			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 7))],
+			startTimes: [daysAgo(-7)],
 		});
 		const scrimPost = await ScrimPostFactory.create(
 			{ users: [{ userId: scrimHost.id, isOwner: 1 }] },

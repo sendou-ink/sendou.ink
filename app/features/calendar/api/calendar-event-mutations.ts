@@ -1,7 +1,6 @@
 "use server";
 
 import { redirect } from "@solidjs/web";
-import { instantToSeconds } from "~/db/database-time";
 import * as Badges from "~/features/badges/core/Badges.server";
 import * as frontPageQueries from "~/features/front-page/api/front-page-queries";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
@@ -165,9 +164,8 @@ export const saveEvent = defineFormMutation(
 		}
 		const venue = venueFromFormValues(data);
 
-		const dates =
+		const startTimes =
 			isAddingTournament && data.startTime ? [data.startTime] : data.date;
-		const startTimes = dates.map(instantToSeconds);
 		const commonArgs = {
 			authorId: user.id,
 			organizationId,
@@ -217,9 +215,8 @@ export const saveEvent = defineFormMutation(
 			},
 			tournamentToCopyId: data.tournamentToCopyId,
 			regClosesAt:
-				isAddingTournament && !data.isInvitational && data.regClosesAt
-					? instantToSeconds(data.regClosesAt)
-					: undefined,
+				(isAddingTournament && !data.isInvitational && data.regClosesAt) ||
+				undefined,
 		};
 		errorToastIfFalsy(
 			!commonArgs.toToolsEnabled || commonArgs.bracketProgression,

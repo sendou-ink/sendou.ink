@@ -1,12 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { addHours, getISOWeek, getISOWeekYear, subHours } from "date-fns";
+import { getISOWeek, getISOWeekYear, subHours } from "date-fns";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import type { GetTournamentTeamsResponse } from "~/features/api-public/schema";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import type { Factories } from "./helpers/factories";
 import { expect, impersonate, test } from "./helpers/playwright";
@@ -130,7 +129,7 @@ test.describe("Public API", () => {
 		const tournament = await factories.TournamentFactory.createPlayed(
 			{
 				authorId: ADMIN_ID,
-				startTimes: [dateToDatabaseTimestamp(startedAt)],
+				startTimes: [startedAt.toTemporalInstant()],
 			},
 			{ teamRosters },
 		);
@@ -484,7 +483,7 @@ async function organizedTournament(
 
 	const tournament = await factories.TournamentFactory.create({
 		authorId: ADMIN_ID,
-		startTimes: [dateToDatabaseTimestamp(addHours(new Date(), 2))],
+		startTimes: [Temporal.Now.instant().add({ hours: 2 })],
 		...(bracketProgression ? { bracketProgression } : {}),
 	});
 

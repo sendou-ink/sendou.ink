@@ -7,7 +7,6 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as AvailabilityRepository from "~/features/availability/AvailabilityRepository.server";
 import { AVAILABILITY } from "~/features/availability/availability-constants";
 import * as Availability from "~/features/availability/core/Availability";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { DeleteOldAvailabilityRoutine } from "./deleteOldAvailability";
 
 const users = UserFactory.pool();
@@ -17,7 +16,7 @@ const NOW = new Date("2026-08-24T09:00:00Z");
 const seedWeekOf = (date: Date) =>
 	AvailabilityWeekFactory.create({
 		userId: users.id(1),
-		weekStartsAt: Availability.weekStartsAt(date, "UTC"),
+		weekStartsAt: Availability.weekStartsAt(date.toTemporalInstant(), "UTC"),
 		timezone: "UTC",
 	});
 
@@ -25,8 +24,10 @@ const remainingWeekStarts = async () =>
 	(
 		await AvailabilityRepository.findAllWeeksByUserIds({
 			userIds: [users.id(1)],
-			startsAt: 0,
-			endsAt: Availability.weekStartsAt(NOW, "UTC") + 1,
+			startsAt: Temporal.Instant.fromEpochMilliseconds(0),
+			endsAt: Availability.weekStartsAt(NOW.toTemporalInstant(), "UTC").add({
+				seconds: 1,
+			}),
 		})
 	).map((week) => week.weekStartsAt);
 
@@ -54,8 +55,8 @@ describe("DeleteOldAvailabilityRoutine", () => {
 		await DeleteOldAvailabilityRoutine.run();
 
 		expect(await remainingWeekStarts()).toEqual([
-			Availability.weekStartsAt(justInside, "UTC"),
-			Availability.weekStartsAt(NOW, "UTC"),
+			Availability.weekStartsAt(justInside.toTemporalInstant(), "UTC"),
+			Availability.weekStartsAt(NOW.toTemporalInstant(), "UTC"),
 		]);
 	});
 
@@ -65,25 +66,25 @@ describe("DeleteOldAvailabilityRoutine", () => {
 		await TeamEventFactory.create({
 			teamId: team.id,
 			authorId: users.id(1),
-			startsAt: dateToDatabaseTimestamp(subWeeks(retentionAgo, 4)),
-			endsAt: dateToDatabaseTimestamp(subWeeks(retentionAgo, 4)) + 3600,
+			startsAt: subWeeks(retentionAgo, 4).toTemporalInstant(),
+			endsAt: subWeeks(retentionAgo, 4).toTemporalInstant().add({ hours: 1 }),
 		});
 		await TeamEventFactory.create({
 			teamId: team.id,
 			authorId: users.id(1),
-			startsAt: dateToDatabaseTimestamp(NOW),
-			endsAt: dateToDatabaseTimestamp(NOW) + 3600,
+			startsAt: NOW.toTemporalInstant(),
+			endsAt: NOW.toTemporalInstant().add({ hours: 1 }),
 		});
 
 		await DeleteOldAvailabilityRoutine.run();
 
 		const remaining = await AvailabilityRepository.findTeamEventsByTeamId({
 			teamId: team.id,
-			startsAt: 0,
-			endsAt: dateToDatabaseTimestamp(NOW) + 7200,
+			startsAt: Temporal.Instant.fromEpochMilliseconds(0),
+			endsAt: NOW.toTemporalInstant().add({ hours: 2 }),
 		});
 
 		expect(remaining).toHaveLength(1);
-		expect(remaining[0].startsAt).toBe(dateToDatabaseTimestamp(NOW));
+		expect(remaining[0].startsAt).toEqual(NOW.toTemporalInstant());
 	});
 });

@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { testTournament } from "./tests/test-utils";
 
 // own file because changing the process timezone affects every Date operation of the worker
@@ -23,10 +22,10 @@ describe("regularCheckInStartsAt in a DST observing timezone", () => {
 		const startsAt = new Date("2025-03-09T07:30:00Z");
 
 		const tournament = testTournament({
-			ctx: { startsAt: dateToDatabaseTimestamp(startsAt) },
+			ctx: { startsAt: startsAt.toTemporalInstant() },
 		});
 
-		expect(tournament.regularCheckInStartsAt.getTime()).toBe(
+		expect(tournament.regularCheckInStartsAt.epochMilliseconds).toBe(
 			startsAt.getTime() - 60 * 60 * 1000,
 		);
 	});
@@ -36,10 +35,10 @@ describe("regularCheckInStartsAt in a DST observing timezone", () => {
 		const startsAt = new Date("2025-11-02T06:30:00Z");
 
 		const tournament = testTournament({
-			ctx: { startsAt: dateToDatabaseTimestamp(startsAt) },
+			ctx: { startsAt: startsAt.toTemporalInstant() },
 		});
 
-		expect(tournament.regularCheckInStartsAt.getTime()).toBe(
+		expect(tournament.regularCheckInStartsAt.epochMilliseconds).toBe(
 			startsAt.getTime() - 60 * 60 * 1000,
 		);
 	});

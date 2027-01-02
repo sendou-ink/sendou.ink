@@ -1,4 +1,3 @@
-import { subHours } from "date-fns";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import * as ChatCustomImageFactory from "~/db/seed/factories/ChatCustomImageFactory";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
@@ -244,7 +243,7 @@ describe("chat messages action", () => {
 		const { match, alphaUserIds } = await setupSqMatch(users);
 		await ChatRepository.updateRoomExpiresAt({
 			roomId: match.chatRoomId!,
-			expiresAt: subHours(new Date(), 1),
+			expiresAt: Temporal.Now.instant().subtract({ hours: 1 }),
 		});
 
 		expect(
@@ -752,9 +751,9 @@ describe("chat room loader", () => {
 		const { match, alphaUserIds } = await setupSqMatch(users);
 		await ChatRepository.updateRoomExpiresAt({
 			roomId: match.chatRoomId!,
-			expiresAt: subHours(new Date(), 1),
+			expiresAt: Temporal.Now.instant().subtract({ hours: 1 }),
 		});
-		await ChatRepository.closeExpiredRooms(new Date());
+		await ChatRepository.closeExpiredRooms(Temporal.Now.instant());
 
 		expect(await statusOf(loadRoom(alphaUserIds[0], match.chatRoomId!))).toBe(
 			403,
@@ -770,7 +769,7 @@ describe("chat room loader", () => {
 describe("chat for a user banned from the site", () => {
 	const ban = async (userId: number, { isHelpdeskRevoked = false } = {}) => {
 		await UserFactory.grant(userId, {
-			ban: { banned: 1, bannedReason: null, bannedByUserId: adminId() },
+			ban: { bannedUntil: null, bannedReason: null, bannedByUserId: adminId() },
 			isHelpdeskRevoked,
 		});
 		await Bans.refresh();

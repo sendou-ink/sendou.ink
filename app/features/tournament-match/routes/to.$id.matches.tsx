@@ -137,7 +137,7 @@ function ScheduledSets(props: { matches: Array<TournamentMatchesMatch> }) {
 			props.matches.filter(
 				(match) => match.scheduledAt !== null && match.winnerTeamId === null,
 			),
-			(match) => match.scheduledAt ?? 0,
+			(match) => match.scheduledAt?.epochMilliseconds ?? 0,
 		);
 
 	return (
@@ -202,7 +202,11 @@ function PastSets(props: { matches: Array<TournamentMatchesMatch> }) {
 	const past = () =>
 		R.sortBy(
 			props.matches.filter((match) => match.winnerTeamId !== null),
-			[(match) => match.lastResultAt ?? match.scheduledAt ?? 0, "desc"],
+			[
+				(match) =>
+					(match.lastResultAt ?? match.scheduledAt)?.epochMilliseconds ?? 0,
+				"desc",
+			],
 		);
 
 	return (

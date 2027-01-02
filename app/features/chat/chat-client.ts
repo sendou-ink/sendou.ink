@@ -1,6 +1,8 @@
 import * as R from "remeda";
 import type { ServerEvent } from "~/features/events/events-types";
+import { latest } from "~/utils/dates";
 import { logger } from "~/utils/logger";
+import { parseWithTemporal } from "~/utils/temporal-json";
 import {
 	CHAT_ROOMS_DATA_ROUTE,
 	chatRoomDataRoute,
@@ -249,7 +251,10 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 		const isNew = message.id > (room.latestMessageId ?? 0);
 		const patch: Partial<TrackedRoom> = {
 			latestMessageId: Math.max(room.latestMessageId ?? 0, message.id),
-			latestMessageAt: Math.max(room.latestMessageAt ?? 0, message.createdAt),
+			latestMessageAt: latest(
+				message.createdAt,
+				room.latestMessageAt ?? message.createdAt,
+			),
 		};
 		// observed rooms never count unread — the observer opted in by viewing —
 		// unless a page embeds them
@@ -544,9 +549,9 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 							room.latestMessageId ?? 0,
 							data.message.id,
 						),
-						latestMessageAt: Math.max(
-							room.latestMessageAt ?? 0,
+						latestMessageAt: latest(
 							data.message.createdAt,
+							room.latestMessageAt ?? data.message.createdAt,
 						),
 					});
 				}
@@ -757,7 +762,7 @@ const fetchJson = async <T>(url: string): Promise<T | null> => {
 		logger.error(`Chat fetch failed (${response.status}): ${url}`);
 		return null;
 	}
-	return (await response.json()) as T;
+	return parseWithTemporal(await response.text()) as T;
 };
 
 const mentionAlerts = MentionAlerts.create({
@@ -785,7 +790,7 @@ export const chatClient = createChatClient({
 			return null;
 		}
 
-		const data = (await response.json()) as {
+		const data = parseWithTemporal(await response.text()) as {
 			message?: ChatMessageWithAuthor;
 		};
 		return data.message ? { message: data.message } : null;

@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { LoggedInUser } from "~/features/auth/core/user";
 import type * as PlusSuggestionRepository from "~/features/plus-suggestions/PlusSuggestionRepository.server";
-import { databaseTimestampNow } from "~/utils/dates";
 import { render } from "~/utils/test-render";
 import { PlusSuggestionComments } from "./plus.suggestions";
 
@@ -19,8 +18,6 @@ const suggestedUser = (id: number, username: string) => ({
 	avatar: null,
 });
 
-const NOW_TIMESTAMP = databaseTimestampNow();
-
 const suggestionOf = (
 	suggested: ReturnType<typeof suggestedUser>,
 	entryId: number,
@@ -32,7 +29,7 @@ const suggestionOf = (
 			id: entryId,
 			text: "Great player, deserves a spot",
 			createdAtRelative: "3 days ago",
-			createdAt: NOW_TIMESTAMP,
+			createdAt: Temporal.Now.instant(),
 			updatedAt: null,
 			updatedAtRelative: null,
 			author: AUTHOR,

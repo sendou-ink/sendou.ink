@@ -300,7 +300,7 @@ export function updateObsAudio({
 export function insertChatRoomIfMissing({
 	expiresAt,
 	...key
-}: WriteArgs & { expiresAt: Date }) {
+}: WriteArgs & { expiresAt: Temporal.Instant }) {
 	return db.transaction().execute(async (trx) => {
 		const id = await insertIfMissing(key, trx);
 

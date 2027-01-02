@@ -9,6 +9,7 @@ import {
 import * as Engine from "~/features/tournament-bracket/core/engine";
 import type { MatchData as MatchType } from "~/features/tournament-bracket/core/engine/types";
 import { useMutation } from "~/hooks/useMutation";
+import { earliest } from "~/utils/dates";
 import * as mutations from "../../api/tournament-bracket-mutations";
 import type { Bracket as BracketType } from "../../core/Bracket";
 import { bracketGroups, GroupTabs } from "./GroupTabs";
@@ -128,12 +129,11 @@ export function SwissBracket(props: {
 									(m) => m.opponent1 && m.opponent2 && !m.winnerSide,
 								);
 							const roundStartedAt = () => {
-								const startedAtValues = ongoingMatches()
-									.map((m) => m.startedAt)
-									.filter((t): t is number => typeof t === "number");
+								const [firstStartedAt, ...otherStartedAts] =
+									ongoingMatches().flatMap((match) => match.startedAt ?? []);
 
-								return startedAtValues.length > 0
-									? Math.min(...startedAtValues)
+								return firstStartedAt
+									? earliest(firstStartedAt, ...otherStartedAts)
 									: null;
 							};
 

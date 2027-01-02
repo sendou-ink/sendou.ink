@@ -1,11 +1,10 @@
-import { addHours, addMinutes } from "date-fns";
 import { describe, expect, test } from "vitest";
 import type {
 	BracketData,
 	GeneratedRound,
 	MatchData,
 } from "~/features/tournament-bracket/core/engine/types";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import { unwrap } from "~/utils/result";
 import { toDBBoolean } from "~/utils/sql";
 import * as Engine from "./engine";
@@ -623,7 +622,7 @@ describe("Resolving the team a user is a member of", () => {
 	const USER_ID = 1;
 
 	const tournamentWithTeams = (
-		teams: Array<{ id: number; createdAt: number }>,
+		teams: Array<{ id: number; createdAt: Temporal.Instant }>,
 		latestTeamIdByDuplicatedUserId: Record<number, number> = {},
 	) =>
 		testTournament({
@@ -639,7 +638,9 @@ describe("Resolving the team a user is a member of", () => {
 		});
 
 	test("resolves the only team the user is a member of", () => {
-		const tournament = tournamentWithTeams([{ id: 1, createdAt: 1 }]);
+		const tournament = tournamentWithTeams([
+			{ id: 1, createdAt: databaseTimestampToInstant(1) },
+		]);
 
 		expect(tournament.teamMemberOfByUser({ id: USER_ID })?.id).toBe(1);
 	});
@@ -649,8 +650,8 @@ describe("Resolving the team a user is a member of", () => {
 		// older team afterwards
 		const tournament = tournamentWithTeams(
 			[
-				{ id: 1, createdAt: 1 },
-				{ id: 2, createdAt: 100 },
+				{ id: 1, createdAt: databaseTimestampToInstant(1) },
+				{ id: 2, createdAt: databaseTimestampToInstant(100) },
 			],
 			{ [USER_ID]: 1 },
 		);
@@ -661,8 +662,8 @@ describe("Resolving the team a user is a member of", () => {
 	test("falls back to the first team when the most recently joined one is not visible", () => {
 		const tournament = tournamentWithTeams(
 			[
-				{ id: 1, createdAt: 1 },
-				{ id: 2, createdAt: 2 },
+				{ id: 1, createdAt: databaseTimestampToInstant(1) },
+				{ id: 2, createdAt: databaseTimestampToInstant(2) },
 			],
 			{ [USER_ID]: 3 },
 		);
@@ -671,7 +672,9 @@ describe("Resolving the team a user is a member of", () => {
 	});
 
 	test("returns null if the user is not a member of any team", () => {
-		const tournament = tournamentWithTeams([{ id: 1, createdAt: 1 }]);
+		const tournament = tournamentWithTeams([
+			{ id: 1, createdAt: databaseTimestampToInstant(1) },
+		]);
 
 		expect(tournament.teamMemberOfByUser({ id: USER_ID + 1 })).toBeNull();
 	});
@@ -768,7 +771,7 @@ describe("teamMemberOfProgressStatus with a follow-up bracket check-in", () => {
 		{
 			...progressions.swissEarlyAdvance[1],
 			requiresCheckIn: true,
-			startTime: dateToDatabaseTimestamp(addMinutes(new Date(), minutes)),
+			startTime: Temporal.Now.instant().add({ minutes }),
 		},
 	];
 
@@ -817,13 +820,13 @@ describe("followUpBracketStartsSameDay", () => {
 				startTime:
 					b1StartsInHours === null
 						? undefined
-						: dateToDatabaseTimestamp(addHours(new Date(), b1StartsInHours)),
+						: Temporal.Now.instant().add({ hours: b1StartsInHours }),
 			},
 		];
 		const data = playOutEarlyAdvanceSwiss(bracketProgression);
-		data.stage[0].createdAt = dateToDatabaseTimestamp(
-			addHours(new Date(), -startedHoursAgo),
-		);
+		data.stage[0].createdAt = Temporal.Now.instant().subtract({
+			hours: startedHoursAgo,
+		});
 
 		return testTournament({
 			data,
@@ -870,10 +873,10 @@ describe("followUpBracketStartsSameDay", () => {
 });
 
 describe("follow-up bracket check-in shared between brackets", () => {
-	const DAY_2_START = 1_790_528_400;
+	const DAY_2_START = databaseTimestampToInstant(1_790_528_400);
 
 	const progressionWithBetaStartingAt = (
-		betaStartTime: number,
+		betaStartTime: Temporal.Instant,
 	): Progression.ParsedBracket[] => [
 		{
 			name: "Groups",
@@ -899,7 +902,7 @@ describe("follow-up bracket check-in shared between brackets", () => {
 		},
 	];
 
-	const alphaAfterMovingBetaTeamThere = (betaStartTime: number) => {
+	const alphaAfterMovingBetaTeamThere = (betaStartTime: Temporal.Instant) => {
 		const data = Engine.create({
 			type: "round_robin",
 			seeding: [1, 2, 3, 4],
@@ -920,9 +923,19 @@ describe("follow-up bracket check-in shared between brackets", () => {
 				teams: [1, 2, 3, 4].map((teamId) =>
 					tournamentCtxTeam(teamId, {
 						checkIns: [
-							{ checkedInAt: 1, bracketIdx: null, isCheckOut: 0 },
+							{
+								checkedInAt: databaseTimestampToInstant(1),
+								bracketIdx: null,
+								isCheckOut: 0,
+							},
 							...(teamId === betaTeamId
-								? [{ checkedInAt: 2, bracketIdx: 2, isCheckOut: 0 as const }]
+								? [
+										{
+											checkedInAt: databaseTimestampToInstant(2),
+											bracketIdx: 2,
+											isCheckOut: 0 as const,
+										},
+									]
 								: []),
 						],
 					}),
@@ -949,7 +962,7 @@ describe("follow-up bracket check-in shared between brackets", () => {
 
 	test("requires a new check-in from a team moved to a bracket starting at a different time", () => {
 		const { alpha, betaTeamId } = alphaAfterMovingBetaTeamThere(
-			DAY_2_START + 3600,
+			DAY_2_START.add({ hours: 1 }),
 		);
 
 		expect(alpha.previewSeeding).not.toContain(betaTeamId);
@@ -981,9 +994,7 @@ describe("follow-up bracket preview before its check-in opens", () => {
 							name: "Finals",
 							type: "single_elimination",
 							requiresCheckIn: true,
-							startTime: dateToDatabaseTimestamp(
-								addMinutes(new Date(), minutes),
-							),
+							startTime: Temporal.Now.instant().add({ minutes }),
 							settings: {},
 							sources: [{ bracketIdx: 0, placements: [1, 2, 3] }],
 						},
@@ -992,9 +1003,19 @@ describe("follow-up bracket preview before its check-in opens", () => {
 				teams: [1, 2, 3, 4].map((teamId) =>
 					tournamentCtxTeam(teamId, {
 						checkIns: [
-							{ checkedInAt: 1, bracketIdx: null, isCheckOut: 0 },
+							{
+								checkedInAt: databaseTimestampToInstant(1),
+								bracketIdx: null,
+								isCheckOut: 0,
+							},
 							...(teamId === 1
-								? [{ checkedInAt: 2, bracketIdx: 1, isCheckOut: 0 as const }]
+								? [
+										{
+											checkedInAt: databaseTimestampToInstant(2),
+											bracketIdx: 1,
+											isCheckOut: 0 as const,
+										},
+									]
 								: []),
 						],
 					}),
@@ -1042,7 +1063,7 @@ describe("canCheckInToBracket", () => {
 
 		return testTournament({
 			ctx: {
-				startsAt: dateToDatabaseTimestamp(addMinutes(new Date(), minutes)),
+				startsAt: Temporal.Now.instant().add({ minutes }),
 				settings: {
 					bracketProgression: [division("Division 1"), division("Division 2")],
 				},
@@ -1136,7 +1157,7 @@ describe("teamById division seeds", () => {
 					tournamentCtxTeam(5, {
 						seed: null,
 						startingBracketIdx: null,
-						createdAt: 5,
+						createdAt: databaseTimestampToInstant(5),
 					}),
 					tournamentCtxTeam(1, { seed: 1, startingBracketIdx: 0 }),
 					tournamentCtxTeam(2, { seed: 2, startingBracketIdx: 0 }),
@@ -1354,8 +1375,8 @@ describe("Follow-up bracket teams after a drop out moved the standings", () => {
 });
 
 describe("canAddNewSubPostAsOrganizer", () => {
-	const startsInAnHour = dateToDatabaseTimestamp(addMinutes(new Date(), 60));
-	const anHourAgo = dateToDatabaseTimestamp(addMinutes(new Date(), -60));
+	const startsInAnHour = Temporal.Now.instant().add({ hours: 1 });
+	const anHourAgo = Temporal.Now.instant().subtract({ hours: 1 });
 	const settings = { bracketProgression: progressions.singleElimination };
 
 	const playedFinal = () => {

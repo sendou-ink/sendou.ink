@@ -4,11 +4,10 @@ import { db } from "~/db/sql";
 import type { TablesInsertable } from "~/db/tables";
 import * as PlusSuggestionRepository from "~/features/plus-suggestions/PlusSuggestionRepository.server";
 import {
-	type MonthYear,
 	nextNonCompletedVoting,
-	rangeToMonthYear,
+	votingMonthColumns,
+	votingMonthOf,
 } from "~/features/plus-voting/core";
-import { databaseTimestampNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { type CommonUser, commonUserSelect } from "~/utils/kysely.server";
 import type { Unwrapped } from "~/utils/types";
@@ -19,7 +18,7 @@ export async function findAllPlusTiersFromLatestVoting() {
 	const latestVoting = await db
 		.selectFrom("PlusVote")
 		.select(["PlusVote.year", "PlusVote.month"])
-		.where("PlusVote.becomesValidAt", "<", databaseTimestampNow())
+		.where("PlusVote.becomesValidAt", "<", Temporal.Now.instant())
 		.orderBy("PlusVote.year", "desc")
 		.orderBy("PlusVote.month", "desc")
 		.limit(1)
@@ -43,8 +42,10 @@ export async function findAllPlusTiersFromLatestVoting() {
 	return PlusVoting.computeFreshPlusTiers(withPassed);
 }
 
-export type ResultsByMonthYearItem = Unwrapped<typeof findResultsByMonthYear>;
-export async function findResultsByMonthYear(args: MonthYear) {
+export type ResultsByMonthItem = Unwrapped<typeof findResultsByMonth>;
+export async function findResultsByMonth(votingMonth: Temporal.PlainYearMonth) {
+	const { month, year } = votingMonthColumns(votingMonth);
+
 	const rows = await db
 		.selectFrom("PlusVotingResult")
 		.innerJoin("User", "PlusVotingResult.votedId", "User.id")
@@ -55,8 +56,8 @@ export async function findResultsByMonthYear(args: MonthYear) {
 			"PlusVotingResult.score",
 			"PlusVotingResult.votedId",
 		])
-		.where("PlusVotingResult.month", "=", args.month)
-		.where("PlusVotingResult.year", "=", args.year)
+		.where("PlusVotingResult.month", "=", month)
+		.where("PlusVotingResult.year", "=", year)
 		.orderBy(sql`"User"."username" collate nocase`, "asc")
 		.execute();
 
@@ -91,11 +92,11 @@ export async function findAllUsersForVoting(loggedInUser: {
 		.where("PlusTier.tier", "=", loggedInUser.plusTier)
 		.execute();
 
-	const votingRange = nextNonCompletedVoting(new Date());
+	const votingRange = nextNonCompletedVoting();
 	invariant(votingRange, "No next voting found");
 
 	const suggestedUsers = await PlusSuggestionRepository.findAllByMonth({
-		...rangeToMonthYear(votingRange),
+		votingMonth: votingMonthOf(votingRange),
 		tier: loggedInUser.plusTier,
 	});
 
@@ -123,44 +124,53 @@ export async function findAllUsersForVoting(loggedInUser: {
 	return R.shuffle(result.filter(({ user }) => user.id !== loggedInUser.id));
 }
 
-export async function hasVoted(args: {
+export async function hasVoted({
+	authorId,
+	votingMonth,
+}: {
 	authorId: number;
-	month: number;
-	year: number;
+	votingMonth: Temporal.PlainYearMonth;
 }) {
+	const { month, year } = votingMonthColumns(votingMonth);
+
 	const rows = await db
 		.selectFrom("PlusVote")
 		.select(({ eb }) => eb.lit(1).as("one"))
-		.where("PlusVote.authorId", "=", args.authorId)
-		.where("PlusVote.month", "=", args.month)
-		.where("PlusVote.year", "=", args.year)
+		.where("PlusVote.authorId", "=", authorId)
+		.where("PlusVote.month", "=", month)
+		.where("PlusVote.year", "=", year)
 		.execute();
 
 	return rows.length > 0;
 }
 
-export type UpsertManyPlusVotesArgs = Pick<
-	TablesInsertable["PlusVote"],
-	| "month"
-	| "year"
-	| "tier"
-	| "authorId"
-	| "votedId"
-	| "score"
-	| "becomesValidAt"
->[];
+export type UpsertManyPlusVotesArgs = Array<
+	Pick<
+		TablesInsertable["PlusVote"],
+		"tier" | "authorId" | "votedId" | "score" | "becomesValidAt"
+	> & { votingMonth: Temporal.PlainYearMonth }
+>;
 export function upsertMany(votes: UpsertManyPlusVotesArgs) {
 	const firstVote = votes[0];
+	const { month, year } = votingMonthColumns(firstVote.votingMonth);
 
 	return db.transaction().execute(async (trx) => {
 		await trx
 			.deleteFrom("PlusVote")
 			.where("PlusVote.authorId", "=", firstVote.authorId)
-			.where("PlusVote.month", "=", firstVote.month)
-			.where("PlusVote.year", "=", firstVote.year)
+			.where("PlusVote.month", "=", month)
+			.where("PlusVote.year", "=", year)
 			.execute();
 
-		await trx.insertInto("PlusVote").values(votes).execute();
+		await trx
+			.insertInto("PlusVote")
+			.values(
+				votes.map(({ votingMonth, ...vote }) => ({
+					...vote,
+					...votingMonthColumns(votingMonth),
+				})),
+			)
+			.execute();
 	});
 }
 

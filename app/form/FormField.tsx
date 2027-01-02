@@ -14,11 +14,7 @@ import type {
 	StageId,
 	SubWeaponId,
 } from "~/modules/in-game-lists/types";
-import {
-	dayMonthYearToPlainDate,
-	plainDateToDayMonthYear,
-} from "~/utils/dates";
-import type { AnySyncSchema, DayMonthYear } from "~/utils/schema";
+import type { AnySyncSchema } from "~/utils/schema";
 import { formRegistry } from "./fields";
 import { AddressSearchFormField } from "./fields/AddressSearchFormField";
 import { ArrayFormField } from "./fields/ArrayFormField";
@@ -398,16 +394,10 @@ const FIELD_CONTROLS: {
 		<DatetimeFormField
 			{...props.settings}
 			{...props.common}
-			onChange={(date: Temporal.PlainDate | undefined) =>
-				props.onChange(date ? plainDateToDayMonthYear(date) : undefined)
-			}
+			onChange={props.onChange}
 			disabled={props.isDisabled}
 			granularity="day"
-			value={
-				props.value
-					? dayMonthYearToPlainDate(props.value as DayMonthYear)
-					: undefined
-			}
+			value={props.value as Temporal.PlainDate | undefined}
 		/>
 	),
 	"time-range": (props) => (

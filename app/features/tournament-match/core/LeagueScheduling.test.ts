@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
+import { databaseTimestampToInstant } from "~/utils/dates";
 import * as LeagueScheduling from "./LeagueScheduling";
 
 const HOUR = 60 * 60;
 const DAY = 24 * HOUR;
 /** Monday 2027-01-25 00:00 UTC; any fixed point works. */
-const PLAYABLE_AT = 1_800_000_000;
+const PLAYABLE_AT = databaseTimestampToInstant(1_800_000_000);
 
 describe("LeagueScheduling.phase", () => {
 	const base = {
@@ -33,37 +34,50 @@ describe("LeagueScheduling.phase", () => {
 		},
 		{
 			why: "more than a day before playable",
-			args: { ...base, now: PLAYABLE_AT - DAY - 1 },
+			args: { ...base, now: PLAYABLE_AT.subtract({ seconds: DAY + 1 }) },
 			expected: "NOT_OPEN",
 		},
 		{
 			why: "a day before playable",
-			args: { ...base, now: PLAYABLE_AT - DAY },
+			args: { ...base, now: PLAYABLE_AT.subtract({ seconds: DAY }) },
 			expected: "UNSCHEDULED",
 		},
 		{
 			why: "playable and no time",
-			args: { ...base, now: PLAYABLE_AT + HOUR },
+			args: { ...base, now: PLAYABLE_AT.add({ seconds: HOUR }) },
 			expected: "UNSCHEDULED",
 		},
 		{
 			why: "no playable time at all",
-			args: { ...base, isPlayableAt: null, now: 0 },
+			args: { ...base, isPlayableAt: null, now: databaseTimestampToInstant(0) },
 			expected: "UNSCHEDULED",
 		},
 		{
 			why: "time agreed before the round is playable",
-			args: { ...base, scheduledAt: PLAYABLE_AT + HOUR, now: PLAYABLE_AT - 1 },
+			args: {
+				...base,
+				scheduledAt: PLAYABLE_AT.add({ seconds: HOUR }),
+				now: PLAYABLE_AT.subtract({ seconds: 1 }),
+			},
 			expected: "SCHEDULED_LOCKED",
 		},
 		{
 			why: "time agreed and the round is playable",
-			args: { ...base, scheduledAt: PLAYABLE_AT + HOUR, now: PLAYABLE_AT },
+			args: {
+				...base,
+				scheduledAt: PLAYABLE_AT.add({ seconds: HOUR }),
+				now: PLAYABLE_AT,
+			},
 			expected: "SCHEDULED",
 		},
 		{
 			why: "time agreed and no playable time",
-			args: { ...base, isPlayableAt: null, scheduledAt: PLAYABLE_AT, now: 0 },
+			args: {
+				...base,
+				isPlayableAt: null,
+				scheduledAt: PLAYABLE_AT,
+				now: databaseTimestampToInstant(0),
+			},
 			expected: "SCHEDULED",
 		},
 	])("$why -> $expected", ({ args, expected }) => {
@@ -111,13 +125,17 @@ describe("LeagueScheduling.phaseOfMatch", () => {
 		},
 		{
 			why: "round not open yet",
-			args: { match, hasScheduling: true, now: PLAYABLE_AT - DAY - 1 },
+			args: {
+				match,
+				hasScheduling: true,
+				now: PLAYABLE_AT.subtract({ seconds: DAY + 1 }),
+			},
 			expected: "NOT_OPEN",
 		},
 		{
 			why: "time agreed",
 			args: {
-				match: { ...match, scheduledAt: PLAYABLE_AT + HOUR },
+				match: { ...match, scheduledAt: PLAYABLE_AT.add({ seconds: HOUR }) },
 				hasScheduling: true,
 				now: PLAYABLE_AT,
 			},
@@ -154,11 +172,13 @@ describe("LeagueScheduling.isBoardOpen", () => {
 
 describe("LeagueScheduling.opensAt", () => {
 	test("a day before the round is playable", () => {
-		expect(LeagueScheduling.opensAt(PLAYABLE_AT)).toBe(PLAYABLE_AT - DAY);
+		expect(LeagueScheduling.opensAt(PLAYABLE_AT)).toEqual(
+			PLAYABLE_AT.subtract({ seconds: DAY }),
+		);
 	});
 
 	test("right away without a playable time", () => {
-		expect(LeagueScheduling.opensAt(null)).toBe(0);
+		expect(LeagueScheduling.opensAt(null)).toBeNull();
 	});
 });
 
@@ -168,7 +188,7 @@ describe("LeagueScheduling.playableAtFromDate", () => {
 			LeagueScheduling.playableAtFromDate(
 				Temporal.PlainDate.from("2027-01-25"),
 			),
-		).toBe(Date.UTC(2027, 0, 24, 10) / 1000);
+		).toEqual(Temporal.Instant.from("2027-01-24T10:00Z"));
 	});
 });
 
@@ -198,7 +218,10 @@ describe("LeagueScheduling.playableAtsAreAscending", () => {
 	])("$why", ({ playableAts, expected }) => {
 		expect(
 			LeagueScheduling.playableAtsAreAscending(
-				playableAts.map((isPlayableAt) => ({ section: null, isPlayableAt })),
+				playableAts.map((day) => ({
+					section: null,
+					isPlayableAt: day ? databaseTimestampToInstant(day) : null,
+				})),
 			),
 		).toBe(expected);
 	});
@@ -206,8 +229,11 @@ describe("LeagueScheduling.playableAtsAreAscending", () => {
 	test("compares rounds only within their section", () => {
 		expect(
 			LeagueScheduling.playableAtsAreAscending([
-				{ section: "winners", isPlayableAt: 2 * DAY },
-				{ section: "losers", isPlayableAt: DAY },
+				{
+					section: "winners",
+					isPlayableAt: databaseTimestampToInstant(2 * DAY),
+				},
+				{ section: "losers", isPlayableAt: databaseTimestampToInstant(DAY) },
 			]),
 		).toBe(true);
 	});
@@ -217,7 +243,7 @@ describe("LeagueScheduling.validateProposals", () => {
 	const base = {
 		phase: "UNSCHEDULED" as const,
 		isPlayableAt: PLAYABLE_AT,
-		now: PLAYABLE_AT - HOUR,
+		now: PLAYABLE_AT.subtract({ seconds: HOUR }),
 		existingProposedAts: [],
 		setByOrganizer: false,
 	};
@@ -225,7 +251,7 @@ describe("LeagueScheduling.validateProposals", () => {
 	test.each([
 		{
 			why: "valid candidate after playable",
-			args: { ...base, proposedAts: [PLAYABLE_AT + HOUR] },
+			args: { ...base, proposedAts: [PLAYABLE_AT.add({ seconds: HOUR })] },
 			expected: null,
 		},
 		{
@@ -259,7 +285,7 @@ describe("LeagueScheduling.validateProposals", () => {
 		},
 		{
 			why: "candidate before playable",
-			args: { ...base, proposedAts: [PLAYABLE_AT - 1] },
+			args: { ...base, proposedAts: [PLAYABLE_AT.subtract({ seconds: 1 })] },
 			expected: "BEFORE_PLAYABLE",
 		},
 		{
@@ -268,13 +294,19 @@ describe("LeagueScheduling.validateProposals", () => {
 				...base,
 				isPlayableAt: null,
 				now: PLAYABLE_AT,
-				proposedAts: [PLAYABLE_AT - 1],
+				proposedAts: [PLAYABLE_AT.subtract({ seconds: 1 })],
 			},
 			expected: "IN_PAST",
 		},
 		{
 			why: "one bad candidate spoils the batch",
-			args: { ...base, proposedAts: [PLAYABLE_AT + HOUR, PLAYABLE_AT - 1] },
+			args: {
+				...base,
+				proposedAts: [
+					PLAYABLE_AT.add({ seconds: HOUR }),
+					PLAYABLE_AT.subtract({ seconds: 1 }),
+				],
+			},
 			expected: "BEFORE_PLAYABLE",
 		},
 		{
@@ -287,7 +319,7 @@ describe("LeagueScheduling.validateProposals", () => {
 							LeagueScheduling.LEAGUE_SCHEDULING.MAX_OPEN_PROPOSALS_PER_TEAM +
 							1,
 					},
-					(_, i) => PLAYABLE_AT + (i + 1) * HOUR,
+					(_, i) => PLAYABLE_AT.add({ seconds: (i + 1) * HOUR }),
 				),
 			},
 			expected: "TOO_MANY",
@@ -301,7 +333,7 @@ describe("LeagueScheduling.validateProposals", () => {
 						length:
 							LeagueScheduling.LEAGUE_SCHEDULING.MAX_OPEN_PROPOSALS_PER_TEAM,
 					},
-					(_, i) => PLAYABLE_AT + (i + 1) * HOUR,
+					(_, i) => PLAYABLE_AT.add({ seconds: (i + 1) * HOUR }),
 				),
 			},
 			expected: null,
@@ -310,9 +342,9 @@ describe("LeagueScheduling.validateProposals", () => {
 			why: "keeping a candidate that has since passed",
 			args: {
 				...base,
-				now: PLAYABLE_AT + HOUR,
+				now: PLAYABLE_AT.add({ seconds: HOUR }),
 				existingProposedAts: [PLAYABLE_AT],
-				proposedAts: [PLAYABLE_AT, PLAYABLE_AT + 2 * HOUR],
+				proposedAts: [PLAYABLE_AT, PLAYABLE_AT.add({ seconds: 2 * HOUR })],
 			},
 			expected: null,
 		},
@@ -336,7 +368,7 @@ describe("LeagueScheduling.isAcceptableProposal", () => {
 		).toBe(false);
 		expect(
 			LeagueScheduling.isAcceptableProposal({
-				proposedAt: PLAYABLE_AT + 1,
+				proposedAt: PLAYABLE_AT.add({ seconds: 1 }),
 				now: PLAYABLE_AT,
 			}),
 		).toBe(true);
@@ -378,13 +410,13 @@ describe("LeagueScheduling.shouldAnnounceProposals", () => {
 		{
 			why: "own team announced moments ago",
 			latestMessage: ownAnnouncement,
-			now: PLAYABLE_AT + 60,
+			now: PLAYABLE_AT.add({ seconds: 60 }),
 			expected: false,
 		},
 		{
 			why: "own team's announcement is an hour old",
 			latestMessage: ownAnnouncement,
-			now: PLAYABLE_AT + HOUR,
+			now: PLAYABLE_AT.add({ seconds: HOUR }),
 			expected: true,
 		},
 	])("$why -> $expected", ({ latestMessage, now, expected }) => {
@@ -399,14 +431,30 @@ describe("LeagueScheduling.shouldAnnounceProposals", () => {
 });
 
 describe("LeagueScheduling.isLive", () => {
-	const scheduledAt = PLAYABLE_AT + 20 * HOUR;
+	const scheduledAt = PLAYABLE_AT.add({ seconds: 20 * HOUR });
 
 	test.each([
-		{ why: "31 minutes before", now: scheduledAt - 31 * 60, expected: false },
-		{ why: "30 minutes before", now: scheduledAt - 30 * 60, expected: true },
+		{
+			why: "31 minutes before",
+			now: scheduledAt.subtract({ seconds: 31 * 60 }),
+			expected: false,
+		},
+		{
+			why: "30 minutes before",
+			now: scheduledAt.subtract({ seconds: 30 * 60 }),
+			expected: true,
+		},
 		{ why: "at the time", now: scheduledAt, expected: true },
-		{ why: "59 minutes after", now: scheduledAt + 59 * 60, expected: true },
-		{ why: "an hour after", now: scheduledAt + HOUR, expected: false },
+		{
+			why: "59 minutes after",
+			now: scheduledAt.add({ seconds: 59 * 60 }),
+			expected: true,
+		},
+		{
+			why: "an hour after",
+			now: scheduledAt.add({ seconds: HOUR }),
+			expected: false,
+		},
 	])("$why -> $expected", ({ now, expected }) => {
 		expect(
 			LeagueScheduling.isLive({ scheduledAt, hasWinner: false, now }),
@@ -428,21 +476,27 @@ describe("LeagueScheduling.availabilityWindow", () => {
 	test("from playable to the next round while the round is ahead", () => {
 		expect(
 			LeagueScheduling.availabilityWindow({
-				now: PLAYABLE_AT - HOUR,
+				now: PLAYABLE_AT.subtract({ seconds: HOUR }),
 				isPlayableAt: PLAYABLE_AT,
-				nextIsPlayableAt: PLAYABLE_AT + 7 * DAY,
+				nextIsPlayableAt: PLAYABLE_AT.add({ seconds: 7 * DAY }),
 			}),
-		).toEqual({ startsAt: PLAYABLE_AT, endsAt: PLAYABLE_AT + 7 * DAY });
+		).toEqual({
+			startsAt: PLAYABLE_AT,
+			endsAt: PLAYABLE_AT.add({ seconds: 7 * DAY }),
+		});
 	});
 
 	test("from now once the round is playable", () => {
 		expect(
 			LeagueScheduling.availabilityWindow({
-				now: PLAYABLE_AT + DAY,
+				now: PLAYABLE_AT.add({ seconds: DAY }),
 				isPlayableAt: PLAYABLE_AT,
-				nextIsPlayableAt: PLAYABLE_AT + 7 * DAY,
+				nextIsPlayableAt: PLAYABLE_AT.add({ seconds: 7 * DAY }),
 			}),
-		).toEqual({ startsAt: PLAYABLE_AT + DAY, endsAt: PLAYABLE_AT + 7 * DAY });
+		).toEqual({
+			startsAt: PLAYABLE_AT.add({ seconds: DAY }),
+			endsAt: PLAYABLE_AT.add({ seconds: 7 * DAY }),
+		});
 	});
 
 	test("a week without a next round", () => {
@@ -452,19 +506,22 @@ describe("LeagueScheduling.availabilityWindow", () => {
 				isPlayableAt: PLAYABLE_AT,
 				nextIsPlayableAt: null,
 			}),
-		).toEqual({ startsAt: PLAYABLE_AT, endsAt: PLAYABLE_AT + 7 * DAY });
+		).toEqual({
+			startsAt: PLAYABLE_AT,
+			endsAt: PLAYABLE_AT.add({ seconds: 7 * DAY }),
+		});
 	});
 
 	test("a week when the next round already opened", () => {
 		expect(
 			LeagueScheduling.availabilityWindow({
-				now: PLAYABLE_AT + 8 * DAY,
+				now: PLAYABLE_AT.add({ seconds: 8 * DAY }),
 				isPlayableAt: PLAYABLE_AT,
-				nextIsPlayableAt: PLAYABLE_AT + 7 * DAY,
+				nextIsPlayableAt: PLAYABLE_AT.add({ seconds: 7 * DAY }),
 			}),
 		).toEqual({
-			startsAt: PLAYABLE_AT + 8 * DAY,
-			endsAt: PLAYABLE_AT + 15 * DAY,
+			startsAt: PLAYABLE_AT.add({ seconds: 8 * DAY }),
+			endsAt: PLAYABLE_AT.add({ seconds: 15 * DAY }),
 		});
 	});
 
@@ -475,6 +532,9 @@ describe("LeagueScheduling.availabilityWindow", () => {
 				isPlayableAt: null,
 				nextIsPlayableAt: null,
 			}),
-		).toEqual({ startsAt: PLAYABLE_AT, endsAt: PLAYABLE_AT + 7 * DAY });
+		).toEqual({
+			startsAt: PLAYABLE_AT,
+			endsAt: PLAYABLE_AT.add({ seconds: 7 * DAY }),
+		});
 	});
 });

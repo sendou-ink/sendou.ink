@@ -20,7 +20,6 @@ import * as PickBan from "~/features/tournament-bracket/core/PickBan";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentTeamToActiveRosterUserIds } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
 import { tournamentTeamPage } from "~/utils/urls";
 import * as queries from "../api/tournament-match-queries";
 import {
@@ -306,7 +305,7 @@ function resolveTimelineMaps(
 		return {
 			stageId: result.stageId,
 			mode: result.mode,
-			timestamp: databaseTimestampToJavascriptTimestamp(result.createdAt),
+			timestamp: result.createdAt,
 			winner: alphaIsWinner ? ("ALPHA" as const) : ("BRAVO" as const),
 			rosters: {
 				alpha: alphaRoster,

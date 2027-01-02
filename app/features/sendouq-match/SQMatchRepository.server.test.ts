@@ -17,7 +17,12 @@ import {
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import type { TournamentSummary } from "~/features/tournament-bracket/core/summarizer.server";
-import { dateToDatabaseTimestamp, dateToYYYYMMDD } from "~/utils/dates";
+import {
+	databaseTimestampToInstant,
+	dateToDatabaseTimestamp,
+	dateToYYYYMMDD,
+	daysAgo,
+} from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { withUserId } from "~/utils/Test";
 import * as GroupMatchContinueVoteRepository from "./GroupMatchContinueVoteRepository.server";
@@ -29,7 +34,7 @@ const setupMatch = async ({
 	isMatchmade,
 	...options
 }: {
-	createdAt?: Date;
+	createdAt?: Date | Temporal.Instant;
 	isMatchmade?: boolean;
 	isReported?: boolean;
 } = {}) => {
@@ -213,7 +218,9 @@ describe("lockMatchWithoutSkillChange", () => {
 			await SQMatchRepository.lockMatchWithoutSkillChange(match);
 
 			const skills = await fetchSkills(match.id);
-			expect(skills[0].createdAt).toBe(dateToDatabaseTimestamp(new Date()));
+			expect(skills[0].createdAt).toEqual(
+				databaseTimestampToInstant(dateToDatabaseTimestamp(new Date())),
+			);
 		} finally {
 			vi.useRealTimers();
 		}
@@ -556,7 +563,7 @@ describe("finalizeMatch", () => {
 		const matchSeason = Seasons.previous(reportingSeason.starts)!;
 
 		const setup = await setupMatch({
-			createdAt: sub(matchSeason.ends, { hours: 1 }),
+			createdAt: matchSeason.ends.subtract({ hours: 1 }),
 		});
 
 		const confirmation = await playOutMatch(setup);
@@ -738,7 +745,7 @@ describe("reportMapWinner confirmation", () => {
 				const decidingMap = maps.findLast((m) => m.winnerGroupId !== null);
 				invariant(decidingMap?.reportedAt, "No deciding map reported");
 
-				return decidingMap.reportedAt;
+				return decidingMap.reportedAt.epochMilliseconds;
 			};
 
 			const reportedCount = await reportSweep();
@@ -824,7 +831,7 @@ describe("undoMatchReport", () => {
 describe("findTopCancelNominatedUsers", () => {
 	test("ranks the season's nominated users by finalized cancels with their latest reason", async () => {
 		const season = Seasons.currentOrPrevious()!;
-		const matchDate = add(season.starts, { days: 1 });
+		const matchDate = season.starts.add({ hours: 24 });
 
 		const first = await setupMatch({ createdAt: matchDate });
 		const mostNominatedId = first.bravoMembers[0].id;
@@ -891,12 +898,12 @@ describe("findTopCancelNominatedUsers", () => {
 	});
 	test("leaves out matches of other seasons and ranks equal counts by the newer report", async () => {
 		const season = Seasons.currentOrPrevious()!;
-		const inSeason = add(season.starts, { days: 1 });
+		const inSeason = season.starts.add({ hours: 24 });
 
 		const olderInSeason = await setupMatch({ createdAt: inSeason });
 		const [earlierNominatedId, laterNominatedId, otherSeasonOnlyId] =
 			olderInSeason.bravoMembers.map((member) => member.id);
-		const sameRosterMatch = (createdAt: Date) =>
+		const sameRosterMatch = (createdAt: Temporal.Instant) =>
 			SQMatchFactory.create(
 				{
 					alphaUserIds: olderInSeason.alphaMembers.map((member) => member.id),
@@ -915,7 +922,7 @@ describe("findTopCancelNominatedUsers", () => {
 		await cancelMatchViaBothTeams(
 			{
 				...olderInSeason,
-				match: await sameRosterMatch(sub(season.starts, { days: 1 })),
+				match: await sameRosterMatch(season.starts.subtract({ hours: 24 })),
 			},
 			{ nominatedUserIds: [earlierNominatedId, otherSeasonOnlyId] },
 		);
@@ -1008,7 +1015,7 @@ describe("findRecentFinalizedCancels", () => {
 		await cancelMatchViaBothTeams(recent, { nominatedUserIds: [] });
 
 		const cancels = await SQMatchRepository.findRecentFinalizedCancels({
-			since: sub(new Date(), { days: 1 }),
+			since: daysAgo(1),
 		});
 
 		expect(cancels.map((cancel) => cancel.id)).toEqual([recent.match.id]);
@@ -1025,7 +1032,7 @@ describe("findRecentFinalizedCancels", () => {
 		});
 
 		const cancels = await SQMatchRepository.findRecentFinalizedCancels({
-			since: sub(new Date(), { days: 1 }),
+			since: daysAgo(1),
 		});
 
 		expect(cancels.map((cancel) => cancel.id)).toEqual([setup.match.id]);
@@ -1040,7 +1047,7 @@ describe("findRecentFinalizedCancels", () => {
 describe("findSeasonCanceledMatchesByUserId", () => {
 	test("includes both teams' cancel reports with nominated players", async () => {
 		const season = Seasons.currentOrPrevious()!;
-		const matchDate = add(season.starts, { days: 1 });
+		const matchDate = season.starts.add({ hours: 24 });
 
 		const setup = await setupMatch({ createdAt: matchDate });
 		await cancelMatchViaBothTeams(setup, {

@@ -2,7 +2,7 @@ import * as v from "valibot";
 import * as PlusSuggestionRepository from "~/features/plus-suggestions/PlusSuggestionRepository.server";
 import {
 	nextNonCompletedVoting,
-	rangeToMonthYear,
+	votingMonthOf,
 } from "~/features/plus-voting/core";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { superRefineAsync } from "~/utils/schema";
@@ -24,12 +24,12 @@ export const newSuggestionFormSchemaServer = v.pipeAsync(
 			return;
 		}
 
-		const voting = nextNonCompletedVoting(new Date());
+		const voting = nextNonCompletedVoting();
 		if (!voting) return;
 
-		const votingMonthYear = rangeToMonthYear(voting);
-		const suggestions =
-			await PlusSuggestionRepository.findAllByMonth(votingMonthYear);
+		const suggestions = await PlusSuggestionRepository.findAllByMonth({
+			votingMonth: votingMonthOf(voting),
+		});
 
 		const alreadySuggested = suggestions.some(
 			(s) => s.suggested.id === suggested.id && s.tier === targetPlusTier,

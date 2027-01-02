@@ -1,4 +1,3 @@
-import { sub } from "date-fns";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { chatRoomChannel } from "~/features/events/events-types";
 import * as Seasons from "~/features/mmr/core/Seasons";
@@ -15,7 +14,9 @@ export const ResolveStaleSQMatchesRoutine = new Routine({
 	func: async () => {
 		const staleMatches =
 			await SQMatchRepository.findUnfinishedMatchesCreatedBefore(
-				sub(new Date(), { hours: RESOLVE_UNFINISHED_AFTER_HOURS }),
+				Temporal.Now.instant().subtract({
+					hours: RESOLVE_UNFINISHED_AFTER_HOURS,
+				}),
 			);
 		if (staleMatches.length === 0) return;
 

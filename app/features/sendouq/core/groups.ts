@@ -1,5 +1,5 @@
 import type { Tables } from "~/db/tables";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { isPast } from "~/utils/dates";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import type { GroupExpiryStatus } from "../q-types";
 
@@ -8,7 +8,7 @@ const GROUP_EXPIRES_IN_MS =
 	process.env.NODE_ENV === "development" || IS_E2E_TEST_RUN
 		? 1_000_000_000
 		: 30 * 60 * 1000;
-const GROUP_EXPIRING_SOON_IN_MS = 10 * 60 * 1000;
+const GROUP_EXPIRING_SOON_MINUTES = 10;
 
 /** Whose settings two morphing groups keep: the bigger group's, or at equal size ours (the liked group's). */
 export function groupAfterMorph<Group extends { members: unknown[] }>({
@@ -38,24 +38,20 @@ export function canSuggest(group: { members: unknown[] }) {
 }
 
 /** When the group falls out of the looking pool unless an action refreshes it. */
-export function groupExpiresAt(latestActionAt: number) {
-	return new Date(
-		databaseTimestampToDate(latestActionAt).getTime() + GROUP_EXPIRES_IN_MS,
-	);
+export function groupExpiresAt(latestActionAt: Temporal.Instant) {
+	return latestActionAt.add({ milliseconds: GROUP_EXPIRES_IN_MS });
 }
 
 export function groupExpiryStatus(
-	latestActionAt: number,
+	latestActionAt: Temporal.Instant,
 ): GroupExpiryStatus | null {
-	const expiresAt = groupExpiresAt(latestActionAt).getTime();
+	const expiresAt = groupExpiresAt(latestActionAt);
 
-	const now = Date.now();
-
-	if (now > expiresAt) {
+	if (isPast(expiresAt)) {
 		return "EXPIRED";
 	}
 
-	if (now + GROUP_EXPIRING_SOON_IN_MS > expiresAt) {
+	if (isPast(expiresAt.subtract({ minutes: GROUP_EXPIRING_SOON_MINUTES }))) {
 		return "EXPIRING_SOON";
 	}
 

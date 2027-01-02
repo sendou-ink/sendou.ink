@@ -3,7 +3,7 @@ import type { ParsedBracket } from "./Progression";
 
 interface CheckInRow {
 	bracketIdx: number | null;
-	checkedInAt: number;
+	checkedInAt: Temporal.Instant;
 	isCheckOut: number;
 }
 
@@ -20,10 +20,11 @@ export function sharedBracketIdxs(
 	progression: ParsedBracket[],
 ): number[] {
 	const bracket = progression[bracketIdx];
-	if (!bracket.startTime) return [bracketIdx];
+	const { startTime } = bracket;
+	if (!startTime) return [bracketIdx];
 
 	return progression.flatMap((candidate, candidateIdx) =>
-		candidate.requiresCheckIn && candidate.startTime === bracket.startTime
+		candidate.requiresCheckIn && candidate.startTime?.equals(startTime)
 			? [candidateIdx]
 			: [],
 	);
@@ -41,7 +42,7 @@ export function isCheckedInToBrackets(
 			(checkIn) =>
 				checkIn.bracketIdx !== null && bracketIdxs.includes(checkIn.bracketIdx),
 		),
-		[(checkIn) => checkIn.checkedInAt, "desc"],
+		[(checkIn) => checkIn.checkedInAt.epochMilliseconds, "desc"],
 	);
 
 	return Boolean(latest && !latest.isCheckOut);

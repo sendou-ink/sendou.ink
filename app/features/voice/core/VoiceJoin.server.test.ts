@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as Bans from "~/features/ban/core/Bans.server";
 import type { ResolvedRoom } from "~/features/chat/ChatRoomResolver.server";
-import { databaseTimestampNow } from "~/utils/dates";
 import * as VoiceRepository from "../VoiceRepository.server";
 import * as VoiceAvailability from "./VoiceAvailability.server";
 import * as VoiceJoin from "./VoiceJoin.server";
@@ -131,7 +130,7 @@ function room(overrides: Partial<ResolvedRoom> = {}): ResolvedRoom {
 			POST: [PLAYER_ID, TEAMMATE_ID],
 			OBSERVE: [],
 		},
-		expiresAt: databaseTimestampNow() + 3600,
+		expiresAt: Temporal.Now.instant().add({ hours: 1 }),
 		closedAt: null,
 		inactive: false,
 		isLookingForMembers: false,

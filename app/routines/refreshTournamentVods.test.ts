@@ -4,7 +4,7 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentMatchVodFactory from "~/db/seed/factories/TournamentMatchVodFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { databaseTimestampToInstant, daysAgo } from "~/utils/dates";
 import { RefreshTournamentVodsRoutine } from "./refreshTournamentVods";
 
 const { mockTwitchFetch } = vi.hoisted(() => ({
@@ -51,8 +51,8 @@ describe("RefreshTournamentVodsRoutine", () => {
 
 		const [vod] = await findAllVods();
 		expect(vod.viewCount).toBe(1234);
-		expect(vod.checkAfter).toBeGreaterThan(
-			dateToDatabaseTimestamp(addDays(new Date(), 1)) - 60,
+		expect(vod.checkAfter?.epochMilliseconds).toBeGreaterThan(
+			addDays(new Date(), 1).getTime() - 60_000,
 		);
 	});
 
@@ -72,7 +72,7 @@ describe("RefreshTournamentVodsRoutine", () => {
 		await RefreshTournamentVodsRoutine.run();
 
 		expect(await findAllVods()).toMatchObject([
-			{ platformVideoId: "video", checkAfter: 0 },
+			{ platformVideoId: "video", checkAfter: databaseTimestampToInstant(0) },
 		]);
 	});
 
@@ -127,7 +127,7 @@ describe("RefreshTournamentVodsRoutine", () => {
 		await TournamentMatchVodFactory.create({
 			matchId,
 			platformVideoId: "not-due",
-			checkAfter: dateToDatabaseTimestamp(addDays(new Date(), 3)),
+			checkAfter: daysAgo(-3),
 		});
 		await TournamentMatchVodFactory.create({
 			matchId,

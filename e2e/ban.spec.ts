@@ -1,6 +1,7 @@
-import { addDays, format, setHours, startOfHour, subDays } from "date-fns";
+import { addDays, format, setHours, startOfHour } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
+import { daysAgo } from "~/utils/dates";
 import { SUSPENDED_PAGE } from "~/utils/urls";
 import type { Factories } from "./helpers/factories";
 import { expect, impersonate, navigate, test } from "./helpers/playwright";
@@ -61,7 +62,7 @@ test.describe("Ban", () => {
 			await impersonate(page, NZAP_TEST_ID);
 			await navigate({ page, url: "/builds" });
 
-			await banNZap(factories, { banned: 1 });
+			await banNZap(factories, { bannedUntil: null });
 			// has the server read the ban, the open page stays as it was
 			await impersonate(page, NZAP_TEST_ID);
 			await new BuildsPage(page).weaponLink(SPLATTERSHOT_ID).click();
@@ -74,7 +75,7 @@ test.describe("Ban", () => {
 			page,
 			factories,
 		}) => {
-			await banNZap(factories, { banned: subDays(new Date(), 1) });
+			await banNZap(factories, { bannedUntil: daysAgo(1) });
 
 			await impersonate(page, NZAP_TEST_ID);
 			await navigate({ page, url: "/" });
@@ -127,7 +128,7 @@ test.describe("Ban", () => {
 			page,
 			factories,
 		}) => {
-			await banNZap(factories, { banned: 1 });
+			await banNZap(factories, { bannedUntil: null });
 
 			await test.step("Sendou unbans N-ZAP from the admin page", async () => {
 				await impersonate(page, ADMIN_ID);
@@ -158,7 +159,7 @@ test.describe("Ban", () => {
 			page,
 			factories,
 		}) => {
-			await banNZap(factories, { banned: 1 });
+			await banNZap(factories, { bannedUntil: null });
 			const suspended = new SuspendedPage(page);
 			const postPage = new HelpdeskPostPage(page);
 			let postId = 0;
@@ -218,7 +219,7 @@ test.describe("Ban", () => {
 			page,
 			factories,
 		}) => {
-			await banNZap(factories, { banned: 1 });
+			await banNZap(factories, { bannedUntil: null });
 
 			await impersonate(page, ADMIN_ID);
 			const adminBan = new AdminBanPage(page);
@@ -298,9 +299,12 @@ test.describe("Ban", () => {
 	});
 });
 
-/** N-ZAP banned by Sendou for `BAN_REASON`, `banned` being `1` for a ban without an end or the date it ends. */
-function banNZap(factories: Factories, { banned }: { banned: 1 | Date }) {
+/** N-ZAP banned by Sendou for `BAN_REASON`, `bannedUntil` being `null` for a ban without an end. */
+function banNZap(
+	factories: Factories,
+	{ bannedUntil }: { bannedUntil: Temporal.Instant | null },
+) {
 	return factories.UserFactory.grant(NZAP_TEST_ID, {
-		ban: { banned, bannedReason: BAN_REASON, bannedByUserId: ADMIN_ID },
+		ban: { bannedUntil, bannedReason: BAN_REASON, bannedByUserId: ADMIN_ID },
 	});
 }

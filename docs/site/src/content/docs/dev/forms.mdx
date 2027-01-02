@@ -55,7 +55,7 @@ export const myFormSchema = v.object({
 | `checkboxGroupDynamic` | Checkboxes with runtime options | `label` |
 | `datetime` | Required date/time picker | `label` |
 | `datetimeOptional` | Optional date/time picker | `label` |
-| `dayMonthYear` | Date picker (day only) | `label` |
+| `plainDate` | Date picker (day only) | `label` |
 | `dualSelectOptional` | Two linked dropdowns | `fields` |
 | `timeRangeOptional` | Start/end time range | `label` |
 | `weaponPool` | Weapon selection pool | `label`, `maxCount` |
@@ -821,7 +821,7 @@ test("fills and submits form", async ({ page }) => {
 | `selectUser(name, userName)` | Search and select user |
 | `selectWeapons(name, weaponNames)` | Select weapons in weapon pool |
 | `setDateTime(name, date)` | Set datetime picker |
-| `setDate(name, date)` | Set date picker (`dayMonthYear`) |
+| `setDate(name, date)` | Set date picker (`plainDate`) |
 | `setImage(name, filePath)` | Upload a file into an image field and apply the crop dialog |
 | `submit()` | Click submit button |
 | `getLabel(name)` | Get translated label for field |

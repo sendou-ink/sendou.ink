@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { subDays } from "date-fns";
 import {
 	type ExpressionBuilder,
 	type Kysely,
@@ -15,7 +14,7 @@ import {
 	isLinkableLobby,
 	SCANNER_LOBBIES,
 } from "~/features/scanner/scanner-types";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { daysAgo } from "~/utils/dates";
 import {
 	isMemberOfMatch,
 	isOpponentOfMatch,
@@ -71,8 +70,7 @@ const GROUP_MATCH_WINDOW_AFTER_SECONDS = 5 * 60;
 
 type UserSince = {
 	userId: number;
-	/** database timestamp (seconds) */
-	since: number;
+	since: Temporal.Instant;
 };
 
 type UserAt = {
@@ -144,7 +142,7 @@ export function lobbyGamesPlayedByUserSince(params: UserSince) {
  * same event is still within the window and would scope an earlier set's games out of reach.
  */
 export async function tournamentActivityAt({ userId, at }: UserAt) {
-	const atSeconds = toDbTimestamp(at)!;
+	const time = toInstant(at);
 
 	const row = await db
 		.selectFrom("TournamentTeamMember")
@@ -163,11 +161,11 @@ export async function tournamentActivityAt({ userId, at }: UserAt) {
 		.where((eb) =>
 			eb.between(
 				"TournamentMatch.startedAt",
-				atSeconds - MATCH_WINDOW_BEFORE_SECONDS,
-				atSeconds + MATCH_WINDOW_AFTER_SECONDS,
+				time.subtract({ seconds: MATCH_WINDOW_BEFORE_SECONDS }),
+				time.add({ seconds: MATCH_WINDOW_AFTER_SECONDS }),
 			),
 		)
-		.orderBy(startedNearestBefore("TournamentMatch.startedAt", atSeconds))
+		.orderBy(startedNearestBefore("TournamentMatch.startedAt", time))
 		.executeTakeFirst();
 
 	return row
@@ -181,7 +179,7 @@ export async function tournamentActivityAt({ userId, at }: UserAt) {
  * a set still falls within the window.
  */
 export async function groupMatchIdAt({ userId, at }: UserAt) {
-	const atSeconds = toDbTimestamp(at)!;
+	const time = toInstant(at);
 
 	const row = await db
 		.selectFrom("GroupMatch")
@@ -198,12 +196,12 @@ export async function groupMatchIdAt({ userId, at }: UserAt) {
 		.where((eb) =>
 			eb.between(
 				"GroupMatch.createdAt",
-				atSeconds - GROUP_MATCH_WINDOW_BEFORE_SECONDS,
-				atSeconds + GROUP_MATCH_WINDOW_AFTER_SECONDS,
+				time.subtract({ seconds: GROUP_MATCH_WINDOW_BEFORE_SECONDS }),
+				time.add({ seconds: GROUP_MATCH_WINDOW_AFTER_SECONDS }),
 			),
 		)
 		.where("GroupMatch.cancelAcceptedByUserId", "is", null)
-		.orderBy(startedNearestBefore("GroupMatch.createdAt", atSeconds))
+		.orderBy(startedNearestBefore("GroupMatch.createdAt", time))
 		.executeTakeFirst();
 
 	return row?.id ?? null;
@@ -214,7 +212,7 @@ export async function groupMatchIdAt({ userId, at }: UserAt) {
  * before it. The most recently started wins, sets follow each other back to back.
  */
 export async function lobbySetIdAt({ userId, at }: UserAt) {
-	const atSeconds = toDbTimestamp(at)!;
+	const time = toInstant(at);
 
 	const row = await db
 		.selectFrom("LobbySetParticipant")
@@ -225,11 +223,11 @@ export async function lobbySetIdAt({ userId, at }: UserAt) {
 		.where((eb) =>
 			eb.between(
 				"LobbySet.createdAt",
-				atSeconds - GROUP_MATCH_WINDOW_BEFORE_SECONDS,
-				atSeconds + GROUP_MATCH_WINDOW_AFTER_SECONDS,
+				time.subtract({ seconds: GROUP_MATCH_WINDOW_BEFORE_SECONDS }),
+				time.add({ seconds: GROUP_MATCH_WINDOW_AFTER_SECONDS }),
 			),
 		)
-		.orderBy(startedNearestBefore("LobbySet.createdAt", atSeconds))
+		.orderBy(startedNearestBefore("LobbySet.createdAt", time))
 		.executeTakeFirst();
 
 	return row?.id ?? null;
@@ -240,7 +238,7 @@ export async function staffTournamentIdsAt({
 	userId,
 	at,
 }: UserAt): Promise<number[]> {
-	const atSeconds = toDbTimestamp(at)!;
+	const time = toInstant(at);
 
 	const rows = await db
 		.selectFrom("TournamentMatch")
@@ -259,8 +257,8 @@ export async function staffTournamentIdsAt({
 		.where((eb) =>
 			eb.between(
 				"TournamentMatch.startedAt",
-				atSeconds - MATCH_WINDOW_BEFORE_SECONDS,
-				atSeconds + MATCH_WINDOW_AFTER_SECONDS,
+				time.subtract({ seconds: MATCH_WINDOW_BEFORE_SECONDS }),
+				time.add({ seconds: MATCH_WINDOW_AFTER_SECONDS }),
 			),
 		)
 		.where((eb) =>
@@ -363,8 +361,8 @@ export function findReplayCodesByTournamentId({
 	uploadedAfter,
 }: {
 	tournamentId: number;
-	/** Database timestamp, see `ReplayCodes.viewableUploadedAfter`. */
-	uploadedAfter: number;
+	/** See `ReplayCodes.viewableUploadedAfter`. */
+	uploadedAfter: Temporal.Instant;
 }) {
 	return (
 		linkedTournamentIngestsQuery()
@@ -598,8 +596,7 @@ export async function findUnlinkedMatchesByHint({
 	povUserIds,
 }: {
 	context: IngestContext;
-	/** database timestamp (seconds) */
-	playedSince: number;
+	playedSince: Temporal.Instant;
 	povUserIds: number[];
 }) {
 	const rows = await db
@@ -651,10 +648,8 @@ export async function findMatchesCreatedBetween({
 	createdTo,
 }: {
 	povUserId: number;
-	/** database timestamp (seconds) */
-	createdFrom: number;
-	/** database timestamp (seconds) */
-	createdTo: number;
+	createdFrom: Temporal.Instant;
+	createdTo: Temporal.Instant;
 }) {
 	const rows = await db
 		.selectFrom("IngestedMatch")
@@ -678,10 +673,8 @@ export function findIngestQuotaUsage({
 	dayStart,
 }: {
 	povUserId: number;
-	/** database timestamp (seconds) */
-	hourStart: number;
-	/** database timestamp (seconds) */
-	dayStart: number;
+	hourStart: Temporal.Instant;
+	dayStart: Temporal.Instant;
 }) {
 	return db
 		.selectFrom("IngestedMatch")
@@ -706,8 +699,7 @@ export function findIngestQuotaUsage({
 
 /** Deletes stored matches created before the timestamp that could have linked (private battles, unread lobbies) but never did, keeping any a reported weapon still points to. */
 export function deleteUnlinkedMatchesCreatedBefore(
-	/** database timestamp (seconds) */
-	createdBefore: number,
+	createdBefore: Temporal.Instant,
 ) {
 	const lobby = sql<string | null>`"IngestedMatch"."data" ->> '$.lobby'`;
 
@@ -818,7 +810,7 @@ async function addOrMergeMatch(
 			.values({
 				povUserId,
 				submitterUserId,
-				playedAt: toDbTimestamp(canonical.playedAt),
+				playedAt: playedAtOf(canonical),
 				...storedColumns(canonical),
 				matchHash: hash,
 				...hints,
@@ -839,7 +831,7 @@ async function addOrMergeMatch(
 	await trx
 		.updateTable("IngestedMatch")
 		.set({
-			playedAt: toDbTimestamp(mergedCanonical.playedAt),
+			playedAt: playedAtOf(mergedCanonical),
 			...storedColumns(mergedCanonical),
 			matchHash: matchHash({ povUserId, match: mergedCanonical }),
 			tournamentIdHint: stored.tournamentIdHint ?? hints.tournamentIdHint,
@@ -889,9 +881,9 @@ async function findMergeCandidate(
 		storedDataById: Map<number, ScannerMatch>;
 	},
 ) {
-	const createdAfter = dateToDatabaseTimestamp(
-		subDays(new Date(), MERGE_CANDIDATE_CREATED_AT_WINDOW_DAYS),
-	);
+	const createdAfter = daysAgo(MERGE_CANDIDATE_CREATED_AT_WINDOW_DAYS);
+
+	const playedAtWindow = { hours: 24 * MERGE_CANDIDATE_PLAYED_AT_WINDOW_DAYS };
 
 	// ids first, straight from the covering indexes: sorting full rows would
 	// read the data blob of every row in the window. One query per branch
@@ -913,18 +905,12 @@ async function findMergeCandidate(
 						.where(
 							"playedAt",
 							">=",
-							toDbTimestamp(
-								subDays(
-									match.playedAt,
-									MERGE_CANDIDATE_PLAYED_AT_WINDOW_DAYS,
-								).getTime(),
-							),
+							toInstant(match.playedAt).subtract(playedAtWindow),
 						)
 						.where(
 							"playedAt",
 							"<=",
-							toDbTimestamp(match.playedAt)! +
-								MERGE_CANDIDATE_PLAYED_AT_WINDOW_DAYS * 24 * 60 * 60,
+							toInstant(match.playedAt).add(playedAtWindow),
 						)
 						.execute(),
 					await baseQuery
@@ -959,14 +945,17 @@ async function findMergeCandidate(
 	return { id: sameMatchId, data: storedDataById.get(sameMatchId)!, ...hints };
 }
 
-function newestFirst<T extends { createdAt: number }>(a: T[], b: T[]): T[] {
+function newestFirst<T extends { createdAt: Temporal.Instant }>(
+	a: T[],
+	b: T[],
+): T[] {
 	return [...a, ...b]
-		.sort((x, y) => y.createdAt - x.createdAt)
+		.sort((x, y) => Temporal.Instant.compare(y.createdAt, x.createdAt))
 		.slice(0, MERGE_CANDIDATE_LIMIT);
 }
 
 /**
- * Orders candidates by how well their start explains a scan at `atSeconds`: most recent start at
+ * Orders candidates by how well their start explains a scan at `time`: most recent start at
  * or before it, else the nearest after (clock-skew allowance). Start alone would prefer whatever
  * started last, the wrong set for back-to-back rounds.
  */
@@ -975,15 +964,19 @@ function startedNearestBefore(
 		| "TournamentMatch.startedAt"
 		| "GroupMatch.createdAt"
 		| "LobbySet.createdAt",
-	atSeconds: number,
+	time: Temporal.Instant,
 ) {
 	const start = sql.ref(column);
-	return sql<number>`case when ${start} <= ${atSeconds} then 0 else 1 end, abs(${start} - ${atSeconds})`;
+	return sql<number>`case when ${start} <= ${time} then 0 else 1 end, abs(${start} - ${time})`;
 }
 
-/** wall-clock ms → database timestamp (seconds) */
-function toDbTimestamp(ms: number | null): number | null {
-	return ms === null ? null : Math.floor(ms / 1000);
+function playedAtOf(match: ScannerMatch) {
+	return match.playedAt === null ? null : toInstant(match.playedAt);
+}
+
+/** From wall-clock ms. */
+function toInstant(ms: number) {
+	return Temporal.Instant.fromEpochMilliseconds(ms);
 }
 
 function matchHash({
@@ -1007,7 +1000,7 @@ async function tournamentGames({
 	userId?: number;
 	tournamentId?: number;
 	tournamentMatchIds?: number[];
-	since?: number;
+	since?: Temporal.Instant;
 }): Promise<IngestableGameWithContext[]> {
 	const rows = await db
 		.selectFrom("TournamentMatchGameResult")
@@ -1161,7 +1154,7 @@ async function sendouqGames({
 }: {
 	groupMatchId?: number;
 	userId?: number;
-	since?: number;
+	since?: Temporal.Instant;
 }): Promise<IngestableGameWithContext[]> {
 	const rows = await db
 		.selectFrom("GroupMatchMap")
@@ -1368,7 +1361,7 @@ async function lobbyGames({
 }: {
 	lobbySetId?: number;
 	userId?: number;
-	since?: number;
+	since?: Temporal.Instant;
 }): Promise<IngestableGameWithContext[]> {
 	const rows = await db
 		.selectFrom("LobbyGame")
@@ -1501,7 +1494,7 @@ function scoreboardsByGame<Row extends LinkedIngestRow>(
 		withTimelines: boolean;
 	},
 ) {
-	const now = new Date();
+	const now = Temporal.Now.instant();
 	return [...Map.groupBy(rows, gameIdOf).values()].flatMap((gameRows) => {
 		const first = gameRows[0]!;
 		const derive = (rowsToDerive: LinkedIngestRow[]) =>
@@ -1541,7 +1534,7 @@ function scoreboardsByGame<Row extends LinkedIngestRow>(
 
 type LinkedIngestRow = Parameters<typeof StoredMatches.fromStored>[0] & {
 	povUserId: number | null;
-	createdAt: number;
+	createdAt: Temporal.Instant;
 };
 
 /** The side that isn't the winner, or null when the winner is neither. */

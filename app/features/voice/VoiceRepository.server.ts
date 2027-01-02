@@ -2,8 +2,11 @@ import { sql } from "kysely";
 import { db } from "~/db/sql";
 import type { Tables, TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
-import { databaseTimestampNow } from "~/utils/dates";
-import { commonUserJsonObject, isMemberOfMatch } from "~/utils/kysely.server";
+import {
+	commonUserJsonObject,
+	isMemberOfMatch,
+	notTimestamp,
+} from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
 import {
 	VOICE_FEATURES,
@@ -21,11 +24,11 @@ const KILL_SWITCH_COLUMN_BY_FEATURE = {
 	LFG: "isLfgDisabled",
 } as const satisfies Record<VoiceFeature, keyof Tables["VoiceSettings"]>;
 
-const participantSeconds = () =>
-	sql<number>`coalesce(sum(coalesce(
+const participantMinutes = () =>
+	notTimestamp(sql<number>`coalesce(sum(coalesce(
 		"VoiceSession"."durationSeconds",
-		min(coalesce("VoiceSession"."leftAt", ${databaseTimestampNow()}) - "VoiceSession"."connectedAt", ${MAX_SESSION_SECONDS})
-	)), 0)`;
+		min(coalesce("VoiceSession"."leftAt", ${Temporal.Now.instant()}) - "VoiceSession"."connectedAt", ${MAX_SESSION_SECONDS})
+	)), 0) / 60.0`);
 
 const LATEST_ERRORS_LIMIT = 50;
 const LATEST_FEEDBACK_LIMIT = 30;
@@ -46,10 +49,10 @@ export async function findSettings() {
 	};
 }
 
-export async function sumParticipantMinutesSince(since: number) {
+export async function sumParticipantMinutesSince(since: Temporal.Instant) {
 	const row = await db
 		.selectFrom("VoiceSession")
-		.select(sql<number>`${participantSeconds()} / 60.0`.as("minutes"))
+		.select(participantMinutes().as("minutes"))
 		.where("VoiceSession.connectedAt", "is not", null)
 		.where("VoiceSession.createdAt", ">=", since)
 		.executeTakeFirstOrThrow();
@@ -58,14 +61,11 @@ export async function sumParticipantMinutesSince(since: number) {
 }
 
 export async function sumParticipantMinutesByFeatureSince(
-	since: number,
+	since: Temporal.Instant,
 ): Promise<Record<VoiceFeature, number>> {
 	const rows = await db
 		.selectFrom("VoiceSession")
-		.select([
-			"VoiceSession.feature",
-			sql<number>`${participantSeconds()} / 60.0`.as("minutes"),
-		])
+		.select(["VoiceSession.feature", participantMinutes().as("minutes")])
 		.where("VoiceSession.connectedAt", "is not", null)
 		.where("VoiceSession.createdAt", ">=", since)
 		.groupBy("VoiceSession.feature")
@@ -89,7 +89,7 @@ export async function hasFeedbackSince({
 	since,
 }: {
 	userId: number;
-	since: number;
+	since: Temporal.Instant;
 }) {
 	const row = await db
 		.selectFrom("VoiceFeedback")
@@ -133,8 +133,10 @@ export function findOwnSessionById(id: number) {
 		.executeTakeFirst();
 }
 
-export function findDailyAdoptionSince(since: number) {
-	const day = sql<string>`date("ChatRoom"."createdAt", 'unixepoch')`;
+export function findDailyAdoptionSince(since: Temporal.Instant) {
+	const day = notTimestamp(
+		sql<string>`date("ChatRoom"."createdAt", 'unixepoch')`,
+	);
 
 	return db
 		.selectFrom("ChatRoom")
@@ -178,7 +180,7 @@ export function findDailyAdoptionSince(since: number) {
 		.execute();
 }
 
-export function findPlayerAdoptionSince(since: number) {
+export function findPlayerAdoptionSince(since: Temporal.Instant) {
 	const matchMembers = db
 		.selectFrom("ChatRoom")
 		.innerJoin("GroupMatch", "GroupMatch.chatRoomId", "ChatRoom.id")
@@ -203,7 +205,9 @@ export function findPlayerAdoptionSince(since: number) {
 		])
 		.where("ChatRoom.type", "=", "SQ_GROUP")
 		.where("ChatRoom.createdAt", ">=", since);
-	const day = sql<string>`date("RoomMember"."roomCreatedAt", 'unixepoch')`;
+	const day = notTimestamp(
+		sql<string>`date("RoomMember"."roomCreatedAt", 'unixepoch')`,
+	);
 
 	return db
 		.selectFrom(matchMembers.unionAll(groupMembers).as("RoomMember"))
@@ -232,7 +236,7 @@ export function findPlayerAdoptionSince(since: number) {
 		.execute();
 }
 
-export function findVoiceChatPreferenceStatsSince(since: number) {
+export function findVoiceChatPreferenceStatsSince(since: Temporal.Instant) {
 	return db
 		.selectFrom("VoiceSession")
 		.select((eb) => [
@@ -265,8 +269,8 @@ export function findVoiceChatPreferences(userIds: number[]) {
 		.execute();
 }
 
-export function findPlatformStatsSince(since: number) {
-	const connectedSeconds = sql<number>`coalesce("VoiceSession"."leftAt", ${databaseTimestampNow()}) - "VoiceSession"."connectedAt"`;
+export function findPlatformStatsSince(since: Temporal.Instant) {
+	const connectedSeconds = sql<number>`coalesce("VoiceSession"."leftAt", ${Temporal.Now.instant()}) - "VoiceSession"."connectedAt"`;
 
 	return db
 		.selectFrom("VoiceSession")
@@ -286,11 +290,11 @@ export function findPlatformStatsSince(since: number) {
 				.count<number>("VoiceSession.userId")
 				.distinct()
 				.as("uniqueUserCount"),
-			sql<
-				number | null
-			>`avg(case when "VoiceSession"."connectedAt" is not null then min(${connectedSeconds}, ${MAX_SESSION_SECONDS}) end)`.as(
-				"averageSeconds",
-			),
+			notTimestamp(
+				sql<
+					number | null
+				>`avg(case when "VoiceSession"."connectedAt" is not null then min(${connectedSeconds}, ${MAX_SESSION_SECONDS}) end)`,
+			).as("averageSeconds"),
 			eb.fn
 				.sum<number | null>("VoiceSession.lowQualitySeconds")
 				.as("lowQualitySeconds"),
@@ -309,7 +313,7 @@ export function findPlatformStatsSince(since: number) {
 		.execute();
 }
 
-export function countLeaveReasonsSince(since: number) {
+export function countLeaveReasonsSince(since: Temporal.Instant) {
 	return db
 		.selectFrom("VoiceSession")
 		.select((eb) => [
@@ -323,7 +327,7 @@ export function countLeaveReasonsSince(since: number) {
 		.execute();
 }
 
-export function countClientErrorsSince(since: number) {
+export function countClientErrorsSince(since: Temporal.Instant) {
 	return db
 		.selectFrom("VoiceClientError")
 		.select((eb) => [
@@ -353,7 +357,7 @@ export function findLatestClientErrors() {
 		.execute();
 }
 
-export function countRatingsSince(since: number) {
+export function countRatingsSince(since: Temporal.Instant) {
 	return db
 		.selectFrom("VoiceFeedback")
 		.select((eb) => [
@@ -410,7 +414,7 @@ export async function insertOwnSession(
 	// so concurrent joins can't both stay open and trip the kill switch in the process
 	await db
 		.updateTable("VoiceSession")
-		.set({ leftAt: databaseTimestampNow(), leaveReason: "REPLACED" })
+		.set({ leftAt: Temporal.Now.instant(), leaveReason: "REPLACED" })
 		.where("VoiceSession.userId", "=", actorId())
 		.where("VoiceSession.id", "!=", id)
 		.where("VoiceSession.leftAt", "is", null)
@@ -428,7 +432,7 @@ export async function markOwnSessionConnected({
 }) {
 	await db
 		.updateTable("VoiceSession")
-		.set({ connectedAt: databaseTimestampNow(), dailySessionId })
+		.set({ connectedAt: Temporal.Now.instant(), dailySessionId })
 		.where("VoiceSession.id", "=", id)
 		.where("VoiceSession.userId", "=", actorId())
 		.where("VoiceSession.connectedAt", "is", null)
@@ -459,7 +463,7 @@ export async function markOwnSessionLeft({
 }) {
 	await db
 		.updateTable("VoiceSession")
-		.set({ leftAt: databaseTimestampNow(), leaveReason })
+		.set({ leftAt: Temporal.Now.instant(), leaveReason })
 		.where("VoiceSession.id", "=", id)
 		.where("VoiceSession.userId", "=", actorId())
 		.where("VoiceSession.leftAt", "is", null)
@@ -478,7 +482,7 @@ export async function markSessionsLeft({
 }) {
 	await db
 		.updateTable("VoiceSession")
-		.set({ leftAt: databaseTimestampNow(), leaveReason })
+		.set({ leftAt: Temporal.Now.instant(), leaveReason })
 		.where("VoiceSession.roomId", "=", roomId)
 		.where("VoiceSession.userId", "in", userIds)
 		.where("VoiceSession.leftAt", "is", null)
@@ -530,7 +534,7 @@ export async function updateFromLeftWebhook({
 	dailySessionId: string;
 	durationSeconds: number;
 	networkQualityState: Tables["VoiceSession"]["networkQualityState"];
-	leftAt: number;
+	leftAt: Temporal.Instant;
 }) {
 	await db
 		.updateTable("VoiceSession")
@@ -582,7 +586,7 @@ export async function updateSettings({
 		.set({
 			[feature ? KILL_SWITCH_COLUMN_BY_FEATURE[feature] : "isDisabled"]:
 				toDBBoolean(isDisabled),
-			updatedAt: databaseTimestampNow(),
+			updatedAt: Temporal.Now.instant(),
 			updatedByUserId: actorId(),
 		})
 		.execute();
@@ -592,8 +596,8 @@ export async function deleteOlderThan({
 	sessionsBefore,
 	errorsBefore,
 }: {
-	sessionsBefore: number;
-	errorsBefore: number;
+	sessionsBefore: Temporal.Instant;
+	errorsBefore: Temporal.Instant;
 }) {
 	await db.transaction().execute(async (trx) => {
 		await trx

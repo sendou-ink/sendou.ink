@@ -13,13 +13,13 @@ import {
 import * as PlusSuggestionRepository from "~/features/plus-suggestions/PlusSuggestionRepository.server";
 import * as XRankPlacementRepository from "~/features/top-search/XRankPlacementRepository.server";
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	commonUserSelect,
 	isInRoster,
 	isMemberOfMatch,
 } from "~/utils/kysely.server";
+import { toDBBoolean } from "~/utils/sql";
 
 /**
  * For a user switching Discord accounts: moves the new account's data onto the old user and deletes
@@ -690,45 +690,59 @@ export async function linkUserAndPlayer({
 export async function forcePatron(args: {
 	id: number;
 	patronTier: Tables["User"]["patronTier"];
-	patronStartedAt: Date;
-	patronExpiresAt: Date;
+	patronStartedAt: Temporal.Instant;
+	patronExpiresAt: Temporal.Instant;
 }) {
 	await updateUser(args.id, {
 		patronTier: args.patronTier,
-		patronStartedAt: dateToDatabaseTimestamp(args.patronStartedAt),
-		patronExpiresAt: dateToDatabaseTimestamp(args.patronExpiresAt),
+		patronStartedAt: args.patronStartedAt,
+		patronExpiresAt: args.patronExpiresAt,
 	});
 }
 
-/** The users with a `User.banned` value, by user id. `isBannedByStaff` tells a ban staff gave from an automatic one. */
+/** The users with a ban, one that has ended included, by user id. `isBannedByStaff` tells a ban staff gave from an automatic one. */
 export async function findAllBannedUsers() {
 	const rows = await db
 		.selectFrom("User")
-		.select((eb) => [
+		.leftJoin("BanLog as LatestLog", (join) =>
+			join.on("LatestLog.id", "=", (eb) =>
+				eb
+					.selectFrom("BanLog")
+					.select("BanLog.id")
+					.whereRef("BanLog.userId", "=", "User.id")
+					.orderBy("BanLog.createdAt", "desc")
+					.orderBy("BanLog.id", "desc")
+					.limit(1),
+			),
+		)
+		.select([
 			"User.id as userId",
-			"User.banned",
+			"User.isBannedPermanently",
+			"User.bannedUntil",
 			"User.bannedReason",
 			"User.isHelpdeskRevoked",
-			eb
-				.selectFrom("BanLog")
-				.select("BanLog.banned")
-				.whereRef("BanLog.userId", "=", "User.id")
-				.orderBy("BanLog.createdAt", "desc")
-				.orderBy("BanLog.id", "desc")
-				.limit(1)
-				.as("latestLoggedBanned"),
+			"LatestLog.isBannedPermanently as loggedPermanently",
+			"LatestLog.bannedUntil as loggedUntil",
 		])
-		.where("User.banned", "!=", 0)
+		.where((eb) =>
+			eb.or([
+				eb("User.isBannedPermanently", "=", 1),
+				eb("User.bannedUntil", "is not", null),
+			]),
+		)
 		.execute();
 
 	return new Map(
-		rows.map(({ latestLoggedBanned, ...row }) => [
+		rows.map(({ loggedPermanently, loggedUntil, ...row }) => [
 			row.userId,
 			{
 				...row,
 				isBannedByStaff:
-					BanStatus.sourceLogOf(row.banned, { banned: latestLoggedBanned }) !==
-					null,
+					loggedPermanently !== null &&
+					BanStatus.sourceLogOf(row, {
+						isBannedPermanently: loggedPermanently,
+						bannedUntil: loggedUntil,
+					}) !== null,
 			},
 		]),
 	);
@@ -741,25 +755,27 @@ export async function findAllBannedUsers() {
  */
 export function banUser({
 	userId,
-	banned,
+	bannedUntil,
 	bannedReason,
 	bannedByUserId,
 }: {
 	userId: number;
-	banned: 1 | Date;
+	/** `null` for a ban without an end. */
+	bannedUntil: Temporal.Instant | null;
 	bannedReason: string | null;
 	/** null means an automatic ban. */
 	bannedByUserId: number | null;
 }) {
 	return db.transaction().execute(async (trx) => {
 		const banArgs = {
-			banned: banned === 1 ? banned : dateToDatabaseTimestamp(banned),
+			isBannedPermanently: toDBBoolean(bannedUntil === null),
+			bannedUntil,
 			bannedReason,
 		};
 
 		const current = await trx
 			.selectFrom("User")
-			.select("User.banned")
+			.select(["User.isBannedPermanently", "User.bannedUntil"])
 			.where("User.id", "=", userId)
 			.executeTakeFirst();
 
@@ -767,10 +783,10 @@ export function banUser({
 			.updateTable("User")
 			.set({
 				...banArgs,
-				...(BanStatus.isActive(current?.banned)
+				...(BanStatus.isActive(current)
 					? {}
 					: {
-							bannedAt: dateToDatabaseTimestamp(new Date()),
+							bannedAt: Temporal.Now.instant(),
 							isHelpdeskRevoked: 0,
 						}),
 			})
@@ -801,7 +817,8 @@ export function unbanUser({
 }) {
 	return db.transaction().execute(async (trx) => {
 		const banArgs = {
-			banned: 0,
+			isBannedPermanently: 0 as const,
+			bannedUntil: null,
 			bannedReason: null,
 		};
 
@@ -826,7 +843,12 @@ export function unbanUser({
 export async function findBanByUserId(userId: number) {
 	const user = await db
 		.selectFrom("User")
-		.select(["User.banned", "User.bannedReason", "User.bannedAt"])
+		.select([
+			"User.isBannedPermanently",
+			"User.bannedUntil",
+			"User.bannedReason",
+			"User.bannedAt",
+		])
 		.where("User.id", "=", userId)
 		.executeTakeFirst();
 	if (!user) return null;
@@ -835,8 +857,8 @@ export async function findBanByUserId(userId: number) {
 		.selectFrom("BanLog")
 		.innerJoin("User", "User.id", "BanLog.bannedByUserId")
 		.select((eb) => [
-			"BanLog.banned as loggedBanned",
-			"BanLog.createdAt as loggedAt",
+			"BanLog.isBannedPermanently",
+			"BanLog.bannedUntil",
 			...commonUserSelect(eb),
 		])
 		.where("BanLog.userId", "=", userId)
@@ -845,11 +867,11 @@ export async function findBanByUserId(userId: number) {
 		.executeTakeFirst();
 	if (!latestLog) return { ...user, latestLog: null };
 
-	const { loggedBanned, loggedAt, ...bannedBy } = latestLog;
+	const { isBannedPermanently, bannedUntil, ...bannedBy } = latestLog;
 
 	return {
 		...user,
-		latestLog: { banned: loggedBanned, createdAt: loggedAt, bannedBy },
+		latestLog: { isBannedPermanently, bannedUntil, bannedBy },
 	};
 }
 

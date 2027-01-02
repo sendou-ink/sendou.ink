@@ -15,7 +15,7 @@ import { MatchBannerTimer } from "~/components/match-page/MatchBannerTimer";
 import { MatchBannerTopRow } from "~/components/match-page/MatchBannerTopRow";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { instantToDate, latest } from "~/utils/dates";
 import * as LobbySet from "../core/LobbySet";
 import { PLAYERS_PER_SET } from "../lobbies-constants";
 import { type LobbySetData, useLobbyView } from "../lobbies-hooks";
@@ -134,17 +134,13 @@ function SetTopRow(props: { set: LobbySetData }) {
 
 	const score = () => LobbySet.score(props.set);
 	const isDecided = () => LobbySet.winnerSide(props.set) !== null;
-	const startedAt = () => databaseTimestampToDate(props.set.createdAt);
+	const startedAt = () => instantToDate(props.set.createdAt);
 	const lastReportedAt = () => {
-		const timestamp = props.set.games.reduce<number | null>(
-			(latest, game) =>
-				game.reportedAt && (!latest || game.reportedAt > latest)
-					? game.reportedAt
-					: latest,
-			null,
+		const [first, ...rest] = props.set.games.flatMap(
+			(game) => game.reportedAt ?? [],
 		);
 
-		return timestamp ? databaseTimestampToDate(timestamp) : null;
+		return first ? instantToDate(latest(first, ...rest)) : null;
 	};
 
 	return (

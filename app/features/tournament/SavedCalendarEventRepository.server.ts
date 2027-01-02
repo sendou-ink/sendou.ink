@@ -3,7 +3,6 @@ import { db } from "~/db/sql";
 import { actorId } from "~/features/auth/core/user.server";
 import type { ShowcaseCalendarEvent } from "~/features/calendar/calendar-types";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
-import { databaseTimestampNow } from "~/utils/dates";
 
 export function saveOwn(tournamentId: number) {
 	return db
@@ -57,7 +56,7 @@ export async function countUpcomingByUserId(userId: number): Promise<number> {
 			eb
 				.selectFrom("CalendarEventDate")
 				.select("CalendarEventDate.eventId")
-				.where("CalendarEventDate.startsAt", ">", databaseTimestampNow()),
+				.where("CalendarEventDate.startsAt", ">", Temporal.Now.instant()),
 		)
 		.executeTakeFirstOrThrow();
 

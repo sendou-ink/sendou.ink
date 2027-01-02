@@ -3,7 +3,6 @@ import * as CalendarFeedFactory from "~/db/seed/factories/CalendarFeedFactory";
 import * as TeamEventFactory from "~/db/seed/factories/TeamEventFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { databaseTimestampNow } from "~/utils/dates";
 import { callHandler } from "~/utils/Test";
 import { eventsFeedSearchParams } from "../calendar-search-params";
 import { GET } from "./events[.]ics";
@@ -42,8 +41,8 @@ describe("GET /events.ics", () => {
 			teamId: team.id,
 			authorId: memberId(),
 			name: "VoD review",
-			startsAt: databaseTimestampNow() + HOUR,
-			endsAt: databaseTimestampNow() + 2 * HOUR,
+			startsAt: Temporal.Now.instant().add({ seconds: HOUR }),
+			endsAt: Temporal.Now.instant().add({ seconds: 2 * HOUR }),
 		});
 		const { token } = await CalendarFeedFactory.create({ userId: memberId() });
 
@@ -62,8 +61,8 @@ describe("GET /events.ics", () => {
 			teamId: team.id,
 			authorId: memberId(),
 			name: "VoD review",
-			startsAt: databaseTimestampNow() + HOUR,
-			endsAt: databaseTimestampNow() + 2 * HOUR,
+			startsAt: Temporal.Now.instant().add({ seconds: HOUR }),
+			endsAt: Temporal.Now.instant().add({ seconds: 2 * HOUR }),
 		});
 		const { token } = await CalendarFeedFactory.create({
 			userId: otherUserId(),

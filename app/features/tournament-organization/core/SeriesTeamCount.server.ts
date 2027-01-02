@@ -1,8 +1,8 @@
 import { cachified } from "@epic-web/cachified";
-import { hoursToMilliseconds, subDays } from "date-fns";
+import { hoursToMilliseconds } from "date-fns";
 import * as R from "remeda";
 import { cache, ttl } from "~/utils/cache.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { daysAgo } from "~/utils/dates";
 import * as TournamentOrganizationRepository from "../TournamentOrganizationRepository.server";
 import * as Series from "./Series";
 
@@ -61,9 +61,7 @@ async function seriesTeamCounts() {
 	const tournaments =
 		await TournamentOrganizationRepository.findAllOrganizedTournamentTeamCounts(
 			{
-				startedAfter: dateToDatabaseTimestamp(
-					subDays(new Date(), LOOKBACK_DAYS),
-				),
+				startedAfter: daysAgo(LOOKBACK_DAYS),
 			},
 		);
 

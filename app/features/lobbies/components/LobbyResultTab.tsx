@@ -15,7 +15,6 @@ import {
 } from "~/components/match-page/MatchTimeline";
 import type { IngestedScoreboardTimelines } from "~/features/scanner-ingest/core/Scoreboards";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
 import type { LobbyWeaponsData } from "../api/lobby-queries";
 import * as queries from "../api/lobby-queries";
 import * as LobbySet from "../core/LobbySet";
@@ -160,7 +159,7 @@ function timelineMaps({
 			{
 				stageId: game.stageId,
 				mode: game.mode,
-				timestamp: databaseTimestampToJavascriptTimestamp(game.reportedAt),
+				timestamp: game.reportedAt,
 				winner: game.winnerSide,
 				rosters,
 				weapons: { alpha: weaponsOf("ALPHA"), bravo: weaponsOf("BRAVO") },

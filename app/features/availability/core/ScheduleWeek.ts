@@ -13,19 +13,17 @@ import type {
 import * as Availability from "./Availability";
 import * as DayTrack from "./DayTrack";
 
-const DAY_SECONDS = 24 * 60 * 60;
-
 /** One day of a schedule week, as the viewer's timezone places it. */
 export interface ScheduleWeekDay {
 	/** `YYYY-MM-DD` in the viewer's timezone */
 	date: string;
-	noonAt: number;
+	noonAt: Temporal.Instant;
 }
 
 /** A week of reported availability, in the shape the repository returns it. */
 export interface ReportedWeek {
 	userId: number;
-	weekStartsAt: number;
+	weekStartsAt: Temporal.Instant;
 	timezone: string;
 	slots: Array<TimeRange>;
 	dayNotes: Array<{ date: string; text: string }>;
@@ -51,16 +49,23 @@ export function days(
 	range: TimeRange,
 	timezone: string,
 ): Array<ScheduleWeekDay> {
-	return R.range(0, 7).map((dayIndex) => {
-		const noonAt = range.startsAt + dayIndex * DAY_SECONDS + DAY_SECONDS / 2;
+	const monday = range.startsAt.toZonedDateTimeISO(timezone).toPlainDate();
 
-		return { date: Availability.dateInTimezone(noonAt, timezone), noonAt };
+	return R.range(0, 7).map((dayIndex) => {
+		const day = monday.add({ days: dayIndex });
+
+		return {
+			date: day.toString(),
+			noonAt: day
+				.toZonedDateTime({ timeZone: timezone, plainTime: "12:00" })
+				.toInstant(),
+		};
 	});
 }
 
 /** The week's ISO number, as its heading names it. */
 export function weekNumber(range: TimeRange, timezone: string) {
-	return Availability.isoWeekNumber(range.startsAt + DAY_SECONDS / 2, timezone);
+	return Availability.isoWeekNumber(range.startsAt, timezone);
 }
 
 /**

@@ -11,7 +11,7 @@ import { ADMIN_ID } from "~/features/admin/admin-constants";
 import * as Availability from "~/features/availability/core/Availability";
 import { serializeLutiDiv } from "~/features/scrims/scrims-utils";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { daysAgo } from "~/utils/dates";
 import { toDBBoolean } from "~/utils/sql";
 import { scrimPage } from "~/utils/urls";
 import type { Factories } from "./helpers/factories";
@@ -40,7 +40,7 @@ const ASSOCIATION_NAME = "Inkling Alliance";
 const PICKUP_NAMES = ["Pickup One", "Pickup Two", "Pickup Three"];
 const REQUEST_MESSAGE = "Ready to scrim! Let's do this.";
 const GROUP_SIZE = 4;
-const DAY_SECONDS = 24 * 60 * 60;
+const DAY_HOURS = 24;
 const WEDNESDAY = 2;
 const TOURNAMENT_MAP_POOL: Array<{ mode: ModeShort; stageId: StageId }> = [
 	{ mode: "SZ", stageId: 1 },
@@ -200,8 +200,8 @@ test.describe("Scrims", () => {
 			const at = tomorrowEvening();
 			await factories.ScrimPostFactory.create({
 				users: await createGroup(factories, ADMIN_ID),
-				startsAt: dateToDatabaseTimestamp(at),
-				rangeEndsAt: dateToDatabaseTimestamp(addHours(at, 2)),
+				startsAt: at.toTemporalInstant(),
+				rangeEndsAt: at.toTemporalInstant().add({ hours: 2 }),
 				isScheduledForFuture: true,
 			});
 			await createNamedUsers(factories, PICKUP_NAMES);
@@ -688,7 +688,7 @@ function createTournament(factories: Factories) {
 	return factories.TournamentFactory.create({
 		authorId: ADMIN_ID,
 		name: TOURNAMENT_NAME,
-		startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 1))],
+		startTimes: [daysAgo(-1)],
 		mapPoolMaps: TOURNAMENT_MAP_POOL,
 	});
 }
@@ -707,22 +707,25 @@ async function createTeamFor(factories: Factories, userId: number) {
 }
 
 function nextWeek() {
-	return Availability.weekRange(addWeeks(new Date(), 1), MACHINE_TIMEZONE);
+	return Availability.weekRange(
+		addWeeks(new Date(), 1).toTemporalInstant(),
+		MACHINE_TIMEZONE,
+	);
 }
 
 /** Wall-clock range on a day of the week, next week's being always ahead of "now". */
 function weekSlot(
-	week: { startsAt: number },
+	week: { startsAt: Temporal.Instant },
 	dayIndex: number,
 	start: string,
 	end: string,
 ) {
 	const date = Availability.dateInTimezone(
-		week.startsAt + dayIndex * DAY_SECONDS + DAY_SECONDS / 2,
+		week.startsAt.add({ hours: dayIndex * DAY_HOURS + 12 }),
 		MACHINE_TIMEZONE,
 	);
 	const at = (time: string) =>
-		Availability.localToTimestamp({ date, time, timezone: MACHINE_TIMEZONE });
+		Availability.localToInstant({ date, time, timezone: MACHINE_TIMEZONE });
 
 	return { startsAt: at(start), endsAt: at(end) };
 }
@@ -764,7 +767,7 @@ async function createPostWithRequest(
 	return factories.ScrimPostFactory.create(
 		{
 			users,
-			startsAt: dateToDatabaseTimestamp(at ?? new Date()),
+			startsAt: (at ?? new Date()).toTemporalInstant(),
 			isScheduledForFuture: Boolean(at),
 			mapsTournamentId: mapsTournamentId ?? null,
 		},

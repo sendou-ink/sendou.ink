@@ -5,10 +5,10 @@ import { MatchResultTab } from "~/components/match-page/MatchResultTab";
 import { MatchRosterTab } from "~/components/match-page/MatchRosterTab";
 import { MatchTabs } from "~/components/match-page/MatchTabs";
 import { useUser } from "~/features/auth/core/user";
-import { ACTION_TAB_AFTER_MATCH_MADE_SECONDS } from "~/features/sendouq/q-constants";
+import { ACTION_TAB_AFTER_MATCH_MADE_HOURS } from "~/features/sendouq/q-constants";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import { databaseTimestampNow } from "~/utils/dates";
+import { isPast } from "~/utils/dates";
 import { teamPage } from "~/utils/urls";
 import type { SendouQMatchData } from "../api/q-match-queries";
 import * as queries from "../api/q-match-queries";
@@ -57,8 +57,9 @@ export function SendouQMatchTabs() {
 	const isParticipant = () => Boolean(userSide());
 
 	const lockedActionTabVisible = () =>
-		databaseTimestampNow() <
-		match().createdAt + ACTION_TAB_AFTER_MATCH_MADE_SECONDS;
+		!isPast(
+			match().createdAt.add({ hours: ACTION_TAB_AFTER_MATCH_MADE_HOURS }),
+		);
 
 	const matchInProgress = () =>
 		!isLocked() && !awaitingConfirmation() && Boolean(currentMap());

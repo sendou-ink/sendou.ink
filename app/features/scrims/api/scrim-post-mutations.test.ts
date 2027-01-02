@@ -1,4 +1,4 @@
-import { add, sub } from "date-fns";
+import { add } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
 import * as ScrimPostFactory from "~/db/seed/factories/ScrimPostFactory";
@@ -6,7 +6,6 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { toDBBoolean } from "~/utils/sql";
 import {
 	assertResponseErrored,
@@ -206,7 +205,7 @@ describe("requestScrim", () => {
 			(user) => user.id,
 		);
 		const post = await ScrimPostFactory.create({
-			startsAt: dateToDatabaseTimestamp(postStartsAt),
+			startsAt: postStartsAt.toTemporalInstant(),
 			users: [
 				{ userId: postOwner.id, isOwner: toDBBoolean(true) },
 				...postMembers.map((member) => ({
@@ -239,8 +238,8 @@ describe("requestScrim", () => {
 		const [postOwner, requester, ...pickup] = await UserFactory.createMany(5);
 		const startsAt = add(new Date(), { days: 1 });
 		const post = await ScrimPostFactory.create({
-			startsAt: dateToDatabaseTimestamp(startsAt),
-			rangeEndsAt: dateToDatabaseTimestamp(add(startsAt, { hours: 2 })),
+			startsAt: startsAt.toTemporalInstant(),
+			rangeEndsAt: startsAt.toTemporalInstant().add({ hours: 2 }),
 			users: [{ userId: postOwner.id, isOwner: 1 }],
 		});
 
@@ -334,7 +333,7 @@ describe("acceptRequest", () => {
 	const otherTeamOwnerId = () => users.id(3);
 
 	const minutesAgo = (minutes: number) =>
-		dateToDatabaseTimestamp(sub(new Date(), { minutes }));
+		Temporal.Now.instant().subtract({ minutes });
 
 	const acceptFirstRequest = async (scrimPostId: number) => {
 		const [request] = (await requestsForPost(scrimPostId)) ?? [];
